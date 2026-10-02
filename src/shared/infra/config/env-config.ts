@@ -1,14 +1,14 @@
 import z from 'zod';
 
+const ENV_VARS = {
+  dbUrl: 'DB_URL',
+} as const;
+
 const errors = {
   type: (variable: string, expectedType: string) =>
     `The ${variable} env variable must be a ${expectedType}`,
   empty: (variable: string) => `The ${variable} env variable cannot be empty`,
   required: (variable: string) => `The ${variable} env variable is required`,
-};
-
-const ENV_VARS = {
-  dbUrl: 'DB_URL',
 };
 
 const envSchema = z.object({
