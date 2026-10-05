@@ -12,8 +12,8 @@ export const productsTable = snakeCase.table('products', (t) => ({
   description: t.text(),
   price: t
     .numeric({
-      scale: 10,
-      precision: 2,
+      precision: 10,
+      scale: 2,
     })
     .notNull(),
   slug: t.varchar({ length: 50 }).notNull().unique(),

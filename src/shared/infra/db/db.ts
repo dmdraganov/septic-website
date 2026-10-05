@@ -1,4 +1,4 @@
-import { envConfig } from '@/shared/infra/config/env-config';
+import { envConfig } from '@/shared/config/env-config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { relations } from './relations';
 

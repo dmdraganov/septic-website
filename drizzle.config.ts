@@ -1,5 +1,5 @@
 import { defineConfig } from 'drizzle-kit';
-import { envConfig } from '@/shared/infra/config/env-config';
+import { envConfig } from '@/shared/config/env-config';
 import { loadEnvConfig } from '@next/env';
 
 loadEnvConfig(__dirname);
