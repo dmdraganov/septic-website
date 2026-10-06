@@ -1,6 +1,8 @@
 import { pgEnum, snakeCase } from 'drizzle-orm/pg-core';
 import { ids, nonNullableInt, timestamps } from './columns';
 import { usersTable } from './users.table';
+import { productsTable } from '@/shared/infra/db/schema/products.table';
+import { reviewInvitesTable } from '@/shared/infra/db/schema/review-invites.table';
 
 export const REVIEW_STATUSES = {
   new: 'new',
@@ -14,6 +16,9 @@ export const reviewsTable = snakeCase.table('reviews', (t) => ({
   id: ids.uuid,
   text: t.varchar({ length: 400 }),
   status: reviewStatusEnum().default(REVIEW_STATUSES.new).notNull(),
-  userId: nonNullableInt.references(() => usersTable.id),
+  name: t.varchar({ length: 100 }), // Надо решить что оставить или как совместить два метода
+  userId: t.integer().references(() => usersTable.id), // Надо решить что оставить или как совместить два метода
+  productId: t.integer().references(() => productsTable.id),
+  inviteId: nonNullableInt.references(() => reviewInvitesTable.id).unique(),
   createdAt: timestamps.createdAt,
 }));
