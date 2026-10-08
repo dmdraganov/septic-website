@@ -1,0 +1,5 @@
+services:
+  postgres:
+    container_name: app-postgres-dev
+    ports:
+      - "5432:5432"

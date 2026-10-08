@@ -1,10 +1,15 @@
 import { pgEnum, snakeCase } from 'drizzle-orm/pg-core';
 import { ids, nonNullableInt, timestamps } from './columns';
 
-const productDischangeTypeEnum = pgEnum('product_dischange_type', [
-  'gravity',
-  'forced',
-]);
+export const PRODUCT_DISCHANGE_TYPES = {
+  gravity: 'gravity',
+  forced: 'forced',
+} as const;
+
+const productDischangeTypeEnum = pgEnum(
+  'product_dischange_type',
+  PRODUCT_DISCHANGE_TYPES
+);
 
 export const productsTable = snakeCase.table('products', (t) => ({
   id: ids.incremental,
@@ -25,7 +30,9 @@ export const productsTable = snakeCase.table('products', (t) => ({
   weightKg: nonNullableInt,
   performanceM3PerDay: nonNullableInt,
   peakFlowL: nonNullableInt,
-  dischangeType: productDischangeTypeEnum().default('gravity').notNull(),
+  dischangeType: productDischangeTypeEnum()
+    .default(PRODUCT_DISCHANGE_TYPES.gravity)
+    .notNull(),
   energyConsumptionKwtPerDay: t.real().notNull(),
   depthInflowCm: nonNullableInt,
   isActive: t.boolean().default(true).notNull(),
