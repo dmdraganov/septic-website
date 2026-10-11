@@ -1,7 +1,8 @@
 import { pgEnum, snakeCase } from 'drizzle-orm/pg-core';
-import { ids, nonNullableInt } from './columns';
+import { ids, nonNullableInt, timestamps } from './columns';
 import { requestTopicsTable } from './request-topic.table';
 import { productsTable } from '@/shared/infra/db/schema/products.table';
+import { consentDocumentsTable } from '@/shared/infra/db/schema/consent-documents';
 
 export const REQUEST_STATUSES = {
   new: 'new',
@@ -20,4 +21,6 @@ export const requestsTable = snakeCase.table('requests', (t) => ({
   locality: t.varchar({ length: 50 }).notNull(),
   text: t.varchar({ length: 255 }),
   productId: t.integer().references(() => productsTable.id),
+  consentDocumentId: nonNullableInt.references(() => consentDocumentsTable.id),
+  createdAt: timestamps.createdAt,
 }));
