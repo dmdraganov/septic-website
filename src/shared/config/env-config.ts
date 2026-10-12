@@ -19,3 +19,4 @@ const envSchema = z.object({
 });
 
 export const envConfig = envSchema.parse(process.env);
+export const parseEnvConfig = (env: NodeJS.ProcessEnv) => envSchema.parse(env);

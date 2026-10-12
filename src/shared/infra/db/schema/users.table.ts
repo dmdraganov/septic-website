@@ -10,7 +10,7 @@ export const usersTable = snakeCase.table('users', (t) => ({
   email: t.varchar({ length: 100 }).notNull().unique(),
   passwordHash: t.varchar({ length: 100 }).notNull(),
   avatarPath: t.varchar({ length: 200 }).unique(), // убрать, если эта таблица будет только для админов
-  roleId: nonNullableInt.references(() => rolesTable.id),
+  roleId: nonNullableInt().references(() => rolesTable.id),
   createdAt: timestamps.createdAt,
   updatedAt: timestamps.updatedAt,
 }));

@@ -6,7 +6,7 @@ export const PRODUCT_DISCHANGE_TYPES = {
   forced: 'forced',
 } as const;
 
-const productDischangeTypeEnum = pgEnum(
+export const productDischangeTypeEnum = pgEnum(
   'product_dischange_type',
   PRODUCT_DISCHANGE_TYPES
 );
@@ -22,19 +22,19 @@ export const productsTable = snakeCase.table('products', (t) => ({
     })
     .notNull(),
   slug: t.varchar({ length: 50 }).notNull().unique(),
-  heightMm: nonNullableInt,
-  widthMm: nonNullableInt,
-  lengthMm: nonNullableInt,
-  usersMin: nonNullableInt,
-  usersMax: nonNullableInt,
-  weightKg: nonNullableInt,
-  performanceM3PerDay: nonNullableInt,
-  peakFlowL: nonNullableInt,
+  heightMm: nonNullableInt(),
+  widthMm: nonNullableInt(),
+  lengthMm: nonNullableInt(),
+  usersMin: nonNullableInt(),
+  usersMax: nonNullableInt(),
+  weightKg: nonNullableInt(),
+  performanceM3PerDay: nonNullableInt(),
+  peakFlowL: nonNullableInt(),
   dischangeType: productDischangeTypeEnum()
     .default(PRODUCT_DISCHANGE_TYPES.gravity)
     .notNull(),
   energyConsumptionKwtPerDay: t.real().notNull(),
-  depthInflowCm: nonNullableInt,
+  depthInflowCm: nonNullableInt(),
   isActive: t.boolean().default(true).notNull(),
   ...timestamps,
 }));

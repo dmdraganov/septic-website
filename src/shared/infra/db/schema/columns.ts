@@ -18,6 +18,6 @@ const timestamps = {
   deletedAt: timestamp({ withTimezone: true }),
 };
 
-const nonNullableInt = integer().notNull();
+const nonNullableInt = () => integer().notNull();
 
 export { ids, timestamps, nonNullableInt };
