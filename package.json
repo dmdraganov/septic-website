@@ -12,6 +12,9 @@
     "migration:push": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@ai-sdk/react": "^4.0.147",
+    "@langchain/textsplitters": "^1.0.2",
+    "ai": "^7.0.143",
     "clsx": "^2.1.1",
     "drizzle-orm": "^1.0.0-rc.4",
     "next": "16.3.7",

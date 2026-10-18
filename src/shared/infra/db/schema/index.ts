@@ -7,3 +7,5 @@ export * from './review-invites.table';
 export * from './request-topic.table';
 export * from './requests.table';
 export * from './consent-documents';
+export * from './knowledge-chunks';
+export * from './knowledge-documents';

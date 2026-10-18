@@ -1,13 +1,13 @@
 import { defineRelationsPart } from 'drizzle-orm';
-import { reviewsTable, usersTable } from '../schema';
+import { reviewInvitesTable, reviewsTable } from '../schema';
 
 export const reviewsRelations = defineRelationsPart(
-  { reviews: reviewsTable, users: usersTable },
+  { reviews: reviewsTable, invites: reviewInvitesTable },
   (r) => ({
     reviews: {
-      user: r.one.users({
-        from: r.reviews.userId,
-        to: r.users.id,
+      invite: r.one.invites({
+        from: r.reviews.inviteId,
+        to: r.invites.id,
       }),
     },
   })

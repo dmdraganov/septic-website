@@ -1,0 +1,21 @@
+import { defineRelationsPart } from 'drizzle-orm';
+import { knowledgeDocumentsTable } from '../schema/knowledge-documents';
+import { knowledgeChunksTable } from '../schema/knowledge-chunks';
+
+export const knowledgeRelations = defineRelationsPart(
+  {
+    knowledgeDocuments: knowledgeDocumentsTable,
+    knowledgeChunks: knowledgeChunksTable,
+  },
+  (r) => ({
+    knowledgeChunks: {
+      document: r.one.knowledgeDocuments({
+        from: r.knowledgeChunks.documentId,
+        to: r.knowledgeDocuments.id,
+      }),
+    },
+    knowledgeDocuments: {
+      chunks: r.many.knowledgeChunks(),
+    },
+  })
+);

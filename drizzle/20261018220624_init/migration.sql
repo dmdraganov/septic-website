@@ -8,7 +8,6 @@ CREATE TABLE "users" (
 	"patronymic" varchar(50) NOT NULL,
 	"email" varchar(100) NOT NULL UNIQUE,
 	"password_hash" varchar(100) NOT NULL,
-	"avatar_path" varchar(200) UNIQUE,
 	"role_id" integer NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone
@@ -33,10 +32,9 @@ CREATE TABLE "products" (
 	"weight_kg" integer NOT NULL,
 	"performance_m_3_per_day" integer NOT NULL,
 	"peak_flow_l" integer NOT NULL,
-	"dischange_type" "product_dischange_type" DEFAULT 'gravity'::"product_dischange_type" NOT NULL,
+	"discharge_type" "product_dischange_type" DEFAULT 'gravity'::"product_dischange_type" NOT NULL,
 	"energy_consumption_kwt_per_day" real NOT NULL,
 	"depth_inflow_cm" integer NOT NULL,
-	"is_active" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone,
 	"deleted_at" timestamp with time zone
@@ -46,7 +44,8 @@ CREATE TABLE "product_images" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "product_images_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"path" varchar(200) NOT NULL UNIQUE,
 	"product_id" integer NOT NULL,
-	"alt" varchar(250)
+	"alt" varchar(250),
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "reviews" (
@@ -55,7 +54,6 @@ CREATE TABLE "reviews" (
 	"status" "review_status" DEFAULT 'new'::"review_status" NOT NULL,
 	"name" varchar(100),
 	"avatar_path" varchar(200) NOT NULL UNIQUE,
-	"user_id" integer,
 	"product_id" integer,
 	"invite_id" integer NOT NULL UNIQUE,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
@@ -92,11 +90,30 @@ CREATE TABLE "consent_documents" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "knowledge_chunks" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "knowledge_chunks_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"chunk_index" integer NOT NULL,
+	"content" text NOT NULL,
+	"document_id" integer NOT NULL,
+	"embedding" vector(1536) NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "knowledge_documents" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "knowledge_documents_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"title" varchar(65) NOT NULL,
+	"path" varchar(200) NOT NULL UNIQUE,
+	"content_hash" varchar(64) NOT NULL UNIQUE,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX "knowledge_chunk_position_idx" ON "knowledge_chunks" ("document_id","chunk_index");--> statement-breakpoint
+CREATE INDEX "knowledge_embedding_idx" ON "knowledge_chunks" USING hnsw ("embedding" vector_cosine_ops);--> statement-breakpoint
 ALTER TABLE "users" ADD CONSTRAINT "users_role_id_roles_id_fkey" FOREIGN KEY ("role_id") REFERENCES "roles"("id");--> statement-breakpoint
 ALTER TABLE "product_images" ADD CONSTRAINT "product_images_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id");--> statement-breakpoint
-ALTER TABLE "reviews" ADD CONSTRAINT "reviews_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id");--> statement-breakpoint
 ALTER TABLE "reviews" ADD CONSTRAINT "reviews_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id");--> statement-breakpoint
 ALTER TABLE "reviews" ADD CONSTRAINT "reviews_invite_id_review_invites_id_fkey" FOREIGN KEY ("invite_id") REFERENCES "review_invites"("id");--> statement-breakpoint
 ALTER TABLE "requests" ADD CONSTRAINT "requests_topic_id_request_topics_id_fkey" FOREIGN KEY ("topic_id") REFERENCES "request_topics"("id");--> statement-breakpoint
 ALTER TABLE "requests" ADD CONSTRAINT "requests_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id");--> statement-breakpoint
-ALTER TABLE "requests" ADD CONSTRAINT "requests_consent_document_id_consent_documents_id_fkey" FOREIGN KEY ("consent_document_id") REFERENCES "consent_documents"("id");
+ALTER TABLE "requests" ADD CONSTRAINT "requests_consent_document_id_consent_documents_id_fkey" FOREIGN KEY ("consent_document_id") REFERENCES "consent_documents"("id");--> statement-breakpoint
+ALTER TABLE "knowledge_chunks" ADD CONSTRAINT "knowledge_chunks_document_id_knowledge_documents_id_fkey" FOREIGN KEY ("document_id") REFERENCES "knowledge_documents"("id") ON DELETE CASCADE;
