@@ -1,5 +1,5 @@
 import { snakeCase } from 'drizzle-orm/pg-core';
-import { ids, nonNullableInt } from './columns';
+import { ids, nonNullableInt, timestamps } from './columns';
 import { productsTable } from './products.table';
 
 export const productImagesTable = snakeCase.table('product_images', (t) => ({
@@ -7,4 +7,5 @@ export const productImagesTable = snakeCase.table('product_images', (t) => ({
   path: t.varchar({ length: 200 }).notNull().unique(),
   productId: nonNullableInt().references(() => productsTable.id),
   alt: t.varchar({ length: 250 }),
+  createdAt: timestamps.createdAt,
 }));

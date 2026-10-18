@@ -1,14 +1,10 @@
 import { pgEnum, snakeCase } from 'drizzle-orm/pg-core';
 import { ids, nonNullableInt, timestamps } from './columns';
+import { PRODUCT_DISCHARGE_TYPES } from '@/modules/products/models/discharge-type';
 
-export const PRODUCT_DISCHANGE_TYPES = {
-  gravity: 'gravity',
-  forced: 'forced',
-} as const;
-
-export const productDischangeTypeEnum = pgEnum(
+export const productDischargeTypeEnum = pgEnum(
   'product_dischange_type',
-  PRODUCT_DISCHANGE_TYPES
+  PRODUCT_DISCHARGE_TYPES
 );
 
 export const productsTable = snakeCase.table('products', (t) => ({
@@ -30,11 +26,10 @@ export const productsTable = snakeCase.table('products', (t) => ({
   weightKg: nonNullableInt(),
   performanceM3PerDay: nonNullableInt(),
   peakFlowL: nonNullableInt(),
-  dischangeType: productDischangeTypeEnum()
-    .default(PRODUCT_DISCHANGE_TYPES.gravity)
+  dischargeType: productDischargeTypeEnum()
+    .default(PRODUCT_DISCHARGE_TYPES.gravity)
     .notNull(),
   energyConsumptionKwtPerDay: t.real().notNull(),
   depthInflowCm: nonNullableInt(),
-  isActive: t.boolean().default(true).notNull(),
   ...timestamps,
 }));
