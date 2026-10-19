@@ -1,3 +1,4 @@
+CREATE EXTENSION IF NOT EXISTS vector;
 CREATE TYPE "product_dischange_type" AS ENUM('gravity', 'forced');--> statement-breakpoint
 CREATE TYPE "review_status" AS ENUM('new', 'rejected', 'accepted');--> statement-breakpoint
 CREATE TYPE "request_status" AS ENUM('new', 'in_progress', 'closed');--> statement-breakpoint
@@ -95,7 +96,7 @@ CREATE TABLE "knowledge_chunks" (
 	"chunk_index" integer NOT NULL,
 	"content" text NOT NULL,
 	"document_id" integer NOT NULL,
-	"embedding" vector(1536) NOT NULL
+	"embedding" vector(384) NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "knowledge_documents" (
@@ -110,7 +111,7 @@ CREATE TABLE "knowledge_documents" (
 CREATE UNIQUE INDEX "knowledge_chunk_position_idx" ON "knowledge_chunks" ("document_id","chunk_index");--> statement-breakpoint
 CREATE INDEX "knowledge_embedding_idx" ON "knowledge_chunks" USING hnsw ("embedding" vector_cosine_ops);--> statement-breakpoint
 ALTER TABLE "users" ADD CONSTRAINT "users_role_id_roles_id_fkey" FOREIGN KEY ("role_id") REFERENCES "roles"("id");--> statement-breakpoint
-ALTER TABLE "product_images" ADD CONSTRAINT "product_images_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id");--> statement-breakpoint
+ALTER TABLE "product_images" ADD CONSTRAINT "product_images_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "reviews" ADD CONSTRAINT "reviews_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id");--> statement-breakpoint
 ALTER TABLE "reviews" ADD CONSTRAINT "reviews_invite_id_review_invites_id_fkey" FOREIGN KEY ("invite_id") REFERENCES "review_invites"("id");--> statement-breakpoint
 ALTER TABLE "requests" ADD CONSTRAINT "requests_topic_id_request_topics_id_fkey" FOREIGN KEY ("topic_id") REFERENCES "request_topics"("id");--> statement-breakpoint

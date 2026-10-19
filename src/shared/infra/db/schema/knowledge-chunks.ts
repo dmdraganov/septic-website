@@ -11,7 +11,7 @@ export const knowledgeChunksTable = snakeCase.table(
     documentId: nonNullableInt().references(() => knowledgeDocumentsTable.id, {
       onDelete: 'cascade',
     }),
-    embedding: t.vector({ dimensions: 1536 }).notNull(),
+    embedding: t.vector({ dimensions: 384 }).notNull(),
   }),
   (table) => [
     uniqueIndex('knowledge_chunk_position_idx').on(

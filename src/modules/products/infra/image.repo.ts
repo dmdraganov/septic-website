@@ -12,11 +12,11 @@ type UpdateProductImageInput = Partial<
 >;
 
 export class ProductImageRepository {
-  create(input: CreateProductImageInput) {
+  async create(input: CreateProductImageInput) {
     return db.insert(productImagesTable).values(input).returning();
   }
 
-  update(id: number, input: UpdateProductImageInput) {
+  async update(id: number, input: UpdateProductImageInput) {
     return db
       .update(productImagesTable)
       .set(input)
@@ -24,7 +24,7 @@ export class ProductImageRepository {
       .returning();
   }
 
-  findById(id: number) {
+  async findById(id: number) {
     return db.query.productImages.findFirst({
       where: {
         id,

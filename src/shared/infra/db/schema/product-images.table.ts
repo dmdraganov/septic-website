@@ -5,7 +5,9 @@ import { productsTable } from './products.table';
 export const productImagesTable = snakeCase.table('product_images', (t) => ({
   id: ids.incremental,
   path: t.varchar({ length: 200 }).notNull().unique(),
-  productId: nonNullableInt().references(() => productsTable.id),
+  productId: nonNullableInt().references(() => productsTable.id, {
+    onDelete: 'cascade',
+  }),
   alt: t.varchar({ length: 250 }),
   createdAt: timestamps.createdAt,
 }));

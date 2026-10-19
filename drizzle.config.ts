@@ -2,7 +2,7 @@ import { defineConfig } from 'drizzle-kit';
 import { parseEnvConfig } from '@/shared/config/env-config';
 import { loadEnvConfig } from '@next/env';
 
-loadEnvConfig(__dirname);
+loadEnvConfig(process.cwd());
 const envConfig = parseEnvConfig(process.env);
 
 export default defineConfig({

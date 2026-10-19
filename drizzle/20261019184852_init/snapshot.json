@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "4e0f94a5-f9de-4710-9cbb-a8acab6645fc",
+  "id": "4c2a6e72-f6b8-471d-8e6e-7f51becb82be",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -1041,7 +1041,7 @@
       "table": "knowledge_chunks"
     },
     {
-      "type": "vector(1536)",
+      "type": "vector(384)",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -1220,7 +1220,7 @@
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
+      "onDelete": "CASCADE",
       "name": "product_images_product_id_products_id_fkey",
       "entityType": "fks",
       "schema": "public",

@@ -9,11 +9,11 @@ type CreateProductInput = Omit<
 type UpdateProductInput = Partial<CreateProductInput>;
 
 export class ProductManagementRepository {
-  create(product: CreateProductInput) {
+  async create(product: CreateProductInput) {
     return db.insert(productsTable).values(product).returning();
   }
 
-  update(id: number, input: UpdateProductInput) {
+  async update(id: number, input: UpdateProductInput) {
     return db
       .update(productsTable)
       .set(input)
@@ -21,11 +21,11 @@ export class ProductManagementRepository {
       .returning();
   }
 
-  delete(id: number) {
+  async delete(id: number) {
     return db.delete(productsTable).where(eq(productsTable.id, id)).returning();
   }
 
-  softDelete(id: number) {
+  async softDelete(id: number) {
     return db
       .update(productsTable)
       .set({ deletedAt: new Date() })
@@ -33,7 +33,7 @@ export class ProductManagementRepository {
       .returning();
   }
 
-  restore(id: number) {
+  async restore(id: number) {
     return db
       .update(productsTable)
       .set({ deletedAt: null })
@@ -41,7 +41,7 @@ export class ProductManagementRepository {
       .returning();
   }
 
-  findAll() {
+  async findAll() {
     return db.query.products.findMany({
       with: {
         images: true,
@@ -49,7 +49,7 @@ export class ProductManagementRepository {
     });
   }
 
-  findById(id: number) {
+  async findById(id: number) {
     return db.query.products.findFirst({
       where: {
         id,

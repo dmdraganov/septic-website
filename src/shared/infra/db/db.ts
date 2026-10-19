@@ -5,3 +5,7 @@ import { relations } from './relations';
 export const db = drizzle(envConfig.DB_URL, {
   relations,
 });
+
+type TransactionClient = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export type DbClient = typeof db | TransactionClient;

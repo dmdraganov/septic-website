@@ -8,15 +8,19 @@
     "start": "next start",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
-    "migration:gen": "drizzle-kit generate",
-    "migration:push": "drizzle-kit migrate"
+    "db:gen-migration": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
+    "knowledge:sync": "tsx scripts/index-knowledge.ts"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.147",
-    "@langchain/textsplitters": "^1.0.2",
+    "@browser-ai/transformers-js": "^3.0.4",
+    "@mastra/rag": "^2.6.7",
     "ai": "^7.0.143",
     "clsx": "^2.1.1",
     "drizzle-orm": "^1.0.0-rc.4",
+    "gray-matter": "^4.0.3",
     "next": "16.3.7",
     "pg": "^8.23.0",
     "react": "19.2.8",
@@ -39,6 +43,7 @@
     "prettier": "^3.9.9",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }
