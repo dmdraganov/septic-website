@@ -14,6 +14,7 @@
     "knowledge:sync": "tsx scripts/index-knowledge.ts"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.74",
     "@ai-sdk/react": "^4.0.147",
     "@browser-ai/transformers-js": "^3.0.4",
     "@mastra/rag": "^2.6.7",

@@ -1,10 +1,14 @@
 import { db } from '@/shared/infra/db/db';
 
-export class AdminProductRepository {
+export class ProductCatalogRepository {
   async findBySlug(slug: string) {
     return db.query.products.findFirst({
       with: {
-        images: true,
+        images: {
+          columns: {
+            productId: false,
+          },
+        },
       },
       where: {
         slug,
@@ -28,3 +32,5 @@ export class AdminProductRepository {
     });
   }
 }
+
+export const productCatalogRepository = new ProductCatalogRepository();

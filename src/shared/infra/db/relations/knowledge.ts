@@ -12,6 +12,7 @@ export const knowledgeRelations = defineRelationsPart(
       document: r.one.knowledgeDocuments({
         from: r.knowledgeChunks.documentId,
         to: r.knowledgeDocuments.id,
+        optional: false,
       }),
     },
     knowledgeDocuments: {

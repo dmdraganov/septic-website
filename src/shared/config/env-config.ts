@@ -2,6 +2,8 @@ import z from 'zod';
 
 const ENV_VARS = {
   dbUrl: 'DB_URL',
+  aiApiKey: 'AI_API_KEY',
+  aiApiUrl: 'AI_API_URL',
 } as const;
 
 const errors = {
@@ -16,6 +18,11 @@ const envSchema = z.object({
     .string(errors.required(ENV_VARS.dbUrl))
     .trim()
     .min(1, errors.empty(ENV_VARS.dbUrl)),
+  [ENV_VARS.aiApiKey]: z
+    .string(errors.required(ENV_VARS.aiApiKey))
+    .trim()
+    .min(1, errors.empty(ENV_VARS.aiApiKey)),
+  [ENV_VARS.aiApiUrl]: z.url().min(1),
 });
 
 export const envConfig = envSchema.parse(process.env);

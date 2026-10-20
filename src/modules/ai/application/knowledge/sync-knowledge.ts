@@ -2,8 +2,8 @@ import { createHash } from 'crypto';
 import { chunkKnowledge } from './chunk-knowledge';
 import matter from 'gray-matter';
 import z from 'zod';
-import { knowledgeDocumentRepository } from '../infra/repositories/knowledge-document.repo';
-import { knowledgeTransaction } from '../infra/knowledge-transaction';
+import { knowledgeDocumentRepository } from '../../infra/repositories/knowledge-document.repo';
+import { knowledgeTransaction } from '../../infra/knowledge-transaction';
 
 const knowledgeDocumentSchema = z.object({
   data: z.object({

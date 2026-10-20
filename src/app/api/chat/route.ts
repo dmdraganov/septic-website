@@ -1,1 +1,3 @@
-export async function POST(req: Request) {}
+export async function POST(req: Request) {
+  const messages = await req.json();
+}

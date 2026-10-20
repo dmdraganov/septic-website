@@ -1,4 +1,4 @@
-import { DbClient } from '@/shared/infra/db/db';
+import { db, DbClient } from '@/shared/infra/db/db';
 import { knowledgeChunksTable } from '@/shared/infra/db/schema/knowledge-chunks';
 import { cosineDistance, eq } from 'drizzle-orm';
 
@@ -46,3 +46,5 @@ export class KnowledgeChunkRepository {
     });
   }
 }
+
+export const knowledgeChunkRepository = new KnowledgeChunkRepository(db);
