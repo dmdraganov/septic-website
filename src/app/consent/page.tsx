@@ -4,4 +4,4 @@ export const metadata: Metadata = {
   title: 'Согласие на обработку персональных данных',
 };
 
-export { Consent as default } from '@/pages/Consent';
+export { Consent as default } from '@/modules/site/pages/Consent';

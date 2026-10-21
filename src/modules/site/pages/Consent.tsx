@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { DocumentPage } from '../modules/site/components/DocumentPage';
+import { DocumentPage } from '../components/DocumentPage';
 
 export function Consent() {
   return (

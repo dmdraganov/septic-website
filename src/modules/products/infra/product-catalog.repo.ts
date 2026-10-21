@@ -1,5 +1,5 @@
 import { db } from '@/shared/infra/db/db';
-import { sql } from 'drizzle-orm';
+import { desc, sql } from 'drizzle-orm';
 
 export class ProductCatalogRepository {
   async findBySlug(slug: string) {
@@ -38,7 +38,7 @@ export class ProductCatalogRepository {
       where: {
         RAW: (t) => sql`${t.name} % ${productName}`,
       },
-      orderBy: (t) => sql`similarity(${t.name}, ${productName})`,
+      orderBy: (t) => desc(sql`similarity(${t.name}, ${productName})`),
     });
   }
 }

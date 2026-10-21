@@ -1,1 +1,1 @@
-export { Home as default } from '@/pages/Home';
+export { Home as default } from '@/modules/site/pages/Home';

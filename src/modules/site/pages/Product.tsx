@@ -10,18 +10,15 @@ import {
   Expand,
   MessageCircle,
 } from 'lucide-react';
-import { formatPrice, images, products } from '../modules/site/data/site';
-import { formatSpec } from '../modules/site/data/format';
-import { Breadcrumbs } from '../modules/site/components/PageTitle';
-import { EnquiryButton } from '../modules/site/components/EnquiryButton';
-import { Modal } from '../modules/site/components/Modal';
-import {
-  FinalCta,
-  ProductHighlights,
-} from '../modules/site/components/Sections';
+import { formatPrice, images, products } from '../data/site';
+import { formatSpec } from '../data/format';
+import { Breadcrumbs } from '../components/PageTitle';
+import { EnquiryButton } from '../components/EnquiryButton';
+import { Modal } from '../components/Modal';
+import { FinalCta, ProductHighlights } from '../components/Sections';
 import { NotFound } from './Utility';
-import { ReviewsSection } from '../modules/site/components/Reviews';
-import { useConsultant } from '../modules/site/components/Consultant';
+import { ReviewsSection } from '../components/Reviews';
+import { useConsultant } from '../components/Consultant';
 
 const gallery = [
   { src: images.product, label: 'Общий вид оборудования' },

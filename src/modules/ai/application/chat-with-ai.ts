@@ -13,9 +13,8 @@ export async function chatWithAi(messages: ModelMessage[]) {
     tools,
     stopWhen: isStepCount(MAX_STEPS),
     prepareStep: async ({ stepNumber }) => {
-      if (stepNumber < MAX_STEPS) {
-        return { toolChoice: 'none' };
-      }
+      if (stepNumber < MAX_STEPS) return;
+      return { toolChoice: 'none' };
     },
   });
 }

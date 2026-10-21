@@ -3,6 +3,6 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 
 export const modelProvider = createOpenAICompatible({
   name: 'cloudru',
-  baseURL: envConfig.AI_API_KEY,
+  baseURL: envConfig.AI_API_URL,
   apiKey: envConfig.AI_API_KEY,
 });

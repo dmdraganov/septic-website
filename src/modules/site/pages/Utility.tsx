@@ -4,20 +4,17 @@ import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ImagePlus } from 'lucide-react';
-import {
-  validateReview,
-  validateReviewPhoto,
-} from '../modules/site/data/validation';
-import { useEnquiry } from '../modules/site/components/Enquiry';
-import { DocumentPage } from '../modules/site/components/DocumentPage';
-import { ConsentField } from '../modules/site/components/ConsentField';
+import { validateReview, validateReviewPhoto } from '../data/validation';
+import { useEnquiry } from '../components/Enquiry';
+import { DocumentPage } from '../components/DocumentPage';
+import { ConsentField } from '../components/ConsentField';
 import {
   FormFeedback,
   FormField,
   FormResult,
   ModelSelect,
   SubmitButton,
-} from '../modules/site/components/Form';
+} from '../components/Form';
 
 export function NotFound() {
   return (

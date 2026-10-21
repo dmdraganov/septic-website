@@ -1,6 +1,6 @@
-import { ContactDetails } from '../modules/site/components/Contacts';
-import { EnquiryForm } from '../modules/site/components/Enquiry';
-import { PageTitle } from '../modules/site/components/PageTitle';
+import { ContactDetails } from '../components/Contacts';
+import { EnquiryForm } from '../components/Enquiry';
+import { PageTitle } from '../components/PageTitle';
 
 export function Contacts() {
   return (

@@ -1,9 +1,9 @@
 import Image from 'next/image';
 import { ArrowRight, Check } from 'lucide-react';
-import { services } from '../modules/site/data/services';
-import { PageTitle } from '../modules/site/components/PageTitle';
-import { EnquiryButton } from '../modules/site/components/EnquiryButton';
-import { FinalCta, StepsSection } from '../modules/site/components/Sections';
+import { services } from '../data/services';
+import { PageTitle } from '../components/PageTitle';
+import { EnquiryButton } from '../components/EnquiryButton';
+import { FinalCta, StepsSection } from '../components/Sections';
 
 export function Services() {
   return (

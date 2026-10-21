@@ -20,12 +20,15 @@ export async function POST(req: Request) {
       tools,
     });
     if (!validationResult.success) {
-      return Response.json({
-        error: {
-          code: 'INVALID_MESSAGES',
-          message: 'Некорректный формат сообщений',
+      return Response.json(
+        {
+          error: {
+            code: 'INVALID_MESSAGES',
+            message: 'Некорректный формат сообщений',
+          },
         },
-      });
+        { status: 400 }
+      );
     }
     const modelMessages = await convertToModelMessages(validationResult.data);
     const result = await chatWithAi(modelMessages);

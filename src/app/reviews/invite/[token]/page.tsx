@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ReviewInvite } from '@/pages/Utility';
+import { ReviewInvite } from '@/modules/site/pages/Utility';
 
 export const metadata: Metadata = {
   title: 'Оставить отзыв',

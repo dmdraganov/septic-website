@@ -5,8 +5,8 @@ import {
   StepsSection,
   FaqSection,
   FinalCta,
-} from '../modules/site/components/Sections';
-import { ReviewsSection } from '../modules/site/components/Reviews';
+} from '../components/Sections';
+import { ReviewsSection } from '../components/Reviews';
 
 export function Home() {
   return (

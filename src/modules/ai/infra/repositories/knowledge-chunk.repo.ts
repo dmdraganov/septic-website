@@ -34,6 +34,10 @@ export class KnowledgeChunkRepository {
 
   async findSimilar(embedding: number[], limit: number = 5) {
     return this.db.query.knowledgeChunks.findMany({
+      columns: {
+        id: true,
+        content: true,
+      },
       orderBy: (table) => cosineDistance(table.embedding, embedding),
       limit,
       with: {

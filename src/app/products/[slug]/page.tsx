@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { ProductPage } from '@/pages/Product';
+import { ProductPage } from '@/modules/site/pages/Product';
 import { products } from '@/modules/site/data/site';
 
 type Props = { params: Promise<{ slug: string }> };

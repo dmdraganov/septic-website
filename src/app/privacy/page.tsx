@@ -4,4 +4,4 @@ export const metadata: Metadata = {
   title: 'Политика обработки персональных данных',
 };
 
-export { Privacy as default } from '@/pages/Utility';
+export { Privacy as default } from '@/modules/site/pages/Utility';

@@ -1,8 +1,8 @@
 import Image from 'next/image';
-import { images } from '../modules/site/data/site';
-import { ContactDetails } from '../modules/site/components/Contacts';
-import { PageTitle } from '../modules/site/components/PageTitle';
-import { FinalCta } from '../modules/site/components/Sections';
+import { images } from '../data/site';
+import { ContactDetails } from '../components/Contacts';
+import { PageTitle } from '../components/PageTitle';
+import { FinalCta } from '../components/Sections';
 
 export function About() {
   return (

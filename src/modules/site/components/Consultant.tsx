@@ -9,40 +9,35 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
+import { useChat } from '@ai-sdk/react';
+import { type UIMessage } from 'ai';
+import { Streamdown } from 'streamdown';
 import {
   ArrowUp,
-  Check,
   ChevronRight,
   ClipboardList,
   HardHat,
   Headset,
   MessageCircle,
   RotateCcw,
+  Square,
   Users,
   Waves,
   Wrench,
 } from 'lucide-react';
-import { availableProducts, formatPrice, type Product } from '../data/site';
-import {
-  consultantReply,
-  profileLabels,
-  profileSummary,
-  startChoices,
-  type Choice,
-  type Profile,
-  type Step,
-} from '../data/consultant';
+import { availableProducts, type Product } from '../data/site';
+import { startChoices } from '../data/consultant';
 import { useEnquiry } from './Enquiry';
 import { Modal } from './Modal';
 import './consultant.css';
-import { formatSpec } from '../data/format';
 
-type Message = {
-  id: number;
-  role: 'user' | 'assistant';
-  text: string;
-  profile?: Profile;
-};
+function messageText(message: UIMessage) {
+  return message.parts
+    .filter((part) => part.type === 'text')
+    .map((part) => part.text)
+    .join('\n');
+}
+
 const ConsultantContext = createContext<{
   openConsultant: (product?: Product, trigger?: HTMLElement) => void;
 } | null>(null);
@@ -58,15 +53,26 @@ export function ConsultantProvider({ children }: { children: ReactNode }) {
   const invitation = pathname.startsWith('/reviews/invite/');
   const { draft, setDraft, openEnquiry } = useEnquiry();
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
-  const [profile, setProfile] = useState<Profile>({});
-  const [step, setStep] = useState<Step>('start');
-  const [choices, setChoices] = useState<Choice[]>(startChoices);
   const [topic, setTopic] = useState('Подбор септика');
   const [model, setModel] = useState<Product | undefined>();
   const [confirmReset, setConfirmReset] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const {
+    messages,
+    sendMessage,
+    setMessages,
+    status,
+    error,
+    stop,
+    regenerate,
+    clearError,
+  } = useChat({
+    onFinish: ({ message, isAbort, isError }) => {
+      if (!isAbort && !isError) setAnnouncement(messageText(message));
+    },
+  });
+  const isBusy = status === 'submitted' || status === 'streaming';
   const [pendingHandoff, setPendingHandoff] = useState<{
     topic: string;
     model: string;
@@ -78,7 +84,6 @@ export function ConsultantProvider({ children }: { children: ReactNode }) {
   const resetTrigger = useRef<HTMLButtonElement>(null);
   const resetCancel = useRef<HTMLButtonElement>(null);
   const wasConfirmingReset = useRef(false);
-  const sequence = useRef(0);
   const lastHandoff = useRef('');
   const returnFocus = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -144,58 +149,36 @@ export function ConsultantProvider({ children }: { children: ReactNode }) {
       scroll.current.scrollTop = messages.length
         ? scroll.current.scrollHeight
         : 0;
-  }, [open, messages]);
+  }, [open, messages, status]);
 
-  const append = (role: Message['role'], text: string, summary?: Profile) => ({
-    id: ++sequence.current,
-    role,
-    text,
-    profile: summary,
-  });
   const openConsultant = (product?: Product, trigger?: HTMLElement) => {
     if (!open) returnFocus.current = trigger ?? launcher.current;
     setConfirmReset(false);
     setOpen(true);
-    if (product) {
+    if (product && !isBusy) {
       setModel(product);
       setTopic('Покупка септика');
-      const text = `${product.name}. Пользователи — ${formatSpec(product.users, 'человек') ?? 'уточняется'}. Производительность — ${formatSpec(product.capacity, 'м³/сутки') ?? 'уточняется'}, отвод — ${formatSpec(product.drainage)?.toLowerCase() ?? 'уточняется'}.\n\nОборудование: ${formatPrice(product.price)}, без доставки и монтажа. Чтобы проверить, подходит ли модель, нужно учесть условия участка.`;
-      const question = append('user', `Расскажите о модели ${product.name}`);
-      const answer = append('assistant', text);
-      setMessages((current) => [...current, question, answer]);
-      setChoices([
-        { label: 'Проверить условия участка', value: 'selection' },
-        { label: 'Что учесть при монтаже?', value: 'installation' },
-      ]);
-      setAnnouncement(text);
+      setAnnouncement('Готовлю ответ…');
+      void sendMessage({ text: `Расскажите о модели ${product.name}` });
     }
   };
   const send = (value: string, label = value) => {
-    if (!value.trim()) return;
-    const result = consultantReply(value, step, profile, topic);
-    const question = append('user', label.trim());
-    const answer = append(
-      'assistant',
-      result.text,
-      result.summary ? { ...result.profile } : undefined
-    );
-    setMessages((current) => [...current, question, answer]);
-    setProfile(result.profile);
-    setStep(result.step);
-    setChoices(result.choices);
-    setTopic(result.topic);
+    if (!label.trim() || isBusy) return;
+    if (value === 'selection') setTopic('Подбор септика');
+    else if (value === 'installation') setTopic('Монтаж');
+    else if (value === 'maintenance') setTopic('Обслуживание');
+    void sendMessage({ text: label.trim() });
     setInput('');
-    setAnnouncement(result.text);
+    setAnnouncement('Готовлю ответ…');
     if (window.matchMedia('(min-width: 768px)').matches) field.current?.focus();
     else if (document.activeElement !== field.current)
       scroll.current?.focus({ preventScroll: true });
   };
-  const reset = () => {
+  const reset = async () => {
+    await stop();
     setMessages([]);
+    clearError();
     setInput('');
-    setProfile({});
-    setStep('start');
-    setChoices(startChoices);
     setModel(undefined);
     setTopic('Подбор септика');
     setConfirmReset(false);
@@ -205,15 +188,16 @@ export function ConsultantProvider({ children }: { children: ReactNode }) {
     );
   };
   const handoff = () => {
-    const summary = profileSummary(profile);
-    const lastQuestion = [...messages]
-      .reverse()
-      .find((message) => message.role === 'user')?.text;
-    const context = [
-      'Обращение из ИИ-консультанта.',
-      summary,
-      lastQuestion ? `Последнее сообщение: ${lastQuestion}` : '',
-    ]
+    const transcript = messages
+      .map((message) => {
+        const text = messageText(message);
+        return text
+          ? `${message.role === 'user' ? 'Клиент' : 'ИИ-консультант'}: ${text}`
+          : '';
+      })
+      .filter(Boolean)
+      .join('\n\n');
+    const context = ['Обращение из ИИ-консультанта.', transcript]
       .filter(Boolean)
       .join('\n');
     if (lastHandoff.current !== context || !draft.comment.includes(context)) {
@@ -272,7 +256,9 @@ export function ConsultantProvider({ children }: { children: ReactNode }) {
                   <h2 tabIndex={-1} data-initial-focus>
                     Консультант по септикам
                   </h2>
-                  <p id="consultant-description">ИИ-помощник в демо-режиме</p>
+                  <p id="consultant-description">
+                    ИИ-помощник по выбору септика
+                  </p>
                 </div>
               </header>
               {confirmReset ? (
@@ -362,66 +348,61 @@ export function ConsultantProvider({ children }: { children: ReactNode }) {
                   </div>
                 ) : (
                   <>
-                    <p className="consultant-history-note">
-                      Ответы подготовлены для демонстрации
-                    </p>
-                    {messages.map((message) => (
-                      <article
-                        key={message.id}
-                        className={`consultant-message consultant-message-${message.role}`}
-                        aria-label={
-                          message.role === 'user' ? 'Вы' : 'ИИ-консультант'
-                        }
-                      >
-                        {message.role === 'assistant' && (
-                          <span className="consultant-message-author">
-                            <Waves size={20} aria-hidden="true" />
-                            ИИ-консультант
-                          </span>
-                        )}
-                        <p>{message.text}</p>
-                        {message.profile && (
-                          <div className="consultant-summary">
-                            <h3>
-                              <ClipboardList size={20} aria-hidden="true" />
-                              Условия вашего участка
-                            </h3>
-                            <dl>
-                              {(
-                                Object.entries(message.profile) as [
-                                  keyof Profile,
-                                  string,
-                                ][]
-                              ).map(([key, value]) => (
-                                <div key={key}>
-                                  <dt>{profileLabels[key]}</dt>
-                                  <dd>{value}</dd>
-                                </div>
-                              ))}
-                            </dl>
-                            <p>
-                              <Check size={20} aria-hidden="true" />
-                              Можно перенести в заявку
-                            </p>
-                          </div>
-                        )}
-                      </article>
-                    ))}
-                    <div
-                      className="consultant-choices"
-                      role="group"
-                      aria-label="Варианты ответа"
-                    >
-                      {choices.map((choice) => (
-                        <button
-                          key={choice.value}
-                          onClick={() => send(choice.value, choice.label)}
+                    {messages
+                      .filter((message) => messageText(message))
+                      .map((message) => (
+                        <article
+                          key={message.id}
+                          className={`consultant-message consultant-message-${message.role}`}
+                          aria-label={
+                            message.role === 'user' ? 'Вы' : 'ИИ-консультант'
+                          }
                         >
-                          {choice.label}
-                        </button>
+                          {message.role === 'assistant' && (
+                            <span className="consultant-message-author">
+                              <Waves size={20} aria-hidden="true" />
+                              ИИ-консультант
+                            </span>
+                          )}
+                          {message.role === 'assistant' ? (
+                            <Streamdown
+                              className="consultant-markdown"
+                              controls={false}
+                              isAnimating={
+                                status === 'streaming' &&
+                                message.id === messages.at(-1)?.id
+                              }
+                              skipHtml
+                            >
+                              {messageText(message)}
+                            </Streamdown>
+                          ) : (
+                            <p>{messageText(message)}</p>
+                          )}
+                        </article>
                       ))}
-                    </div>
                   </>
+                )}
+                {isBusy && (
+                  <p className="consultant-history-note" role="status">
+                    {status === 'submitted' ? 'Готовлю ответ…' : 'Пишу ответ…'}
+                  </p>
+                )}
+                {error && (
+                  <div className="consultant-error">
+                    <p role="alert">
+                      Не удалось получить ответ. Попробуйте ещё раз.
+                    </p>
+                    <button
+                      className="text-button"
+                      onClick={() => {
+                        setAnnouncement('Готовлю ответ…');
+                        void regenerate();
+                      }}
+                    >
+                      Повторить запрос
+                    </button>
+                  </div>
                 )}
               </div>
               <div
@@ -435,7 +416,8 @@ export function ConsultantProvider({ children }: { children: ReactNode }) {
               <footer className="consultant-footer">
                 {messages.length > 0 && (
                   <button
-                    className={`consultant-handoff ${step === 'done' ? 'consultant-handoff-primary' : ''}`}
+                    className="consultant-handoff"
+                    disabled={isBusy}
                     onClick={handoff}
                   >
                     <Headset size={20} aria-hidden="true" />
@@ -470,13 +452,26 @@ export function ConsultantProvider({ children }: { children: ReactNode }) {
                         }
                       }}
                     />
-                    <button
-                      type="submit"
-                      disabled={!input.trim()}
-                      aria-label="Отправить вопрос"
-                    >
-                      <ArrowUp size={20} aria-hidden="true" />
-                    </button>
+                    {isBusy ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void stop();
+                          setAnnouncement('Ответ остановлен.');
+                        }}
+                        aria-label="Остановить ответ"
+                      >
+                        <Square size={16} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <button
+                        type="submit"
+                        disabled={!input.trim()}
+                        aria-label="Отправить вопрос"
+                      >
+                        <ArrowUp size={20} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 </form>
                 <p>
