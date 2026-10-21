@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "dd8b23af-3de4-4e44-9a2a-a8c2edf3e796",
+  "id": "ffc1ce26-1421-4ff4-bf5a-eca8a6953497",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -415,7 +415,7 @@
       "table": "products"
     },
     {
-      "type": "integer",
+      "type": "real",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,

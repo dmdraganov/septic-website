@@ -32,7 +32,7 @@ CREATE TABLE "products" (
 	"users_min" integer NOT NULL,
 	"users_max" integer NOT NULL,
 	"weight_kg" integer NOT NULL,
-	"performance_m_3_per_day" integer NOT NULL,
+	"performance_m_3_per_day" real NOT NULL,
 	"peak_flow_l" integer NOT NULL,
 	"discharge_type" "product_dischange_type" DEFAULT 'gravity'::"product_dischange_type" NOT NULL,
 	"energy_consumption_kwt_per_day" real NOT NULL,

@@ -13,12 +13,7 @@ export const productsTable = snakeCase.table(
     id: ids.incremental,
     name: t.varchar({ length: 65 }).notNull(),
     description: t.text(),
-    price: t
-      .numeric({
-        precision: 10,
-        scale: 2,
-      })
-      .notNull(),
+    price: t.numeric({ precision: 10, scale: 2 }).notNull(),
     slug: t.varchar({ length: 50 }).notNull().unique(),
     heightMm: nonNullableInt(),
     widthMm: nonNullableInt(),
@@ -26,7 +21,7 @@ export const productsTable = snakeCase.table(
     usersMin: nonNullableInt(),
     usersMax: nonNullableInt(),
     weightKg: nonNullableInt(),
-    performanceM3PerDay: nonNullableInt(),
+    performanceM3PerDay: t.real().notNull(),
     peakFlowL: nonNullableInt(),
     dischargeType: productDischargeTypeEnum()
       .default(PRODUCT_DISCHARGE_TYPES.gravity)

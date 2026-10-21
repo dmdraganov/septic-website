@@ -2,7 +2,7 @@ import { productsTable } from '@/shared/infra/db/schema';
 import { db } from '@/shared/infra/db/db';
 import { eq } from 'drizzle-orm';
 
-type CreateProductInput = Omit<
+export type CreateProductInput = Omit<
   typeof productsTable.$inferInsert,
   'isActive' | 'createdAt' | 'updatedAt' | 'deletedAt'
 >;
@@ -57,3 +57,5 @@ export class ProductManagementRepository {
     });
   }
 }
+
+export const productManagementRepository = new ProductManagementRepository();
