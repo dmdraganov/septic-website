@@ -1,4 +1,5 @@
 import { db } from '@/shared/infra/db/db';
+import { sql } from 'drizzle-orm';
 
 export class ProductCatalogRepository {
   async findBySlug(slug: string) {
@@ -20,7 +21,7 @@ export class ProductCatalogRepository {
   }
 
   async findAll() {
-    db.query.products.findMany({
+    return db.query.products.findMany({
       with: {
         images: true,
       },
@@ -29,6 +30,15 @@ export class ProductCatalogRepository {
           isNull: true,
         },
       },
+    });
+  }
+
+  async searchByName(productName: string) {
+    return db.query.products.findFirst({
+      where: {
+        RAW: (t) => sql`${t.name} % ${productName}`,
+      },
+      orderBy: (t) => sql`similarity(${t.name}, ${productName})`,
     });
   }
 }

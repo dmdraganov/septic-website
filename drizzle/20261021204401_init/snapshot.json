@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "4c2a6e72-f6b8-471d-8e6e-7f51becb82be",
+  "id": "dd8b23af-3de4-4e44-9a2a-a8c2edf3e796",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -1139,6 +1139,30 @@
       "entityType": "columns",
       "schema": "public",
       "table": "knowledge_documents"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "name",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": {
+            "name": "gin_trgm_ops",
+            "default": false
+          }
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "gin",
+      "concurrently": false,
+      "name": "product_name_tgrm_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "products"
     },
     {
       "nameExplicit": true,

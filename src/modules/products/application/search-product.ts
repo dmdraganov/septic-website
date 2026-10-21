@@ -1,3 +1,5 @@
+import { productCatalogRepository } from '../infra/product-catalog.repo';
+
 export async function searchProduct(query: string) {
-  // Реализовать поиск по товарам
+  return productCatalogRepository.searchByName(query);
 }

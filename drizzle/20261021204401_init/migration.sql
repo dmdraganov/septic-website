@@ -1,4 +1,5 @@
 CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE TYPE "product_dischange_type" AS ENUM('gravity', 'forced');--> statement-breakpoint
 CREATE TYPE "review_status" AS ENUM('new', 'rejected', 'accepted');--> statement-breakpoint
 CREATE TYPE "request_status" AS ENUM('new', 'in_progress', 'closed');--> statement-breakpoint
@@ -108,6 +109,7 @@ CREATE TABLE "knowledge_documents" (
 	"updated_at" timestamp with time zone
 );
 --> statement-breakpoint
+CREATE INDEX "product_name_tgrm_idx" ON "products" USING gin ("name" gin_trgm_ops);--> statement-breakpoint
 CREATE UNIQUE INDEX "knowledge_chunk_position_idx" ON "knowledge_chunks" ("document_id","chunk_index");--> statement-breakpoint
 CREATE INDEX "knowledge_embedding_idx" ON "knowledge_chunks" USING hnsw ("embedding" vector_cosine_ops);--> statement-breakpoint
 ALTER TABLE "users" ADD CONSTRAINT "users_role_id_roles_id_fkey" FOREIGN KEY ("role_id") REFERENCES "roles"("id");--> statement-breakpoint
