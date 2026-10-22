@@ -1,5 +1,7 @@
+export const DEFAULT_REQUEST_TOPIC = 'Подбор септика';
+
 export const topics = [
-  'Подбор септика',
+  DEFAULT_REQUEST_TOPIC,
   'Покупка септика',
   'Монтаж',
   'Обслуживание',

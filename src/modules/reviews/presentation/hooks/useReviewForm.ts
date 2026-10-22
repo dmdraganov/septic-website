@@ -1,6 +1,6 @@
 'use client';
 
-import { useEnquiry } from '@/modules/requests/presentation/hooks/useEnquiry';
+import { useRequest } from '@/modules/requests/presentation/hooks/useRequest';
 import {
   useEffect,
   useRef,
@@ -8,137 +8,113 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
-import { validateReview, validateReviewPhoto } from '../lib/validation';
+import { useController, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { reviewFormSchema } from '../model/review-schema';
 
 export function useReviewForm() {
-  const { setExtraDirty } = useEnquiry();
-  const [name, setName] = useState('');
-  const [text, setText] = useState('');
-  const [model, setModel] = useState('');
+  const { setExtraDirty } = useRequest();
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    getValues,
+    trigger,
+    reset,
+    formState: { errors, isDirty, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(reviewFormSchema),
+    defaultValues: {
+      name: '',
+      avatar: null,
+      model: '',
+      text: '',
+      consent: false,
+    },
+    mode: 'onTouched',
+  });
+  const nameInput = register('name');
+  const { field: photoField } = useController({ control, name: 'avatar' });
   const [avatar, setAvatar] = useState('');
-  const [consent, setConsent] = useState(false);
-  const [consentError, setConsentError] = useState('');
-  const [errors, setErrors] = useState({ name: '', avatar: '', text: '' });
-  const [touched, setTouched] = useState<Set<'name' | 'text'>>(new Set());
-  const [validationMessage, setValidationMessage] = useState('');
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success'>(
     'idle'
   );
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
+
   useEffect(() => {
     if (status === 'success') resultHeading.current?.focus();
   }, [status]);
+
   useEffect(
     () => () => {
       if (pending.current) clearTimeout(pending.current);
     },
     []
   );
-  function checkText(key: 'name' | 'text', value: string) {
-    const error = validateReview({ name, text, avatar, [key]: value })[key];
-    setErrors((current) => ({ ...current, [key]: error }));
-    setValidationMessage(error);
-  }
-  function changeText(key: 'name' | 'text', value: string) {
-    if (key === 'name') setName(value);
-    else setText(value);
-    if (touched.has(key)) checkText(key, value);
-  }
-  function blurText(key: 'name' | 'text', value: string) {
-    if (!value && !touched.has(key)) return;
-    setTouched((current) => new Set(current).add(key));
-    checkText(key, value);
-  }
+
   useEffect(() => {
-    setExtraDirty(Boolean(name || text || model || avatar));
+    setExtraDirty(isDirty);
     return () => setExtraDirty(false);
-  }, [name, text, model, avatar, setExtraDirty]);
+  }, [isDirty, setExtraDirty]);
+
   useEffect(
     () => () => {
       if (avatar) URL.revokeObjectURL(avatar);
     },
     [avatar]
   );
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+
+  function submitReview() {
     if (status !== 'idle' || pending.current) return;
-    setTouched(new Set(['name', 'text']));
-    setValidationMessage('');
-    const next = validateReview({ name, text, avatar });
-    setConsentError(
-      consent ? '' : 'Дайте согласие на обработку персональных данных'
-    );
-    if (errors.avatar && !avatar) next.avatar = errors.avatar;
-    setErrors(next);
-    if (next.name || next.avatar || next.text) {
-      event.currentTarget
-        .querySelector<HTMLElement>(
-          next.name
-            ? '[name="review-name"]'
-            : next.avatar
-              ? '[name="review-avatar"]'
-              : '[name="review-text"]'
-        )
-        ?.focus();
-      return;
-    }
-    if (!consent) {
-      event.currentTarget
-        .querySelector<HTMLElement>('[name="consent"]')
-        ?.focus();
-      return;
-    }
     setStatus('submitting');
+
     // UI prototype only. Replace the delay with a backend request
     // including the selected photo; clear input after confirmed storage.
     pending.current = setTimeout(() => {
       pending.current = null;
-      setName('');
-      setText('');
-      setModel('');
+      reset();
       setAvatar('');
-      setConsent(false);
-      setConsentError('');
-      setErrors({ name: '', avatar: '', text: '' });
-      setTouched(new Set());
-      setValidationMessage('');
       setExtraDirty(false);
       setStatus('success');
     }, 800);
-  };
-  const changePhoto = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    return handleSubmit(submitReview)(event);
+  }
+
+  async function changePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.target;
+    const file = input.files?.[0];
     if (!file) return;
-    const error = validateReviewPhoto(file);
-    setErrors((current) => ({ ...current, avatar: error }));
-    if (error) {
-      setAvatar('');
-      event.target.value = '';
-      return;
-    }
-    setAvatar(URL.createObjectURL(file));
-  };
-  const changeConsent = (checked: boolean) => {
-    setConsent(checked);
-    if (checked) setConsentError('');
-  };
+
+    setValue('avatar', file, { shouldDirty: true, shouldTouch: true });
+    const valid = await trigger('avatar');
+    if (getValues('avatar') !== file) return;
+
+    setAvatar(valid ? URL.createObjectURL(file) : '');
+    if (!valid) input.value = '';
+  }
+
   return {
-    name,
-    text,
-    model,
+    register,
+    nameInput,
     avatar,
-    consent,
-    consentError,
+    photoInput: {
+      name: photoField.name,
+      ref: photoField.ref,
+      onBlur: photoField.onBlur,
+      onChange: changePhoto,
+    },
     errors,
-    validationMessage,
+    validationMessage: [errors.name?.message, errors.text?.message]
+      .filter(Boolean)
+      .join(' '),
     status,
+    isSubmitting: status === 'submitting' || isSubmitting,
     resultHeading,
-    changeText,
-    blurText,
-    setModel,
     submit,
-    changePhoto,
-    changeConsent,
   };
 }

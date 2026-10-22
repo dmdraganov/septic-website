@@ -1,5 +1,5 @@
 @media (max-width: 767px) {
-  .enquiry-success-modal {
+  .request-success-modal {
     height: fit-content;
     width: min(
       560px,
@@ -15,7 +15,7 @@
     padding: 24px 16px;
     box-shadow: var(--shadow-dialog);
   }
-  .enquiry-success-modal .modal-close {
+  .request-success-modal .modal-close {
     top: 8px;
     right: 8px;
   }

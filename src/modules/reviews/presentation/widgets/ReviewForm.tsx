@@ -13,22 +13,16 @@ import Link from 'next/link';
 
 export function ReviewForm() {
   const {
-    name,
-    text,
-    model,
+    register,
+    nameInput,
     avatar,
-    consent,
-    consentError,
+    photoInput,
     errors,
     validationMessage,
     status,
+    isSubmitting,
     resultHeading,
-    changeText,
-    blurText,
-    setModel,
     submit,
-    changePhoto,
-    changeConsent,
   } = useReviewForm();
   return status === 'success' ? (
     <FormResult
@@ -49,21 +43,22 @@ export function ReviewForm() {
         Расскажите о выборе септика, монтаже или обслуживании.
       </p>
       <form
-        className="enquiry-form"
+        className="request-form"
         noValidate
-        aria-busy={status === 'submitting'}
+        aria-busy={isSubmitting}
         onSubmit={submit}
       >
         <FormFeedback message={validationMessage} />
-        <fieldset className="enquiry-fields" disabled={status === 'submitting'}>
-          <FormField id="review-name" label="Ваше имя *" error={errors.name}>
+        <fieldset className="request-fields" disabled={isSubmitting}>
+          <FormField
+            id="review-name"
+            label="Ваше имя *"
+            error={errors.name?.message}
+          >
             <input
               id="review-name"
-              name="review-name"
+              {...nameInput}
               required
-              value={name}
-              onChange={(event) => changeText('name', event.target.value)}
-              onBlur={(event) => blurText('name', event.target.value)}
               autoComplete="given-name"
               aria-invalid={Boolean(errors.name)}
               aria-describedby={errors.name ? 'review-name-error' : undefined}
@@ -72,7 +67,7 @@ export function ReviewForm() {
           <FormField
             id="review-avatar"
             label="Ваше фото *"
-            error={errors.avatar}
+            error={errors.avatar?.message}
             errorRole="alert"
           >
             <span className="caption" id="avatar-help">
@@ -92,7 +87,7 @@ export function ReviewForm() {
               )}
               <input
                 id="review-avatar"
-                name="review-avatar"
+                {...photoInput}
                 type="file"
                 required
                 accept="image/jpeg,image/png,image/webp"
@@ -102,28 +97,26 @@ export function ReviewForm() {
                     ? 'avatar-help review-avatar-error'
                     : 'avatar-help'
                 }
-                onChange={changePhoto}
               />
             </div>
           </FormField>
           <FormField id="review-model" label="Модель">
             <ModelSelect
               id="review-model"
-              name="review-model"
+              {...register('model')}
               autoComplete="off"
-              value={model}
-              onChange={(event) => setModel(event.target.value)}
               emptyLabel="Без привязки к модели"
             />
           </FormField>
-          <FormField id="review-text" label="Ваш отзыв *" error={errors.text}>
+          <FormField
+            id="review-text"
+            label="Ваш отзыв *"
+            error={errors.text?.message}
+          >
             <textarea
               id="review-text"
-              name="review-text"
+              {...register('text')}
               required
-              value={text}
-              onChange={(event) => changeText('text', event.target.value)}
-              onBlur={(event) => blurText('text', event.target.value)}
               rows={6}
               placeholder="Например, что помогло вам выбрать септик…"
               autoComplete="off"
@@ -132,13 +125,10 @@ export function ReviewForm() {
             />
           </FormField>
           <ConsentField
-            checked={consent}
-            onChange={changeConsent}
-            error={consentError}
+            {...register('consent')}
+            error={errors.consent?.message}
           />
-          <SubmitButton submitting={status === 'submitting'}>
-            Отправить отзыв
-          </SubmitButton>
+          <SubmitButton submitting={isSubmitting}>Отправить отзыв</SubmitButton>
         </fieldset>
       </form>
     </>

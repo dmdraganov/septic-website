@@ -1,4 +1,4 @@
-import { EnquiryButton } from '@/modules/requests/presentation/components/EnquiryButton';
+import { RequestButton } from '@/modules/requests/presentation/components/RequestButton';
 
 export function ProductUnavailableState() {
   return (
@@ -7,7 +7,7 @@ export function ProductUnavailableState() {
       <p className="intro">
         Поможем подобрать подходящее оборудование для вашего участка.
       </p>
-      <EnquiryButton arrow={false} />
+      <RequestButton arrow={false} />
     </section>
   );
 }

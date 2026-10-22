@@ -1,6 +1,6 @@
 'use client';
 
-import { EnquiryButton } from '../components/EnquiryButton';
+import { RequestButton } from '../components/RequestButton';
 
 export function FinalCta() {
   return (
@@ -13,7 +13,7 @@ export function FinalCta() {
           </h2>
           <p>Расскажите о доме и участке. Мы предложим подходящее решение.</p>
         </div>
-        <EnquiryButton className="button accent" />
+        <RequestButton className="button accent" />
       </div>
     </section>
   );

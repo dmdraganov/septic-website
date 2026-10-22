@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ContactEnquiry } from '@/modules/requests/presentation/widgets/ContactEnquiry';
+import { ContactRequest } from '@/modules/requests/presentation/widgets/ContactRequest';
 import { ContactDetails } from '@/shared/presentation/widgets/ContactDetails';
 import { ContactVisit } from '@/shared/presentation/widgets/contacts/ContactVisit';
 import { PageTitle } from '@/shared/presentation/widgets/PageTitle';
@@ -18,7 +18,7 @@ export default function Contacts() {
           <ContactDetails />
           <ContactVisit />
         </div>
-        <ContactEnquiry />
+        <ContactRequest />
       </section>
     </>
   );

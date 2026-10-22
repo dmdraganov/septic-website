@@ -3,13 +3,13 @@
 import { type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { AssistantChatProvider } from '@/modules/ai/presentation/assistant-chat';
-import { EnquiryProvider } from '@/modules/requests/presentation/providers/EnquiryProvider';
-import { useEnquiry } from '@/modules/requests/presentation/hooks/useEnquiry';
+import { RequestProvider } from '@/modules/requests/presentation/providers/RequestProvider';
+import { useRequest } from '@/modules/requests/presentation/hooks/useRequest';
 import { Layout } from '@/shared/presentation/layouts/Layout';
 
 function SiteLayout({ children }: { children: ReactNode }) {
-  const { openEnquiry } = useEnquiry();
-  return <Layout onEnquiry={() => openEnquiry()}>{children}</Layout>;
+  const { openRequest } = useRequest();
+  return <Layout onRequest={() => openRequest()}>{children}</Layout>;
 }
 
 export function SiteShell({ children }: { children: ReactNode }) {
@@ -17,10 +17,10 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const invitation = pathname.startsWith('/reviews/invite/');
 
   return (
-    <EnquiryProvider>
+    <RequestProvider>
       <AssistantChatProvider key={invitation ? 'invitation' : 'site'}>
         <SiteLayout>{children}</SiteLayout>
       </AssistantChatProvider>
-    </EnquiryProvider>
+    </RequestProvider>
   );
 }

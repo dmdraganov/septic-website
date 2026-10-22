@@ -2,7 +2,7 @@
 
 import { useAssistantChat } from '@/modules/ai/presentation/assistant-chat';
 import { availableProducts } from '../data/products';
-import { EnquiryButton } from '@/modules/requests/presentation/components/EnquiryButton';
+import { RequestButton } from '@/modules/requests/presentation/components/RequestButton';
 import { MessageCircle } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 
@@ -30,7 +30,7 @@ export function ProductsSection() {
           <div className="empty-catalog">
             <h3>Подбор оборудования</h3>
             <p>Поможем найти решение для вашего участка.</p>
-            <EnquiryButton arrow={false} />
+            <RequestButton arrow={false} />
           </div>
         )}
         <p className="catalog-help">

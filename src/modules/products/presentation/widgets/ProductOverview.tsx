@@ -1,7 +1,7 @@
 'use client';
 
 import type { Product } from '../model/product';
-import { EnquiryButton } from '@/modules/requests/presentation/components/EnquiryButton';
+import { RequestButton } from '@/modules/requests/presentation/components/RequestButton';
 import { formatPrice } from '@/shared/presentation/lib/format';
 import { ProductHighlights } from '../components/ProductHighlights';
 
@@ -16,13 +16,13 @@ export function ProductOverview({ product }: { product: Product }) {
         <p className="caption product-price-note">
           Оборудование, без доставки и монтажа
         </p>
-        <EnquiryButton
+        <RequestButton
           className="button wide"
           topic="Покупка септика"
           model={product.name}
         >
           Оставить заявку
-        </EnquiryButton>
+        </RequestButton>
         <p className="caption overview-note">
           Проверим, подходит ли модель условиям вашего участка.
         </p>

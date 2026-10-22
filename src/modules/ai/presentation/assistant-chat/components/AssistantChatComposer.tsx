@@ -3,46 +3,47 @@ import { useAssistantChat } from '../hooks/useAssistantChat';
 
 export function AssistantChatComposer() {
   const {
-    input,
+    messageForm,
     isBusy,
+    isPreparingHandoff,
     hasMessages,
-    field,
-    setInput,
+    field: fieldRef,
     send,
     stopResponse,
     handoff,
   } = useAssistantChat();
-  const submit = () => send(input);
+  const inputField = messageForm.register('input');
+  const submit = messageForm.handleSubmit(({ input }) => send(input));
 
   return (
     <footer className="assistant-chat-footer">
       {hasMessages && (
         <button
           className="assistant-chat-handoff"
-          disabled={isBusy}
+          disabled={isBusy || isPreparingHandoff}
+          aria-busy={isPreparingHandoff}
           onClick={handoff}
         >
           <Headset size={20} aria-hidden="true" />
-          Обсудить со специалистом
+          {isPreparingHandoff
+            ? 'Подготавливаем заявку…'
+            : 'Обсудить со специалистом'}
         </button>
       )}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-      >
+      <form noValidate onSubmit={submit}>
         <label htmlFor="assistant-chat-question">Ваш вопрос</label>
         <div className="assistant-chat-composer">
           <textarea
-            ref={field}
+            {...inputField}
+            ref={(element) => {
+              inputField.ref(element);
+              fieldRef.current = element;
+            }}
             id="assistant-chat-question"
-            name="assistant-chat-question"
             autoComplete="off"
             rows={2}
-            value={input}
+            disabled={isPreparingHandoff}
             placeholder="Например, что учесть при монтаже…"
-            onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
               if (
                 event.key === 'Enter' &&
@@ -50,7 +51,7 @@ export function AssistantChatComposer() {
                 !event.nativeEvent.isComposing
               ) {
                 event.preventDefault();
-                submit();
+                void submit();
               }
             }}
           />
@@ -65,7 +66,7 @@ export function AssistantChatComposer() {
           ) : (
             <button
               type="submit"
-              disabled={!input.trim()}
+              disabled={isPreparingHandoff || !messageForm.formState.isValid}
               aria-label="Отправить вопрос"
             >
               <ArrowUp size={20} aria-hidden="true" />

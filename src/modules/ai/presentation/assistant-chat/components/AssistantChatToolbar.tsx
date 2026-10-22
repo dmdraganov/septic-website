@@ -1,9 +1,12 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import { useAssistantChat } from '../hooks/useAssistantChat';
 
 export function AssistantChatToolbar() {
-  const { model, input, hasMessages, reset } = useAssistantChat();
+  const { model, messageForm, hasMessages, reset, isPreparingHandoff } =
+    useAssistantChat();
+  const input = useWatch({ control: messageForm.control, name: 'input' });
   const [confirmReset, setConfirmReset] = useState(false);
   const canReset = hasMessages || Boolean(input);
   const resetTrigger = useRef<HTMLButtonElement>(null);
@@ -56,7 +59,7 @@ export function AssistantChatToolbar() {
         ref={resetTrigger}
         className="assistant-chat-reset"
         aria-hidden={!canReset}
-        disabled={!canReset}
+        disabled={!canReset || isPreparingHandoff}
         onClick={() => setConfirmReset(true)}
       >
         <RotateCcw size={20} aria-hidden="true" />

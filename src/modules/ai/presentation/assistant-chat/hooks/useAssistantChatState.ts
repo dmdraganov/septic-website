@@ -1,21 +1,28 @@
 'use client';
 
 import { type Product } from '@/modules/products/presentation/model/product';
-import { useEnquiry } from '@/modules/requests/presentation/hooks/useEnquiry';
+import { useRequest } from '@/modules/requests/presentation/hooks/useRequest';
+import { type AssistantHandoff } from '@/modules/requests/presentation/model/request';
 import { useChat } from '@ai-sdk/react';
 import { useEffect, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { DEFAULT_TOPIC } from '../data/start-choices';
-import {
-  appendHandoffContext,
-  messageText,
-  PREPARING_REPLY,
-} from '../lib/messages';
+import { messageText, PREPARING_REPLY } from '../lib/messages';
+import { requestAssistantHandoff } from '../lib/handoff';
 import { useChatScroll } from './chat-view';
+import { chatFormSchema, chatInputSchema } from '../lib/validation';
 
 export function useAssistantChatState() {
-  const { draft, setDraft, openEnquiry } = useEnquiry();
+  const { openAssistantRequest } = useRequest();
   const [open, setOpen] = useState(false);
-  const [input, setInput] = useState('');
+  const [isPreparingHandoff, setIsPreparingHandoff] = useState(false);
+  const handoffRequest = useRef<symbol | null>(null);
+  const messageForm = useForm({
+    resolver: zodResolver(chatFormSchema),
+    defaultValues: { input: '' },
+    mode: 'onChange',
+  });
   const [topic, setTopic] = useState(DEFAULT_TOPIC);
   const [model, setModel] = useState<Product | undefined>();
   const [announcement, setAnnouncement] = useState('');
@@ -27,10 +34,7 @@ export function useAssistantChatState() {
   const { messages, status, error } = chat;
   const hasMessages = messages.length > 0;
   const isBusy = status === 'submitted' || status === 'streaming';
-  const pendingHandoff = useRef<{
-    topic: string;
-    model: string;
-  } | null>(null);
+  const pendingHandoff = useRef<AssistantHandoff | null>(null);
   const { scroll, onHistoryScroll, followReply } = useChatScroll(
     open,
     messages,
@@ -40,16 +44,30 @@ export function useAssistantChatState() {
   const field = useRef<HTMLTextAreaElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const enquiry = pendingHandoff.current;
-    if (open || !enquiry) return;
+    const request = pendingHandoff.current;
+    if (open || !request) return;
     // Open the next native dialog after the chat has released its focus lock.
     const frame = requestAnimationFrame(() => {
       launcher.current?.focus({ preventScroll: true });
-      openEnquiry(enquiry.topic, enquiry.model);
+      openAssistantRequest(request);
       pendingHandoff.current = null;
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, openEnquiry]);
+  }, [open, openAssistantRequest]);
+
+  useEffect(
+    () => () => {
+      handoffRequest.current = null;
+    },
+    []
+  );
+
+  const clearHandoff = () => {
+    handoffRequest.current = null;
+    pendingHandoff.current = null;
+    setIsPreparingHandoff(false);
+    setAnnouncement('');
+  };
 
   const submitMessage = (text: string) => {
     followReply();
@@ -61,7 +79,7 @@ export function useAssistantChatState() {
     // Modal restores focus to the element focused before it opens.
     if (!open) (trigger ?? launcher.current)?.focus({ preventScroll: true });
     setOpen(true);
-    if (product && !isBusy) {
+    if (product && !isBusy && !handoffRequest.current) {
       setModel(product);
       setTopic('Покупка септика');
       submitMessage(`Расскажите о модели ${product.name}`);
@@ -69,22 +87,23 @@ export function useAssistantChatState() {
   };
 
   const send = (value: string, nextTopic?: string) => {
-    const text = value.trim();
-    if (!text || isBusy) return;
+    const result = chatInputSchema.safeParse(value);
+    if (!result.success || isBusy || handoffRequest.current) return;
     if (nextTopic) setTopic(nextTopic);
-    submitMessage(text);
-    setInput('');
+    submitMessage(result.data);
+    messageForm.reset();
     if (window.matchMedia('(min-width: 768px)').matches) field.current?.focus();
     else if (document.activeElement !== field.current)
       scroll.current?.focus({ preventScroll: true });
   };
 
   const reset = async () => {
+    clearHandoff();
     await chat.stop();
     followReply();
     chat.setMessages([]);
     chat.clearError();
-    setInput('');
+    messageForm.reset();
     setModel(undefined);
     setTopic(DEFAULT_TOPIC);
     setAnnouncement('Новый диалог. Выберите тему или задайте вопрос.');
@@ -93,15 +112,29 @@ export function useAssistantChatState() {
     );
   };
 
-  const handoff = () => {
-    const comment = appendHandoffContext(draft.comment, messages);
-    if (comment !== draft.comment) setDraft({ ...draft, comment });
-    pendingHandoff.current = { topic, model: model?.name ?? draft.model };
-    setOpen(false);
+  const handoff = async () => {
+    if (isBusy || !hasMessages || handoffRequest.current) return;
+    const request = Symbol();
+    handoffRequest.current = request;
+    setIsPreparingHandoff(true);
+    setAnnouncement('Подготавливаем заявку…');
+    try {
+      const result = await requestAssistantHandoff(messages, topic);
+      // A closed or reset chat must not reopen the form when the response arrives.
+      if (handoffRequest.current !== request) return;
+      pendingHandoff.current = result;
+      setAnnouncement('Черновик заявки подготовлен.');
+      setOpen(false);
+    } finally {
+      if (handoffRequest.current === request) {
+        handoffRequest.current = null;
+        setIsPreparingHandoff(false);
+      }
+    }
   };
 
   const retry = () => {
-    if (isBusy || !hasMessages) return;
+    if (isBusy || !hasMessages || handoffRequest.current) return;
     followReply();
     setAnnouncement(PREPARING_REPLY);
     void chat.regenerate();
@@ -114,7 +147,7 @@ export function useAssistantChatState() {
 
   return {
     open,
-    input,
+    messageForm,
     model,
     announcement,
     messages,
@@ -122,14 +155,17 @@ export function useAssistantChatState() {
     status,
     error,
     isBusy,
+    isPreparingHandoff,
     scroll,
     onHistoryScroll,
     panel,
     field,
     launcher,
     openAssistantChat,
-    close: () => setOpen(false),
-    setInput,
+    close: () => {
+      clearHandoff();
+      setOpen(false);
+    },
     send,
     reset,
     handoff,

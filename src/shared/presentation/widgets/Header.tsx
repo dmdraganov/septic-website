@@ -7,7 +7,7 @@ import { Menu, Phone, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { NavigationLinks } from '../components/navigation/NavigationLinks';
 
-export function Header({ onEnquiry }: HeaderProps) {
+export function Header({ onRequest }: HeaderProps) {
   const [expanded, setExpanded] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -32,7 +32,7 @@ export function Header({ onEnquiry }: HeaderProps) {
           <a href={phone.href}>{phone.label}</a>
           <span>9:00–19:00</span>
         </div>
-        <button type="button" className="button header-cta" onClick={onEnquiry}>
+        <button type="button" className="button header-cta" onClick={onRequest}>
           Подобрать септик
         </button>
         <a
@@ -67,7 +67,7 @@ export function Header({ onEnquiry }: HeaderProps) {
             className="button"
             onClick={() => {
               setExpanded(false);
-              onEnquiry();
+              onRequest();
             }}
           >
             Подобрать септик

@@ -1,1 +1,1 @@
-export type HeaderProps = { onEnquiry: () => void };
+export type HeaderProps = { onRequest: () => void };

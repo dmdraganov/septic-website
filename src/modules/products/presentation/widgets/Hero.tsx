@@ -1,6 +1,6 @@
 'use client';
 
-import { EnquiryButton } from '@/modules/requests/presentation/components/EnquiryButton';
+import { RequestButton } from '@/modules/requests/presentation/components/RequestButton';
 import { images } from '@/shared/presentation/data/images';
 import { Factory, Headset, MapPin } from 'lucide-react';
 import Image from 'next/image';
@@ -20,7 +20,7 @@ export function Hero() {
             Производство, монтаж и обслуживание в Москве и Московской области
           </p>
           <div className="hero-actions">
-            <EnquiryButton />
+            <RequestButton />
             <Link className="button secondary" href="/#products">
               Смотреть модели
             </Link>

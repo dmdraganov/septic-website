@@ -1,28 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { useId } from 'react';
+import { useId, type ComponentProps } from 'react';
 
 export function ConsentField({
-  checked,
-  onChange,
-  error,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  error: string;
+  error = '',
+  ...inputProps
+}: Omit<ComponentProps<'input'>, 'id' | 'type'> & {
+  error?: string;
 }) {
   const id = useId();
   return (
     <div className="consent-field">
       <label className="consent-control" htmlFor={id}>
         <input
+          {...inputProps}
           id={id}
-          name="consent"
+          name={inputProps.name ?? 'consent'}
           type="checkbox"
           required
-          checked={checked}
-          onChange={(event) => onChange(event.target.checked)}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
         />

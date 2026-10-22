@@ -20,6 +20,7 @@
     "@ai-sdk/openai-compatible": "^3.0.74",
     "@ai-sdk/react": "^4.0.147",
     "@browser-ai/transformers-js": "^3.0.4",
+    "@hookform/resolvers": "^5.9.2",
     "@mastra/rag": "^2.6.7",
     "ai": "^7.0.143",
     "clsx": "^2.1.1",
@@ -31,6 +32,7 @@
     "pg": "^8.23.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
+    "react-hook-form": "^7.90.0",
     "streamdown": "^2.7.1",
     "tailwind-merge": "^3.7.0",
     "zod": "^4.6.5"

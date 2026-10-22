@@ -2,9 +2,9 @@
 
 import { ArrowRight } from 'lucide-react';
 import type { ComponentProps } from 'react';
-import { useEnquiry } from '../hooks/useEnquiry';
+import { useRequest } from '../hooks/useRequest';
 
-export function EnquiryButton({
+export function RequestButton({
   topic,
   model,
   arrow = true,
@@ -17,7 +17,7 @@ export function EnquiryButton({
   model?: string;
   arrow?: boolean;
 }) {
-  const { openEnquiry } = useEnquiry();
+  const { openRequest } = useRequest();
   return (
     <button
       {...props}
@@ -25,7 +25,7 @@ export function EnquiryButton({
       className={className}
       onClick={(event) => {
         onClick?.(event);
-        if (!event.defaultPrevented) openEnquiry(topic, model);
+        if (!event.defaultPrevented) openRequest(topic, model);
       }}
     >
       {children}
