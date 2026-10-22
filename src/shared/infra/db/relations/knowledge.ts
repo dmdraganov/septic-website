@@ -1,6 +1,6 @@
 import { defineRelationsPart } from 'drizzle-orm';
-import { knowledgeDocumentsTable } from '../schema/knowledge-documents';
-import { knowledgeChunksTable } from '../schema/knowledge-chunks';
+import { knowledgeDocumentsTable } from '../schema/knowledge/knowledge-documents';
+import { knowledgeChunksTable } from '../schema/knowledge/knowledge-chunks';
 
 export const knowledgeRelations = defineRelationsPart(
   {

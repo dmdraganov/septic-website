@@ -1,0 +1,184 @@
+.assistant-chat-history {
+  flex: 1;
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding: 16px;
+}
+.assistant-chat-history:focus-visible {
+  outline-offset: -4px;
+}
+.assistant-chat-history-note {
+  margin: 0 0 24px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.assistant-chat-error {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--background);
+  font-size: 0.875rem;
+}
+.assistant-chat-error p {
+  margin: 0;
+}
+.assistant-chat-message {
+  margin-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+.assistant-chat-message > p {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 1rem;
+  line-height: 1.625;
+}
+.assistant-chat-markdown {
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.625;
+}
+.assistant-chat-markdown > * + * {
+  margin-top: 12px;
+}
+.assistant-chat-markdown p {
+  margin: 0;
+}
+.assistant-chat-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 20px 0 8px;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+.assistant-chat-markdown h1 {
+  font-size: 1.25rem;
+}
+.assistant-chat-markdown h2 {
+  font-size: 1.125rem;
+}
+.assistant-chat-markdown > :first-child {
+  margin-top: 0;
+}
+.assistant-chat-markdown :is(ul, ol) {
+  margin: 12px 0;
+  padding-inline-start: 24px;
+}
+.assistant-chat-markdown ul {
+  list-style-type: disc;
+}
+.assistant-chat-markdown ol {
+  list-style-type: decimal;
+}
+.assistant-chat-markdown li + li {
+  margin-top: 6px;
+}
+.assistant-chat-markdown li::marker {
+  color: var(--primary);
+}
+.assistant-chat-markdown li :is(ul, ol) {
+  margin-block: 6px;
+}
+.assistant-chat-markdown :is(strong, [data-streamdown='strong']) {
+  font-weight: 700;
+}
+.assistant-chat-markdown a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.assistant-chat-markdown a:hover {
+  color: var(--primary-hover);
+}
+.assistant-chat-markdown blockquote {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  color: var(--muted);
+  background: var(--primary-subtle);
+}
+.assistant-chat-markdown code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--surface-muted);
+  font-size: 0.875em;
+}
+.assistant-chat-markdown pre {
+  max-width: 100%;
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+.assistant-chat-markdown pre code {
+  padding: 0;
+  background: transparent;
+}
+.assistant-chat-markdown [data-streamdown='table-wrapper'] {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.assistant-chat-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.assistant-chat-markdown :is(th, td) {
+  min-width: 144px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+.assistant-chat-markdown th {
+  background: var(--surface-muted);
+  font-weight: 700;
+}
+.assistant-chat-markdown hr {
+  margin: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.assistant-chat-message-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.assistant-chat-message-author svg {
+  color: var(--primary);
+}
+.assistant-chat-message-user {
+  width: fit-content;
+  max-width: 90%;
+  margin-left: auto;
+  padding: 12px 16px;
+  background: var(--primary-subtle);
+  border-radius: 16px 16px 4px 16px;
+}
+.assistant-chat-message-user > p {
+  font-size: 0.875rem;
+  line-height: 1.57;
+}
+@media (max-width: 767px) {
+  .assistant-chat-history {
+    padding: 16px calc(16px + env(safe-area-inset-right)) 16px
+      calc(16px + env(safe-area-inset-left));
+  }
+}

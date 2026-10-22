@@ -1,0 +1,189 @@
+.hero {
+  padding-top: 48px;
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 24px;
+  align-items: center;
+}
+.hero-content {
+  padding-right: 16px;
+}
+.hero h1 {
+  font-size: 3.25rem;
+  line-height: 1.1154;
+  font-weight: 700;
+}
+.hero .intro {
+  max-width: 445px;
+  margin-top: 24px;
+  margin-bottom: 32px;
+}
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.hero-actions .button {
+  padding-inline: 20px;
+  font-size: 1rem;
+}
+.hero-photo {
+  aspect-ratio: 4/3;
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+.hero-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+}
+.benefits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 32px;
+  padding-block: 32px;
+  border-top: 1px solid var(--border);
+}
+.benefit {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding-right: 24px;
+}
+.benefit:not(:last-child) {
+  border-right: 1px solid var(--border);
+}
+.benefit > svg {
+  width: 24px;
+  height: 24px;
+  color: var(--primary);
+  margin-top: 3px;
+}
+.benefit .benefit-title {
+  color: var(--text);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.benefit p {
+  font-size: 0.875rem;
+  color: var(--muted);
+  line-height: 1.571;
+  margin: 0;
+  max-width: 290px;
+}
+@media (max-width: 1199px) {
+  .hero-actions .button {
+    padding-inline: 16px;
+  }
+  .hero h1 {
+    font-size: 3rem;
+  }
+}
+@media (max-width: 1023px) {
+  .hero {
+    padding-top: 32px;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .hero h1 {
+    font-size: 2.5rem;
+    line-height: 1.2;
+  }
+  .hero-content {
+    padding-right: 0;
+  }
+  .hero .intro {
+    font-size: 1.125rem;
+  }
+  .hero-actions {
+    gap: 12px;
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .hero-actions .button {
+    align-self: flex-start;
+    min-width: 200px;
+  }
+  .benefits {
+    gap: 16px;
+    padding-block: 24px;
+  }
+  .benefit {
+    gap: 12px;
+    padding-right: 16px;
+  }
+  .benefit > svg {
+    width: 24px;
+    height: 24px;
+  }
+  .benefit .benefit-title {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 767px) {
+  .hero {
+    padding-top: 32px;
+  }
+  .hero-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .hero h1 {
+    font-size: 2.25rem;
+    line-height: 1.1667;
+    max-width: 450px;
+  }
+  .hero .intro {
+    margin: 16px 0 24px;
+    max-width: 430px;
+  }
+  .hero-actions {
+    gap: 12px;
+  }
+  .hero-actions .button {
+    width: 100%;
+    font-size: 1rem;
+  }
+  .hero-photo {
+    width: 100%;
+    border-radius: var(--radius-panel);
+    aspect-ratio: 4/3;
+  }
+  .hero-photo img {
+    object-position: right center;
+  }
+  .benefits {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: 32px;
+    padding: 0 0 8px;
+  }
+  .benefit {
+    padding: 24px 0;
+    gap: 16px;
+  }
+  .benefit:not(:last-child) {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .benefit .benefit-title {
+    font-size: 1.125rem;
+    margin-bottom: 4px;
+  }
+  .benefit p {
+    max-width: none;
+  }
+  .benefit > svg {
+    width: 24px;
+    height: 24px;
+  }
+}

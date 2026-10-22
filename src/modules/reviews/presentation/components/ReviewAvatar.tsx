@@ -1,0 +1,24 @@
+'use client';
+
+import { type Review } from '../model/review';
+import Image from 'next/image';
+
+export function ReviewAvatar({
+  review,
+  lazy = false,
+}: {
+  review: Review;
+  lazy?: boolean;
+}) {
+  return (
+    <Image
+      sizes="48px"
+      className="review-avatar"
+      src={review.avatar}
+      alt={`Фото автора: ${review.author}`}
+      width={48}
+      height={48}
+      loading={lazy ? 'lazy' : undefined}
+    />
+  );
+}

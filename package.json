@@ -9,11 +9,12 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "lint:fix": "eslint --fix",
+    "check": "npm run lint && npm run typecheck",
     "db:gen-migration": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "knowledge:sync": "tsx scripts/index-knowledge.ts",
-    "db:seed": "tsx scripts/seed.ts"
+    "db:seed": "tsx scripts/seed/seed.ts",
+    "knowledge:sync": "tsx scripts/index-knowledge.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.74",

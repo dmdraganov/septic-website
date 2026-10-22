@@ -1,0 +1,24 @@
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import './theme.css';
+@import './base.css';
+@import './controls.css';
+@import './header.css';
+@import './steps.css';
+@import './faq.css';
+@import './footer.css';
+@import './messengers.css';
+@import './breadcrumbs.css';
+@import './page-title.css';
+@import './pages/about.css';
+@import './pages/contacts.css';
+@import './contact-details.css';
+@import './forms.css';
+@import './consent-field.css';
+@import './modal.css';
+@import './utility.css';
+@import './document.css';
+@import './motion.css';
+
+@source '../../../../node_modules/streamdown/dist/*.js';

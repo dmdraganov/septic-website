@@ -1,0 +1,40 @@
+'use client';
+
+import { MessengerLinks } from '../components/contacts/MessengerLinks';
+import { phone } from '../data/contacts';
+import { Clock3, MapPin, Phone } from 'lucide-react';
+
+export function ContactDetails() {
+  return (
+    <div className="contact-details">
+      <div className="contact-item">
+        <Phone aria-hidden="true" />
+        <div>
+          <span className="caption">Позвоните нам</span>
+          <a className="contact-phone" href={phone.href}>
+            {phone.label}
+          </a>
+        </div>
+      </div>
+      <div className="contact-item">
+        <Clock3 aria-hidden="true" />
+        <div>
+          <span className="caption">Часы работы</span>
+          <p>С 9:00 до 19:00</p>
+        </div>
+      </div>
+      <div className="contact-item">
+        <MapPin aria-hidden="true" />
+        <div>
+          <span className="caption">Регион работы</span>
+          <p>Москва и Московская область</p>
+        </div>
+      </div>
+      <div className="contact-messengers">
+        <h3>Удобнее написать?</h3>
+        <p className="muted">Расскажите о задаче в мессенджере.</p>
+        <MessengerLinks />
+      </div>
+    </div>
+  );
+}

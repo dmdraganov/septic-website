@@ -1,0 +1,14 @@
+.price {
+  font-size: 2rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  margin: 0 0 4px;
+}
+@media (max-width: 767px) {
+  .price {
+    font-size: 1.75rem;
+    line-height: 1.286;
+  }
+}

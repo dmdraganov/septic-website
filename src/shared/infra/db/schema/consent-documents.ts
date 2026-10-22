@@ -1,5 +1,5 @@
 import { snakeCase } from 'drizzle-orm/pg-core';
-import { ids, timestamps } from '@/shared/infra/db/schema/columns';
+import { ids, timestamps } from '@/shared/infra/db/columns';
 
 export const consentDocumentsTable = snakeCase.table(
   'consent_documents',

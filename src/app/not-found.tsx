@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
+import { NotFoundState } from '@/shared/presentation/widgets/NotFoundState';
 
 export const metadata: Metadata = { title: 'Страница не найдена' };
 
-export { NotFound as default } from '@/modules/site/pages/Utility';
+export default function NotFound() {
+  return <NotFoundState />;
+}

@@ -1,0 +1,86 @@
+import { type UIMessage } from 'ai';
+import { Waves } from 'lucide-react';
+import { Streamdown } from 'streamdown';
+import { useAssistantChat } from '../hooks/useAssistantChat';
+import { messageText, PREPARING_REPLY } from '../lib/messages';
+import { AssistantChatWelcome } from './AssistantChatWelcome';
+
+function AssistantChatMessage({
+  message,
+  isAnimating,
+}: {
+  message: UIMessage;
+  isAnimating: boolean;
+}) {
+  const text = messageText(message);
+  if (!text) return null;
+
+  const isAssistant = message.role === 'assistant';
+  return (
+    <article
+      className={`assistant-chat-message assistant-chat-message-${message.role}`}
+      aria-label={message.role === 'user' ? 'Вы' : 'ИИ-консультант'}
+    >
+      {isAssistant && (
+        <span className="assistant-chat-message-author">
+          <Waves size={20} aria-hidden="true" />
+          ИИ-консультант
+        </span>
+      )}
+      {isAssistant ? (
+        <Streamdown
+          className="assistant-chat-markdown"
+          controls={false}
+          isAnimating={isAnimating}
+          skipHtml
+        >
+          {text}
+        </Streamdown>
+      ) : (
+        <p>{text}</p>
+      )}
+    </article>
+  );
+}
+
+export function AssistantChatHistory() {
+  const { messages, status, isBusy, error, scroll, onHistoryScroll, retry } =
+    useAssistantChat();
+  const lastMessageId = messages.at(-1)?.id;
+
+  return (
+    <div
+      className="assistant-chat-history"
+      ref={scroll}
+      onScroll={onHistoryScroll}
+      role="region"
+      aria-label="История диалога"
+      tabIndex={0}
+    >
+      {!messages.length ? (
+        <AssistantChatWelcome />
+      ) : (
+        messages.map((message) => (
+          <AssistantChatMessage
+            key={message.id}
+            message={message}
+            isAnimating={status === 'streaming' && message.id === lastMessageId}
+          />
+        ))
+      )}
+      {isBusy && (
+        <p className="assistant-chat-history-note" role="status">
+          {status === 'submitted' ? PREPARING_REPLY : 'Пишу ответ…'}
+        </p>
+      )}
+      {error && (
+        <div className="assistant-chat-error">
+          <p role="alert">Не удалось получить ответ. Попробуйте ещё раз.</p>
+          <button className="text-button" onClick={retry}>
+            Повторить запрос
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

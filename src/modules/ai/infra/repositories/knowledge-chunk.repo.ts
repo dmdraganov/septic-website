@@ -1,5 +1,5 @@
 import { db, DbClient } from '@/shared/infra/db/db';
-import { knowledgeChunksTable } from '@/shared/infra/db/schema/knowledge-chunks';
+import { knowledgeChunksTable } from '@/shared/infra/db/schema/knowledge/knowledge-chunks';
 import { cosineDistance, eq } from 'drizzle-orm';
 
 type CreateKnowledgeChunkInput = typeof knowledgeChunksTable.$inferInsert;

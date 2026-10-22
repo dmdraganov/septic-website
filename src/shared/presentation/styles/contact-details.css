@@ -1,0 +1,55 @@
+.contact-details {
+  display: grid;
+  gap: 32px;
+}
+.contact-item {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.contact-item > svg {
+  color: var(--primary);
+  margin-top: 5px;
+}
+.contact-item .caption {
+  display: block;
+  margin-bottom: 8px;
+}
+.contact-item p {
+  margin: 0;
+  font-weight: 500;
+}
+.contact-phone {
+  display: block;
+  font-size: 1.5rem;
+  line-height: 1.333;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+.contact-phone:hover {
+  color: var(--primary);
+}
+.contact-messengers {
+  border-top: 1px solid var(--border);
+  padding-top: 32px;
+}
+.contact-messengers h3 {
+  font-size: 1.125rem;
+  margin-bottom: 8px;
+}
+.contact-messengers > p {
+  font-size: 0.875rem;
+  margin: 0;
+}
+@media (max-width: 1023px) {
+  .contact-phone {
+    font-size: 1.25rem;
+  }
+}
+@media (max-width: 767px) {
+  .contact-phone {
+    font-size: 1.5rem;
+  }
+}

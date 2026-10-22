@@ -1,5 +1,5 @@
 import { db, DbClient } from '@/shared/infra/db/db';
-import { knowledgeDocumentsTable } from '@/shared/infra/db/schema/knowledge-documents';
+import { knowledgeDocumentsTable } from '@/shared/infra/db/schema/knowledge/knowledge-documents';
 import { eq } from 'drizzle-orm';
 
 type CreateKnowledgeDocumentInput = Omit<

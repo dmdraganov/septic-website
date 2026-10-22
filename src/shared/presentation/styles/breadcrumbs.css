@@ -1,0 +1,30 @@
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.875rem;
+  line-height: 1.571;
+  color: var(--muted);
+  margin-bottom: 32px;
+}
+.breadcrumbs a {
+  color: var(--muted);
+  text-decoration: none;
+  min-height: 24px;
+}
+.breadcrumbs a:hover {
+  text-decoration: underline;
+  color: var(--primary);
+}
+.breadcrumbs > span {
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .breadcrumbs {
+    margin-bottom: 24px;
+    font-size: 0.8125rem;
+  }
+}

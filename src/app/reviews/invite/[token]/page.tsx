@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ReviewInvite } from '@/modules/site/pages/Utility';
+import { ReviewInvitation } from '@/modules/reviews/presentation/widgets/ReviewInvitation';
 
 export const metadata: Metadata = {
   title: 'Оставить отзыв',
@@ -13,5 +13,11 @@ export default async function Invitation({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  return <ReviewInvite key={token} token={token} />;
+  return (
+    <section key={token} className="review-page container">
+      <div className="review-panel">
+        <ReviewInvitation token={token} />
+      </div>
+    </section>
+  );
 }

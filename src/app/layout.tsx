@@ -1,7 +1,11 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { Layout } from '@/modules/site/components/Layout';
-import './globals.css';
+import { SiteShell } from './SiteShell';
+import '@/shared/presentation/styles/index.css';
+import '@/modules/products/presentation/styles/index.css';
+import '@/modules/reviews/presentation/styles/index.css';
+import '@/modules/requests/presentation/styles/index.css';
+import '@/modules/services/presentation/styles/index.css';
 
 export const metadata: Metadata = {
   title: {
@@ -16,7 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ru" data-scroll-behavior="smooth">
       <body>
-        <Layout>{children}</Layout>
+        <SiteShell>{children}</SiteShell>
       </body>
     </html>
   );

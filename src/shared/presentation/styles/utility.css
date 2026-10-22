@@ -1,0 +1,24 @@
+.utility-page {
+  padding-block: 96px 128px;
+  min-height: 55dvh;
+}
+.utility-page h1 {
+  font-size: 3.25rem;
+  line-height: 1.1154;
+}
+.utility-page .intro {
+  margin: 24px 0;
+  max-width: 600px;
+}
+@media (max-width: 767px) {
+  .utility-page {
+    padding-block: 64px 96px;
+  }
+  .utility-page h1 {
+    font-size: 2.25rem;
+    line-height: 1.1667;
+  }
+  .utility-page .button {
+    width: 100%;
+  }
+}
