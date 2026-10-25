@@ -1,4 +1,4 @@
-import { searchProduct } from '@/modules/products/application/search-product';
+import { searchProduct } from '@/modules/products/application/catalog/search-product';
 import { tool } from 'ai';
 import z from 'zod';
 

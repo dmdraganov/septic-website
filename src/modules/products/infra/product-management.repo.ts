@@ -1,19 +1,17 @@
 import { productsTable } from '@/shared/infra/db/schema';
 import { db } from '@/shared/infra/db/db';
 import { eq } from 'drizzle-orm';
-
-export type CreateProductInput = Omit<
-  typeof productsTable.$inferInsert,
-  'isActive' | 'createdAt' | 'updatedAt' | 'deletedAt'
->;
-type UpdateProductInput = Partial<CreateProductInput>;
+import type { CreateProductDto, UpdateProductDto } from './models/product';
 
 export class ProductManagementRepository {
-  async create(product: CreateProductInput) {
-    return db.insert(productsTable).values(product).returning();
+  async create(product: CreateProductDto) {
+    return db
+      .insert(productsTable)
+      .values(product)
+      .returning({ id: productsTable.id });
   }
 
-  async update(id: number, input: UpdateProductInput) {
+  async update(id: number, input: UpdateProductDto) {
     return db
       .update(productsTable)
       .set(input)

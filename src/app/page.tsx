@@ -1,5 +1,5 @@
-import { Hero } from '@/modules/products/presentation/widgets/Hero';
-import { ProductsSection } from '@/modules/products/presentation/widgets/ProductsSection';
+import { Hero } from '@/modules/products/presentation/ui/widgets/Hero';
+import { ProductsSection } from '@/modules/products/presentation/ui/widgets/ProductsSection';
 import { FinalCta } from '@/modules/requests/presentation/widgets/FinalCta';
 import { ReviewsSection } from '@/modules/reviews/presentation/widgets/ReviewsSection';
 import { ServicesSection } from '@/modules/services/presentation/widgets/ServicesSection';

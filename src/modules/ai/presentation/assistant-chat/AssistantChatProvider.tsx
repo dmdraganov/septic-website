@@ -6,10 +6,15 @@ import './styles/index.css';
 import { AssistantChatWidget } from './components/AssistantChatWidget';
 import { AssistantChatContext } from './hooks/useAssistantChat';
 import { useAssistantChatState } from './hooks/useAssistantChatState';
+import { useCatalog } from '@/modules/products/presentation/ui/hooks/useCatalog';
 
 export function AssistantChatProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
-  const chat = useAssistantChatState();
+  const products = useCatalog();
+  const currentProduct = products.find(
+    (product) => pathname === `/products/${product.slug}`
+  );
+  const chat = useAssistantChatState(currentProduct);
   const invitation = pathname.startsWith('/reviews/invite/');
 
   return (

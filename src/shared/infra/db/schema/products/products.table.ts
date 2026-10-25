@@ -1,6 +1,6 @@
 import { index, pgEnum, snakeCase } from 'drizzle-orm/pg-core';
 import { ids, nonNullableInt, timestamps } from '../../columns';
-import { PRODUCT_DISCHARGE_TYPES } from '@/modules/products/models/discharge-type';
+import { PRODUCT_DISCHARGE_TYPES } from '@/modules/products/domain/discharge-type';
 
 export const productDischargeTypeEnum = pgEnum(
   'product_dischange_type',
@@ -12,6 +12,7 @@ export const productsTable = snakeCase.table(
   (t) => ({
     id: ids.incremental,
     name: t.varchar({ length: 65 }).notNull(),
+    summary: t.varchar({ length: 100 }),
     description: t.text(),
     price: t.numeric({ precision: 10, scale: 2 }).notNull(),
     slug: t.varchar({ length: 50 }).notNull().unique(),

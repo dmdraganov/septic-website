@@ -1,14 +1,15 @@
 import { generateText, Output } from 'ai';
-import { availableProducts } from '@/modules/products/presentation/data/products';
 import { topics } from '@/modules/requests/presentation/data/topics';
 import {
   handoffDraftSchema,
   type HandoffMessage,
 } from '../domain/request-handoff';
 import { modelProvider } from '../infra/model-provider';
+import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.contoller';
 
 export async function prepareRequestHandoff(messages: HandoffMessage[]) {
-  const modelNames = availableProducts.map(({ name }) => name);
+  const products = await productCatalogController.getAllProducts();
+  const modelNames = products.map(({ name }) => name);
 
   const { output } = await generateText({
     model: modelProvider('deepseek-ai/DeepSeek-V4-Flash'),

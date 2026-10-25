@@ -1,6 +1,6 @@
 'use client';
 
-import { availableProducts } from '@/modules/products/presentation/data/products';
+import { useCatalog } from '@/modules/products/presentation/ui/hooks/useCatalog';
 import { type Review } from '../model/review';
 import { ReviewCard } from '../components/ReviewCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -13,15 +13,14 @@ export function ReviewsCarousel({
   reviews: Review[];
   productSlug?: string;
 }) {
+  const products = useCatalog();
   const trackId = useId();
   const titleId = useId();
   const hintId = useId();
   const trackRef = useRef<HTMLDivElement>(null);
   const targetIndex = useRef(0);
   const [range, setRange] = useState({ first: 0, count: 1 });
-  const model = availableProducts.find(
-    (product) => product.slug === productSlug
-  );
+  const model = products.find((product) => product.slug === productSlug);
   const last = Math.min(range.first + range.count, reviews.length);
   const canScroll = reviews.length > range.count;
 
@@ -189,7 +188,12 @@ export function ReviewsCarousel({
               aria-label={`Отзыв ${index + 1} из ${reviews.length}`}
               inert={index < range.first || index >= last}
             >
-              <ReviewCard review={review} />
+              <ReviewCard
+                review={review}
+                model={products.find(
+                  (product) => product.slug === review.productSlug
+                )}
+              />
             </div>
           ))}
         </div>

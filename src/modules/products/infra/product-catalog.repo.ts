@@ -1,8 +1,9 @@
 import { db } from '@/shared/infra/db/db';
 import { desc, sql } from 'drizzle-orm';
+import type { Product } from './models/product';
 
 export class ProductCatalogRepository {
-  async findBySlug(slug: string) {
+  async findBySlug(slug: string): Promise<Product | undefined> {
     return db.query.products.findFirst({
       with: {
         images: {
@@ -20,10 +21,14 @@ export class ProductCatalogRepository {
     });
   }
 
-  async findAll() {
+  async findAll(): Promise<Product[]> {
     return db.query.products.findMany({
       with: {
-        images: true,
+        images: {
+          columns: {
+            productId: false,
+          },
+        },
       },
       where: {
         deletedAt: {

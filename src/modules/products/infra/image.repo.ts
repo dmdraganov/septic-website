@@ -1,22 +1,18 @@
 import { db } from '@/shared/infra/db/db';
 import { productImagesTable } from '@/shared/infra/db/schema';
 import { eq } from 'drizzle-orm';
-
-type CreateProductImageInput = Omit<
-  typeof productImagesTable.$inferInsert,
-  'createdAt'
->;
-
-type UpdateProductImageInput = Partial<
-  Omit<CreateProductImageInput, 'productId'>
->;
+import type {
+  CreateProductImageDto,
+  ProductImage,
+  UpdateProductImageDto,
+} from './models/image';
 
 export class ProductImageRepository {
-  async create(input: CreateProductImageInput) {
+  async createMany(input: CreateProductImageDto[]) {
     return db.insert(productImagesTable).values(input).returning();
   }
 
-  async update(id: number, input: UpdateProductImageInput) {
+  async update(id: number, input: UpdateProductImageDto) {
     return db
       .update(productImagesTable)
       .set(input)
@@ -24,7 +20,7 @@ export class ProductImageRepository {
       .returning();
   }
 
-  async findById(id: number) {
+  async findById(id: number): Promise<ProductImage | undefined> {
     return db.query.productImages.findFirst({
       where: {
         id,
@@ -32,3 +28,5 @@ export class ProductImageRepository {
     });
   }
 }
+
+export const productImageRepository = new ProductImageRepository();

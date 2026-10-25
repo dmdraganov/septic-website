@@ -1,11 +1,9 @@
-import { availableProducts } from '@/modules/products/presentation/data/products';
 import {
   ChevronRight,
   ClipboardList,
   Waves,
   type LucideIcon,
 } from 'lucide-react';
-import { usePathname } from 'next/navigation';
 import { startChoices } from '../data/start-choices';
 import { useAssistantChat } from '../hooks/useAssistantChat';
 
@@ -28,11 +26,7 @@ function StarterButton({
 }
 
 export function AssistantChatWelcome() {
-  const pathname = usePathname() ?? '/';
-  const { openAssistantChat, send } = useAssistantChat();
-  const currentProduct = availableProducts.find(
-    (product) => pathname === `/products/${product.slug}`
-  );
+  const { currentProduct, openAssistantChat, send } = useAssistantChat();
 
   return (
     <div className="assistant-chat-welcome">

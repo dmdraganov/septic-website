@@ -1,6 +1,6 @@
 'use client';
 
-import { ModelSelect } from '@/modules/products/presentation/components/ModelSelect';
+import { ModelSelect } from '@/modules/products/presentation/ui/components/ModelSelect';
 import { useRequest } from '../hooks/useRequest';
 import { ConsentField } from '@/shared/presentation/components/forms/ConsentField';
 import { FormFeedback } from '@/shared/presentation/components/forms/FormFeedback';

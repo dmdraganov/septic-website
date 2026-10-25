@@ -1,6 +1,6 @@
 'use client';
 
-import { availableProducts } from '@/modules/products/presentation/data/products';
+import type { Product } from '@/modules/products/infra/models/product';
 import { type Review } from '../model/review';
 import { ReviewAvatar } from './ReviewAvatar';
 import { ReviewDate } from './ReviewDate';
@@ -8,13 +8,16 @@ import { Modal } from '@/shared/presentation/components/Modal';
 import Link from 'next/link';
 import { useLayoutEffect, useRef, useState } from 'react';
 
-export function ReviewCard({ review }: { review: Review }) {
+export function ReviewCard({
+  review,
+  model,
+}: {
+  review: Review;
+  model?: Product;
+}) {
   const [open, setOpen] = useState(false);
   const [truncated, setTruncated] = useState(false);
   const textRef = useRef<HTMLParagraphElement>(null);
-  const model = availableProducts.find(
-    (product) => product.slug === review.productSlug
-  );
   useLayoutEffect(() => {
     const element = textRef.current;
     if (!element) return;

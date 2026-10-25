@@ -14,6 +14,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx scripts/seed/seed.ts",
+    "db:unseed": "tsx scripts/seed/reset.ts",
     "knowledge:sync": "tsx scripts/index-knowledge.ts"
   },
   "dependencies": {

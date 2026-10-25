@@ -1,7 +1,7 @@
 'use client';
 
-import { type Product } from '@/modules/products/presentation/model/product';
 import { useRequest } from '@/modules/requests/presentation/hooks/useRequest';
+import type { Product } from '@/modules/products/infra/models/product';
 import { type AssistantHandoff } from '@/modules/requests/presentation/model/request';
 import { useChat } from '@ai-sdk/react';
 import { useEffect, useRef, useState } from 'react';
@@ -13,7 +13,7 @@ import { requestAssistantHandoff } from '../lib/handoff';
 import { useChatScroll } from './chat-view';
 import { chatFormSchema, chatInputSchema } from '../lib/validation';
 
-export function useAssistantChatState() {
+export function useAssistantChatState(currentProduct?: Product) {
   const { openAssistantRequest } = useRequest();
   const [open, setOpen] = useState(false);
   const [isPreparingHandoff, setIsPreparingHandoff] = useState(false);
@@ -146,6 +146,7 @@ export function useAssistantChatState() {
   };
 
   return {
+    currentProduct,
     open,
     messageForm,
     model,
