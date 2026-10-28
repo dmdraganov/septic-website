@@ -2,7 +2,7 @@
 
 import { useAssistantChat } from '@/modules/ai/presentation/assistant-chat';
 import { useCatalog } from '../hooks/useCatalog';
-import { RequestButton } from '@/modules/requests/presentation/components/RequestButton';
+import { RequestButton } from '@/modules/requests/presentation/ui/components/RequestButton';
 import { MessageCircle } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 

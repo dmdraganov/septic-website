@@ -13,6 +13,7 @@ const product = productSchema.parse({
   id: 42,
   slug: 'catalog-model-42',
   name: 'Модель из каталога',
+  summary: 'Краткое описание модели',
   description: 'Описание из базы данных',
   price: '123456.50',
   usersMin: 3,
@@ -62,6 +63,19 @@ test('an empty catalog leaves only the empty model option', () => {
   assert.equal((html.match(/<option/g) ?? []).length, 1);
 });
 
+test('request model selectors submit database IDs while displaying product names', () => {
+  const html = renderToStaticMarkup(
+    <CatalogProvider products={[product]}>
+      <ModelSelect name="productId" valueKey="id" defaultValue={product.id} />
+    </CatalogProvider>
+  );
+  assert.match(html, /name="productId"/);
+  assert.match(
+    html,
+    /<option value="42" selected="">Модель из каталога<\/option>/
+  );
+});
+
 test('cards render database prices, images and specifications', () => {
   const html = renderToStaticMarkup(<ProductCard product={product} />);
   assert.match(html, /href="\/products\/catalog-model-42"/);
@@ -70,7 +84,7 @@ test('cards render database prices, images and specifications', () => {
   assert.match(html, /1,2\sм³\/сутки/);
   assert.match(html, /Принудительный/);
   assert.match(html, /catalog-model-42.webp/);
-  assert.match(html, /Описание из базы данных/);
+  assert.match(html, /Краткое описание модели/);
 });
 
 test('characteristics use database units and handle a fixed user count', () => {

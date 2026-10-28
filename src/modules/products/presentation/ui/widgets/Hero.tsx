@@ -1,6 +1,6 @@
 'use client';
 
-import { RequestButton } from '@/modules/requests/presentation/components/RequestButton';
+import { RequestButton } from '@/modules/requests/presentation/ui/components/RequestButton';
 import { images } from '@/shared/presentation/data/images';
 import { Factory, Headset, MapPin } from 'lucide-react';
 import Image from 'next/image';

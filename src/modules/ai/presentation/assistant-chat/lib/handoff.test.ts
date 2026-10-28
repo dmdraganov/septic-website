@@ -29,18 +29,18 @@ test('handoff sends only conversation text and returns an editable summary with 
       ],
     });
     return Response.json({
-      topic: 'Подбор септика',
-      town: 'под Истрой',
-      model: '',
-      summary: 'Нужен подбор септика для участка под Истрой.',
+      topicId: 1,
+      locality: 'под Истрой',
+      productId: null,
+      text: 'Нужен подбор септика для участка под Истрой.',
     });
   };
-  const result = await requestAssistantHandoff(messages, 'Монтаж', fetcher);
+  const result = await requestAssistantHandoff(messages, 19, fetcher);
   assert.equal(result.source, 'summary');
-  assert.equal(result.draft.town, 'под Истрой');
-  assert.equal(result.draft.topic, 'Подбор септика');
+  assert.equal(result.draft.locality, 'под Истрой');
+  assert.equal(result.draft.topicId, 1);
   assert.equal(
-    result.draft.comment,
+    result.draft.text,
     'Нужен подбор септика для участка под Истрой.'
   );
   assert.equal(result.transcript, handoffContext(messages));
@@ -49,20 +49,20 @@ test('handoff sends only conversation text and returns an editable summary with 
 test('provider errors, invalid responses and timeouts fall back to the full transcript', async () => {
   const fetchers: Array<typeof fetch> = [
     async () => Response.json({ error: 'Unavailable' }, { status: 503 }),
-    async () => Response.json({ topic: 'Неверная тема', summary: 'Резюме' }),
+    async () => Response.json({ topicId: 'Неверная тема', text: 'Резюме' }),
     async () => new Response('not json'),
     async () => {
       throw new DOMException('Timed out', 'TimeoutError');
     },
   ];
   for (const fetcher of fetchers) {
-    const result = await requestAssistantHandoff(messages, 'Монтаж', fetcher);
+    const result = await requestAssistantHandoff(messages, 19, fetcher);
     assert.equal(result.source, 'transcript');
     assert.deepEqual(result.draft, {
-      topic: 'Монтаж',
-      town: '',
-      model: '',
-      comment: handoffContext(messages),
+      topicId: 19,
+      locality: '',
+      productId: null,
+      text: handoffContext(messages),
     });
   }
 });
@@ -78,7 +78,7 @@ test('oversized conversations use the existing transcript without calling the pr
   const fetcher: typeof fetch = async () => {
     throw new Error('Must not fetch');
   };
-  const result = await requestAssistantHandoff(longMessages, 'Монтаж', fetcher);
+  const result = await requestAssistantHandoff(longMessages, 19, fetcher);
   assert.equal(result.source, 'transcript');
-  assert.equal(result.draft.comment, handoffContext(longMessages));
+  assert.equal(result.draft.text, handoffContext(longMessages));
 });

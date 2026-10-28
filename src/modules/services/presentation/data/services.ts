@@ -1,3 +1,4 @@
+import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import { images } from '@/shared/presentation/data/images';
 
 export const services = [
@@ -5,7 +6,7 @@ export const services = [
     id: 'installation',
     title: 'Монтаж септика',
     shortTitle: 'Монтаж',
-    topic: 'Монтаж',
+    topic: REQUEST_TOPICS.installation,
     button: 'Заказать монтаж',
     image: images.installation,
     imageWidth: 1920,
@@ -30,7 +31,7 @@ export const services = [
     id: 'maintenance',
     title: 'Сервис и обслуживание',
     shortTitle: 'Обслуживание',
-    topic: 'Обслуживание',
+    topic: REQUEST_TOPICS.maintenance,
     button: 'Заказать обслуживание',
     image: images.production,
     imageWidth: 1600,

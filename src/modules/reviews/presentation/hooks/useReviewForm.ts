@@ -1,6 +1,6 @@
 'use client';
 
-import { useRequest } from '@/modules/requests/presentation/hooks/useRequest';
+import { useRequest } from '@/modules/requests/presentation/ui/hooks/useRequest';
 import {
   useEffect,
   useRef,

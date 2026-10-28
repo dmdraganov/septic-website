@@ -1,4 +1,4 @@
-import { RequestButton } from '@/modules/requests/presentation/components/RequestButton';
+import { RequestButton } from '@/modules/requests/presentation/ui/components/RequestButton';
 import { Check } from 'lucide-react';
 import Image from 'next/image';
 import { services } from '../data/services';
@@ -39,7 +39,7 @@ export function ServiceDetails() {
               <p className="cost-note">
                 Стоимость рассчитывается по условиям участка
               </p>
-              <RequestButton topic={service.topic}>
+              <RequestButton topicCode={service.topic}>
                 {service.button}
               </RequestButton>
             </div>

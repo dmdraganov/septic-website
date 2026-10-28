@@ -4,7 +4,7 @@ export * from './products/products.table';
 export * from './products/product-images.table';
 export * from './reviews/reviews.table';
 export * from './reviews/review-invites.table';
-export * from './requests/request-topic.table';
+export * from './requests/request-topics.table';
 export * from './requests/requests.table';
 export * from './consent-documents';
 export * from './knowledge/knowledge-chunks';

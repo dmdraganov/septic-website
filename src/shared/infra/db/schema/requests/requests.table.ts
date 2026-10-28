@@ -1,14 +1,9 @@
 import { pgEnum, snakeCase } from 'drizzle-orm/pg-core';
 import { ids, nonNullableInt, timestamps } from '../../columns';
-import { requestTopicsTable } from './request-topic.table';
+import { requestTopicsTable } from './request-topics.table';
 import { productsTable } from '@/shared/infra/db/schema/products/products.table';
 import { consentDocumentsTable } from '@/shared/infra/db/schema/consent-documents';
-
-export const REQUEST_STATUSES = {
-  new: 'new',
-  inProgress: 'in_progress',
-  closed: 'closed',
-} as const;
+import { REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
 
 export const requestStatusEnum = pgEnum('request_status', REQUEST_STATUSES);
 
@@ -25,4 +20,5 @@ export const requestsTable = snakeCase.table('requests', (t) => ({
     () => consentDocumentsTable.id
   ),
   createdAt: timestamps.createdAt,
+  updatedAt: timestamps.updatedAt,
 }));

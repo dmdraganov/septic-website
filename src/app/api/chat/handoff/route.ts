@@ -1,4 +1,4 @@
-import { prepareRequestHandoff } from '@/modules/ai/application/prepare-request-handoff';
+import { prepareRequestHandoff } from '@/modules/ai/application/request-handoff/prepare-request-handoff';
 import { handoffInputSchema } from '@/modules/ai/domain/request-handoff';
 import { APICallError, NoObjectGeneratedError } from 'ai';
 

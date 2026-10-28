@@ -1,8 +1,11 @@
 'use client';
 
-import { useRequest } from '@/modules/requests/presentation/hooks/useRequest';
+import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
+import type { RequestTopicCode } from '@/modules/requests/domain/request-topic';
+
+import { useRequest } from '@/modules/requests/presentation/ui/hooks/useRequest';
 import type { Product } from '@/modules/products/infra/models/product';
-import { type AssistantHandoff } from '@/modules/requests/presentation/model/request';
+import { type AssistantHandoff } from '@/modules/requests/presentation/ui/model/request';
 import { useChat } from '@ai-sdk/react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -14,7 +17,7 @@ import { useChatScroll } from './chat-view';
 import { chatFormSchema, chatInputSchema } from '../lib/validation';
 
 export function useAssistantChatState(currentProduct?: Product) {
-  const { openAssistantRequest } = useRequest();
+  const { openAssistantRequest, topics } = useRequest();
   const [open, setOpen] = useState(false);
   const [isPreparingHandoff, setIsPreparingHandoff] = useState(false);
   const handoffRequest = useRef<symbol | null>(null);
@@ -23,7 +26,7 @@ export function useAssistantChatState(currentProduct?: Product) {
     defaultValues: { input: '' },
     mode: 'onChange',
   });
-  const [topic, setTopic] = useState(DEFAULT_TOPIC);
+  const [topic, setTopic] = useState<RequestTopicCode>(DEFAULT_TOPIC);
   const [model, setModel] = useState<Product | undefined>();
   const [announcement, setAnnouncement] = useState('');
   const chat = useChat({
@@ -81,12 +84,12 @@ export function useAssistantChatState(currentProduct?: Product) {
     setOpen(true);
     if (product && !isBusy && !handoffRequest.current) {
       setModel(product);
-      setTopic('Покупка септика');
+      setTopic(REQUEST_TOPICS.purchase);
       submitMessage(`Расскажите о модели ${product.name}`);
     }
   };
 
-  const send = (value: string, nextTopic?: string) => {
+  const send = (value: string, nextTopic?: RequestTopicCode) => {
     const result = chatInputSchema.safeParse(value);
     if (!result.success || isBusy || handoffRequest.current) return;
     if (nextTopic) setTopic(nextTopic);
@@ -119,7 +122,8 @@ export function useAssistantChatState(currentProduct?: Product) {
     setIsPreparingHandoff(true);
     setAnnouncement('Подготавливаем заявку…');
     try {
-      const result = await requestAssistantHandoff(messages, topic);
+      const topicId = topics.find(({ code }) => code === topic)?.id ?? 0;
+      const result = await requestAssistantHandoff(messages, topicId);
       // A closed or reset chat must not reopen the form when the response arrives.
       if (handoffRequest.current !== request) return;
       pendingHandoff.current = result;

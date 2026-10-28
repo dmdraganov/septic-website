@@ -1,6 +1,7 @@
+import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import { HardHat, Users, Wrench } from 'lucide-react';
 
-export const DEFAULT_TOPIC = 'Подбор септика';
+export const DEFAULT_TOPIC = REQUEST_TOPICS.selection;
 
 export const startChoices = [
   {
@@ -11,11 +12,11 @@ export const startChoices = [
   {
     label: 'Что учесть при монтаже?',
     icon: HardHat,
-    topic: 'Монтаж',
+    topic: REQUEST_TOPICS.installation,
   },
   {
     label: 'Как обслуживать септик?',
     icon: Wrench,
-    topic: 'Обслуживание',
+    topic: REQUEST_TOPICS.maintenance,
   },
 ];

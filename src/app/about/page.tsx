@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { FinalCta } from '@/modules/requests/presentation/widgets/FinalCta';
+import { FinalCta } from '@/modules/requests/presentation/ui/widgets/FinalCta';
 import { PageTitle } from '@/shared/presentation/widgets/PageTitle';
 import { CompanyContacts } from '@/shared/presentation/widgets/company/CompanyContacts';
 import { CompanyIntro } from '@/shared/presentation/widgets/company/CompanyIntro';

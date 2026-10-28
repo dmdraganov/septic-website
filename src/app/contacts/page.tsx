@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ContactRequest } from '@/modules/requests/presentation/widgets/ContactRequest';
+import { ContactRequest } from '@/modules/requests/presentation/ui/widgets/ContactRequest';
 import { ContactDetails } from '@/shared/presentation/widgets/ContactDetails';
 import { ContactVisit } from '@/shared/presentation/widgets/contacts/ContactVisit';
 import { PageTitle } from '@/shared/presentation/widgets/PageTitle';

@@ -6,11 +6,10 @@ import { ProductDescription } from '@/modules/products/presentation/ui/widgets/P
 import { ProductGallery } from '@/modules/products/presentation/ui/widgets/ProductGallery';
 import { ProductNavigation } from '@/modules/products/presentation/ui/widgets/ProductNavigation';
 import { ProductOverview } from '@/modules/products/presentation/ui/widgets/ProductOverview';
-import { FinalCta } from '@/modules/requests/presentation/widgets/FinalCta';
+import { FinalCta } from '@/modules/requests/presentation/ui/widgets/FinalCta';
 import { ReviewsSection } from '@/modules/reviews/presentation/widgets/ReviewsSection';
 import { cache, Fragment } from 'react';
 import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.contoller';
-import { ZodError } from 'zod';
 
 type Props = { params: Promise<{ slug: string }> };
 

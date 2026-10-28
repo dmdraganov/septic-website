@@ -1,7 +1,9 @@
 'use client';
 
+import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
+
 import type { Product } from '@/modules/products/infra/models/product';
-import { RequestButton } from '@/modules/requests/presentation/components/RequestButton';
+import { RequestButton } from '@/modules/requests/presentation/ui/components/RequestButton';
 import { formatPrice } from '@/shared/presentation/lib/format';
 import { ProductHighlights } from '../components/ProductHighlights';
 
@@ -20,8 +22,8 @@ export function ProductOverview({ product }: { product: Product }) {
         </p>
         <RequestButton
           className="button wide"
-          topic="Покупка септика"
-          model={product.name}
+          topicCode={REQUEST_TOPICS.purchase}
+          productId={product.id}
         >
           Оставить заявку
         </RequestButton>

@@ -3,24 +3,23 @@ import { test } from 'node:test';
 import { handoffDraftSchema, handoffInputSchema } from './request-handoff';
 
 const draft = {
-  topic: 'Монтаж',
-  town: 'под Истрой',
-  model: 'Септима 5',
-  summary: 'Нужен монтаж септика на участке под Истрой.',
+  topicId: 19,
+  locality: 'под Истрой',
+  productId: 31,
+  text: 'Нужен монтаж септика на участке под Истрой.',
 };
 
 test('handoff rejects invalid topics, oversized input and assistant-only conversations', () => {
   assert.equal(
-    handoffDraftSchema.safeParse({ ...draft, topic: 'Ремонт' }).success,
+    handoffDraftSchema.safeParse({ ...draft, topicId: 'Ремонт' }).success,
     false
   );
   assert.equal(
-    handoffDraftSchema.safeParse({ ...draft, summary: '' }).success,
+    handoffDraftSchema.safeParse({ ...draft, text: '' }).success,
     false
   );
   assert.equal(
-    handoffDraftSchema.safeParse({ ...draft, summary: 'а'.repeat(1601) })
-      .success,
+    handoffDraftSchema.safeParse({ ...draft, text: 'а'.repeat(1601) }).success,
     false
   );
   assert.equal(

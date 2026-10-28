@@ -1,5 +1,4 @@
 import z from 'zod';
-import { topics } from '@/modules/requests/presentation/data/topics';
 
 export const handoffMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -22,10 +21,10 @@ export const handoffInputSchema = z.object({
 });
 
 export const handoffDraftSchema = z.object({
-  topic: z.enum(topics),
-  town: z.string().trim().max(200),
-  model: z.string().trim().max(200),
-  summary: z.string().trim().min(1).max(1600),
+  topicId: z.number().int().positive(),
+  locality: z.string().trim().max(50),
+  productId: z.number().int().positive().nullable(),
+  text: z.string().trim().min(1).max(255),
 });
 
 export type HandoffMessage = z.infer<typeof handoffMessageSchema>;

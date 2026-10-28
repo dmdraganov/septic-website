@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { emptyDraft } from '../model/request';
+import { submitRequest } from './submit-request';
+
+const input = {
+  ...emptyDraft,
+  name: 'Александр',
+  phone: '+7 999 123 45 67',
+  locality: 'Истра',
+  topicId: 17,
+  consent: true as const,
+};
+
+test('submission posts validated form data and waits for a saved request ID', async () => {
+  const signal = new AbortController().signal;
+  await submitRequest(input, signal, async (url, init) => {
+    assert.equal(url, '/api/requests');
+    assert.equal(init?.method, 'POST');
+    assert.equal(init?.signal, signal);
+    assert.deepEqual(JSON.parse(String(init?.body)), input);
+    return Response.json({ id: 42 }, { status: 201 });
+  });
+});
+
+test('server failures, invalid confirmations and network errors never report success', async () => {
+  for (const fetcher of [
+    async () =>
+      Response.json({ error: 'Выбранная модель недоступна' }, { status: 400 }),
+    async () => Response.json({}),
+    async () => Response.json({ id: 0 }),
+    async () => new Response('Invalid JSON'),
+    async () => {
+      throw new TypeError('Failed to fetch');
+    },
+  ]) {
+    await assert.rejects(
+      submitRequest(input, new AbortController().signal, fetcher)
+    );
+  }
+  await assert.rejects(
+    submitRequest(input, new AbortController().signal, async () =>
+      Response.json({ error: 'Сервер недоступен' }, { status: 503 })
+    ),
+    /Сервер недоступен/
+  );
+});

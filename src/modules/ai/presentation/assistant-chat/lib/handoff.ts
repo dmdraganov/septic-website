@@ -3,12 +3,12 @@ import {
   handoffDraftSchema,
   handoffInputSchema,
 } from '@/modules/ai/domain/request-handoff';
-import { type AssistantHandoff } from '@/modules/requests/presentation/model/request';
+import { type AssistantHandoff } from '@/modules/requests/presentation/ui/model/request';
 import { handoffContext, messageText } from './messages';
 
 export async function requestAssistantHandoff(
   messages: UIMessage[],
-  topic: string,
+  topicId: number,
   fetcher: typeof fetch = fetch
 ): Promise<AssistantHandoff> {
   const transcript = handoffContext(messages);
@@ -30,18 +30,13 @@ export async function requestAssistantHandoff(
     if (!response.ok) throw new Error('Handoff unavailable');
     const draft = handoffDraftSchema.parse(await response.json());
     return {
-      draft: {
-        topic: draft.topic,
-        town: draft.town,
-        model: draft.model,
-        comment: draft.summary,
-      },
+      draft,
       source: 'summary',
       transcript,
     };
   } catch {
     return {
-      draft: { topic, town: '', model: '', comment: transcript },
+      draft: { topicId, locality: '', productId: null, text: transcript },
       source: 'transcript',
       transcript,
     };
