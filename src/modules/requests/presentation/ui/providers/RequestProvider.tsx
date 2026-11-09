@@ -1,12 +1,20 @@
 'use client';
 
-import { RequestContext } from '../model/request-context';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Provider } from 'react-redux';
+import { REQUEST_TOPICS } from '../../../domain/request-topic';
+import type { RequestTopic } from '../../../infra/models/request-topic';
+import { RequestTopicsContext } from '../model/request-topics-context';
 import { RequestDialog } from '../widgets/RequestDialog';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
-import { useRequestState } from '../hooks/useRequestState';
+import { useRequestDispatch, useRequestSelector } from '../hooks/useRequest';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
-import { useState, type ReactNode } from 'react';
-import type { RequestTopic } from '../../../infra/models/request-topic';
+import { requestActions } from '../lib/request-state';
+import {
+  cancelRequestSubmission,
+  createRequestStore,
+  resetRequest,
+} from '../lib/request-store';
 
 export function RequestProvider({
   children,
@@ -15,28 +23,48 @@ export function RequestProvider({
   children: ReactNode;
   topics: RequestTopic[];
 }) {
-  const { isOpen, hasChanges, ...request } = useRequestState(topics);
-  const [extraDirty, setExtraDirty] = useState(false);
-
-  function discardChanges() {
-    request.resetRequest();
-    setExtraDirty(false);
-  }
-
-  const navigation = useUnsavedChangesGuard(
-    hasChanges || extraDirty,
-    discardChanges
-  );
+  const [store] = useState(() => {
+    const defaultTopicId =
+      topics.find(({ code }) => code === REQUEST_TOPICS.selection)?.id ?? 0;
+    return createRequestStore(defaultTopicId);
+  });
 
   return (
-    <RequestContext.Provider value={{ ...request, topics, setExtraDirty }}>
-      {children}
-      <RequestDialog open={isOpen} />
+    <Provider store={store}>
+      <RequestTopicsContext.Provider value={topics}>
+        {children}
+        <RequestOverlays />
+      </RequestTopicsContext.Provider>
+    </Provider>
+  );
+}
+
+function RequestOverlays() {
+  const dispatch = useRequestDispatch();
+  const hasUnsavedChanges = useRequestSelector(
+    (state) => state.hasChanges || state.extraDirty
+  );
+
+  useEffect(
+    () => () => {
+      dispatch(cancelRequestSubmission());
+    },
+    [dispatch]
+  );
+
+  const navigation = useUnsavedChangesGuard(hasUnsavedChanges, () => {
+    dispatch(resetRequest());
+    dispatch(requestActions.extraDirtyChanged(false));
+  });
+
+  return (
+    <>
+      <RequestDialog />
       <UnsavedChangesDialog
         open={navigation.isConfirming}
         onStay={navigation.cancelNavigation}
         onLeave={navigation.confirmNavigation}
       />
-    </RequestContext.Provider>
+    </>
   );
 }

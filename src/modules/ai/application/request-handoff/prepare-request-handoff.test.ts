@@ -15,6 +15,9 @@ const draft = {
 
 async function loadPrepare(t: TestContext) {
   process.env.DB_URL ??= 'postgres://unused';
+  process.env.REDIS_HOST ??= 'localhost';
+  process.env.REDIS_PORT ??= '6379';
+  process.env.REDIS_PASSWORD ??= 'test-password';
   process.env.AI_API_KEY ??= 'test-key';
   process.env.AI_API_URL ??= 'https://provider.invalid/v1';
   const { productCatalogController } =

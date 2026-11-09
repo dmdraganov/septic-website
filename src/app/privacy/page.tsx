@@ -1,15 +1,24 @@
 import type { Metadata } from 'next';
-import { DocumentLayout } from '@/shared/presentation/layouts/DocumentLayout';
-import { PrivacyContent } from '@/shared/presentation/widgets/legal/PrivacyContent';
+import { connection } from 'next/server';
+import { getCurrentPrivacyDocument } from '@/modules/legal-documents/application/privacy/get-current';
+import { LegalDocumentContent } from '@/modules/legal-documents/presentation/widgets/LegalDocumentContent';
+import { DocumentLayout } from '@/modules/legal-documents/presentation/layouts/DocumentLayout';
 
-export const metadata: Metadata = {
-  title: 'Политика обработки персональных данных',
-};
+const title = 'Политика обработки персональных данных';
 
-export default function Privacy() {
+export const metadata: Metadata = { title };
+
+export default async function Privacy() {
+  await connection();
+  const document = await getCurrentPrivacyDocument();
+
   return (
-    <DocumentLayout title="Политика обработки персональных данных">
-      <PrivacyContent />
+    <DocumentLayout title={title}>
+      <LegalDocumentContent
+        markdown={document?.text}
+        relatedHref="/consent"
+        relatedTitle="Согласие на обработку персональных данных"
+      />
     </DocumentLayout>
   );
 }

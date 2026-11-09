@@ -2,7 +2,7 @@ import { pgEnum, snakeCase } from 'drizzle-orm/pg-core';
 import { ids, nonNullableInt, timestamps } from '../../columns';
 import { requestTopicsTable } from './request-topics.table';
 import { productsTable } from '@/shared/infra/db/schema/products/products.table';
-import { consentDocumentsTable } from '@/shared/infra/db/schema/consent-documents';
+import { consentDocumentsTable } from '../legal-documents/consent-documents';
 import { REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
 
 export const requestStatusEnum = pgEnum('request_status', REQUEST_STATUSES);

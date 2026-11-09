@@ -25,7 +25,10 @@ button {
   cursor: pointer;
 }
 button:disabled {
-  cursor: wait;
+  cursor: default;
+}
+button:disabled[aria-busy='true'] {
+  cursor: progress;
 }
 a {
   color: var(--primary);

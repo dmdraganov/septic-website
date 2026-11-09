@@ -3,9 +3,11 @@ import { test } from 'node:test';
 import { emptyDraft, type AssistantHandoff } from '../model/request';
 import {
   createInitialRequestState,
-  initialRequestState,
+  requestActions,
   requestReducer,
 } from './request-state';
+
+const initialRequestState = createInitialRequestState(0);
 
 const filledDraft = {
   ...emptyDraft,
@@ -18,24 +20,25 @@ const filledDraft = {
 test('resetting a request restores the database ID of the default topic', () => {
   const initial = createInitialRequestState(17);
   assert.equal(initial.draft.topicId, 17);
-  const opened = requestReducer(initial, {
-    type: 'opened',
-    topicId: 19,
-    productId: 31,
-  });
-  const completed = requestReducer(opened, { type: 'completed' });
+  const opened = requestReducer(
+    initial,
+    requestActions.opened({ topicId: 19, productId: 31 })
+  );
+  const completed = requestReducer(opened, requestActions.completed());
   assert.deepEqual(completed.draft, { ...emptyDraft, topicId: 17 });
-  const submitted = requestReducer(opened, { type: 'submissionStarted' });
-  const success = requestReducer(submitted, { type: 'submissionSucceeded' });
+  const submitted = requestReducer(opened, requestActions.submissionStarted());
+  const success = requestReducer(
+    submitted,
+    requestActions.submissionSucceeded()
+  );
   assert.deepEqual(success.draft, completed.draft);
 });
 
 test('opening a request prefills its topicId and productId without marking it edited', () => {
-  const state = requestReducer(initialRequestState, {
-    type: 'opened',
-    topicId: 19,
-    productId: 31,
-  });
+  const state = requestReducer(
+    initialRequestState,
+    requestActions.opened({ topicId: 19, productId: 31 })
+  );
 
   assert.equal(state.isOpen, true);
   assert.equal(state.hasChanges, false);
@@ -48,16 +51,15 @@ test('opening a request prefills its topicId and productId without marking it ed
 });
 
 test('closing and reopening preserve contact details and unsaved changes', () => {
-  const edited = requestReducer(initialRequestState, {
-    type: 'draftChanged',
-    draft: filledDraft,
-  });
-  const closed = requestReducer(edited, { type: 'closed' });
-  const reopened = requestReducer(closed, {
-    type: 'opened',
-    topicId: 20,
-    productId: null,
-  });
+  const edited = requestReducer(
+    initialRequestState,
+    requestActions.draftChanged(filledDraft)
+  );
+  const closed = requestReducer(edited, requestActions.closed());
+  const reopened = requestReducer(
+    closed,
+    requestActions.opened({ topicId: 20, productId: null })
+  );
 
   assert.equal(closed.isOpen, false);
   assert.equal(reopened.hasChanges, true);
@@ -68,58 +70,57 @@ test('closing and reopening preserve contact details and unsaved changes', () =>
 });
 
 test('submission keeps the draft until success and ignores repeated starts', () => {
-  const edited = requestReducer(initialRequestState, {
-    type: 'draftChanged',
-    draft: filledDraft,
-  });
-  const submitting = requestReducer(edited, { type: 'submissionStarted' });
+  const edited = requestReducer(
+    initialRequestState,
+    requestActions.draftChanged(filledDraft)
+  );
+  const submitting = requestReducer(edited, requestActions.submissionStarted());
 
   assert.equal(submitting.status, 'submitting');
   assert.deepEqual(submitting.draft, filledDraft);
   assert.equal(submitting.hasChanges, true);
   assert.strictEqual(
-    requestReducer(submitting, { type: 'submissionStarted' }),
+    requestReducer(submitting, requestActions.submissionStarted()),
     submitting
   );
 });
 
 test('a failed submission preserves the draft and allows a retry', () => {
-  const edited = requestReducer(initialRequestState, {
-    type: 'draftChanged',
-    draft: filledDraft,
-  });
-  const submitting = requestReducer(edited, { type: 'submissionStarted' });
-  const failed = requestReducer(submitting, {
-    type: 'submissionFailed',
-    error: 'Сервер недоступен',
-  });
+  const edited = requestReducer(
+    initialRequestState,
+    requestActions.draftChanged(filledDraft)
+  );
+  const submitting = requestReducer(edited, requestActions.submissionStarted());
+  const failed = requestReducer(
+    submitting,
+    requestActions.submissionFailed('Сервер недоступен')
+  );
   assert.deepEqual(failed.draft, filledDraft);
   assert.equal(failed.hasChanges, true);
   assert.equal(failed.status, 'idle');
   assert.equal(failed.submissionError, 'Сервер недоступен');
   assert.equal(failed.resetVersion, edited.resetVersion);
-  const retry = requestReducer(failed, { type: 'submissionStarted' });
+  const retry = requestReducer(failed, requestActions.submissionStarted());
   assert.equal(retry.status, 'submitting');
   assert.equal(retry.submissionError, null);
 });
 
 test('opening another request during submission preserves the submitted topicId and productId', () => {
   const submitting = requestReducer(
-    requestReducer(initialRequestState, {
-      type: 'draftChanged',
-      draft: {
+    requestReducer(
+      initialRequestState,
+      requestActions.draftChanged({
         ...filledDraft,
         topicId: 19,
         productId: 31,
-      },
-    }),
-    { type: 'submissionStarted' }
+      })
+    ),
+    requestActions.submissionStarted()
   );
-  const reopened = requestReducer(submitting, {
-    type: 'opened',
-    topicId: 20,
-    productId: 32,
-  });
+  const reopened = requestReducer(
+    submitting,
+    requestActions.opened({ topicId: 20, productId: 32 })
+  );
 
   assert.equal(reopened.isOpen, true);
   assert.equal(reopened.status, 'submitting');
@@ -127,17 +128,19 @@ test('opening another request during submission preserves the submitted topicId 
 });
 
 test('success resets the draft and form state while keeping the dialog open', () => {
-  const opened = requestReducer(initialRequestState, {
-    type: 'opened',
-    topicId: 19,
-    productId: null,
-  });
-  const edited = requestReducer(opened, {
-    type: 'draftChanged',
-    draft: filledDraft,
-  });
-  const submitting = requestReducer(edited, { type: 'submissionStarted' });
-  const success = requestReducer(submitting, { type: 'submissionSucceeded' });
+  const opened = requestReducer(
+    initialRequestState,
+    requestActions.opened({ topicId: 19, productId: null })
+  );
+  const edited = requestReducer(
+    opened,
+    requestActions.draftChanged(filledDraft)
+  );
+  const submitting = requestReducer(edited, requestActions.submissionStarted());
+  const success = requestReducer(
+    submitting,
+    requestActions.submissionSucceeded()
+  );
 
   assert.deepEqual(success.draft, emptyDraft);
   assert.equal(success.hasChanges, false);
@@ -145,19 +148,19 @@ test('success resets the draft and form state while keeping the dialog open', ()
   assert.equal(success.isOpen, true);
   assert.equal(success.resetVersion, submitting.resetVersion + 1);
   assert.strictEqual(
-    requestReducer(success, { type: 'submissionSucceeded' }),
+    requestReducer(success, requestActions.submissionSucceeded()),
     success
   );
-  assert.equal(requestReducer(success, { type: 'closed' }).status, 'idle');
+  assert.equal(requestReducer(success, requestActions.closed()).status, 'idle');
 });
 
 test('discarding a pending request prevents a late success from restoring its result', () => {
-  const edited = requestReducer(initialRequestState, {
-    type: 'draftChanged',
-    draft: filledDraft,
-  });
-  const submitting = requestReducer(edited, { type: 'submissionStarted' });
-  const discarded = requestReducer(submitting, { type: 'completed' });
+  const edited = requestReducer(
+    initialRequestState,
+    requestActions.draftChanged(filledDraft)
+  );
+  const submitting = requestReducer(edited, requestActions.submissionStarted());
+  const discarded = requestReducer(submitting, requestActions.completed());
 
   assert.deepEqual(discarded.draft, emptyDraft);
   assert.equal(discarded.isOpen, false);
@@ -165,7 +168,7 @@ test('discarding a pending request prevents a late success from restoring its re
   assert.equal(discarded.status, 'idle');
   assert.equal(discarded.resetVersion, submitting.resetVersion + 1);
   assert.strictEqual(
-    requestReducer(discarded, { type: 'submissionSucceeded' }),
+    requestReducer(discarded, requestActions.submissionSucceeded()),
     discarded
   );
 });
@@ -182,10 +185,10 @@ const handoff: AssistantHandoff = {
 };
 
 test('assistant prefill updates automatic fields without duplicating previous summaries', () => {
-  const first = requestReducer(initialRequestState, {
-    type: 'assistantApplied',
-    handoff,
-  });
+  const first = requestReducer(
+    initialRequestState,
+    requestActions.assistantApplied(handoff)
+  );
   const revised = {
     ...handoff,
     draft: {
@@ -195,10 +198,10 @@ test('assistant prefill updates automatic fields without duplicating previous su
       text: 'Нужно обслуживание.',
     },
   };
-  const second = requestReducer(first, {
-    type: 'assistantApplied',
-    handoff: revised,
-  });
+  const second = requestReducer(
+    first,
+    requestActions.assistantApplied(revised)
+  );
   assert.equal(second.isOpen, true);
   assert.equal(second.hasChanges, true);
   assert.deepEqual(second.draft, { ...emptyDraft, ...revised.draft });
@@ -212,75 +215,80 @@ test('assistant preserves manual contact details, topicId, location, productId a
     topicId: 18,
     productId: 33,
   };
-  const edited = requestReducer(initialRequestState, {
-    type: 'draftChanged',
-    draft: manualDraft,
-  });
-  const result = requestReducer(edited, { type: 'assistantApplied', handoff });
+  const edited = requestReducer(
+    initialRequestState,
+    requestActions.draftChanged(manualDraft)
+  );
+  const result = requestReducer(
+    edited,
+    requestActions.assistantApplied(handoff)
+  );
   assert.deepEqual(result.draft, manualDraft);
   assert.equal(result.assistantHandoff?.source, 'summary');
 });
 
 test('clearing an automatic field or selecting the default topicId counts as a manual edit', () => {
-  const first = requestReducer(initialRequestState, {
-    type: 'assistantApplied',
-    handoff,
-  });
-  const cleared = requestReducer(first, {
-    type: 'draftChanged',
-    draft: { ...first.draft, productId: null, text: '' },
-  });
-  const result = requestReducer(cleared, { type: 'assistantApplied', handoff });
+  const first = requestReducer(
+    initialRequestState,
+    requestActions.assistantApplied(handoff)
+  );
+  const cleared = requestReducer(
+    first,
+    requestActions.draftChanged({ productId: null, text: '' })
+  );
+  const result = requestReducer(
+    cleared,
+    requestActions.assistantApplied(handoff)
+  );
   assert.equal(result.draft.productId, null);
   assert.equal(result.draft.text, '');
 
-  const selected = requestReducer(initialRequestState, {
-    type: 'draftChanged',
-    draft: emptyDraft,
-    field: 'topicId',
-  });
+  const selected = requestReducer(
+    initialRequestState,
+    requestActions.draftChanged({ topicId: emptyDraft.topicId })
+  );
   assert.equal(
-    requestReducer(selected, { type: 'assistantApplied', handoff }).draft
+    requestReducer(selected, requestActions.assistantApplied(handoff)).draft
       .topicId,
     emptyDraft.topicId
   );
 });
 
 test('fallback preserves the manual text while keeping the transcript separately', () => {
-  const edited = requestReducer(initialRequestState, {
-    type: 'draftChanged',
-    draft: filledDraft,
-  });
-  const result = requestReducer(edited, {
-    type: 'assistantApplied',
-    handoff: {
+  const edited = requestReducer(
+    initialRequestState,
+    requestActions.draftChanged(filledDraft)
+  );
+  const result = requestReducer(
+    edited,
+    requestActions.assistantApplied({
       ...handoff,
       source: 'transcript',
       draft: { ...handoff.draft, text: handoff.transcript },
-    },
-  });
+    })
+  );
   assert.equal(result.draft.text, filledDraft.text);
   assert.equal(result.assistantHandoff?.transcript, handoff.transcript);
 });
 
 test('assistant prefill cannot change a request during submission and metadata resets on completion', () => {
-  const first = requestReducer(initialRequestState, {
-    type: 'assistantApplied',
-    handoff,
-  });
-  const submitting = requestReducer(first, { type: 'submissionStarted' });
-  const result = requestReducer(submitting, {
-    type: 'assistantApplied',
-    handoff: {
+  const first = requestReducer(
+    initialRequestState,
+    requestActions.assistantApplied(handoff)
+  );
+  const submitting = requestReducer(first, requestActions.submissionStarted());
+  const result = requestReducer(
+    submitting,
+    requestActions.assistantApplied({
       ...handoff,
       draft: { ...handoff.draft, topicId: 20 },
-    },
-  });
+    })
+  );
   assert.deepEqual(result.draft, submitting.draft);
-  const success = requestReducer(result, { type: 'submissionSucceeded' });
+  const success = requestReducer(result, requestActions.submissionSucceeded());
   assert.equal(success.assistantHandoff, null);
   assert.deepEqual(success.editedFields, {});
-  const completed = requestReducer(first, { type: 'completed' });
+  const completed = requestReducer(first, requestActions.completed());
   assert.equal(completed.assistantHandoff, null);
   assert.deepEqual(completed.editedFields, {});
 });

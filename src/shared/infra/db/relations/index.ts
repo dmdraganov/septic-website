@@ -1,3 +1,4 @@
+import { documentsRelations } from './documents';
 import { knowledgeRelations } from './knowledge';
 import { productsRelations } from './products';
 import { requestsRelations } from './requests';
@@ -10,4 +11,5 @@ export const relations = {
   ...reviewsRelations,
   ...knowledgeRelations,
   ...requestsRelations,
+  ...documentsRelations,
 };

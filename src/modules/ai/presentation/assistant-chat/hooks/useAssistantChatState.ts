@@ -3,7 +3,11 @@
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import type { RequestTopicCode } from '@/modules/requests/domain/request-topic';
 
-import { useRequest } from '@/modules/requests/presentation/ui/hooks/useRequest';
+import {
+  useRequestDispatch,
+  useRequestTopics,
+} from '@/modules/requests/presentation/ui/hooks/useRequest';
+import { requestActions } from '@/modules/requests/presentation/ui/lib/request-state';
 import type { Product } from '@/modules/products/infra/models/product';
 import { type AssistantHandoff } from '@/modules/requests/presentation/ui/model/request';
 import { useChat } from '@ai-sdk/react';
@@ -17,7 +21,8 @@ import { useChatScroll } from './chat-view';
 import { chatFormSchema, chatInputSchema } from '../lib/validation';
 
 export function useAssistantChatState(currentProduct?: Product) {
-  const { openAssistantRequest, topics } = useRequest();
+  const dispatch = useRequestDispatch();
+  const topics = useRequestTopics();
   const [open, setOpen] = useState(false);
   const [isPreparingHandoff, setIsPreparingHandoff] = useState(false);
   const handoffRequest = useRef<symbol | null>(null);
@@ -52,11 +57,11 @@ export function useAssistantChatState(currentProduct?: Product) {
     // Open the next native dialog after the chat has released its focus lock.
     const frame = requestAnimationFrame(() => {
       launcher.current?.focus({ preventScroll: true });
-      openAssistantRequest(request);
+      dispatch(requestActions.assistantApplied(request));
       pendingHandoff.current = null;
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, openAssistantRequest]);
+  }, [open, dispatch]);
 
   useEffect(
     () => () => {

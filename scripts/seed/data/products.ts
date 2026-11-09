@@ -1,6 +1,6 @@
 import type { CreateProductDto } from '@/modules/products/infra/models/product';
 import { PRODUCT_DISCHARGE_TYPES } from '@/modules/products/domain/discharge-type';
-import { CreateProductImageDto } from '@/modules/products/infra/models/image';
+import type { CreateProductImageDto } from '@/modules/products/infra/models/image';
 
 type CreateProductWithImages = CreateProductDto & {
   images: Omit<CreateProductImageDto, 'productId'>[];

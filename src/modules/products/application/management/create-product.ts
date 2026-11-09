@@ -1,11 +1,6 @@
-// import { ProductManagementRepository } from '../infra/product-management.repo';
+import type { CreateProductDto } from '../../infra/models/product';
+import { productManagementRepository } from '../../infra/product-management.repo';
 
-// class CreateProductUseCase {
-//   constructor(
-//     private readonly productRepository: ProductManagementRepository
-//   ) {}
-
-//   execute(input) {
-//     this.productRepository.create(input);
-//   }
-// }
+export function createProduct(input: CreateProductDto) {
+  return productManagementRepository.create(input);
+}

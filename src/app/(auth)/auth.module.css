@@ -1,0 +1,23 @@
+.layout {
+  padding-block: 48px 64px;
+}
+
+.panel {
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: 32px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+@media (max-width: 767px) {
+  .layout {
+    padding-block: 24px 48px;
+  }
+
+  .panel {
+    padding: 24px 16px;
+    border-radius: var(--radius-card);
+  }
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptyDraft } from '../model/request';
-import { submitRequest } from './submit-request';
+import { ConsentVersionConflict, submitRequest } from './submit-request';
 
 const input = {
   ...emptyDraft,
@@ -10,6 +10,7 @@ const input = {
   locality: 'Истра',
   topicId: 17,
   consent: true as const,
+  consentVersionId: 23,
 };
 
 test('submission posts validated form data and waits for a saved request ID', async () => {
@@ -43,5 +44,19 @@ test('server failures, invalid confirmations and network errors never report suc
       Response.json({ error: 'Сервер недоступен' }, { status: 503 })
     ),
     /Сервер недоступен/
+  );
+});
+
+test('a version conflict exposes the current ID to the form', async () => {
+  await assert.rejects(
+    submitRequest(input, new AbortController().signal, async () =>
+      Response.json(
+        { error: 'Согласие обновилось.', currentConsentVersionId: 24 },
+        { status: 409 }
+      )
+    ),
+    (error) =>
+      error instanceof ConsentVersionConflict &&
+      error.currentConsentVersionId === 24
   );
 });

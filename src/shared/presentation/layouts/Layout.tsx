@@ -11,6 +11,7 @@ import { type ReactNode } from 'react';
 export function Layout({
   children,
   onRequest,
+  signedIn,
 }: HeaderProps & { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
   const invitation = pathname.startsWith('/reviews/invite/');
@@ -33,7 +34,11 @@ export function Layout({
           </div>
         </header>
       ) : (
-        <Header key={pathname} onRequest={onRequest} />
+        <Header
+          key={`${pathname}:${signedIn}`}
+          onRequest={onRequest}
+          signedIn={signedIn}
+        />
       )}
       <main id="main-content" tabIndex={-1}>
         {children}

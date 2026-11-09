@@ -1,7 +1,8 @@
 import z from 'zod';
-import { consentSchema } from '@/shared/presentation/lib/validation';
+import { consentSchema } from '@/modules/legal-documents/presentation/lib/consent-schema';
 
-const phoneError = 'Проверьте номер: от 10 до 15 цифр';
+import { phoneSchema } from '@/shared/domain/phone';
+import { phoneInputSchema } from '@/shared/presentation/lib/phone-input';
 
 export const requestDraftSchema = z.object({
   name: z
@@ -9,16 +10,7 @@ export const requestDraftSchema = z.object({
     .trim()
     .min(1, 'Введите имя')
     .max(100, 'Имя — не более 100 символов'),
-  phone: z
-    .string()
-    .trim()
-    .min(1, 'Укажите телефон для связи')
-    .max(30, 'Телефон должен содержать не более 30 символов')
-    .regex(/^[+\d\s().-]+$/, phoneError)
-    .refine((phone) => {
-      const digitCount = phone.replace(/\D/g, '').length;
-      return digitCount >= 10 && digitCount <= 15;
-    }, phoneError),
+  phone: phoneSchema,
   locality: z
     .string()
     .trim()
@@ -32,6 +24,17 @@ export const requestDraftSchema = z.object({
   text: z.string().trim().max(255, 'Комментарий — не более 255 символов'),
 });
 
-export const requestFormSchema = requestDraftSchema.extend({
+const requestSchemaWithConsent = requestDraftSchema.extend({
   consent: z.boolean().pipe(consentSchema),
+});
+
+export const requestFormSchema = requestSchemaWithConsent.extend({
+  phone: phoneInputSchema,
+});
+
+export const requestSubmissionSchema = requestSchemaWithConsent.extend({
+  consentVersionId: z
+    .number({ error: 'Откройте актуальное согласие и подтвердите его.' })
+    .int()
+    .positive(),
 });

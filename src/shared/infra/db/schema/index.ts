@@ -1,4 +1,5 @@
 export * from './users/users.table';
+export * from './users/auth-email-challenges.table';
 export * from './users/roles.table';
 export * from './products/products.table';
 export * from './products/product-images.table';
@@ -6,6 +7,8 @@ export * from './reviews/reviews.table';
 export * from './reviews/review-invites.table';
 export * from './requests/request-topics.table';
 export * from './requests/requests.table';
-export * from './consent-documents';
+export * from './requests/request-status-history.table';
+export * from './legal-documents/consent-documents';
+export * from './legal-documents/privacy-documents';
 export * from './knowledge/knowledge-chunks';
 export * from './knowledge/knowledge-documents';

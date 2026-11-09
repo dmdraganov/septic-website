@@ -87,8 +87,12 @@
   gap: 8px;
   min-height: 44px;
 }
-.text-button:hover {
+.text-button:hover:not(:disabled) {
   color: var(--primary-hover);
+}
+.text-button:disabled {
+  color: var(--disabled-text);
+  text-decoration: none;
 }
 .arrow-link {
   display: inline-flex;
@@ -114,6 +118,6 @@
   border-radius: var(--radius-control);
   color: var(--text);
 }
-.icon-button:hover {
+.icon-button:hover:not(:disabled) {
   background: var(--surface-muted);
 }

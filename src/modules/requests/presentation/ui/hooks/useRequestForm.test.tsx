@@ -1,55 +1,42 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import {
-  emptyDraft,
-  type RequestDraft,
-  type RequestFormInput,
-} from '../model/request';
-import {
-  RequestContext,
-  type RequestContextValue,
-} from '../model/request-context';
+import { Provider } from 'react-redux';
+import { requestActions } from '../lib/request-state';
+import { createRequestStore } from '../lib/request-store';
+import { ConsentVersionConflict } from '../lib/submit-request';
+import { emptyDraft, type RequestSubmissionInput } from '../model/request';
 import { useRequestForm } from './useRequestForm';
 
 test('field changes sync text and numeric IDs to the draft and submission, with null for an empty product', async () => {
   let form!: ReturnType<typeof useRequestForm>;
-  const edits: RequestDraft[] = [];
-  const submissions: RequestFormInput[] = [];
+  const server: { conflict?: number } = {};
+  let currentConsentId = 23;
+  const submissions: RequestSubmissionInput[] = [];
   const draft = {
     ...emptyDraft,
     name: 'Александр',
-    phone: '+7 999 123 45 67',
+    phone: '+7 (999) 123-45-67',
     locality: 'Истра',
     topicId: 17,
   };
-  const context: RequestContextValue = {
-    draft,
-    setDraft: (next) => {
-      edits.push(next);
-    },
-    topics: [],
-    openRequest: () => {},
-    openAssistantRequest: () => {},
-    assistantHandoff: null,
-    closeRequest: () => {},
-    resetRequest: () => {},
-    setExtraDirty: () => {},
-    resetVersion: 0,
-    status: 'idle',
-    submissionError: null,
-    submitRequest: async (input) => {
-      submissions.push(input);
-    },
-  };
+  const store = createRequestStore(draft.topicId, async (input) => {
+    submissions.push(input);
+    if (server.conflict) {
+      throw new ConsentVersionConflict('Согласие обновилось', server.conflict);
+    }
+  });
+  store.dispatch(requestActions.draftChanged(draft));
   function Probe() {
-    form = useRequestForm();
+    form = useRequestForm(23, (id) => {
+      currentConsentId = id;
+    });
     return null;
   }
   renderToStaticMarkup(
-    <RequestContext.Provider value={context}>
+    <Provider store={store}>
       <Probe />
-    </RequestContext.Provider>
+    </Provider>
   );
 
   const name = form.getInputProps('name');
@@ -57,21 +44,23 @@ test('field changes sync text and numeric IDs to the draft and submission, with 
   name.ref(nameInput);
   nameInput.value = 'Михаил';
   await name.onChange({ type: 'change', target: nameInput });
-  assert.equal(edits.at(-1)?.name, 'Михаил');
+  assert.equal(store.getState().draft.name, 'Михаил');
 
   const topic = form.getInputProps('topicId');
   const topicSelect = { type: 'select-one', name: 'topicId', value: '17' };
   topic.ref(topicSelect);
   topicSelect.value = '19';
   await topic.onChange({ type: 'change', target: topicSelect });
-  assert.equal(edits.at(-1)?.topicId, 19);
+  assert.equal(store.getState().draft.topicId, 19);
 
   const product = form.getInputProps('productId');
   const productSelect = { type: 'select-one', name: 'productId', value: '' };
   product.ref(productSelect);
   productSelect.value = '31';
   await product.onChange({ type: 'change', target: productSelect });
-  assert.equal(edits.at(-1)?.productId, 31);
+  assert.equal(store.getState().draft.productId, 31);
+  assert.equal(store.getState().draft.topicId, 19);
+  assert.equal(store.getState().draft.name, 'Михаил');
 
   const consent = form.register('consent');
   const checkbox = {
@@ -82,16 +71,38 @@ test('field changes sync text and numeric IDs to the draft and submission, with 
   };
   consent.ref(checkbox);
   await consent.onChange({ type: 'change', target: checkbox });
+
+  const phone = form.getInputProps('phone');
+  const phoneInput = { type: 'tel', name: 'phone', value: '+7 (999) 123-45-6' };
+  phone.ref(phoneInput);
+  phoneInput.value = '+7 (999) 123-45-6';
+  await phone.onChange({ type: 'input', target: phoneInput });
+  await form.submit();
+  assert.equal(submissions.length, 0);
+
+  phoneInput.value = draft.phone;
+  await phone.onChange({ type: 'input', target: phoneInput });
   await form.submit();
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].name, 'Михаил');
   assert.equal(submissions[0].topicId, 19);
   assert.equal(submissions[0].productId, 31);
+  store.dispatch(requestActions.closed());
 
   productSelect.value = '';
   await product.onChange({ type: 'change', target: productSelect });
-  assert.equal(edits.at(-1)?.productId, null);
+  assert.equal(store.getState().draft.productId, null);
   await form.submit();
   assert.equal(submissions.length, 2);
   assert.equal(submissions[1].productId, null);
+  assert.equal(submissions[1].consentVersionId, 23);
+  store.dispatch(requestActions.closed());
+
+  server.conflict = 24;
+  await form.submit();
+  assert.equal(currentConsentId, 24);
+  assert.equal(checkbox.checked, false);
+  await form.submit();
+  assert.equal(submissions.length, 3);
+  assert.equal(submissions[2].name, 'Михаил');
 });

@@ -1,6 +1,11 @@
 import { productsTable } from '@/shared/infra/db/schema';
 import { db } from '@/shared/infra/db/db';
 import { eq } from 'drizzle-orm';
+import {
+  type FindManagedProductOptions,
+  productOrderBy,
+  productWhere,
+} from './product-query';
 import type { CreateProductDto, UpdateProductDto } from './models/product';
 
 export class ProductManagementRepository {
@@ -39,11 +44,25 @@ export class ProductManagementRepository {
       .returning();
   }
 
-  async findAll() {
+  async findAll({
+    filters,
+    pagination,
+    sort = { field: 'createdAt', direction: 'desc' },
+  }: FindManagedProductOptions = {}) {
+    const status = filters?.status;
     return db.query.products.findMany({
       with: {
-        images: true,
+        images: { orderBy: { sortOrder: 'asc', id: 'asc' } },
       },
+      where: {
+        ...productWhere(filters),
+        ...(status && {
+          deletedAt:
+            status === 'active' ? { isNull: true } : { isNotNull: true },
+        }),
+      },
+      orderBy: productOrderBy(sort),
+      ...pagination,
     });
   }
 

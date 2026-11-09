@@ -8,6 +8,7 @@
 @import './steps.css';
 @import './faq.css';
 @import './footer.css';
+@import '../../../modules/legal-documents/presentation/styles/document-links.css';
 @import './messengers.css';
 @import './breadcrumbs.css';
 @import './page-title.css';
@@ -15,10 +16,10 @@
 @import './pages/contacts.css';
 @import './contact-details.css';
 @import './forms.css';
-@import './consent-field.css';
+@import '../../../modules/legal-documents/presentation/styles/consent-field.css';
 @import './modal.css';
 @import './utility.css';
-@import './document.css';
+@import '../../../modules/legal-documents/presentation/styles/document.css';
 @import './motion.css';
 
 @source '../../../../node_modules/streamdown/dist/*.js';

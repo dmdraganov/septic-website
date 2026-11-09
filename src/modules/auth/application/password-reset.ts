@@ -1,0 +1,42 @@
+import { randomUUID } from 'node:crypto';
+import { getUserCredentialsByEmail } from '@/modules/users/application/get-user-credentials-by-email';
+import { UserRepository } from '@/modules/users/infra/repositories/user.repo';
+import { AuthError } from '../domain/auth-error';
+import { loginSchema, passwordResetSchema } from '../domain/credentials';
+import { limitEmailDelivery } from '../infra/rate-limit';
+import { hashPassword } from '../infra/password';
+import { emailChallengeRepository } from '../infra/repositories/email-challenge.repo';
+import { issueEmailChallenge } from './send-email-code';
+
+export async function requestPasswordReset(input: unknown) {
+  const { email } = loginSchema.pick({ email: true }).parse(input);
+  await limitEmailDelivery(email);
+  const user = await getUserCredentialsByEmail(email);
+  if (!user) {
+    return { id: randomUUID(), email };
+  }
+  return issueEmailChallenge(email, {
+    kind: 'password_reset',
+    userId: user.id,
+    authVersion: user.authVersion,
+  });
+}
+
+export async function resetPassword(input: unknown) {
+  const { id, code, password } = passwordResetSchema.parse(input);
+  await emailChallengeRepository.withVerifiedCode(
+    id,
+    'password_reset',
+    code,
+    async (tx, payload) => {
+      if (payload.kind !== 'password_reset')
+        throw new AuthError('invalid_code');
+      const [updated] = await new UserRepository(tx).resetPassword(
+        payload.userId,
+        payload.authVersion,
+        await hashPassword(password)
+      );
+      if (!updated) throw new AuthError('invalid_code');
+    }
+  );
+}

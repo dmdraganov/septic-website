@@ -2,7 +2,7 @@
 
 import { ModelSelect } from '@/modules/products/presentation/ui/components/ModelSelect';
 import { useReviewForm } from '../hooks/useReviewForm';
-import { ConsentField } from '@/shared/presentation/components/forms/ConsentField';
+import { ConsentField } from '@/modules/legal-documents/presentation/components/ConsentField';
 import { FormFeedback } from '@/shared/presentation/components/forms/FormFeedback';
 import { FormField } from '@/shared/presentation/components/forms/FormField';
 import { FormResult } from '@/shared/presentation/components/forms/FormResult';

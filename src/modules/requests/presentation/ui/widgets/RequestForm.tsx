@@ -1,22 +1,28 @@
 'use client';
 
 import { ModelSelect } from '@/modules/products/presentation/ui/components/ModelSelect';
-import { useRequest } from '../hooks/useRequest';
-import { ConsentField } from '@/shared/presentation/components/forms/ConsentField';
+import { useRequestSelector, useRequestTopics } from '../hooks/useRequest';
+import { ConsentField } from '@/modules/legal-documents/presentation/components/ConsentField';
 import { FormFeedback } from '@/shared/presentation/components/forms/FormFeedback';
 import { FormField } from '@/shared/presentation/components/forms/FormField';
+import { PhoneInput } from '@/shared/presentation/components/forms/PhoneInput';
 import { SubmitButton } from '@/shared/presentation/components/forms/SubmitButton';
+import { useConsentVersion } from '@/modules/legal-documents/presentation/hooks/useConsentVersion';
 import { useRequestForm } from '../hooks/useRequestForm';
 import { RequestSuccess } from '../components/RequestSuccess';
 
 export function RequestForm({ inDialog = false }: { inDialog?: boolean }) {
-  const { resetVersion, status } = useRequest();
+  const resetVersion = useRequestSelector((state) => state.resetVersion);
+  const status = useRequestSelector((state) => state.status);
   if (status === 'success') return <RequestSuccess inDialog={inDialog} />;
   return <RequestFields key={resetVersion} />;
 }
 
 function RequestFields() {
-  const { topics, submissionError } = useRequest();
+  const topics = useRequestTopics();
+  const submissionError = useRequestSelector((state) => state.submissionError);
+  const { consentVersionId, setConsentVersionId, failed, retry } =
+    useConsentVersion();
   const {
     id,
     errors,
@@ -26,7 +32,7 @@ function RequestFields() {
     getFormFieldProps,
     getInputProps,
     submit,
-  } = useRequestForm();
+  } = useRequestForm(consentVersionId, setConsentVersionId);
 
   return (
     <form
@@ -52,13 +58,7 @@ function RequestFields() {
             />
           </FormField>
           <FormField {...getFormFieldProps('phone')} label="Телефон *">
-            <input
-              {...getInputProps('phone')}
-              type="tel"
-              autoComplete="tel"
-              placeholder="+7 999 123 45 67…"
-              required
-            />
+            <PhoneInput {...getInputProps('phone')} required />
           </FormField>
         </div>
         <FormField
@@ -100,9 +100,25 @@ function RequestFields() {
         </FormField>
         <ConsentField
           {...register('consent')}
+          disabled={consentVersionId === null}
           error={errors.consent?.message}
         />
-        <SubmitButton submitting={isSubmitting}>Отправить заявку</SubmitButton>
+        {failed && (
+          <div>
+            <p className="field-error" role="alert">
+              Не удалось загрузить согласие.
+            </p>
+            <button className="text-button" type="button" onClick={retry}>
+              Повторить загрузку
+            </button>
+          </div>
+        )}
+        <SubmitButton
+          submitting={isSubmitting}
+          disabled={consentVersionId === null}
+        >
+          Отправить заявку
+        </SubmitButton>
       </fieldset>
     </form>
   );

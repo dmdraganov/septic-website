@@ -1,5 +1,5 @@
 import z from 'zod';
-import { consentSchema } from '@/shared/presentation/lib/validation';
+import { consentSchema } from '@/modules/legal-documents/presentation/lib/consent-schema';
 
 const photoRequirements = 'Выберите JPG, PNG или WebP размером до 2 МБ';
 

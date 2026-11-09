@@ -28,9 +28,7 @@ export const createRequestSchema = createInsertSchema(
   createdAt: true,
 });
 
-export const updateRequestSchema = createRequestSchema
-  .extend(requestSchemaRefine)
-  .partial();
+export const updateRequestSchema = createRequestSchema.partial().strict();
 
 export type Request = z.infer<typeof requestSchema>;
 export type CreateRequestDto = z.infer<typeof createRequestSchema>;

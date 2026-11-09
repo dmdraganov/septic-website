@@ -1,38 +1,16 @@
-import { loadEnvConfig } from '@next/env';
-import { PRODUCTS } from './data/products';
+import { runSeedTask } from './run-task';
 
-loadEnvConfig(process.cwd());
+void runSeedTask('Database seed', async () => {
+  const [{ seedRequestTopics }, { seedLegalDocuments }, { seedProducts }] =
+    await Promise.all([
+      import('./tasks/seed-request-topics'),
+      import('./tasks/seed-legal-documents'),
+      import('./tasks/seed-products'),
+    ]);
 
-async function seed() {
-  const { db } = await import('@/shared/infra/db/db');
-  const { seedRequestData } = await import('./request-data');
-  const { productManagementRepository } =
-    await import('@/modules/products/infra/product-management.repo');
-  const { productImageRepository } =
-    await import('@/modules/products/infra/image.repo');
-  try {
-    await db.transaction(seedRequestData);
-    await Promise.all(
-      PRODUCTS.map(async (product) => {
-        const [savedProduct] =
-          await productManagementRepository.create(product);
-        if (!savedProduct) {
-          throw new Error(`Failed to create product ${product.slug}`);
-        }
-        await productImageRepository.createMany(
-          product.images.map((image) => ({
-            productId: savedProduct.id,
-            ...image,
-          }))
-        );
-      })
-    );
-  } finally {
-    await db.$client.end();
-  }
-}
-
-seed().catch(() => {
-  console.error('Failed to seed database');
-  process.exitCode = 1;
+  return async (db) => {
+    await seedRequestTopics(db);
+    await seedLegalDocuments(db);
+    await seedProducts(db);
+  };
 });

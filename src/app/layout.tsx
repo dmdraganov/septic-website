@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { SiteShell } from './SiteShell';
+import { AuthError } from '@/modules/auth/domain/auth-error';
+import { getSessionUser } from '@/modules/auth/presentation/session';
 import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.contoller';
 import { CatalogProvider } from '@/modules/products/presentation/ui/providers/CatalogProvider';
 import { requestTopicController } from '@/modules/requests/presentation/controllers/request-topic.controller';
@@ -24,15 +26,26 @@ export default async function RootLayout({
 }: {
   children: ReactNode;
 }) {
-  const [products, requestTopics] = await Promise.all([
+  const [products, requestTopics, user] = await Promise.all([
     productCatalogController.getAllProducts(),
     requestTopicController.getAll(),
+    getSessionUser().catch((error: unknown) => {
+      if (
+        error instanceof AuthError &&
+        error.code === 'session_store_unavailable'
+      ) {
+        return null;
+      }
+      throw error;
+    }),
   ]);
   return (
     <html lang="ru" data-scroll-behavior="smooth">
       <body>
         <CatalogProvider products={products}>
-          <SiteShell requestTopics={requestTopics}>{children}</SiteShell>
+          <SiteShell requestTopics={requestTopics} signedIn={user !== null}>
+            {children}
+          </SiteShell>
         </CatalogProvider>
       </body>
     </html>

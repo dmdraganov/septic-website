@@ -35,6 +35,7 @@ const product = productSchema.parse({
       id: 1,
       path: '/images/catalog-model-42.webp',
       alt: 'Фото модели из каталога',
+      sortOrder: 0,
       createdAt: new Date('2026-10-24T00:00:00Z'),
     },
   ],

@@ -1,6 +1,7 @@
 'use client';
 
-import { useRequest } from '@/modules/requests/presentation/ui/hooks/useRequest';
+import { useRequestDispatch } from '@/modules/requests/presentation/ui/hooks/useRequest';
+import { requestActions } from '@/modules/requests/presentation/ui/lib/request-state';
 import {
   useEffect,
   useRef,
@@ -13,7 +14,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { reviewFormSchema } from '../model/review-schema';
 
 export function useReviewForm() {
-  const { setExtraDirty } = useRequest();
+  const dispatch = useRequestDispatch();
   const {
     register,
     control,
@@ -55,9 +56,11 @@ export function useReviewForm() {
   );
 
   useEffect(() => {
-    setExtraDirty(isDirty);
-    return () => setExtraDirty(false);
-  }, [isDirty, setExtraDirty]);
+    dispatch(requestActions.extraDirtyChanged(isDirty));
+    return () => {
+      dispatch(requestActions.extraDirtyChanged(false));
+    };
+  }, [isDirty, dispatch]);
 
   useEffect(
     () => () => {
@@ -76,7 +79,7 @@ export function useReviewForm() {
       pending.current = null;
       reset();
       setAvatar('');
-      setExtraDirty(false);
+      dispatch(requestActions.extraDirtyChanged(false));
       setStatus('success');
     }, 800);
   }

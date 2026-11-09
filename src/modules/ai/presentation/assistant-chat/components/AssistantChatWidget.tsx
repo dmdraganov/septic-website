@@ -1,4 +1,5 @@
 import { Modal } from '@/shared/presentation/components/Modal';
+import clsx from 'clsx';
 import { MessageCircle, Waves } from 'lucide-react';
 import { useAssistantChat } from '../hooks/useAssistantChat';
 import { useChatViewport } from '../hooks/chat-view';
@@ -6,7 +7,7 @@ import { AssistantChatComposer } from './AssistantChatComposer';
 import { AssistantChatHistory } from './AssistantChatHistory';
 import { AssistantChatToolbar } from './AssistantChatToolbar';
 
-export function AssistantChatWidget() {
+export function AssistantChatWidget({ inline }: { inline: boolean }) {
   const {
     open,
     close,
@@ -20,7 +21,12 @@ export function AssistantChatWidget() {
 
   return (
     <>
-      <div className="assistant-chat-dock">
+      <div
+        className={clsx(
+          'assistant-chat-dock',
+          inline && 'assistant-chat-dock-inline'
+        )}
+      >
         <button
           ref={launcher}
           className="assistant-chat-launcher"

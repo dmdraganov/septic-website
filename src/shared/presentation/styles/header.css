@@ -11,8 +11,26 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 32px;
+  gap: 24px;
   padding-block: 8px;
+}
+.header-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(24px, 3vw, 48px);
+}
+.header-main > .brand {
+  justify-self: start;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 8px;
+}
+.header-actions .icon-button > svg {
+  width: 20px;
+  height: 20px;
 }
 .brand {
   display: inline-flex;
@@ -37,10 +55,12 @@
 }
 .desktop-nav {
   display: flex;
-  gap: 24px;
-  margin-left: auto;
+  gap: clamp(16px, 2vw, 24px);
 }
 .desktop-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--muted);
   font-weight: 500;
   text-decoration: none;
@@ -56,53 +76,114 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 10px;
 }
-.header-contact {
-  display: flex;
-  flex-direction: column;
-  white-space: nowrap;
-  gap: 2px;
-}
-.header-contact a {
-  font-size: 0.875rem;
-  color: var(--text);
-  font-weight: 700;
-  text-decoration: none;
-}
-.header-contact span {
-  font-size: 0.75rem;
-  color: var(--muted);
-}
 .header-cta {
   font-size: 1rem;
   padding-inline: 16px;
+}
+.header-account {
+  position: relative;
+}
+.account-login {
+  padding: 0;
+  text-decoration: none;
+}
+.account-login-label {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .header-actions {
+    padding-inline-start: 16px;
+    border-inline-start: 1px solid var(--border);
+  }
+  .header-cta {
+    margin-inline-start: 8px;
+  }
+  .header-account {
+    display: grid;
+    justify-items: center;
+    min-width: 64px;
+  }
+  .account-login {
+    width: auto;
+    padding-inline: 8px;
+  }
+  .account-login:hover,
+  .account-login[aria-current='page'] {
+    background: transparent;
+    color: var(--primary);
+  }
+  .account-login:hover {
+    text-decoration: underline;
+  }
+  .account-login-icon {
+    display: none;
+  }
+  .account-login-label {
+    display: inline;
+    font-weight: 500;
+  }
+}
+.account-avatar {
+  border-radius: 50%;
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.account-avatar:hover,
+.account-avatar[aria-expanded='true'] {
+  background: var(--surface-muted);
+}
+.account-navigation {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  width: min(14rem, 70vw);
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-raised);
+}
+.account-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.account-menu-item:hover:not(:disabled),
+.account-menu-item[aria-current='page'] {
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.account-menu-item[aria-current='page'] {
+  text-decoration: underline;
+}
+.account-navigation form {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.account-navigation .field-error {
+  margin: 4px 12px 8px;
 }
 .invitation-contact {
   margin-left: auto;
   font-weight: 500;
 }
-.mobile-call,
 .menu-toggle {
   display: none;
 }
 .mobile-navigation {
   display: none;
-}
-@media (max-width: 1199px) {
-  .header-inner {
-    gap: 24px;
-  }
-  .desktop-nav {
-    gap: 16px;
-  }
-  .desktop-nav a {
-    font-size: 0.875rem;
-  }
-  .header-contact {
-    display: none;
-  }
-  .header-cta {
-    margin-left: auto;
-  }
 }
 @media (max-width: 1023px) {
   .site-header {
@@ -112,15 +193,18 @@
   .header-cta {
     display: none;
   }
-  .mobile-call,
   .menu-toggle {
     display: inline-flex;
   }
-  .mobile-call {
-    margin-left: auto;
+  .header-main {
+    display: flex;
   }
-  .header-inner {
+  .header-main,
+  .header-actions {
     gap: 8px;
+  }
+  .header-actions {
+    margin-inline-start: auto;
   }
   .mobile-navigation {
     display: grid;
@@ -153,6 +237,12 @@
   }
   .mobile-navigation .button {
     margin-top: 8px;
+  }
+}
+@media (max-width: 359px) {
+  .header-main,
+  .header-actions {
+    gap: 4px;
   }
 }
 @media (max-width: 767px) {

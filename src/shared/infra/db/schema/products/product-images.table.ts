@@ -9,5 +9,6 @@ export const productImagesTable = snakeCase.table('product_images', (t) => ({
     onDelete: 'cascade',
   }),
   alt: t.varchar({ length: 250 }),
+  sortOrder: t.integer().default(0).notNull(),
   createdAt: timestamps.createdAt,
 }));

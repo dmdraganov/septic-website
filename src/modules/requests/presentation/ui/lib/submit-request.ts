@@ -1,12 +1,25 @@
-import type { RequestFormInput } from '../model/request';
+import type { RequestSubmissionInput } from '../model/request';
+
+export class ConsentVersionConflict extends Error {
+  constructor(
+    message: string,
+    readonly currentConsentVersionId: number
+  ) {
+    super(message);
+  }
+}
 
 export async function submitRequest(
-  input: RequestFormInput,
+  input: RequestSubmissionInput,
   signal: AbortSignal,
   fetcher: typeof fetch = fetch
 ) {
   let response: Response;
-  let result: { id?: number; error?: string } | null;
+  let result: {
+    id?: number;
+    error?: string;
+    currentConsentVersionId?: number;
+  } | null;
   try {
     response = await fetcher('/api/requests', {
       method: 'POST',
@@ -21,6 +34,16 @@ export async function submitRequest(
     );
   }
   if (!response.ok) {
+    const currentId = result?.currentConsentVersionId;
+    if (
+      response.status === 409 &&
+      typeof result?.error === 'string' &&
+      typeof currentId === 'number' &&
+      Number.isSafeInteger(currentId) &&
+      currentId > 0
+    ) {
+      throw new ConsentVersionConflict(result.error, currentId);
+    }
     throw new Error(
       typeof result?.error === 'string'
         ? result.error

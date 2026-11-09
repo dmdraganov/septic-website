@@ -2,7 +2,7 @@
 
 import { phone } from '../data/contacts';
 import { Brand } from '../components/Brand';
-import Link from 'next/link';
+import { LegalDocumentLinks } from '@/modules/legal-documents/presentation/components/LegalDocumentLinks';
 import { MessengerLinks } from '../components/contacts/MessengerLinks';
 import { NavigationLinks } from '../components/navigation/NavigationLinks';
 
@@ -30,12 +30,7 @@ export function Footer() {
         </div>
         <div className="footer-bottom">
           <span>© 2026 Септима</span>
-          <div className="footer-documents">
-            <Link href="/privacy">Политика обработки персональных данных</Link>
-            <Link href="/consent">
-              Согласие на обработку персональных данных
-            </Link>
-          </div>
+          <LegalDocumentLinks />
         </div>
       </div>
     </footer>

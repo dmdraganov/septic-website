@@ -1,10 +1,39 @@
 'use client';
 
-import { RequestContext } from '../model/request-context';
-import { useContext } from 'react';
+import { useCallback, useContext } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  REQUEST_TOPICS,
+  type RequestTopicCode,
+} from '../../../domain/request-topic';
+import { requestActions, type RequestState } from '../lib/request-state';
+import type { RequestDispatch } from '../lib/request-store';
+import { RequestTopicsContext } from '../model/request-topics-context';
 
-export function useRequest() {
-  const value = useContext(RequestContext);
-  if (!value) throw new Error('RequestProvider is required');
-  return value;
+export const useRequestDispatch = useDispatch.withTypes<RequestDispatch>();
+export const useRequestSelector = useSelector.withTypes<RequestState>();
+
+export function useRequestTopics() {
+  const topics = useContext(RequestTopicsContext);
+  if (!topics) throw new Error('RequestProvider is required');
+  return topics;
+}
+
+export function useOpenRequest() {
+  const dispatch = useRequestDispatch();
+  const topics = useRequestTopics();
+
+  return useCallback(
+    (
+      topicCode: RequestTopicCode = REQUEST_TOPICS.selection,
+      productId: number | null = null
+    ) => {
+      const topicId =
+        topics.find(({ code }) => code === topicCode)?.id ??
+        topics.find(({ code }) => code === REQUEST_TOPICS.selection)?.id ??
+        0;
+      dispatch(requestActions.opened({ topicId, productId }));
+    },
+    [dispatch, topics]
+  );
 }

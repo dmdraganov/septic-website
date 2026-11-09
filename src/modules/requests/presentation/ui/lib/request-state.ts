@@ -1,3 +1,4 @@
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import {
   emptyDraft,
   type AssistantHandoff,
@@ -6,10 +7,11 @@ import {
   type RequestStatus,
 } from '../model/request';
 
-interface RequestState {
+export interface RequestState {
   draft: RequestDraft;
   isOpen: boolean;
   hasChanges: boolean;
+  extraDirty: boolean;
   resetVersion: number;
   status: RequestStatus;
   editedFields: Partial<Record<DraftField, true>>;
@@ -18,20 +20,11 @@ interface RequestState {
   defaultTopicId: number;
 }
 
-type RequestAction =
-  | { type: 'draftChanged'; draft: RequestDraft; field?: DraftField }
-  | { type: 'assistantApplied'; handoff: AssistantHandoff }
-  | { type: 'opened'; topicId: number; productId: number | null }
-  | { type: 'closed' }
-  | { type: 'completed' }
-  | { type: 'submissionStarted' }
-  | { type: 'submissionSucceeded' }
-  | { type: 'submissionFailed'; error: string };
-
-export const initialRequestState: RequestState = {
+const initialRequestState: RequestState = {
   draft: emptyDraft,
   isOpen: false,
   hasChanges: false,
+  extraDirty: false,
   resetVersion: 0,
   status: 'idle',
   editedFields: {},
@@ -53,80 +46,71 @@ export function createInitialRequestState(
 function resetDraft(state: RequestState): RequestState {
   return {
     ...createInitialRequestState(state.defaultTopicId),
-    isOpen: state.isOpen,
+    extraDirty: state.extraDirty,
     resetVersion: state.resetVersion + 1,
   };
 }
 
-export function requestReducer(
-  state: RequestState,
-  action: RequestAction
-): RequestState {
-  switch (action.type) {
-    case 'draftChanged': {
-      const editedFields = { ...state.editedFields };
-      for (const field of Object.keys(action.draft) as DraftField[]) {
-        if (
-          field === action.field ||
-          action.draft[field] !== state.draft[field]
-        ) {
-          editedFields[field] = true;
-        }
+const requestSlice = createSlice({
+  name: 'request',
+  initialState: initialRequestState,
+  reducers: {
+    draftChanged(state, { payload }: PayloadAction<Partial<RequestDraft>>) {
+      for (const field of Object.keys(payload) as DraftField[]) {
+        state.editedFields[field] = true;
       }
-      return { ...state, draft: action.draft, editedFields, hasChanges: true };
-    }
-    case 'assistantApplied': {
-      if (state.status === 'submitting') return { ...state, isOpen: true };
-      let draft = { ...state.draft };
-      for (const field of Object.keys(action.handoff.draft) as Array<
+      Object.assign(state.draft, payload);
+      state.hasChanges = true;
+    },
+    assistantApplied(state, { payload }: PayloadAction<AssistantHandoff>) {
+      state.isOpen = true;
+      if (state.status === 'submitting') return;
+      for (const field of Object.keys(payload.draft) as Array<
         keyof AssistantHandoff['draft']
       >) {
         if (!state.editedFields[field]) {
-          draft = { ...draft, [field]: action.handoff.draft[field] };
+          Object.assign(state.draft, { [field]: payload.draft[field] });
         }
       }
-      return {
-        ...state,
-        draft,
-        assistantHandoff: action.handoff,
-        hasChanges: true,
-        isOpen: true,
-        status: 'idle',
-        submissionError: null,
-      };
-    }
-    case 'opened':
-      if (state.status === 'submitting') return { ...state, isOpen: true };
-      return {
-        ...state,
-        draft: {
-          ...state.draft,
-          topicId: action.topicId,
-          productId: action.productId,
-        },
-        isOpen: true,
-        status: 'idle',
-        submissionError: null,
-      };
-    case 'closed':
-      return {
-        ...state,
-        isOpen: false,
-        status: state.status === 'success' ? 'idle' : state.status,
-      };
-    case 'completed':
-      return { ...resetDraft(state), isOpen: false };
-    case 'submissionStarted':
-      return state.status === 'idle'
-        ? { ...state, status: 'submitting', submissionError: null }
-        : state;
-    case 'submissionSucceeded':
-      return state.status === 'submitting'
-        ? { ...resetDraft(state), status: 'success' }
-        : state;
-    case 'submissionFailed':
-      return state.status === 'submitting'
-        ? { ...state, status: 'idle', submissionError: action.error }
-        : state;
-  }
-}
+      state.assistantHandoff = payload;
+      state.hasChanges = true;
+      state.status = 'idle';
+      state.submissionError = null;
+    },
+    opened(
+      state,
+      { payload }: PayloadAction<Pick<RequestDraft, 'topicId' | 'productId'>>
+    ) {
+      state.isOpen = true;
+      if (state.status === 'submitting') return;
+      Object.assign(state.draft, payload);
+      state.status = 'idle';
+      state.submissionError = null;
+    },
+    closed(state) {
+      state.isOpen = false;
+      if (state.status === 'success') state.status = 'idle';
+    },
+    completed: resetDraft,
+    extraDirtyChanged(state, { payload }: PayloadAction<boolean>) {
+      state.extraDirty = payload;
+    },
+    submissionStarted(state) {
+      if (state.status !== 'idle') return;
+      state.status = 'submitting';
+      state.submissionError = null;
+    },
+    submissionSucceeded(state) {
+      if (state.status !== 'submitting') return;
+      return { ...resetDraft(state), isOpen: state.isOpen, status: 'success' };
+    },
+    submissionFailed(state, { payload }: PayloadAction<string>) {
+      if (state.status !== 'submitting') return;
+      state.status = 'idle';
+      state.submissionError = payload;
+    },
+  },
+});
+
+export const requestActions = requestSlice.actions;
+export const requestReducer = requestSlice.reducer;

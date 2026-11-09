@@ -63,11 +63,6 @@
   font-size: 0.75rem;
   color: var(--inverse-muted);
 }
-.footer-documents {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-}
 @media (max-width: 1023px) {
   .footer-main {
     grid-template-columns: 1fr 1fr;

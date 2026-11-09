@@ -3,9 +3,11 @@
 import { useEffect, useId } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { requestActions } from '../lib/request-state';
+import { submitRequest } from '../lib/request-store';
 import { requestFormSchema } from '../model/request-schema';
 import type { DraftField } from '../model/request';
-import { useRequest } from './useRequest';
+import { useRequestDispatch, useRequestSelector } from './useRequest';
 
 function getDraftValue(field: DraftField, value: string | number | null) {
   if (field === 'productId')
@@ -14,8 +16,13 @@ function getDraftValue(field: DraftField, value: string | number | null) {
   return value;
 }
 
-export function useRequestForm() {
-  const { draft, setDraft, status, submitRequest } = useRequest();
+export function useRequestForm(
+  consentVersionId: number | null,
+  onConsentVersionChanged: (id: number) => void
+) {
+  const dispatch = useRequestDispatch();
+  const draft = useRequestSelector((state) => state.draft);
+  const status = useRequestSelector((state) => state.status);
   const id = useId();
   const {
     register,
@@ -51,7 +58,7 @@ export function useRequestForm() {
         setValueAs: (value: string | number | null) =>
           getDraftValue(field, value),
         onChange: () =>
-          setDraft({ ...draft, [field]: getValues(field) }, field),
+          dispatch(requestActions.draftChanged({ [field]: getValues(field) })),
       }),
       id: fieldId,
       'aria-invalid': Boolean(errors[field]),
@@ -63,7 +70,14 @@ export function useRequestForm() {
   }
 
   const submit = handleSubmit(async (input) => {
-    if (status === 'idle') await submitRequest(input);
+    if (status !== 'idle' || consentVersionId === null) return;
+    const currentId = await dispatch(
+      submitRequest({ ...input, consentVersionId })
+    );
+    if (currentId !== undefined) {
+      setValue('consent', false);
+      onConsentVersionChanged(currentId);
+    }
   });
 
   return {

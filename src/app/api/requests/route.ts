@@ -1,11 +1,8 @@
-import { eq } from 'drizzle-orm';
+import { getCurrentConsentDocument } from '@/modules/legal-documents/application/consent/get-current';
 import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.contoller';
 import { requestController } from '@/modules/requests/presentation/controllers/request.controller';
 import { requestTopicController } from '@/modules/requests/presentation/controllers/request-topic.controller';
-import { requestFormSchema } from '@/modules/requests/presentation/ui/model/request-schema';
-import { db } from '@/shared/infra/db/db';
-import { consentDocumentsTable } from '@/shared/infra/db/schema';
-import { CONSENT_DOCUMENT_TEXT } from '@/shared/presentation/data/consent-document';
+import { requestSubmissionSchema } from '@/modules/requests/presentation/ui/model/request-schema';
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -15,7 +12,7 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Некорректный JSON' }, { status: 400 });
   }
 
-  const input = requestFormSchema.safeParse(body);
+  const input = requestSubmissionSchema.safeParse(body);
   if (!input.success) {
     return Response.json(
       { error: input.error.issues[0].message },
@@ -24,16 +21,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const [topics, products, [consentDocument]] = await Promise.all([
+    const [topics, products] = await Promise.all([
       requestTopicController.getAll(),
       input.data.productId !== null
         ? productCatalogController.getAllProducts()
         : Promise.resolve([]),
-      db
-        .select({ id: consentDocumentsTable.id })
-        .from(consentDocumentsTable)
-        .where(eq(consentDocumentsTable.text, CONSENT_DOCUMENT_TEXT))
-        .limit(1),
     ]);
     const topic = topics.find(({ id }) => id === input.data.topicId);
     if (!topic) {
@@ -55,10 +47,22 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    const consentDocument = await getCurrentConsentDocument();
     if (!consentDocument) {
       return Response.json(
         { error: 'Не удалось отправить заявку. Попробуйте позже.' },
         { status: 503 }
+      );
+    }
+
+    if (input.data.consentVersionId !== consentDocument.id) {
+      return Response.json(
+        {
+          error:
+            'Согласие обновилось. Ознакомьтесь с новой редакцией и подтвердите его заново.',
+          currentConsentVersionId: consentDocument.id,
+        },
+        { status: 409 }
       );
     }
 

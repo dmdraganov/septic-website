@@ -2,14 +2,20 @@
 
 import { useId } from 'react';
 import { Modal } from '@/shared/presentation/components/Modal';
-import { useRequest } from '../hooks/useRequest';
+import {
+  useRequestDispatch,
+  useRequestSelector,
+  useRequestTopics,
+} from '../hooks/useRequest';
+import { requestActions } from '../lib/request-state';
 import { REQUEST_TOPICS } from '../../../domain/request-topic';
 import type { RequestTopic } from '../../../infra/models/request-topic';
 import type { RequestDraft } from '../model/request';
 import { RequestForm } from './RequestForm';
 
 function getRequestTitle(
-  { topicId, productId }: RequestDraft,
+  topicId: RequestDraft['topicId'],
+  productId: RequestDraft['productId'],
   topics: RequestTopic[]
 ): string {
   const topicCode = topics.find(({ id }) => id === topicId)?.code;
@@ -18,16 +24,21 @@ function getRequestTitle(
   return productId !== null ? 'Оставить заявку' : 'Подобрать септик';
 }
 
-export function RequestDialog({ open }: { open: boolean }) {
-  const { draft, topics, status, closeRequest } = useRequest();
+export function RequestDialog() {
+  const dispatch = useRequestDispatch();
+  const topics = useRequestTopics();
+  const open = useRequestSelector((state) => state.isOpen);
+  const status = useRequestSelector((state) => state.status);
+  const topicId = useRequestSelector((state) => state.draft.topicId);
+  const productId = useRequestSelector((state) => state.draft.productId);
   const descriptionId = useId();
   const isSuccess = status === 'success';
-  const title = getRequestTitle(draft, topics);
+  const title = getRequestTitle(topicId, productId, topics);
 
   return (
     <Modal
       open={open}
-      onClose={closeRequest}
+      onClose={() => dispatch(requestActions.closed())}
       title={isSuccess ? 'Заявка отправлена' : title}
       descriptionId={isSuccess ? undefined : descriptionId}
       className={isSuccess ? 'request-success-modal' : ''}

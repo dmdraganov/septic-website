@@ -2,10 +2,11 @@
 
 import { useEffect, useRef } from 'react';
 import { FormResult } from '@/shared/presentation/components/forms/FormResult';
-import { useRequest } from '../hooks/useRequest';
+import { useRequestDispatch } from '../hooks/useRequest';
+import { resetRequest } from '../lib/request-store';
 
 export function RequestSuccess({ inDialog }: { inDialog: boolean }) {
-  const { resetRequest } = useRequest();
+  const dispatch = useRequestDispatch();
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -13,7 +14,7 @@ export function RequestSuccess({ inDialog }: { inDialog: boolean }) {
   }, []);
 
   function returnToSite() {
-    resetRequest();
+    dispatch(resetRequest());
     if (!inDialog) {
       requestAnimationFrame(() => {
         document.getElementById('main-content')?.focus({ preventScroll: true });

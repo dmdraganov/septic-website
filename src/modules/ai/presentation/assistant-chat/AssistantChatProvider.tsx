@@ -15,12 +15,16 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
     (product) => pathname === `/products/${product.slug}`
   );
   const chat = useAssistantChatState(currentProduct);
-  const invitation = pathname.startsWith('/reviews/invite/');
+  const showWidget =
+    !pathname.startsWith('/reviews/invite/') &&
+    pathname !== '/login' &&
+    pathname !== '/register' &&
+    pathname !== '/forgot-password';
 
   return (
     <AssistantChatContext.Provider value={chat}>
       {children}
-      {!invitation && <AssistantChatWidget />}
+      {showWidget && <AssistantChatWidget inline={pathname === '/account'} />}
     </AssistantChatContext.Provider>
   );
 }

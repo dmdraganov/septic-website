@@ -1,0 +1,267 @@
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 288px;
+  align-items: start;
+  gap: 32px;
+  padding-bottom: 96px;
+}
+
+.content,
+.sidebar {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.profile,
+.avatarPanel {
+  min-width: 0;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.overview h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.333;
+  font-weight: 600;
+}
+
+.description {
+  margin-block: 8px 24px;
+  color: var(--muted);
+}
+
+.fields {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fields p {
+  margin: 0;
+}
+
+.profileHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.profileHeading > button {
+  flex-shrink: 0;
+}
+
+.profileDetails {
+  margin: 12px 0 0;
+}
+
+.profileDetails > div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--border);
+}
+
+.profileDetails > div:last-child {
+  padding-block-end: 0;
+}
+
+.profileDetails dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.profileDetails dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.profileDetails + .success {
+  margin-block: 8px 0;
+}
+
+.nameEditor {
+  margin-block-start: 24px;
+}
+
+.nameGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.nameGrid > :first-child {
+  grid-column: 1 / -1;
+}
+
+.formActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.success {
+  color: var(--success);
+  font-size: 0.875rem;
+}
+
+.security > .success {
+  margin-block: 0 24px;
+}
+
+.securityItem {
+  border-top: 1px solid var(--border);
+}
+
+.securityRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 20px;
+}
+
+.securityValue {
+  min-width: 0;
+}
+
+.securityValue h3 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.571;
+  font-weight: 500;
+}
+.securityValue p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.securityRow > button {
+  flex-shrink: 0;
+}
+
+.changeForm {
+  margin-bottom: 24px;
+  padding: 24px;
+  background: var(--background);
+  border-radius: var(--radius-control);
+}
+
+.codeNotice {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  color: var(--text);
+}
+.codeNotice > svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--primary);
+}
+.codeNotice p {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.codeNotice p:first-child {
+  font-weight: 600;
+  margin-bottom: 4px;
+  font-size: 1rem;
+}
+
+.avatarPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  padding: 32px 24px;
+}
+.avatarPanel h2 {
+  font-size: 1.125rem;
+}
+.avatarPanel p {
+  margin: 0;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+
+.support {
+  padding: 24px;
+  background: var(--surface-muted);
+  border-radius: var(--radius-card);
+}
+.support h2 {
+  font-size: 1.125rem;
+}
+.support p {
+  margin-block: 12px;
+  color: var(--muted);
+}
+.logout {
+  padding-inline: 24px;
+}
+
+@media (max-width: 1023px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: 24px;
+    padding-bottom: 64px;
+  }
+  .profile {
+    padding: 24px;
+  }
+  .nameGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding-bottom: 48px;
+  }
+  .profile {
+    padding: 24px 16px;
+  }
+  .overview h2 {
+    font-size: 1.375rem;
+    line-height: 1.364;
+  }
+  .sidebar h2 {
+    font-size: 1.125rem;
+  }
+  .changeForm {
+    padding: 16px;
+  }
+  .securityRow {
+    gap: 12px;
+  }
+  .formActions {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .formActions > button {
+    width: 100%;
+    justify-content: center;
+  }
+}

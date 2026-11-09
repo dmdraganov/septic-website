@@ -1,13 +1,13 @@
-import { db, DbClient } from '@/shared/infra/db/db';
+import { db, type DbClient } from '@/shared/infra/db/db';
 
 type RepositoryMap = Record<string, object>;
 
 type RepositoryMapFactory<T extends RepositoryMap> = (tx: DbClient) => T;
 
-export class WithTransaction<T extends RepositoryMap, R> {
+export class WithTransaction<T extends RepositoryMap> {
   constructor(private readonly repositoryMapFactory: RepositoryMapFactory<T>) {}
 
-  execute(callback: (repos: T) => Promise<R>) {
+  execute<R>(callback: (repos: T) => Promise<R>) {
     return db.transaction((tx) => {
       return callback(this.repositoryMapFactory(tx));
     });

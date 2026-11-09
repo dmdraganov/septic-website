@@ -1,21 +1,6 @@
-import { loadEnvConfig } from '@next/env';
-import { PRODUCTS } from './data/products';
+import { runSeedTask } from './run-task';
 
-loadEnvConfig(process.cwd());
-
-async function reset() {
-  const { productManagementRepository } =
-    await import('@/modules/products/infra/product-management.repo');
-  const { productCatalogRepository } =
-    await import('@/modules/products/infra/product-catalog.repo');
-
-  Promise.all(
-    PRODUCTS.map(async (product) => {
-      const result = await productCatalogRepository.findBySlug(product.slug);
-      if (!result) return;
-      productManagementRepository.delete(result.id);
-    })
-  );
-}
-
-reset();
+void runSeedTask('Seeded product reset', async () => {
+  const { resetSeedProducts } = await import('./tasks/seed-products');
+  return resetSeedProducts;
+});

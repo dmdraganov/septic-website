@@ -10,10 +10,14 @@ const input = {
   productId: null,
   text: ' Дом для семьи ',
   consent: true,
+  consentVersionId: 23,
 };
 
 async function setup(t: TestContext) {
   process.env.DB_URL ??= 'postgres://unused';
+  process.env.REDIS_HOST ??= 'localhost';
+  process.env.REDIS_PORT ??= '6379';
+  process.env.REDIS_PASSWORD ??= 'test-password';
   process.env.AI_API_KEY ??= 'test-key';
   process.env.AI_API_URL ??= 'https://provider.invalid/v1';
   const { POST } = await import('./route');
@@ -28,9 +32,8 @@ async function setup(t: TestContext) {
     { id: 17, code: REQUEST_TOPICS.selection, name: 'Подбор септика' },
   ]);
   t.mock.method(productCatalogController, 'getAllProducts', async () => []);
-  t.mock.method(db, 'select', () => ({
-    from: () => ({ where: () => ({ limit: async () => [{ id: 23 }] }) }),
-  }));
+  const consentDocuments = db.query.consentDocuments;
+  t.mock.method(consentDocuments, 'findFirst', async () => ({ id: 23 }));
   const create = t.mock.method(requestController, 'create', async () => [
     { id: 42 },
   ]);
@@ -40,7 +43,7 @@ async function setup(t: TestContext) {
     requestController,
     requestTopicController,
     productCatalogController,
-    db,
+    consentDocuments,
   };
 }
 
@@ -90,6 +93,8 @@ test('the API rejects malformed JSON, missing consent and values that exceed dat
   );
   for (const invalid of [
     { consent: false },
+    { consentVersionId: undefined },
+    { consentVersionId: 0 },
     { phone: 'abc' },
     { name: 'а'.repeat(101) },
     { locality: 'а'.repeat(51) },
@@ -121,10 +126,8 @@ test('a selected catalog model is saved by ID', async (t) => {
 });
 
 test('a missing seeded consent document prevents creation', async (t) => {
-  const { POST, create, db } = await setup(t);
-  t.mock.method(db, 'select', () => ({
-    from: () => ({ where: () => ({ limit: async () => [] }) }),
-  }));
+  const { POST, create, consentDocuments } = await setup(t);
+  t.mock.method(consentDocuments, 'findFirst', async () => undefined);
   assert.equal((await POST(request(input))).status, 503);
   assert.equal(create.mock.callCount(), 0);
 });
@@ -136,4 +139,18 @@ test('a database error never produces a success response', async (t) => {
   });
   t.mock.method(console, 'error', () => {});
   assert.equal((await POST(request(input))).status, 503);
+});
+
+test('a stale consent version is rejected until confirmed again', async (t) => {
+  const { POST, create, consentDocuments } = await setup(t);
+  t.mock.method(consentDocuments, 'findFirst', async () => ({ id: 24 }));
+
+  const stale = await POST(request(input));
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).currentConsentVersionId, 24);
+  assert.equal(create.mock.callCount(), 0);
+
+  const current = await POST(request({ ...input, consentVersionId: 24 }));
+  assert.equal(current.status, 201);
+  assert.equal(create.mock.calls[0].arguments[0]?.consentDocumentId, 24);
 });

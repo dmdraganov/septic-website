@@ -2,7 +2,7 @@
 
 import { ArrowRight } from 'lucide-react';
 import type { ComponentProps } from 'react';
-import { useRequest } from '../hooks/useRequest';
+import { useOpenRequest } from '../hooks/useRequest';
 import type { RequestTopicCode } from '../../../domain/request-topic';
 
 export function RequestButton({
@@ -18,7 +18,7 @@ export function RequestButton({
   productId?: number | null;
   arrow?: boolean;
 }) {
-  const { openRequest } = useRequest();
+  const openRequest = useOpenRequest();
   return (
     <button
       {...props}

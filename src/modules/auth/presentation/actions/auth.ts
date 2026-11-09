@@ -1,0 +1,132 @@
+'use server';
+
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { login } from '../../application/login';
+import { logout } from '../../application/logout';
+import { register, resendRegistrationCode } from '../../application/register';
+import { confirmRegistration } from '../../application/confirm-registration';
+import {
+  requestPasswordReset,
+  resetPassword,
+} from '../../application/password-reset';
+import z from 'zod';
+import { AuthError } from '../../domain/auth-error';
+import { sessionCookieName, setSessionCookie } from '../session';
+
+export async function logoutAction(): Promise<string | null> {
+  const cookieStore = await cookies();
+
+  try {
+    await logout(cookieStore.get(sessionCookieName)?.value);
+  } catch {
+    return 'Не удалось выйти из аккаунта. Попробуйте ещё раз.';
+  }
+
+  cookieStore.delete(sessionCookieName);
+  redirect('/');
+}
+
+export async function loginAction(input: unknown) {
+  try {
+    const { session } = await login(input);
+    await setSessionCookie(session);
+    return { ok: true } as const;
+  } catch (error) {
+    if (error instanceof AuthError && error.code === 'rate_limited') {
+      return {
+        ok: false,
+        message: 'Слишком много попыток входа. Попробуйте через 15 минут.',
+      } as const;
+    }
+    if (error instanceof AuthError && error.code === 'invalid_credentials') {
+      return {
+        ok: false,
+        message: 'Неверная электронная почта или пароль.',
+      } as const;
+    }
+    return {
+      ok: false,
+      message: 'Не удалось войти. Попробуйте позже.',
+    } as const;
+  }
+}
+
+function emailFailure(error: unknown) {
+  if (error instanceof AuthError) {
+    const messages: Partial<Record<AuthError['code'], string>> = {
+      email_taken:
+        'Аккаунт с такой почтой уже существует. Войдите или восстановите пароль.',
+      consent_changed:
+        'Согласие обновилось. Ознакомьтесь с новой версией и подтвердите её.',
+      consent_unavailable: 'Согласие временно недоступно. Попробуйте позже.',
+      invalid_code:
+        'Код неверный, истёк или исчерпаны попытки. Запросите новый код.',
+      rate_limited:
+        'Слишком много запросов. Повторная отправка доступна через минуту, не более 5 писем в час.',
+      email_unavailable: 'Не удалось отправить письмо. Попробуйте позже.',
+    };
+    return {
+      ok: false,
+      code: error.code,
+      message:
+        messages[error.code] ?? 'Сервис временно недоступен. Попробуйте позже.',
+      currentConsentVersionId: error.currentConsentVersionId,
+    } as const;
+  }
+  return {
+    ok: false,
+    code: 'unavailable',
+    message: 'Не удалось выполнить действие. Попробуйте позже.',
+  } as const;
+}
+
+export async function registerAction(input: unknown) {
+  try {
+    return { ok: true, ...(await register(input)) } as const;
+  } catch (error) {
+    return emailFailure(error);
+  }
+}
+
+export async function resendRegistrationAction(id: string) {
+  try {
+    return {
+      ok: true,
+      ...(await resendRegistrationCode(z.uuid().parse(id))),
+    } as const;
+  } catch (error) {
+    return emailFailure(error);
+  }
+}
+
+export async function confirmRegistrationAction(input: unknown) {
+  try {
+    const result = await confirmRegistration(input);
+    if (result.status === 'registered') await setSessionCookie(result.session);
+    return {
+      ok: true,
+      withoutSession: result.status === 'registered_without_session',
+    } as const;
+  } catch (error) {
+    return emailFailure(error);
+  }
+}
+
+export async function requestPasswordResetAction(input: unknown) {
+  try {
+    return { ok: true, ...(await requestPasswordReset(input)) } as const;
+  } catch (error) {
+    return emailFailure(error);
+  }
+}
+
+export async function resetPasswordAction(input: unknown) {
+  try {
+    await resetPassword(input);
+    (await cookies()).delete(sessionCookieName);
+    return { ok: true } as const;
+  } catch (error) {
+    return emailFailure(error);
+  }
+}

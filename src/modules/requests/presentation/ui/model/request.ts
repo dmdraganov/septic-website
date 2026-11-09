@@ -1,8 +1,13 @@
 import type z from 'zod';
-import type { requestDraftSchema, requestFormSchema } from './request-schema';
+import type {
+  requestDraftSchema,
+  requestFormSchema,
+  requestSubmissionSchema,
+} from './request-schema';
 
 export type RequestDraft = z.infer<typeof requestDraftSchema>;
 export type RequestFormInput = z.infer<typeof requestFormSchema>;
+export type RequestSubmissionInput = z.infer<typeof requestSubmissionSchema>;
 export type DraftField = keyof RequestDraft;
 export type AssistantDraft = Pick<
   RequestDraft,
