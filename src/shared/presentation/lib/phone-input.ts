@@ -1,5 +1,6 @@
 import {
   maskitoInitialCalibrationPlugin,
+  maskitoTransform,
   type MaskitoOptions,
 } from '@maskito/core';
 import z from 'zod';
@@ -29,6 +30,16 @@ function normalizePhoneReplacement(value: string): string | null {
     return null;
   }
   return value;
+}
+
+export function formatPhoneInput(value: string | null): string {
+  if (!value) return '';
+  const normalized = normalizePhoneReplacement(value);
+  if (!normalized) return '';
+  if (completePhone.test(normalized)) return normalized;
+  return /^\+7\d{10}$/.test(normalized)
+    ? maskitoTransform(normalized, phoneMaskOptions)
+    : '';
 }
 
 export const phoneMaskOptions: MaskitoOptions = {

@@ -23,6 +23,10 @@ function emailEquals(email: string) {
   };
 }
 
+function matchAuthVersion(id: number, authVersion: number) {
+  return and(eq(usersTable.id, id), eq(usersTable.authVersion, authVersion));
+}
+
 export function isUserEmailConflict(error: unknown) {
   const cause = error instanceof DrizzleQueryError ? error.cause : error;
   return (
@@ -118,9 +122,7 @@ export class UserRepository {
         authVersion: sql`${usersTable.authVersion} + 1`,
         emailVerifiedAt: new Date(),
       })
-      .where(
-        and(eq(usersTable.id, id), eq(usersTable.authVersion, authVersion))
-      )
+      .where(matchAuthVersion(id, authVersion))
       .returning({ id: usersTable.id });
   }
 
@@ -132,10 +134,23 @@ export class UserRepository {
     return this.db
       .update(usersTable)
       .set(input)
-      .where(
-        and(eq(usersTable.id, id), eq(usersTable.authVersion, authVersion))
-      )
+      .where(matchAuthVersion(id, authVersion))
       .returning({ id: usersTable.id });
+  }
+
+  async replaceAvatar(id: number, authVersion: number, avatarPath: string) {
+    return this.db.transaction(async (tx) => {
+      const account = matchAuthVersion(id, authVersion);
+      const [previous] = await tx
+        .select({ avatarPath: usersTable.avatarPath })
+        .from(usersTable)
+        .where(account)
+        .for('update');
+      if (!previous) return null;
+
+      await tx.update(usersTable).set({ avatarPath }).where(account);
+      return previous;
+    });
   }
 
   async updateConfirmedAccount(
@@ -150,10 +165,8 @@ export class UserRepository {
         authVersion: sql`${usersTable.authVersion} + 1`,
         ...(change.email && { emailVerifiedAt: new Date() }),
       })
-      .where(
-        and(eq(usersTable.id, id), eq(usersTable.authVersion, authVersion))
-      )
-      .returning({ id: usersTable.id, authVersion: usersTable.authVersion });
+      .where(matchAuthVersion(id, authVersion))
+      .returning({ authVersion: usersTable.authVersion });
   }
 
   async delete(id: number) {

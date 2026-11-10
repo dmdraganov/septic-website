@@ -6,6 +6,14 @@ import type {
   FindConsentDocumentOptions,
 } from '../models/consent-document';
 
+export class ConsentRevisionChanged extends Error {
+  constructor(readonly currentConsentVersionId: number | null) {
+    super(
+      'Согласие обновилось. Ознакомьтесь с новой редакцией и подтвердите его заново.'
+    );
+  }
+}
+
 export class ConsentDocumentRepository {
   constructor(private readonly db: DbClient) {}
 
@@ -73,6 +81,13 @@ export class ConsentDocumentRepository {
       sql`lock table ${consentDocumentsTable} in share mode`
     );
     return this.findCurrent();
+  }
+
+  async assertCurrentRevision(id: number | null | undefined) {
+    const current = await this.findCurrentWithPublicationLock();
+    if (!current || current.id !== id)
+      throw new ConsentRevisionChanged(current?.id ?? null);
+    return current;
   }
 
   async findByRequest(requestId: number) {

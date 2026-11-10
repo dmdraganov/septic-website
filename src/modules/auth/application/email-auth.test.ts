@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
 
 // A separate database URL is required so the regular suite needs no services.
@@ -17,7 +18,7 @@ test(
     const admin = new Client({ connectionString: url.toString() });
     await admin.connect();
     await admin.query(`CREATE SCHEMA "${schema}"`);
-    url.searchParams.set('options', `-csearch_path=${schema}`);
+    url.searchParams.set('options', `-csearch_path=${schema},public`);
     process.env.DB_URL = url.toString();
     process.env.REDIS_HOST = 'localhost';
     process.env.REDIS_PORT = '6379';
@@ -92,38 +93,17 @@ test(
       await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
       await admin.end();
     });
-    // The pre-migration auth tables. Apply the real migration below.
-    await db.$client.query(`
-    CREATE TABLE roles (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name varchar(100) NOT NULL UNIQUE);
-    CREATE TABLE consent_documents (
-      id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, text text NOT NULL,
-      created_at timestamptz DEFAULT now() NOT NULL, updated_at timestamptz,
-      published_at timestamptz, publisher_id integer
-    );
-    CREATE TABLE users (
-      id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name varchar(25) NOT NULL,
-      surname varchar(50), patronymic varchar(50), email varchar(100) NOT NULL,
-      password_hash varchar(100) NOT NULL, role_id integer NOT NULL REFERENCES roles(id),
-      consent_document_id integer REFERENCES consent_documents(id),
-      created_at timestamptz DEFAULT now() NOT NULL, updated_at timestamptz
-    );
-    CREATE UNIQUE INDEX users_email_lower_idx ON users (lower(email));
-    INSERT INTO roles(name) VALUES ('user');
-    INSERT INTO consent_documents(text, published_at) VALUES ('Consent v1', now());
-  `);
-    const { hashPassword } = await import('../infra/password');
+    await migrate(db, {
+      migrationsFolder: fileURLToPath(
+        new URL('../../../../drizzle/', import.meta.url)
+      ),
+      migrationsSchema: schema,
+    });
+    const { seedRoles } =
+      await import('../../../../scripts/seed/tasks/seed-roles');
+    await seedRoles(db);
     await db.$client.query(
-      'INSERT INTO users(name,email,password_hash,role_id) VALUES ($1,$2,$3,1)',
-      ['Legacy', 'legacy@example.test', await hashPassword('legacy-password')]
-    );
-    await db.$client.query(
-      await readFile(
-        new URL(
-          '../../../../drizzle/20261107091643_auth_email_verification/migration.sql',
-          import.meta.url
-        ),
-        'utf8'
-      )
+      "INSERT INTO consent_documents(text, published_at) VALUES ('Consent v1', now())"
     );
 
     const { register, resendRegistrationCode } = await import('./register');
@@ -163,23 +143,22 @@ test(
     }
 
     await t.test(
-      'migration preserves existing sign-in and leaves legacy phone optional',
+      'legacy session keys cannot authenticate after counters are restored',
       async () => {
-        const { user } = await login({
-          email: 'LEGACY@example.test',
-          password: 'legacy-password',
+        const token = await account('old-session@example.test');
+        const user = await getCurrentUser(token);
+        assert.ok(user);
+        const legacyToken = 'a'.repeat(43);
+        const digest = createHash('sha256').update(legacyToken).digest('hex');
+        cached.set(`auth:session:${digest}`, {
+          value: JSON.stringify({
+            userId: user.id,
+            authVersion: user.authVersion,
+          }),
+          expires: clock + 60_000,
         });
-        assert.ok(user.emailVerifiedAt);
-        assert.equal(user.phone, null);
-        assert.equal(user.authVersion, 0);
-        const token = 'L'.repeat(43);
-        const key =
-          'auth:session:' + createHash('sha256').update(token).digest('hex');
-        cached.set(key, {
-          value: String(user.id),
-          expires: Date.now() + 60_000,
-        });
-        assert.equal((await getCurrentUser(token))?.id, user.id);
+        assert.equal(await getCurrentUser(legacyToken), null);
+        assert.ok(await getCurrentUser(token));
       }
     );
 
@@ -266,13 +245,20 @@ test(
         const challenge = await register(input('attempts@example.test'));
         const wrongCode =
           messages.get(challenge.id) === '000000' ? '111111' : '000000';
-        await Promise.all(
+        const guesses = await Promise.allSettled(
           Array.from({ length: 5 }, () =>
-            assert.rejects(
-              confirmRegistration({ id: challenge.id, code: wrongCode }),
-              errorCode('invalid_code')
-            )
+            confirmRegistration({ id: challenge.id, code: wrongCode })
           )
+        );
+        assert.deepEqual(
+          guesses
+            .map((guess) => {
+              assert.equal(guess.status, 'rejected');
+              assert.ok(guess.reason instanceof AuthError);
+              return guess.reason.code;
+            })
+            .sort(),
+          ['code_attempts_exhausted', ...Array(4).fill('code_incorrect')]
         );
         const stored = await db.$client.query(
           'SELECT attempts FROM auth_email_challenges WHERE id=$1',
@@ -281,7 +267,7 @@ test(
         assert.equal(stored.rows[0].attempts, 5);
         await assert.rejects(
           confirmRegistration(codeInput(challenge.id)),
-          errorCode('invalid_code')
+          errorCode('code_attempts_exhausted')
         );
         clock += 61_000;
         const fresh = await resendRegistrationCode(challenge.id);
@@ -329,7 +315,7 @@ test(
         );
         await assert.rejects(
           confirmRegistration(codeInput(challenge.id)),
-          errorCode('invalid_code')
+          errorCode('code_expired')
         );
         const stale = await register(input('consent@example.test'));
         await db.$client.query(
@@ -393,7 +379,7 @@ test(
     );
 
     await t.test(
-      'unknown recovery email returns the same shape without sending mail',
+      'unknown recovery email has the same code errors without sending mail',
       async () => {
         const count = send.mock.callCount();
         const result = await requestPasswordReset({
@@ -403,6 +389,28 @@ test(
         assert.equal(typeof result.id, 'string');
         assert.equal(send.mock.callCount(), count);
         assert.ok(counters.size > 0);
+        for (let i = 1; i <= 5; i++) {
+          await assert.rejects(
+            resetPassword({
+              id: result.id,
+              code: '000000',
+              password: 'replacement-password',
+            }),
+            errorCode(i === 5 ? 'code_attempts_exhausted' : 'code_incorrect')
+          );
+        }
+        await db.$client.query(
+          "UPDATE auth_email_challenges SET expires_at=now()-interval '1 minute' WHERE id=$1",
+          [result.id]
+        );
+        await assert.rejects(
+          resetPassword({
+            id: result.id,
+            code: '000000',
+            password: 'replacement-password',
+          }),
+          errorCode('code_expired')
+        );
       }
     );
 
@@ -443,7 +451,6 @@ test(
           password: reset.password,
         });
         assert.ok(await getCurrentUser(current.session.token));
-        assert.equal(current.user.authVersion, 1);
         await assert.rejects(resetPassword(reset), errorCode('invalid_code'));
       }
     );
@@ -451,9 +458,9 @@ test(
     await t.test(
       'changing the account email invalidates recovery codes issued to the old address',
       async () => {
-        const challenge = await requestPasswordReset({
-          email: 'legacy@example.test',
-        });
+        const email = 'recovery-email-change@example.test';
+        await account(email);
+        const challenge = await requestPasswordReset({ email });
         const user = await userRepository.findByEmail(challenge.email);
         await userRepository.update(user!.id, {
           email: 'new-address@example.test',
@@ -504,7 +511,6 @@ test(
         assert.equal(user?.name, 'Анна');
         assert.equal(user?.surname, 'Иванова');
         assert.equal(user?.patronymic, null);
-        assert.equal(user?.authVersion, 0);
         assert.equal(user?.email, 'profile@example.test');
       }
     );
@@ -527,14 +533,27 @@ test(
           (await getCurrentUser(result.session.token))?.phone,
           '+7 (999) 222-33-44'
         );
-        assert.equal(
-          (await getCurrentUser(result.session.token))?.authVersion,
-          1
-        );
         await assert.rejects(
           confirmAccountChange(result.session.token, codeInput(change.id)),
           errorCode('invalid_code')
         );
+        counters.clear();
+        const restore = await requestAccountChange(result.session.token, {
+          field: 'phone',
+          value: input('').phone,
+        });
+        const restored = await confirmAccountChange(
+          result.session.token,
+          codeInput(restore.id)
+        );
+        assert.equal(restored.status, 'updated');
+        if (restored.status !== 'updated') throw new Error('Missing session');
+        assert.equal(
+          (await getCurrentUser(restored.session.token))?.phone,
+          input('').phone
+        );
+        assert.equal(await getCurrentUser(result.session.token), null);
+        assert.equal(await getCurrentUser(token), null);
       }
     );
 
@@ -701,11 +720,11 @@ test(
         for (let i = 0; i < 5; i++)
           await assert.rejects(
             confirmAccountChange(token, { id: change.id, code: wrong }),
-            errorCode('invalid_code')
+            errorCode(i === 4 ? 'code_attempts_exhausted' : 'code_incorrect')
           );
         await assert.rejects(
           confirmAccountChange(token, codeInput(change.id)),
-          errorCode('invalid_code')
+          errorCode('code_attempts_exhausted')
         );
         clock += 61_000;
         const resent = await resendAccountChange(token, change.id);
@@ -719,7 +738,7 @@ test(
         );
         await assert.rejects(
           confirmAccountChange(token, codeInput(resent.id)),
-          errorCode('invalid_code')
+          errorCode('code_expired')
         );
         assert.equal((await getCurrentUser(token))?.phone, input('').phone);
       }

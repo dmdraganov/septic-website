@@ -4,6 +4,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { REQUEST_TOPICS } from '../../../domain/request-topic';
 import type { RequestTopic } from '../../../infra/models/request-topic';
+import {
+  RequestContactContext,
+  type RequestContact,
+} from '../model/request-contact-context';
 import { RequestTopicsContext } from '../model/request-topics-context';
 import { RequestDialog } from '../widgets/RequestDialog';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
@@ -19,9 +23,11 @@ import {
 export function RequestProvider({
   children,
   topics,
+  contact,
 }: {
   children: ReactNode;
   topics: RequestTopic[];
+  contact: RequestContact | null;
 }) {
   const [store] = useState(() => {
     const defaultTopicId =
@@ -32,8 +38,10 @@ export function RequestProvider({
   return (
     <Provider store={store}>
       <RequestTopicsContext.Provider value={topics}>
-        {children}
-        <RequestOverlays />
+        <RequestContactContext.Provider value={contact}>
+          {children}
+          <RequestOverlays />
+        </RequestContactContext.Provider>
       </RequestTopicsContext.Provider>
     </Provider>
   );

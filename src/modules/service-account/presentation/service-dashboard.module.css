@@ -1,0 +1,283 @@
+.panel {
+  min-width: 0;
+  padding: 32px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+}
+
+.panel[id],
+.panel [id] {
+  scroll-margin-top: 0;
+}
+
+.list,
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  padding-block: 24px;
+}
+
+.list > li:first-child {
+  padding-block-start: 0;
+}
+
+.list > li + li {
+  border-block-start: 1px solid var(--border);
+}
+
+.list > li:last-child {
+  padding-block-end: 0;
+}
+
+.row,
+.location,
+.notice,
+.empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.rowContent {
+  min-width: 0;
+}
+
+.rowContent h2,
+.reminders h2 {
+  font-size: 1.5rem;
+  line-height: 1.333;
+  font-weight: 600;
+}
+
+.row p,
+.notice p,
+.empty p,
+.timeline p {
+  margin: 0;
+}
+
+.row .location {
+  margin-block-start: 8px;
+}
+
+.location,
+.rowNote {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.location svg,
+.notice svg {
+  margin-block-start: 3px;
+  color: var(--primary);
+}
+
+.equipmentFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin-block: 16px 8px;
+  padding: 16px;
+  background: var(--background);
+  border-radius: var(--radius-control);
+}
+
+.equipmentFacts dt,
+.timeline time {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.571;
+}
+
+.equipmentFacts dd {
+  margin-block-start: 4px;
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  padding: 4px 8px;
+  color: var(--primary);
+  background: var(--primary-subtle);
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.571;
+}
+
+.badge[data-status='completed'],
+.badge[data-status='accepted'] {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.badge[data-status='cancelled'],
+.badge[data-status='rejected'] {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.badge[data-status='new'] {
+  color: var(--muted);
+  background: var(--surface-muted);
+}
+
+.details summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  list-style: none;
+}
+
+.details summary::-webkit-details-marker {
+  display: none;
+}
+
+.details[open] summary svg {
+  rotate: 180deg;
+}
+
+.details > p {
+  margin: 0 0 8px;
+}
+
+.timeline {
+  margin: 4px 0 12px 8px;
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--control-border);
+}
+
+.timeline > li + li {
+  margin-block-start: 12px;
+}
+
+.reviewText {
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+}
+
+.empty {
+  padding: 16px;
+  background: var(--background);
+  border-radius: var(--radius-control);
+}
+
+.empty svg {
+  color: var(--primary);
+}
+
+.empty h2 {
+  font-size: 1rem;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+
+.empty p {
+  margin-block-start: 4px;
+  color: var(--muted);
+}
+
+.reminders {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.reminders h2 {
+  margin-block-end: 16px;
+}
+
+.preferences {
+  padding: 16px;
+  border-radius: var(--radius-control);
+  background: var(--background);
+}
+
+.preferences fieldset {
+  gap: 8px;
+}
+
+.preferences legend {
+  padding: 0 0 8px;
+  font-weight: 700;
+}
+
+.preferences label {
+  min-height: 44px;
+  align-items: center;
+}
+
+.preferences p {
+  margin: 0;
+}
+
+.preferences button {
+  margin-block-start: 8px;
+}
+
+.formGroup {
+  display: grid;
+  gap: 12px;
+}
+
+.formGroup h2 {
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+.selectedEquipment {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  background: var(--background);
+  border-radius: var(--radius-control);
+}
+
+@media (max-width: 1023px) {
+  .panel {
+    padding: 24px;
+  }
+
+  .reminders {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .panel {
+    padding: 24px 16px;
+  }
+
+  .row > :global(.button) {
+    width: 100%;
+  }
+
+  .rowContent h2,
+  .reminders h2 {
+    font-size: 1.375rem;
+    line-height: 1.364;
+  }
+
+  .equipmentFacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

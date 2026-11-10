@@ -25,6 +25,7 @@ export function ProductCard({ product }: { product: Product }) {
           <Image
             sizes="(max-width: 767px) 100vw, 50vw"
             src={image.path}
+            unoptimized={!image.path.startsWith('/images/')}
             alt=""
             loading="lazy"
             width={1200}

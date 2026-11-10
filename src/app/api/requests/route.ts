@@ -1,10 +1,13 @@
+import { ConsentRevisionChanged } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
+import { getRequestUser } from '@/modules/auth/presentation/session';
 import { getCurrentConsentDocument } from '@/modules/legal-documents/application/consent/get-current';
 import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.contoller';
 import { requestController } from '@/modules/requests/presentation/controllers/request.controller';
 import { requestTopicController } from '@/modules/requests/presentation/controllers/request-topic.controller';
 import { requestSubmissionSchema } from '@/modules/requests/presentation/ui/model/request-schema';
+import type { NextRequest } from 'next/server';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   let body: unknown;
   try {
     body = await request.json();
@@ -66,10 +69,13 @@ export async function POST(request: Request) {
       );
     }
 
+    const user = await getRequestUser(request);
     const [created] = await requestController.create({
+      userId: user?.id ?? null,
       name: input.data.name,
       phone: input.data.phone,
       locality: input.data.locality,
+      ...(input.data.address ? { address: input.data.address } : {}),
       topicId: topic.id,
       productId: product?.id ?? null,
       text: input.data.text || null,
@@ -77,6 +83,17 @@ export async function POST(request: Request) {
     });
     return Response.json({ id: created.id }, { status: 201 });
   } catch (error) {
+    if (error instanceof ConsentRevisionChanged) {
+      return Response.json(
+        {
+          error: error.message,
+          currentConsentVersionId: error.currentConsentVersionId,
+        },
+        {
+          status: error.currentConsentVersionId ? 409 : 503,
+        }
+      );
+    }
     console.error('Request creation failed', {
       name: error instanceof Error ? error.name : 'UnknownError',
     });

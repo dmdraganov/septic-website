@@ -11,6 +11,8 @@ const productSchemaRefine = {
 };
 
 const inputOmitted = {
+  publishedAt: true,
+  officeRevision: true,
   createdAt: true,
   deletedAt: true,
   updatedAt: true,
@@ -19,9 +21,11 @@ const inputOmitted = {
 export const productSchema = createSelectSchema(
   productsTable,
   productSchemaRefine
-).extend({
-  images: productImageSchema.omit({ productId: true }).array(),
-});
+)
+  .omit({ publishedAt: true, officeRevision: true })
+  .extend({
+    images: productImageSchema.omit({ productId: true }).array(),
+  });
 
 export const createProductSchema = createInsertSchema(
   productsTable,

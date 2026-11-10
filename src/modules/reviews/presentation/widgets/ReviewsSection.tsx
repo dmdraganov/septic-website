@@ -1,12 +1,12 @@
-'use client';
-
-import { publishedReviews } from '../data/reviews';
+import { publishedReviewRows } from '../../application/review-publication';
 import { ReviewsCarousel } from './ReviewsCarousel';
 
-export function ReviewsSection({ productSlug }: { productSlug?: string }) {
-  const visibleReviews = productSlug
-    ? publishedReviews.filter((review) => review.productSlug === productSlug)
-    : publishedReviews;
+export async function ReviewsSection({
+  productSlug,
+}: {
+  productSlug?: string;
+}) {
+  const visibleReviews = await publishedReviewRows(productSlug);
   if (!visibleReviews.length) return null;
   return (
     <ReviewsCarousel

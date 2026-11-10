@@ -1,0 +1,125 @@
+.layout {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  align-items: start;
+  gap: 32px;
+  padding-block: 48px 96px;
+}
+
+.content {
+  min-width: 0;
+}
+
+.content > :global(.page-title) {
+  width: 100%;
+  padding-block-start: 0;
+}
+
+.navigation > p {
+  margin-block-end: 12px;
+  font-weight: 700;
+}
+
+.navigation ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  list-style: none;
+}
+
+.navigation a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  height: 100%;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.navigation a:hover {
+  background: var(--surface-muted);
+  color: var(--primary-hover);
+}
+
+.navigation a[aria-current] {
+  background: var(--primary-subtle);
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.subpage {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.back {
+  width: fit-content;
+}
+
+.formPanel {
+  width: min(100%, 720px);
+  min-width: 0;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.formPanel h1 + p {
+  margin-block: 12px 0;
+}
+
+.formPanel > :global(.button) {
+  margin-block-start: 24px;
+}
+
+.equipmentChoices {
+  margin-block: 12px 0;
+  list-style: none;
+}
+
+@media (min-width: 1024px) and (min-height: 480px) {
+  .navigation {
+    position: sticky;
+    top: 104px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .layout {
+    padding-block: 32px 64px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .navigation ul {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: 8px;
+  }
+
+  .navigation a {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+}
+
+@media (max-width: 767px) {
+  .layout {
+    padding-block: 24px 48px;
+  }
+
+  .navigation a {
+    font-size: 0.875rem;
+  }
+
+  .formPanel {
+    padding: 24px 16px;
+    border-radius: var(--radius-card);
+  }
+}

@@ -22,7 +22,8 @@ export async function login(input: unknown) {
   }
 
   const user = await getUserById(credentials.id);
-  if (!user) throw new AuthError('invalid_credentials');
+  if (!user || user.authVersion !== credentials.authVersion)
+    throw new AuthError('invalid_credentials');
 
   const session = await createSession(user.id, credentials.authVersion);
   return { user, session };

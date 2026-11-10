@@ -1,1 +1,0 @@
-ALTER TABLE "requests" ADD COLUMN "updated_at" timestamp with time zone;

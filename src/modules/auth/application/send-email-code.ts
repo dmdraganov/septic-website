@@ -10,7 +10,10 @@ export async function issueEmailChallenge(
   client?: DbClient
 ) {
   const { id, code, codeHash } = createEmailCode(payload.kind);
-  await sendAuthEmail(email, code, payload.kind, id);
+  // Recovery attempts for unknown addresses share the same expiry and limits.
+  if (payload.kind !== 'password_reset' || payload.userId !== null) {
+    await sendAuthEmail(email, code, payload.kind, id);
+  }
   await emailChallengeRepository.issue(
     {
       id,

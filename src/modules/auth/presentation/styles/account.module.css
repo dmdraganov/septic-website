@@ -1,20 +1,23 @@
 .overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 288px;
+  grid-template-areas:
+    'personal avatar'
+    'security avatar'
+    'support avatar';
   align-items: start;
   gap: 32px;
-  padding-bottom: 96px;
 }
 
-.content,
-.sidebar {
-  display: grid;
-  gap: 24px;
-  min-width: 0;
+.personal {
+  grid-area: personal;
 }
 
-.profile,
-.avatarPanel {
+.securityPanel {
+  grid-area: security;
+}
+
+.profile {
   min-width: 0;
   padding: 32px;
   border: 1px solid var(--border);
@@ -179,51 +182,52 @@
   font-size: 1rem;
 }
 
-.avatarPanel {
+.support {
+  grid-area: support;
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--border);
+}
+
+.avatarPanel {
+  grid-area: avatar;
+  display: grid;
+  justify-items: center;
   gap: 16px;
   text-align: center;
-  padding: 32px 24px;
 }
-.avatarPanel h2 {
-  font-size: 1.125rem;
-}
+
 .avatarPanel p {
   margin: 0;
 }
+
+.avatarPanel button {
+  padding-inline: 16px;
+}
+
 .avatar {
   display: grid;
   place-items: center;
   width: 88px;
   height: 88px;
   border-radius: 50%;
+  overflow: hidden;
   background: var(--surface-muted);
   color: var(--muted);
 }
 
-.support {
-  padding: 24px;
-  background: var(--surface-muted);
-  border-radius: var(--radius-card);
-}
-.support h2 {
-  font-size: 1.125rem;
-}
-.support p {
-  margin-block: 12px;
-  color: var(--muted);
-}
-.logout {
-  padding-inline: 24px;
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 @media (max-width: 1023px) {
   .overview {
     grid-template-columns: minmax(0, 1fr) 240px;
     gap: 24px;
-    padding-bottom: 64px;
   }
   .profile {
     padding: 24px;
@@ -236,8 +240,7 @@
 @media (max-width: 767px) {
   .overview {
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-    padding-bottom: 48px;
+    grid-template-areas: 'personal' 'security' 'avatar' 'support';
   }
   .profile {
     padding: 24px 16px;
@@ -245,9 +248,6 @@
   .overview h2 {
     font-size: 1.375rem;
     line-height: 1.364;
-  }
-  .sidebar h2 {
-    font-size: 1.125rem;
   }
   .changeForm {
     padding: 16px;

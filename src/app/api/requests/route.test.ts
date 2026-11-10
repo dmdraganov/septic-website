@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { NextRequest } from 'next/server';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 
 const input = {
@@ -47,12 +48,14 @@ async function setup(t: TestContext) {
   };
 }
 
-function request(body: unknown) {
-  return new Request('http://localhost/api/requests', {
+function request(body: unknown, token?: string) {
+  const request = new NextRequest('http://localhost/api/requests', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  if (token) request.cookies.set('session', token);
+  return request;
 }
 
 test('the API passes backend field names to the controller, ignoring forged request IDs and status', async (t) => {
@@ -61,7 +64,8 @@ test('the API passes backend field names to the controller, ignoring forged requ
     request({
       ...input,
       id: 999,
-      status: 'closed',
+      userId: 999,
+      status: 'completed',
       consentDocumentId: 999,
     })
   );
@@ -75,6 +79,7 @@ test('the API passes backend field names to the controller, ignoring forged requ
     productId: null,
     text: 'Дом для семьи',
     consentDocumentId: 23,
+    userId: null,
   });
 });
 
@@ -83,7 +88,7 @@ test('the API rejects malformed JSON, missing consent and values that exceed dat
   assert.equal(
     (
       await POST(
-        new Request('http://localhost/api/requests', {
+        new NextRequest('http://localhost/api/requests', {
           method: 'POST',
           body: '{',
         })
@@ -105,6 +110,31 @@ test('the API rejects malformed JSON, missing consent and values that exceed dat
   ])
     assert.equal((await POST(request({ ...input, ...invalid }))).status, 400);
   assert.equal(create.mock.callCount(), 0);
+});
+
+test('a request is linked to the account from the session cookie', async (t) => {
+  const { POST, create } = await setup(t);
+  const { sessionRepository } =
+    await import('@/modules/auth/infra/repositories/session.repo');
+  const { db } = await import('@/shared/infra/db/db');
+  const token = 'a'.repeat(43);
+  const session = t.mock.method(
+    sessionRepository,
+    'findIdentity',
+    async () => ({
+      userId: 7,
+      authVersion: 1,
+    })
+  );
+  t.mock.method(db.query.users, 'findFirst', async () => ({
+    id: 7,
+    authVersion: 1,
+  }));
+
+  const response = await POST(request({ ...input, userId: 999 }, token));
+  assert.equal(response.status, 201);
+  assert.deepEqual(session.mock.calls[0].arguments, [token]);
+  assert.equal(create.mock.calls[0].arguments[0]?.userId, 7);
 });
 
 test('unavailable topics and models cannot be saved', async (t) => {

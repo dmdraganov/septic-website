@@ -1,9 +1,8 @@
 import { defineConfig } from 'drizzle-kit';
-import { parseEnvConfig } from '@/shared/config/env-config';
-import { loadEnvConfig } from '@next/env';
+import { getEnvConfig, loadProjectEnv } from '@/shared/config/env-config';
 
-loadEnvConfig(process.cwd());
-const envConfig = parseEnvConfig(process.env);
+loadProjectEnv();
+const envConfig = getEnvConfig();
 
 export default defineConfig({
   out: './drizzle/',

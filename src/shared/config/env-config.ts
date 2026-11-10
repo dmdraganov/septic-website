@@ -1,4 +1,5 @@
 import z from 'zod';
+import { loadEnvConfig } from '@next/env';
 
 const ENV_VARS = {
   dbUrl: 'DB_URL',
@@ -17,7 +18,21 @@ const errors = {
 };
 
 const envSchema = z.object({
+  NODE_ENV: z.string().optional(),
+  APP_BASE_URL: z
+    .url({ protocol: /^https?$/ })
+    .or(z.literal(''))
+    .optional(),
+  MEDIA_STORAGE_DIR: z
+    .string()
+    .optional()
+    .transform((value) => value || './var/media'),
   RESEND_API_KEY: z.string().trim().min(1).or(z.literal('')).optional(),
+  RESEND_WEBHOOK_SECRET: z
+    .string()
+    .regex(/^whsec_[A-Za-z0-9+/=]+$/)
+    .or(z.literal(''))
+    .optional(),
   RESEND_FROM_EMAIL: z.string().trim().min(1).or(z.literal('')).optional(),
   AUTH_CODE_SECRET: z.string().min(32).or(z.literal('')).optional(),
   [ENV_VARS.dbUrl]: z
@@ -36,5 +51,15 @@ const envSchema = z.object({
     .regex(/\S/, errors.empty(ENV_VARS.redisPassword)),
 });
 
-export const envConfig = envSchema.parse(process.env);
-export const parseEnvConfig = (env: NodeJS.ProcessEnv) => envSchema.parse(env);
+let config: z.output<typeof envSchema> | undefined;
+
+export function getEnvConfig() {
+  return (config ??= envSchema.parse(process.env));
+}
+
+export function loadProjectEnv(preferDevelopment = false) {
+  loadEnvConfig(
+    process.cwd(),
+    preferDevelopment && process.env.NODE_ENV !== 'production'
+  );
+}

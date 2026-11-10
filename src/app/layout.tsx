@@ -6,6 +6,7 @@ import { getSessionUser } from '@/modules/auth/presentation/session';
 import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.contoller';
 import { CatalogProvider } from '@/modules/products/presentation/ui/providers/CatalogProvider';
 import { requestTopicController } from '@/modules/requests/presentation/controllers/request-topic.controller';
+import { formatPhoneInput } from '@/shared/presentation/lib/phone-input';
 import '@/shared/presentation/styles/index.css';
 import '@/modules/products/presentation/ui/styles/index.css';
 import '@/modules/reviews/presentation/styles/index.css';
@@ -43,7 +44,18 @@ export default async function RootLayout({
     <html lang="ru" data-scroll-behavior="smooth">
       <body>
         <CatalogProvider products={products}>
-          <SiteShell requestTopics={requestTopics} signedIn={user !== null}>
+          <SiteShell
+            requestTopics={requestTopics}
+            requestContact={
+              user
+                ? {
+                    id: user.id,
+                    name: user.name,
+                    phone: formatPhoneInput(user.phone),
+                  }
+                : null
+            }
+          >
             {children}
           </SiteShell>
         </CatalogProvider>

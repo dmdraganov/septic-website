@@ -12,7 +12,7 @@ export function LogoutForm({
   const [error, submit, pending] = useActionState(logoutAction, null);
 
   return (
-    <form action={submit}>
+    <form action={submit} data-confirm-navigation>
       <button
         className={buttonClassName}
         type="submit"

@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 
 function sessionKey(token: string) {
   const digest = createHash('sha256').update(token).digest('hex');
-  return `auth:session:${digest}`;
+  // Older keys may contain the same counter values as the restored column.
+  return `auth:session:v2:${digest}`;
 }
 
 class SessionRepository {
@@ -11,7 +12,7 @@ class SessionRepository {
     token: string,
     userId: number,
     expiresAt: Date,
-    authVersion = 0
+    authVersion: number
   ) {
     const result = await runRedisCommand((redis) =>
       redis.set(sessionKey(token), JSON.stringify({ userId, authVersion }), {
@@ -28,12 +29,7 @@ class SessionRepository {
     );
     if (value === null) return null;
     try {
-      // Sessions issued before password recovery was introduced have version 0.
-      const parsed = JSON.parse(value);
-      const identity =
-        typeof parsed === 'number'
-          ? { userId: parsed, authVersion: 0 }
-          : parsed;
+      const identity = JSON.parse(value);
       if (
         !identity ||
         !Number.isInteger(identity.userId) ||

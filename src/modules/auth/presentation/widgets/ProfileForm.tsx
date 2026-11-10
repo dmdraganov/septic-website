@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useEffect, useRef, useState } from 'react';
 import { AuthSubmitButton } from '../components/AuthSubmitButton';
+import { ProfileSignInLink } from '../components/ProfileSignInLink';
 import { useAuthFormInteractions } from '../hooks/useAuthFormInteractions';
 import { profileSchema } from '../../domain/account';
 import { updateProfileAction } from '../actions/account';
@@ -77,7 +78,14 @@ export function ProfileForm({
         reset(input);
         setSaved(true);
         setEditing(false);
-      } else setError('root', { message: result.message });
+      } else if (result.code === 'invalid_profile') {
+        for (const [field] of profileFields) {
+          const message = result.fieldErrors[field];
+          if (message) setError(field, { message });
+        }
+      } else {
+        setError('root', { message: result.message, type: result.code });
+      }
     } catch {
       setError('root', {
         message: 'Не удалось сохранить данные. Попробуйте ещё раз.',
@@ -168,9 +176,12 @@ export function ProfileForm({
             ))}
           </div>
           {hasChanges && errors.root && (
-            <p className="field-error" role="alert">
-              {errors.root.message}
-            </p>
+            <div>
+              <p className="field-error" role="alert">
+                {errors.root.message}
+              </p>
+              {errors.root.type === 'unauthenticated' && <ProfileSignInLink />}
+            </div>
           )}
           <div className={styles.formActions}>
             {hasChanges && (

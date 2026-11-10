@@ -1,6 +1,7 @@
 'use client';
 
 import { phone } from '../data/contacts';
+import { accountSections } from '../data/account-sections';
 import { Brand } from '../components/Brand';
 import type { HeaderProps } from '../model/layout';
 import { LogoutForm } from '@/modules/auth/presentation/components/LogoutForm';
@@ -19,13 +20,13 @@ export function Header({ onRequest, signedIn }: HeaderProps) {
     null
   );
   const account = useRef<HTMLDivElement>(null);
-  const accountToggle = useRef<HTMLButtonElement>(null);
-  const loginLink = useRef<HTMLAnchorElement>(null);
+  const accountLink = useRef<HTMLAnchorElement>(null);
   const navigationToggle = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
   const accountOpen = openMenu === 'account';
+  const accountLinks = Object.values(accountSections);
   const navigationOpen = openMenu === 'navigation';
   const onAuthPage =
     pathname === '/login' ||
@@ -59,10 +60,10 @@ export function Header({ onRequest, signedIn }: HeaderProps) {
   useEffect(() => {
     if (!openMenu) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !isInOpenDialog(event.target)) {
         const toggle =
           openMenu === 'account'
-            ? (accountToggle.current ?? loginLink.current)
+            ? accountLink.current
             : navigationToggle.current;
         toggle?.focus();
         setOpenMenu(null);
@@ -71,6 +72,7 @@ export function Header({ onRequest, signedIn }: HeaderProps) {
     const dismissAccount = (event: PointerEvent) => {
       if (
         openMenu === 'account' &&
+        !isInOpenDialog(event.target) &&
         !account.current?.contains(event.target as Node)
       ) {
         setOpenMenu(null);
@@ -105,7 +107,7 @@ export function Header({ onRequest, signedIn }: HeaderProps) {
             onPointerEnter={(event) => {
               if (
                 event.pointerType === 'mouse' &&
-                window.matchMedia('(min-width: 1024px)').matches
+                (signedIn || window.matchMedia('(min-width: 1024px)').matches)
               ) {
                 setOpenMenu('account');
               }
@@ -114,6 +116,7 @@ export function Header({ onRequest, signedIn }: HeaderProps) {
               if (
                 accountOpen &&
                 event.pointerType === 'mouse' &&
+                !document.querySelector('dialog[open]') &&
                 !event.currentTarget.querySelector(':focus-visible')
               ) {
                 setOpenMenu(null);
@@ -123,6 +126,7 @@ export function Header({ onRequest, signedIn }: HeaderProps) {
               if (
                 accountOpen &&
                 event.relatedTarget &&
+                !isInOpenDialog(event.relatedTarget) &&
                 !event.currentTarget.contains(event.relatedTarget)
               ) {
                 setOpenMenu(null);
@@ -130,23 +134,26 @@ export function Header({ onRequest, signedIn }: HeaderProps) {
             }}
           >
             {signedIn ? (
-              <button
-                type="button"
-                ref={accountToggle}
+              <Link
+                ref={accountLink}
                 className="icon-button account-avatar"
-                aria-label="Меню аккаунта"
-                aria-expanded={accountOpen}
-                aria-controls="account-navigation"
-                onClick={(event) => {
-                  event.currentTarget.focus();
-                  setOpenMenu(accountOpen ? null : 'account');
+                href={accountSections.profile.href}
+                aria-label="Личный кабинет"
+                aria-current={
+                  pathname === accountSections.profile.href ? 'page' : undefined
+                }
+                data-open={accountOpen}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(':focus-visible'))
+                    setOpenMenu('account');
                 }}
+                onNavigate={() => setOpenMenu(null)}
               >
                 <UserRound size={20} aria-hidden="true" />
-              </button>
+              </Link>
             ) : (
               <Link
-                ref={loginLink}
+                ref={accountLink}
                 className="icon-button account-login"
                 aria-label="Войти"
                 aria-current={pathname === '/login' ? 'page' : undefined}
@@ -172,17 +179,21 @@ export function Header({ onRequest, signedIn }: HeaderProps) {
               hidden={!accountOpen}
             >
               {signedIn ? (
-                <Link
-                  className="account-menu-item"
-                  href="/account"
-                  aria-current={pathname === '/account' ? 'page' : undefined}
-                  onClick={() => {
-                    setOpenMenu(null);
-                    accountToggle.current?.focus();
-                  }}
-                >
-                  Профиль
-                </Link>
+                accountLinks.map(({ href, label }) => (
+                  <Link
+                    key={href}
+                    className="account-menu-item"
+                    href={href}
+                    aria-current={pathname === href ? 'page' : undefined}
+                    onClick={(event) => {
+                      if (event.defaultPrevented) return;
+                      setOpenMenu(null);
+                      accountLink.current?.focus();
+                    }}
+                  >
+                    {label}
+                  </Link>
+                ))
               ) : (
                 <Link
                   className="account-menu-item"
@@ -193,7 +204,7 @@ export function Header({ onRequest, signedIn }: HeaderProps) {
                   Зарегистрироваться
                 </Link>
               )}
-              {signedIn && accountOpen ? (
+              {signedIn ? (
                 <LogoutForm buttonClassName="account-menu-item" />
               ) : null}
             </nav>
@@ -245,4 +256,8 @@ export function Header({ onRequest, signedIn }: HeaderProps) {
       ) : null}
     </header>
   );
+}
+
+function isInOpenDialog(target: EventTarget | null) {
+  return target instanceof Element && target.closest('dialog[open]') !== null;
 }

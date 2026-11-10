@@ -5,7 +5,7 @@ import {
   isUserEmailConflict,
 } from '@/modules/users/infra/repositories/user.repo';
 import { AuthError } from '../domain/auth-error';
-import { emailCodeSchema } from '../domain/credentials';
+import { emailCodeSchema, registrationSchema } from '../domain/credentials';
 import { emailChallengeRepository } from '../infra/repositories/email-challenge.repo';
 import { createSession } from './session';
 
@@ -13,7 +13,12 @@ export async function confirmRegistration(input: unknown) {
   const { id, code } = emailCodeSchema.parse(input);
   const user = await emailChallengeRepository
     .withVerifiedCode(id, 'registration', code, async (tx, draft) => {
-      if (draft.kind !== 'registration') throw new AuthError('invalid_code');
+      if (
+        draft.kind !== 'registration' ||
+        !registrationSchema.shape.name.safeParse(draft.name).success
+      ) {
+        throw new AuthError('invalid_code');
+      }
       const currentConsent = await new ConsentDocumentRepository(
         tx
       ).findCurrentWithPublicationLock();

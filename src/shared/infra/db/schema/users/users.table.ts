@@ -19,7 +19,7 @@ export const usersTable = snakeCase.table(
     surname: t.varchar({ length: 50 }),
     patronymic: t.varchar({ length: 50 }),
     email: t.varchar({ length: 100 }).notNull(),
-    phone: t.varchar({ length: 30 }),
+    phone: t.varchar({ length: 30 }).notNull(),
     emailVerifiedAt: t.timestamp({ withTimezone: true }),
     authVersion: t.integer().notNull().default(0),
     passwordHash: t.varchar({ length: 100 }).notNull(),

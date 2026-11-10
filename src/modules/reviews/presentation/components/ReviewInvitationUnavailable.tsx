@@ -1,14 +1,17 @@
-'use client';
-
 import Link from 'next/link';
+import type { ReviewInviteUnavailable } from '../../domain/review-invite';
 
-export function ReviewInvitationUnavailable({ token }: { token: string }) {
+export function ReviewInvitationUnavailable({
+  state,
+}: {
+  state: ReviewInviteUnavailable;
+}) {
   const stateText =
-    token === 'used'
+    state === 'used'
       ? 'По этому приглашению отзыв уже отправлен'
-      : token === 'expired'
+      : state === 'expired'
         ? 'Срок действия ссылки истёк'
-        : token === 'error'
+        : state === 'error'
           ? 'Не удалось проверить приглашение'
           : 'Ссылка для отзыва недействительна';
   return (

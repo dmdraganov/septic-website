@@ -14,3 +14,12 @@ export const phoneSchema = z
     `Телефон должен содержать не более ${phoneMaxLength} символов`
   )
   .regex(new RegExp(`^(?:${phonePattern})$`), phoneError);
+
+export function normalizePhone(value: string) {
+  if (!phoneSchema.safeParse(value).success) return null;
+  const digits = value.replace(/\D/g, '');
+  if (digits.length === 11 && /^[78]/.test(digits))
+    return '+7' + digits.slice(1);
+  if (digits.length === 10) return '+7' + digits;
+  return '+' + digits;
+}

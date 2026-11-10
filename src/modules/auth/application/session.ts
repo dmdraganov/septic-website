@@ -20,7 +20,7 @@ async function withSessionStore<T>(operation: () => Promise<T>) {
 
 export async function createSession(
   userId: number,
-  authVersion = 0
+  authVersion: number
 ): Promise<Session> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const token = generateSessionToken();

@@ -75,6 +75,13 @@ function RequestFields() {
             Где планируется установка или обслуживание
           </span>
         </FormField>
+        <FormField {...getFormFieldProps('address')} label="Адрес объекта">
+          <input
+            {...getInputProps('address')}
+            maxLength={255}
+            autoComplete="street-address"
+          />
+        </FormField>
         <FormField {...getFormFieldProps('topicId')} label="Тема обращения *">
           <select {...getInputProps('topicId')} required>
             {topics.map((topic) => (

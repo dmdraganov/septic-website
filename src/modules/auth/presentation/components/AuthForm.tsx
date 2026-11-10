@@ -28,7 +28,7 @@ export function AuthForm({
   children,
 }: {
   title: string;
-  submitLabel: string;
+  submitLabel: string | null;
   pendingLabel: string;
   alternative: ReactNode;
   secondaryAction?: ReactNode;
@@ -85,13 +85,15 @@ export function AuthForm({
               {error}
             </p>
           )}
-          <AuthSubmitButton
-            pending={isSubmitting}
-            pendingLabel={pendingLabel}
-            disabled={disabled}
-          >
-            {submitLabel}
-          </AuthSubmitButton>
+          {submitLabel && (
+            <AuthSubmitButton
+              pending={isSubmitting}
+              pendingLabel={pendingLabel}
+              disabled={disabled}
+            >
+              {submitLabel}
+            </AuthSubmitButton>
+          )}
           {secondaryAction}
         </fieldset>
       </form>

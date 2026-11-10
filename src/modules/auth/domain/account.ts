@@ -1,19 +1,18 @@
 import z from 'zod';
+import { cyrillicNameSchema } from '@/shared/domain/person-name';
 import { phoneSchema } from '@/shared/domain/phone';
-import {
-  credentialLimits,
-  loginSchema,
-  registrationSchema,
-} from './credentials';
+import { loginSchema, registrationSchema } from './credentials';
 
 export const profileSchema = z.strictObject({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Укажите имя.')
-    .max(credentialLimits.name, 'Введите не более 25 символов.'),
-  surname: z.string().trim().max(50, 'Введите не более 50 символов.'),
-  patronymic: z.string().trim().max(50, 'Введите не более 50 символов.'),
+  name: registrationSchema.shape.name,
+  surname: cyrillicNameSchema('фамилию').max(
+    50,
+    'Введите не более 50 символов.'
+  ),
+  patronymic: cyrillicNameSchema('отчество').max(
+    50,
+    'Введите не более 50 символов.'
+  ),
 });
 
 export const accountChangeSchema = z.discriminatedUnion('field', [

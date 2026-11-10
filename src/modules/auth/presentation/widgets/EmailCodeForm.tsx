@@ -15,29 +15,31 @@ import {
 import { ResendCodeButton } from '../components/ResendCodeButton';
 import { AuthForm } from '../components/AuthForm';
 import { AuthPasswordField } from '../components/AuthPasswordField';
+import type { EmailCodeChallenge } from '../hooks/useEmailCodeChallenge';
 import { registerFormSchema } from '../model/register-schema';
 import { credentialLimits } from '../../domain/credentials';
 import { authPageHref } from '../return-to';
 
 export function EmailCodeForm({
   purpose,
-  id: initialId,
-  email,
+  challenge: { id, email, sentAt },
   returnTo,
   onBack,
+  onChallenge,
   onConsentChanged,
 }: {
   purpose: 'registration' | 'password_reset';
-  id: string;
-  email: string;
+  challenge: EmailCodeChallenge;
   returnTo: string;
   onBack: () => void;
+  onChallenge: (
+    challenge: Pick<EmailCodeChallenge, 'id' | 'email'> | null
+  ) => void;
   onConsentChanged?: (id: number) => void;
 }) {
   const router = useRouter();
-  const [id, setId] = useState(initialId);
   const [resending, setResending] = useState(false);
-  const [restartRequired, setRestartRequired] = useState(false);
+  const [nextStep, setNextStep] = useState<'restart' | 'resend' | null>(null);
   const [notice, setNotice] = useState(
     purpose === 'registration'
       ? `Отправили код на ${email}. Он действует 10 минут.`
@@ -63,11 +65,25 @@ export function EmailCodeForm({
     mode: 'onTouched',
   });
 
+  function showCodeError(code: string, message: string) {
+    if (code === 'code_incorrect') {
+      setError('code', { message });
+      return;
+    }
+    if (code === 'code_attempts_exhausted') {
+      setNextStep('resend');
+    } else if (code === 'code_expired' || code === 'invalid_code') {
+      setNextStep(purpose === 'registration' ? 'restart' : 'resend');
+    }
+    setError('root', { message });
+  }
+
   const submit = handleSubmit(async ({ code, password }) => {
     try {
       if (purpose === 'registration') {
         const result = await confirmRegistrationAction({ id, code });
         if (result.ok) {
+          onChallenge(null);
           router.replace(
             result.withoutSession
               ? authPageHref('/login', returnTo, true)
@@ -80,19 +96,16 @@ export function EmailCodeForm({
         ) {
           onConsentChanged(result.currentConsentVersionId);
         } else {
-          setError(result.code === 'invalid_code' ? 'code' : 'root', {
-            message: result.message,
-          });
+          showCodeError(result.code, result.message);
         }
       } else {
         const result = await resetPasswordAction({ id, code, password });
         if (result.ok) {
+          onChallenge(null);
           const params = new URLSearchParams({ reset: '1', returnTo });
           router.replace(`/login?${params}`);
         } else {
-          setError(result.code === 'invalid_code' ? 'code' : 'root', {
-            message: result.message,
-          });
+          showCodeError(result.code, result.message);
         }
       }
     } catch {
@@ -103,7 +116,7 @@ export function EmailCodeForm({
   });
 
   async function resend() {
-    if (resending || isSubmitting || restartRequired) return;
+    if (resending || isSubmitting || nextStep === 'restart') return;
     setResending(true);
     clearErrors('root');
     try {
@@ -112,7 +125,8 @@ export function EmailCodeForm({
           ? await resendRegistrationAction(id)
           : await requestPasswordResetAction({ email });
       if (result.ok) {
-        setId(result.id);
+        onChallenge(result);
+        setNextStep(null);
         setValue('code', '');
         clearErrors('code');
         setNotice(
@@ -121,10 +135,10 @@ export function EmailCodeForm({
             : 'Если аккаунт существует, новый код отправлен на почту.'
         );
       } else if (result.code === 'invalid_code') {
-        setRestartRequired(true);
+        setNextStep('restart');
         setError('root', {
           message:
-            'Срок действия кода истёк. Вернитесь к данным и запросите новый код.',
+            'Код больше недействителен. Проверьте данные и запросите новый код.',
         });
       } else {
         setError('root', { message: result.message });
@@ -142,9 +156,11 @@ export function EmailCodeForm({
     <AuthForm
       title={purpose === 'registration' ? 'Подтвердите почту' : 'Новый пароль'}
       submitLabel={
-        purpose === 'registration'
-          ? 'Подтвердить и создать аккаунт'
-          : 'Сохранить пароль'
+        nextStep
+          ? null
+          : purpose === 'registration'
+            ? 'Подтвердить и создать аккаунт'
+            : 'Сохранить пароль'
       }
       onSubmit={submit}
       isSubmitting={isSubmitting}
@@ -153,13 +169,19 @@ export function EmailCodeForm({
         purpose === 'registration' ? 'Проверяем код…' : 'Сохраняем пароль…'
       }
       busy={isSubmitting || resending}
-      disabled={restartRequired}
+      disabled={nextStep !== null}
       secondaryAction={
-        !restartRequired && (
+        nextStep === 'restart' ? (
+          <button className="text-button" type="button" onClick={onBack}>
+            Вернуться к данным и запросить код
+          </button>
+        ) : (
           <ResendCodeButton
             key={id}
             sending={resending}
             disabled={isSubmitting}
+            sentAt={sentAt}
+            label={nextStep === 'resend' ? 'Запросить новый код' : undefined}
             onResend={resend}
           />
         )
@@ -167,14 +189,18 @@ export function EmailCodeForm({
       notice={notice}
       error={errors.root?.message}
       alternative={
-        <button
-          className="text-button"
-          type="button"
-          disabled={isSubmitting || resending}
-          onClick={onBack}
-        >
-          {purpose === 'registration' ? 'Вернуться к данным' : 'Изменить почту'}
-        </button>
+        nextStep !== 'restart' && (
+          <button
+            className="text-button"
+            type="button"
+            disabled={isSubmitting || resending}
+            onClick={onBack}
+          >
+            {purpose === 'registration'
+              ? 'Вернуться к данным'
+              : 'Изменить почту'}
+          </button>
+        )
       }
     >
       <FormField
@@ -189,6 +215,7 @@ export function EmailCodeForm({
           autoComplete="one-time-code"
           spellCheck={false}
           maxLength={6}
+          disabled={nextStep !== null}
           required
           {...register('code')}
           aria-invalid={Boolean(errors.code)}

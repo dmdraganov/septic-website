@@ -1,3 +1,4 @@
+import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
 import { db, DbClient } from '@/shared/infra/db/db';
 import {
   CreateRequestDto,
@@ -8,9 +9,9 @@ import {
   requestStatusHistoryTable,
   requestsTable,
 } from '@/shared/infra/db/schema';
-import { and, eq, ne } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { DbQueryOptions } from '@/shared/infra/db/model/query-options';
-import { RequestStatus } from '../../domain/request-status';
+import type { RequestStatus } from '../../domain/request-status';
 
 type FindRequestOptions = DbQueryOptions<
   {
@@ -19,12 +20,23 @@ type FindRequestOptions = DbQueryOptions<
   'createdAt' | 'updatedAt'
 >;
 
-class RequestRepository {
+export class RequestRepository {
   constructor(private readonly db: DbClient) {}
 
-  async create(input: CreateRequestDto) {
+  async create(input: CreateRequestDto, checkConsent = false) {
     return this.db.transaction(async (tx) => {
-      const [request] = await tx.insert(requestsTable).values(input).returning({
+      if (checkConsent)
+        await new ConsentDocumentRepository(tx).assertCurrentRevision(
+          input.consentDocumentId
+        );
+      const insert = tx.insert(requestsTable).values(input);
+      const [request] = await (
+        input.submissionId
+          ? insert.onConflictDoNothing({
+              target: [requestsTable.userId, requestsTable.submissionId],
+            })
+          : insert
+      ).returning({
         id: requestsTable.id,
         status: requestsTable.status,
         createdAt: requestsTable.createdAt,
@@ -46,22 +58,6 @@ class RequestRepository {
       .set(updateRequestSchema.parse(input))
       .where(eq(requestsTable.id, id))
       .returning();
-  }
-
-  async changeStatus(id: number, status: RequestStatus, changedBy: number) {
-    return this.db.transaction(async (tx) => {
-      const [request] = await tx
-        .update(requestsTable)
-        .set({ status })
-        .where(and(eq(requestsTable.id, id), ne(requestsTable.status, status)))
-        .returning();
-      if (!request) return;
-
-      await tx
-        .insert(requestStatusHistoryTable)
-        .values({ requestId: id, status, changedBy });
-      return request;
-    });
   }
 
   async findStatusHistory(id: number) {

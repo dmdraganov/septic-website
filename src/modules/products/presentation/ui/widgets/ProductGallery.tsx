@@ -38,6 +38,7 @@ export function ProductGallery({
           <Image
             sizes="(max-width: 767px) 100vw, 50vw"
             src={currentImage.src}
+            unoptimized={!currentImage.src.startsWith('/images/')}
             alt={`${name}: ${currentImage.label}`}
             width={1200}
             height={1200}
@@ -61,6 +62,7 @@ export function ProductGallery({
               <Image
                 sizes="(max-width: 767px) 100vw, 50vw"
                 src={item.src}
+                unoptimized={!item.src.startsWith('/images/')}
                 alt={item.label}
                 width={160}
                 height={120}
@@ -85,6 +87,7 @@ export function ProductGallery({
           <Image
             sizes="(max-width: 767px) 100vw, 50vw"
             src={currentImage.src}
+            unoptimized={!currentImage.src.startsWith('/images/')}
             alt={`${name}: ${currentImage.label}`}
             width={1200}
             height={1200}

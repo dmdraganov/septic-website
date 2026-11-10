@@ -1,4 +1,5 @@
 import z from 'zod';
+import { cyrillicNameSchema } from '@/shared/domain/person-name';
 import { phoneSchema } from '@/shared/domain/phone';
 
 export const credentialLimits = {
@@ -20,7 +21,12 @@ export const loginSchema = z.strictObject({
 
 export const registrationSchema = loginSchema.extend({
   phone: phoneSchema,
-  name: z.string().trim().min(1).max(credentialLimits.name),
+  name: cyrillicNameSchema('имя')
+    .min(1, 'Укажите имя.')
+    .max(
+      credentialLimits.name,
+      `Введите не более ${credentialLimits.name} символов.`
+    ),
   password: z
     .string()
     .min(credentialLimits.passwordMin)

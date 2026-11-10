@@ -1,4 +1,5 @@
-import { envConfig } from '@/shared/config/env-config';
+import { getEnvConfig } from '@/shared/config/env-config';
+import { postResendEmail } from '@/shared/infra/email/resend';
 import { AuthError } from '../domain/auth-error';
 import type { EmailChallengePurpose } from '../domain/email-challenge';
 
@@ -8,7 +9,7 @@ export async function sendAuthEmail(
   purpose: EmailChallengePurpose,
   id: string
 ) {
-  const { RESEND_API_KEY, RESEND_FROM_EMAIL } = envConfig;
+  const { RESEND_API_KEY, RESEND_FROM_EMAIL } = getEnvConfig();
   if (!RESEND_API_KEY || !RESEND_FROM_EMAIL)
     throw new AuthError('email_unavailable');
 
@@ -18,20 +19,11 @@ export async function sendAuthEmail(
       : purpose === 'password_reset'
         ? 'Восстановление пароля — Септима'
         : 'Подтвердите изменение данных аккаунта — Септима';
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-      'Idempotency-Key': `auth/${id}`,
-    },
-    body: JSON.stringify({
-      from: RESEND_FROM_EMAIL,
-      to: [email],
-      subject,
-      text: `${subject}\n\nВаш код: ${code}\n\nКод действует 10 минут. Если вы не запрашивали код, проигнорируйте письмо.`,
-    }),
-    signal: AbortSignal.timeout(10_000),
+  const response = await postResendEmail({
+    to: email,
+    subject,
+    text: `${subject}\n\nВаш код: ${code}\n\nКод действует 10 минут. Если вы не запрашивали код, проигнорируйте письмо.`,
+    key: `auth/${id}`,
   });
   if (!response.ok) {
     console.error('Auth email delivery failed', { status: response.status });

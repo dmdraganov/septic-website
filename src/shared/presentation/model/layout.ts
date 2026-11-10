@@ -1,1 +1,4 @@
-export type HeaderProps = { onRequest: () => void; signedIn: boolean };
+export type HeaderProps = {
+  onRequest: () => void;
+  signedIn: boolean;
+};

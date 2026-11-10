@@ -1,7 +1,7 @@
 import { readKnowledgeBase } from '@/modules/ai/application/knowledge/read-knowledge';
-import { loadEnvConfig } from '@next/env';
+import { loadProjectEnv } from '@/shared/config/env-config';
 
-loadEnvConfig(process.cwd());
+loadProjectEnv();
 
 async function indexKnowledge() {
   const { syncKnowledge } =

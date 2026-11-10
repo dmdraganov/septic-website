@@ -60,8 +60,10 @@ function emailFailure(error: unknown) {
       consent_changed:
         'Согласие обновилось. Ознакомьтесь с новой версией и подтвердите её.',
       consent_unavailable: 'Согласие временно недоступно. Попробуйте позже.',
-      invalid_code:
-        'Код неверный, истёк или исчерпаны попытки. Запросите новый код.',
+      invalid_code: 'Код больше недействителен. Запросите новый код.',
+      code_incorrect: 'Код неверный. Проверьте цифры в последнем письме.',
+      code_expired: 'Срок действия кода истёк. Запросите новый код.',
+      code_attempts_exhausted: 'Попытки закончились. Запросите новый код.',
       rate_limited:
         'Слишком много запросов. Повторная отправка доступна через минуту, не более 5 писем в час.',
       email_unavailable: 'Не удалось отправить письмо. Попробуйте позже.',
@@ -85,6 +87,18 @@ export async function registerAction(input: unknown) {
   try {
     return { ok: true, ...(await register(input)) } as const;
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      const message = error.issues.find(
+        ({ path }) => path[0] === 'name'
+      )?.message;
+      if (message) {
+        return {
+          ok: false,
+          code: 'invalid_name',
+          fieldErrors: { name: message },
+        } as const;
+      }
+    }
     return emailFailure(error);
   }
 }

@@ -1,16 +1,25 @@
 import { useEffect, useState } from 'react';
+import { emailCodeResendDelayMs } from '../../domain/email-challenge';
 
 export function ResendCodeButton({
   sending,
   disabled,
+  sentAt,
+  label = 'Отправить код ещё раз',
   onResend,
 }: {
   sending: boolean;
   disabled: boolean;
+  sentAt?: number;
+  label?: string;
   onResend: () => void;
 }) {
-  const [until] = useState(() => Date.now() + 60_000);
-  const [seconds, setSeconds] = useState(60);
+  const [until] = useState(
+    () => (sentAt ?? Date.now()) + emailCodeResendDelayMs
+  );
+  const [seconds, setSeconds] = useState(() =>
+    Math.max(0, Math.ceil((until - Date.now()) / 1000))
+  );
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -33,7 +42,7 @@ export function ResendCodeButton({
         ? 'Отправляем код…'
         : seconds > 0
           ? `Повторить отправку через ${seconds} с`
-          : 'Отправить код ещё раз'}
+          : label}
     </button>
   );
 }

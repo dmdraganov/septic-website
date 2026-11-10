@@ -39,6 +39,9 @@
   width: 24px;
   height: 24px;
 }
+.avatar-upload > div {
+  min-width: 0;
+}
 .avatar-upload input {
   font-size: 0.75rem;
   padding: 8px;
@@ -52,6 +55,32 @@
   padding: 8px;
   font: inherit;
   cursor: pointer;
+}
+.avatar-picker {
+  position: relative;
+}
+.avatar-picker input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.avatar-picker input:hover:not(:disabled) + span {
+  background: var(--primary-subtle);
+}
+.avatar-picker input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.avatar-picker input[aria-invalid='true'] + span {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+.avatar-picker input:disabled + span {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  border-color: transparent;
 }
 @media (max-width: 767px) {
   .review-page {

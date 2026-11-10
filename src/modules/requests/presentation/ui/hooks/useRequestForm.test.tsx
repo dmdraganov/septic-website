@@ -6,7 +6,39 @@ import { requestActions } from '../lib/request-state';
 import { createRequestStore } from '../lib/request-store';
 import { ConsentVersionConflict } from '../lib/submit-request';
 import { emptyDraft, type RequestSubmissionInput } from '../model/request';
+import { RequestContactContext } from '../model/request-contact-context';
+import { formatPhoneInput } from '@/shared/presentation/lib/phone-input';
 import { useRequestForm } from './useRequestForm';
+
+test('profile contacts prefill the request until the user edits a field', () => {
+  const store = createRequestStore(17);
+  const contact = { name: 'Анна', phone: formatPhoneInput('8 999 123 45 67') };
+  let form!: ReturnType<typeof useRequestForm>;
+  function Probe() {
+    form = useRequestForm(23, () => {});
+    return null;
+  }
+  function fields() {
+    renderToStaticMarkup(
+      <Provider store={store}>
+        <RequestContactContext.Provider value={contact}>
+          <Probe />
+        </RequestContactContext.Provider>
+      </Provider>
+    );
+    const name = { type: 'text', name: 'name', value: '' };
+    const phone = { type: 'tel', name: 'phone', value: '' };
+    form.getInputProps('name').ref(name);
+    form.getInputProps('phone').ref(phone);
+    return [name.value, phone.value];
+  }
+  assert.deepEqual(fields(), ['Анна', '+7 (999) 123-45-67']);
+  assert.equal(store.getState().hasChanges, false);
+  store.dispatch(requestActions.draftChanged({ name: 'Михаил', phone: '' }));
+  assert.deepEqual(fields(), ['Михаил', '']);
+  store.dispatch(requestActions.completed());
+  assert.deepEqual(fields(), ['Анна', '+7 (999) 123-45-67']);
+});
 
 test('field changes sync text and numeric IDs to the draft and submission, with null for an empty product', async () => {
   let form!: ReturnType<typeof useRequestForm>;

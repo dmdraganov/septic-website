@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { getUserCredentialsByEmail } from '@/modules/users/application/get-user-credentials-by-email';
 import { UserRepository } from '@/modules/users/infra/repositories/user.repo';
 import { AuthError } from '../domain/auth-error';
@@ -12,14 +11,16 @@ export async function requestPasswordReset(input: unknown) {
   const { email } = loginSchema.pick({ email: true }).parse(input);
   await limitEmailDelivery(email);
   const user = await getUserCredentialsByEmail(email);
-  if (!user) {
-    return { id: randomUUID(), email };
-  }
-  return issueEmailChallenge(email, {
-    kind: 'password_reset',
-    userId: user.id,
-    authVersion: user.authVersion,
-  });
+  return issueEmailChallenge(
+    email,
+    user
+      ? {
+          kind: 'password_reset',
+          userId: user.id,
+          authVersion: user.authVersion,
+        }
+      : { kind: 'password_reset', userId: null }
+  );
 }
 
 export async function resetPassword(input: unknown) {
@@ -29,7 +30,11 @@ export async function resetPassword(input: unknown) {
     'password_reset',
     code,
     async (tx, payload) => {
-      if (payload.kind !== 'password_reset')
+      if (
+        payload.kind !== 'password_reset' ||
+        payload.userId === null ||
+        typeof payload.authVersion !== 'number'
+      )
         throw new AuthError('invalid_code');
       const [updated] = await new UserRepository(tx).resetPassword(
         payload.userId,

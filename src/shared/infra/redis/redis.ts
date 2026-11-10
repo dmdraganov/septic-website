@@ -1,5 +1,7 @@
-import { envConfig } from '@/shared/config/env-config';
+import { getEnvConfig } from '@/shared/config/env-config';
 import { createClient } from 'redis';
+
+const envConfig = getEnvConfig();
 
 const timeoutMs = 2_000;
 
@@ -19,6 +21,10 @@ client.on('error', (error: Error) => {
 });
 
 let connection: ReturnType<typeof client.connect> | undefined;
+
+export function disconnectRedis() {
+  if (client.isOpen) client.destroy();
+}
 
 export async function getRedis() {
   if (client.isReady) return client;

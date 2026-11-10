@@ -1,31 +1,33 @@
-import { getSessionUser } from '@/modules/auth/presentation/session';
-import { authPageHref } from '@/modules/auth/presentation/return-to';
+import Link from 'next/link';
 import { AccountOverview } from '@/modules/auth/presentation/widgets/AccountOverview';
-import { PageTitle } from '@/shared/presentation/widgets/PageTitle';
+import { accountSections } from '@/shared/presentation/data/account-sections';
+import { profileAvatarPath } from '@/shared/domain/media/image';
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import { AccountSection } from './AccountSection';
+import { requireAccountUser } from './account-session';
 
-const title = 'Профиль';
+const { href, title } = accountSections.profile;
 
-export const metadata: Metadata = {
-  title,
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = { title };
 
 export default async function AccountPage() {
-  const user = await getSessionUser();
-  if (!user) redirect(authPageHref('/login', '/account'));
+  const user = await requireAccountUser(href);
 
   return (
-    <>
-      <PageTitle title={title} />
+    <AccountSection title={title} showParent={false}>
+      {(user.role.name === 'admin' || user.role.name === 'manager') && (
+        <Link href="/admin" className="arrow-link">
+          Открыть рабочую панель
+        </Link>
+      )}
       <AccountOverview
         name={user.name}
         surname={user.surname}
         patronymic={user.patronymic}
         email={user.email}
         phone={user.phone}
+        avatarPath={profileAvatarPath(user.avatarPath)}
       />
-    </>
+    </AccountSection>
   );
 }

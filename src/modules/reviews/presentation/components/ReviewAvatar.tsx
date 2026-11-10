@@ -18,6 +18,7 @@ export function ReviewAvatar({
       alt={`Фото автора: ${review.author}`}
       width={48}
       height={48}
+      unoptimized
       loading={lazy ? 'lazy' : undefined}
     />
   );

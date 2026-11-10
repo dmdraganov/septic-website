@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useId } from 'react';
+import { useContext, useEffect, useId, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { requestActions } from '../lib/request-state';
 import { submitRequest } from '../lib/request-store';
 import { requestFormSchema } from '../model/request-schema';
 import type { DraftField } from '../model/request';
+import { RequestContactContext } from '../model/request-contact-context';
 import { useRequestDispatch, useRequestSelector } from './useRequest';
 
 function getDraftValue(field: DraftField, value: string | number | null) {
@@ -21,7 +22,20 @@ export function useRequestForm(
   onConsentVersionChanged: (id: number) => void
 ) {
   const dispatch = useRequestDispatch();
-  const draft = useRequestSelector((state) => state.draft);
+  const storedDraft = useRequestSelector((state) => state.draft);
+  const nameEdited = useRequestSelector((state) => state.editedFields.name);
+  const phoneEdited = useRequestSelector((state) => state.editedFields.phone);
+  const contact = useContext(RequestContactContext);
+  const draft = useMemo(
+    () => ({
+      ...storedDraft,
+      name: nameEdited ? storedDraft.name : (contact?.name ?? storedDraft.name),
+      phone: phoneEdited
+        ? storedDraft.phone
+        : (contact?.phone ?? storedDraft.phone),
+    }),
+    [storedDraft, nameEdited, phoneEdited, contact]
+  );
   const status = useRequestSelector((state) => state.status);
   const id = useId();
   const {

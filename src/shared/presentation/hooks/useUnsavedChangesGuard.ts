@@ -3,12 +3,16 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+const confirmedForms = new WeakSet<HTMLFormElement>();
+
+type PendingNavigation = { href: string } | { form: HTMLFormElement };
+
 export function useUnsavedChangesGuard(
   hasChanges: boolean,
   onDiscard: () => void
 ) {
   const router = useRouter();
-  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingNavigation | null>(null);
   const allowExit = useRef(false);
 
   useEffect(() => {
@@ -40,6 +44,8 @@ export function useUnsavedChangesGuard(
       }
 
       const destination = new URL(link.href);
+      if (destination.protocol !== 'http:' && destination.protocol !== 'https:')
+        return;
       const current = window.location;
       if (
         destination.origin === current.origin &&
@@ -50,37 +56,64 @@ export function useUnsavedChangesGuard(
       }
 
       event.preventDefault();
-      setPendingHref(destination.href);
+      setPending({ href: destination.href });
+    }
+
+    function handleFormSubmit(event: SubmitEvent) {
+      const form = event.target;
+      if (
+        event.defaultPrevented ||
+        !(form instanceof HTMLFormElement) ||
+        !form.hasAttribute('data-confirm-navigation') ||
+        confirmedForms.has(form)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      setPending({ form });
     }
 
     window.addEventListener('beforeunload', handleBeforeUnload);
     document.addEventListener('click', handleLinkClick, true);
+    document.addEventListener('submit', handleFormSubmit, true);
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       document.removeEventListener('click', handleLinkClick, true);
+      document.removeEventListener('submit', handleFormSubmit, true);
     };
   }, [hasChanges]);
 
   function cancelNavigation() {
-    setPendingHref(null);
+    setPending(null);
   }
 
   function confirmNavigation() {
-    if (!pendingHref) return;
-    allowExit.current = true;
-    onDiscard();
-    setPendingHref(null);
+    if (!pending) return;
+    setPending(null);
+    if ('form' in pending) {
+      const { form } = pending;
+      confirmedForms.add(form);
+      try {
+        form.requestSubmit();
+      } finally {
+        confirmedForms.delete(form);
+      }
+      return;
+    }
 
-    const destination = new URL(pendingHref);
+    onDiscard();
+
+    const destination = new URL(pending.href);
     if (destination.origin === window.location.origin) {
       router.push(destination.pathname + destination.search + destination.hash);
     } else {
-      window.location.assign(pendingHref);
+      allowExit.current = true;
+      window.location.assign(pending.href);
     }
   }
 
   return {
-    isConfirming: pendingHref !== null,
+    isConfirming: pending !== null,
     cancelNavigation,
     confirmNavigation,
   };

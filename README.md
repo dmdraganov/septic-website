@@ -63,22 +63,75 @@ module boundaries.
 App Router files use the standard Next.js names: `page.tsx`, `layout.tsx`,
 `not-found.tsx`, and `route.ts`. No custom `pageExtensions` setting is needed.
 
+## Uploaded images
+
+Uploads are stored as WebP in `MEDIA_STORAGE_DIR`, which defaults to
+`./var/media` relative to the app process. In production, mount a persistent
+directory writable by the app and back it up together with PostgreSQL. Keep it
+outside `public` so media reads go through the application. Set `APP_BASE_URL`
+to the public website origin behind a reverse proxy. Allow an upload body of
+at least 11 MiB at the proxy to accommodate product photos and form fields.
+
+The profile uploads a public avatar with `PUT /api/account/avatar` and a
+multipart `file` field up to 2 MiB. The response is `200 { avatarPath }`.
+Review submissions store their own copy of the avatar or the uploaded photo.
+The copy becomes accessible by URL when the review is approved.
+
+The catalog upload contract and database role setup are in
+[the admin panel guide](docs/ADMIN_PANEL.md#загрузка-фото-товара).
+
 ## Legal documents
 
-Before deploying the application, run `npm run db:migrate` and then
-`npm run db:seed`. The seed initializes the consent and privacy
-documents and upgrades the original plain-text consent when it is still current.
+For a fresh database, run `npm run db:migrate` and then
+`npm run db:seed`. The initial migration starts from an empty database, so
+use a new database when switching from the earlier development migration
+history. The seed initializes the consent and privacy documents, catalog,
+request topics, and the `user`, `manager` and `admin` roles. Migrations
+create the request and visit statuses as PostgreSQL enums.
 The document management use cases support saving a Markdown draft, loading it
 for preview, and publishing it with the editor's user ID. The history includes
 publication dates and publisher IDs. Restoring a version publishes a new copy.
+
+## Review invitations
+
+Managers can create a single-use, 30-day review invitation from a completed
+request in `/admin/requests` using the «Создать ссылку» button.
+
+## Customer service account
+
+Apply the migrations and seed the request topics. The customer service
+sections open at `/account` after sign-in.
+
+The staff workspace opens at `/admin` for managers and administrators. Apply
+the migrations, run `npm run db:seed`, and assign the
+first administrator using [the bootstrap instructions](docs/ADMIN_PANEL.md).
+The administrator can then grant access to staff and add crews under
+«Выезды».
+
+After applying the migrations, run
+`docker compose --profile office up -d --build reminders-worker` when the site
+uses the Compose database. Set `APP_BASE_URL` to the site origin and configure
+the Resend sender and API key in `.env`. For a separately hosted database, run
+`npm run reminders:worker` under the site's process supervisor with the site
+environment. Monitor the container health or run
+`node --import tsx scripts/deliver-reminders.ts --health` from the supervisor.
+The notifications page also shows the worker heartbeat and overdue jobs.
+Configure the Resend webhook for `email.delivered`, `email.bounced`,
+`email.failed` and `email.suppressed` at `/api/reminders/resend`, then set
+`RESEND_WEBHOOK_SECRET` to its signing secret.
+
+The service workflow integration test uses a temporary schema in a dedicated
+PostgreSQL database with pgvector available. Run it with
+`SERVICE_TEST_DB_URL=postgresql://... node --import tsx --test src/modules/service-account/application/service-account.test.ts`.
 
 ## Email authentication
 
 Registration requires a name, email, phone, password, and consent. The account is
 created after the six-digit email code is confirmed. Password recovery is
 available at `/forgot-password` and also uses an email code. Password changes
-invalidate earlier sessions. Existing accounts retain access after migration,
-with their email treated as previously verified and their phone left empty.
+invalidate earlier sessions by advancing the account's authentication counter.
+The migration that restores this counter requires a fresh sign-in and new
+codes for pending account changes and password recovery.
 
 Set `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (an address on a verified Resend domain),
 and `AUTH_CODE_SECRET` (at least 32 characters, generated with
@@ -96,6 +149,6 @@ HMAC digests. Expired challenges are cleaned up when another code is issued.
 Password sign-in allows 15 attempts per email in 15 minutes.
 
 The database authentication tests create and drop their own temporary schema.
-Run them against a dedicated PostgreSQL database, with email delivery and Redis
-replaced by test doubles, using
+Run them against a dedicated PostgreSQL database with pgvector available.
+The tests replace email delivery and Redis with test doubles. Run them with
 `AUTH_TEST_DB_URL=postgresql://... node --import tsx --test src/modules/auth/application/email-auth.test.ts`.

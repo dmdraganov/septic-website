@@ -3,7 +3,12 @@ import { test } from 'node:test';
 import z from 'zod';
 import { createFormControl } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { reviewFormSchema, reviewPhotoSchema } from '../model/review-schema';
+import {
+  createReviewFormSchema,
+  reviewPhotoSchema,
+} from '../model/review-schema';
+
+const reviewFormSchema = createReviewFormSchema(false);
 
 function photo(type = 'image/png', size = 16) {
   return new File([new Uint8Array(size)], 'author-photo', { type });
@@ -41,6 +46,17 @@ test('a review requires a nonblank name, photo, nonblank text and consent', () =
     text: ['Напишите текст отзыва'],
     consent: ['Дайте согласие на обработку персональных данных'],
   });
+});
+
+test('a profile avatar allows the form to submit without a separate file', () => {
+  const result = createReviewFormSchema(true).safeParse({
+    name: 'Александр',
+    avatar: null,
+    text: 'Спасибо!',
+    model: '',
+    consent: true,
+  });
+  assert.equal(result.success, true);
 });
 
 test('review photos accept JPG, PNG and WebP up to and including 2 MB', () => {

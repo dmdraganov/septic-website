@@ -1,5 +1,7 @@
-import { envConfig } from '@/shared/config/env-config';
+import { getEnvConfig } from '@/shared/config/env-config';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+
+const envConfig = getEnvConfig();
 
 export const modelProvider = createOpenAICompatible({
   name: 'cloudru',

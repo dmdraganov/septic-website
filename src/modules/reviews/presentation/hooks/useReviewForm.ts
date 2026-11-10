@@ -2,6 +2,7 @@
 
 import { useRequestDispatch } from '@/modules/requests/presentation/ui/hooks/useRequest';
 import { requestActions } from '@/modules/requests/presentation/ui/lib/request-state';
+import { useConsentVersion } from '@/modules/legal-documents/presentation/hooks/useConsentVersion';
 import {
   useEffect,
   useRef,
@@ -11,10 +12,21 @@ import {
 } from 'react';
 import { useController, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { reviewFormSchema } from '../model/review-schema';
+import { createReviewFormSchema } from '../model/review-schema';
 
-export function useReviewForm() {
+import type { ReviewSource } from '../../domain/review-source';
+
+const submissionFailure = 'Не удалось отправить отзыв. Попробуйте ещё раз.';
+
+export function useReviewForm(
+  source: ReviewSource,
+  name: string,
+  initialAvatarPath: string | null
+) {
   const dispatch = useRequestDispatch();
+  const [profileAvatar, setProfileAvatar] = useState(initialAvatarPath);
+  const { consentVersionId, setConsentVersionId, failed, retry } =
+    useConsentVersion();
   const {
     register,
     control,
@@ -22,12 +34,13 @@ export function useReviewForm() {
     setValue,
     getValues,
     trigger,
+    clearErrors,
     reset,
     formState: { errors, isDirty, isSubmitting },
   } = useForm({
-    resolver: zodResolver(reviewFormSchema),
+    resolver: zodResolver(createReviewFormSchema(profileAvatar !== null)),
     defaultValues: {
-      name: '',
+      name,
       avatar: null,
       model: '',
       text: '',
@@ -38,22 +51,14 @@ export function useReviewForm() {
   const nameInput = register('name');
   const { field: photoField } = useController({ control, name: 'avatar' });
   const [avatar, setAvatar] = useState('');
-  const [status, setStatus] = useState<'idle' | 'submitting' | 'success'>(
-    'idle'
-  );
-  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [submissionError, setSubmissionError] = useState('');
+  const pending = useRef(false);
   const resultHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (status === 'success') resultHeading.current?.focus();
-  }, [status]);
-
-  useEffect(
-    () => () => {
-      if (pending.current) clearTimeout(pending.current);
-    },
-    []
-  );
+    if (submitted) resultHeading.current?.focus();
+  }, [submitted]);
 
   useEffect(() => {
     dispatch(requestActions.extraDirtyChanged(isDirty));
@@ -69,23 +74,62 @@ export function useReviewForm() {
     [avatar]
   );
 
-  function submitReview() {
-    if (status !== 'idle' || pending.current) return;
-    setStatus('submitting');
-
-    // UI prototype only. Replace the delay with a backend request
-    // including the selected photo; clear input after confirmed storage.
-    pending.current = setTimeout(() => {
-      pending.current = null;
-      reset();
-      setAvatar('');
-      dispatch(requestActions.extraDirtyChanged(false));
-      setStatus('success');
-    }, 800);
-  }
-
   function submit(event: FormEvent<HTMLFormElement>) {
-    return handleSubmit(submitReview)(event);
+    return handleSubmit(async (input) => {
+      if (submitted || pending.current || consentVersionId === null) return;
+      pending.current = true;
+      setSubmissionError('');
+
+      const body = new FormData();
+      if ('token' in source) body.set('token', source.token);
+      else body.set('requestId', String(source.requestId));
+      body.set('name', input.name);
+      body.set('expectedAvatarPath', profileAvatar ?? '');
+      if (!profileAvatar && input.avatar) body.set('avatar', input.avatar);
+      body.set('model', input.model);
+      body.set('text', input.text);
+      body.set('consent', String(input.consent));
+      body.set('consentVersionId', String(consentVersionId));
+
+      try {
+        const response = await fetch('/api/reviews', { method: 'POST', body });
+        if (response.status !== 201) {
+          const { error, currentConsentVersionId, currentAvatarPath } =
+            await response.json();
+          if (
+            response.status === 409 &&
+            Number.isSafeInteger(currentConsentVersionId)
+          ) {
+            setConsentVersionId(currentConsentVersionId);
+            setValue('consent', false);
+          }
+          if (
+            response.status === 409 &&
+            (currentAvatarPath === null ||
+              typeof currentAvatarPath === 'string')
+          ) {
+            setProfileAvatar(currentAvatarPath);
+            if (currentAvatarPath) {
+              setValue('avatar', null);
+              clearErrors('avatar');
+              setAvatar('');
+            }
+          }
+          setSubmissionError(
+            typeof error === 'string' ? error : submissionFailure
+          );
+          return;
+        }
+        reset();
+        setAvatar('');
+        dispatch(requestActions.extraDirtyChanged(false));
+        setSubmitted(true);
+      } catch {
+        setSubmissionError(submissionFailure);
+      } finally {
+        pending.current = false;
+      }
+    })(event);
   }
 
   async function changePhoto(event: ChangeEvent<HTMLInputElement>) {
@@ -105,6 +149,7 @@ export function useReviewForm() {
     register,
     nameInput,
     avatar,
+    profileAvatar,
     photoInput: {
       name: photoField.name,
       ref: photoField.ref,
@@ -115,8 +160,12 @@ export function useReviewForm() {
     validationMessage: [errors.name?.message, errors.text?.message]
       .filter(Boolean)
       .join(' '),
-    status,
-    isSubmitting: status === 'submitting' || isSubmitting,
+    submitted,
+    submissionError,
+    isSubmitting,
+    consentVersionId,
+    consentFailed: failed,
+    retryConsent: retry,
     resultHeading,
     submit,
   };

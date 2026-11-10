@@ -1,5 +1,5 @@
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
-import { envConfig } from '@/shared/config/env-config';
+import { getEnvConfig } from '@/shared/config/env-config';
 import { AuthError } from '../domain/auth-error';
 import type { EmailChallengePurpose } from '../domain/email-challenge';
 
@@ -8,7 +8,7 @@ export function hashEmailCode(
   purpose: EmailChallengePurpose,
   code: string
 ) {
-  const secret = envConfig.AUTH_CODE_SECRET;
+  const secret = getEnvConfig().AUTH_CODE_SECRET;
   if (!secret) throw new AuthError('email_unavailable');
   return createHmac('sha256', secret)
     .update(`${id}:${purpose}:${code}`)

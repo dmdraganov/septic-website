@@ -20,6 +20,7 @@ export class ProductCatalogRepository {
       },
       where: {
         slug,
+        publishedAt: { isNotNull: true },
         deletedAt: {
           isNull: true,
         },
@@ -43,6 +44,7 @@ export class ProductCatalogRepository {
       },
       where: {
         ...productWhere(filters),
+        publishedAt: { isNotNull: true },
         deletedAt: {
           isNull: true,
         },
@@ -55,6 +57,7 @@ export class ProductCatalogRepository {
   async searchByName(productName: string) {
     return db.query.products.findFirst({
       where: {
+        publishedAt: { isNotNull: true },
         deletedAt: { isNull: true },
         RAW: (t) => sql`${t.name} % ${productName}`,
       },

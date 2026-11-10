@@ -28,7 +28,16 @@ export const createRequestSchema = createInsertSchema(
   createdAt: true,
 });
 
-export const updateRequestSchema = createRequestSchema.partial().strict();
+export const updateRequestSchema = createRequestSchema
+  .omit({
+    userId: true,
+    submissionId: true,
+    equipmentId: true,
+    scheduledAt: true,
+    performedOn: true,
+  })
+  .partial()
+  .strict();
 
 export type Request = z.infer<typeof requestSchema>;
 export type CreateRequestDto = z.infer<typeof createRequestSchema>;

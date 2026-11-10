@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { PasswordRecoveryForm } from '@/modules/auth/presentation/widgets/PasswordRecoveryForm';
 import { getAuthReturnTo } from '@/modules/auth/presentation/return-to';
 
-export const metadata: Metadata = { title: 'Восстановление пароля' };
+export const metadata: Metadata = { title: 'Сброс пароля' };
 
 export default async function PasswordRecoveryPage({
   searchParams,

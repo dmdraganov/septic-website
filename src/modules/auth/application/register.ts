@@ -33,6 +33,9 @@ export async function register(input: unknown) {
 
 export async function resendRegistrationCode(id: string) {
   const payload = await emailChallengeRepository.findRegistration(id);
+  if (!registrationSchema.shape.name.safeParse(payload.name).success) {
+    throw new AuthError('invalid_code');
+  }
   await limitEmailDelivery(payload.email);
   return issueEmailChallenge(payload.email, payload);
 }

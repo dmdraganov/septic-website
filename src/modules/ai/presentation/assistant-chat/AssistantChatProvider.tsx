@@ -24,7 +24,7 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
   return (
     <AssistantChatContext.Provider value={chat}>
       {children}
-      {showWidget && <AssistantChatWidget inline={pathname === '/account'} />}
+      {showWidget && <AssistantChatWidget />}
     </AssistantChatContext.Provider>
   );
 }

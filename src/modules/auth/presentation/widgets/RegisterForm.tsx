@@ -6,21 +6,18 @@ import { FormField } from '@/shared/presentation/components/forms/FormField';
 import { PhoneInput } from '@/shared/presentation/components/forms/PhoneInput';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { credentialLimits } from '../../domain/credentials';
 import { registerAction } from '../actions/auth';
 import { AuthCredentialsFields } from '../components/AuthCredentialsFields';
 import { AuthForm } from '../components/AuthForm';
+import { useEmailCodeChallenge } from '../hooks/useEmailCodeChallenge';
 import { EmailCodeForm } from './EmailCodeForm';
 import { registerFormSchema } from '../model/register-schema';
 import { authPageHref } from '../return-to';
 
 export function RegisterForm({ returnTo }: { returnTo: string }) {
-  const [challenge, setChallenge] = useState<{
-    id: string;
-    email: string;
-  } | null>(null);
+  const [challenge, setChallenge] = useEmailCodeChallenge('registration');
   const { consentVersionId, setConsentVersionId, failed, retry } =
     useConsentVersion();
   const {
@@ -48,6 +45,8 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
       const result = await registerAction({ ...input, consentVersionId });
       if (result.ok) {
         setChallenge({ id: result.id, email: result.email });
+      } else if (result.code === 'invalid_name') {
+        setError('name', { message: result.fieldErrors.name });
       } else if (result.code === 'email_taken') {
         setError('email', { message: result.message });
       } else if (
@@ -71,10 +70,15 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
     return (
       <EmailCodeForm
         purpose="registration"
-        {...challenge}
+        challenge={challenge}
         returnTo={returnTo}
-        onBack={() => setChallenge(null)}
+        onBack={() => {
+          setValue('email', challenge.email);
+          setChallenge(null);
+        }}
+        onChallenge={setChallenge}
         onConsentChanged={(id) => {
+          setValue('email', challenge.email);
           setChallenge(null);
           setConsentVersionId(id);
           setValue('consent', false);

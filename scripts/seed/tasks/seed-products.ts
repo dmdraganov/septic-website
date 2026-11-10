@@ -11,21 +11,14 @@ export async function seedProducts(db: DbClient) {
       .onConflictDoNothing({ target: productsTable.slug })
       .returning({ id: productsTable.id });
 
-    const activeProduct =
-      inserted ??
-      (await db.query.products.findFirst({
-        columns: { id: true },
-        where: { slug: product.slug, deletedAt: { isNull: true } },
-      }));
-
-    if (!activeProduct || images.length === 0) continue;
+    if (!inserted || images.length === 0) continue;
 
     await db
       .insert(productImagesTable)
       .values(
         images.map((image, index) => ({
           ...image,
-          productId: activeProduct.id,
+          productId: inserted.id,
           sortOrder: image.sortOrder ?? index,
         }))
       )

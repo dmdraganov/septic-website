@@ -17,6 +17,7 @@ import {
 } from '../actions/account';
 import { registerFormSchema } from '../model/register-schema';
 import { AuthSubmitButton } from '../components/AuthSubmitButton';
+import { ProfileSignInLink } from '../components/ProfileSignInLink';
 import { ResendCodeButton } from '../components/ResendCodeButton';
 import { useAuthFormInteractions } from '../hooks/useAuthFormInteractions';
 import { AuthPasswordField } from '../components/AuthPasswordField';
@@ -48,6 +49,7 @@ export function AccountChangeForm({
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [target, setTarget] = useState('');
   const [restartRequired, setRestartRequired] = useState(false);
+  const [requiresResend, setRequiresResend] = useState(false);
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);
   const ChangeInput = field === 'phone' ? PhoneInput : 'input';
@@ -99,7 +101,7 @@ export function AccountChangeForm({
             result.code === 'email_taken' || result.code === 'unchanged'
               ? 'value'
               : 'root',
-            { message: result.message }
+            { message: result.message, type: result.code }
           );
           return;
         }
@@ -116,8 +118,13 @@ export function AccountChangeForm({
           code,
         });
         if (!result.ok) {
-          setError(result.code === 'invalid_code' ? 'code' : 'root', {
+          if (result.code === 'invalid_code' || result.code === 'code_expired')
+            setRestartRequired(true);
+          if (result.code === 'code_attempts_exhausted')
+            setRequiresResend(true);
+          setError(result.code === 'code_incorrect' ? 'code' : 'root', {
             message: result.message,
+            type: result.code,
           });
           return;
         }
@@ -154,13 +161,13 @@ export function AccountChangeForm({
         setValue('code', '');
         clearErrors('code');
         setResent(true);
+        setRequiresResend(false);
       } else if (result.code === 'invalid_code') {
         setRestartRequired(true);
         setError('root', {
-          message:
-            'Код больше недействителен. Закройте форму и запросите новый код.',
+          message: 'Код больше недействителен. Начните подтверждение заново.',
         });
-      } else setError('root', { message: result.message });
+      } else setError('root', { message: result.message, type: result.code });
     } catch {
       setError('root', {
         message: 'Не удалось отправить код. Попробуйте ещё раз.',
@@ -169,6 +176,16 @@ export function AccountChangeForm({
       setResending(false);
     }
   }
+
+  function restart() {
+    setChallenge(null);
+    setRestartRequired(false);
+    setRequiresResend(false);
+    setResent(false);
+    reset({ value: target, code: '' }, { keepDefaultValues: true });
+  }
+
+  const needsSignIn = errors.root?.type === 'unauthenticated';
   return (
     <form
       {...form}
@@ -176,7 +193,8 @@ export function AccountChangeForm({
       method="post"
       noValidate
       onSubmit={(event) => {
-        if (busy || restartRequired) event.preventDefault();
+        if (busy || restartRequired || requiresResend || needsSignIn)
+          event.preventDefault();
         else void submit(event);
       }}
       aria-labelledby={`account-${field}-title`}
@@ -215,7 +233,7 @@ export function AccountChangeForm({
                 autoComplete="one-time-code"
                 spellCheck={false}
                 maxLength={6}
-                disabled={restartRequired}
+                disabled={restartRequired || requiresResend || needsSignIn}
                 required
                 {...register('code')}
                 aria-invalid={Boolean(errors.code)}
@@ -269,7 +287,13 @@ export function AccountChangeForm({
           </p>
         )}
         <div className={styles.formActions}>
-          {!restartRequired && (
+          {needsSignIn ? (
+            <ProfileSignInLink />
+          ) : restartRequired ? (
+            <button className="button" type="button" onClick={restart}>
+              Начать подтверждение заново
+            </button>
+          ) : !requiresResend ? (
             <AuthSubmitButton
               pending={isSubmitting}
               pendingLabel={challenge ? 'Проверяем код…' : 'Отправляем код…'}
@@ -280,21 +304,22 @@ export function AccountChangeForm({
                   ? 'Подтвердить текущую почту'
                   : 'Сохранить изменение'}
             </AuthSubmitButton>
-          )}
+          ) : null}
           <button
             type="button"
             className="text-button"
             onClick={onCancel}
             disabled={busy}
           >
-            {restartRequired ? 'Закрыть' : 'Отмена'}
+            Отмена
           </button>
         </div>
-        {challenge && !restartRequired && (
+        {challenge && !restartRequired && !needsSignIn && (
           <ResendCodeButton
             key={challenge.id}
             sending={resending}
             disabled={isSubmitting}
+            label={requiresResend ? 'Запросить новый код' : undefined}
             onResend={resend}
           />
         )}

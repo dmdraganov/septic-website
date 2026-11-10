@@ -22,7 +22,7 @@ export function AccountSecurity({
   onDirtyChange,
 }: {
   email: string;
-  phone: string | null;
+  phone: string;
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const [editing, setEditing] = useState<AccountChangeField | null>(null);
@@ -55,18 +55,14 @@ export function AccountSecurity({
                 {field === 'email'
                   ? email
                   : field === 'phone'
-                    ? (phone ?? 'Не указан')
+                    ? phone
                     : '••••••••'}
               </p>
             </div>
             <button
               type="button"
               className="text-button"
-              aria-label={
-                field === 'phone' && !phone
-                  ? 'Добавить телефон'
-                  : changeLabels[field]
-              }
+              aria-label={changeLabels[field]}
               aria-expanded={editing === field}
               aria-controls={`account-${field}-editor`}
               disabled={editing !== null}
@@ -78,7 +74,7 @@ export function AccountSecurity({
                 setEditing(field);
               }}
             >
-              {field === 'phone' && !phone ? 'Добавить' : 'Изменить'}
+              Изменить
             </button>
           </div>
           <div id={`account-${field}-editor`} hidden={editing !== field}>

@@ -30,6 +30,8 @@ export const productsTable = snakeCase.table(
     energyConsumptionKwtPerDay: t.real().notNull(),
     depthInflowCm: nonNullableInt(),
     ...timestamps,
+    officeRevision: t.integer().notNull().default(0),
+    publishedAt: t.timestamp({ withTimezone: true }).defaultNow(),
   }),
   (table) => [
     index('product_name_tgrm_idx').using('gin', table.name.op('gin_trgm_ops')),

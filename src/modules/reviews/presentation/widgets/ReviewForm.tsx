@@ -1,30 +1,49 @@
 'use client';
 
-import { ModelSelect } from '@/modules/products/presentation/ui/components/ModelSelect';
 import { useReviewForm } from '../hooks/useReviewForm';
 import { ConsentField } from '@/modules/legal-documents/presentation/components/ConsentField';
 import { FormFeedback } from '@/shared/presentation/components/forms/FormFeedback';
 import { FormField } from '@/shared/presentation/components/forms/FormField';
 import { FormResult } from '@/shared/presentation/components/forms/FormResult';
 import { SubmitButton } from '@/shared/presentation/components/forms/SubmitButton';
+import { accountSections } from '@/shared/presentation/data/account-sections';
+import { imageMimeTypes } from '@/shared/domain/media/image';
 import { ImagePlus } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
-export function ReviewForm() {
+import type { ReviewSource } from '../../domain/review-source';
+
+export function ReviewForm({
+  source,
+  name,
+  avatarPath = null,
+  loginHref,
+}: {
+  source: ReviewSource;
+  name: string;
+  avatarPath?: string | null;
+  loginHref?: string;
+}) {
   const {
     register,
     nameInput,
     avatar,
+    profileAvatar,
     photoInput,
     errors,
     validationMessage,
-    status,
+    submitted,
+    submissionError,
     isSubmitting,
+    consentVersionId,
+    consentFailed,
+    retryConsent,
     resultHeading,
     submit,
-  } = useReviewForm();
-  return status === 'success' ? (
+  } = useReviewForm(source, name, avatarPath);
+  const accountReview = 'requestId' in source;
+  return submitted ? (
     <FormResult
       title="Отзыв отправлен"
       heading="h1"
@@ -32,16 +51,36 @@ export function ReviewForm() {
       announce
     >
       <p>Спасибо за отзыв. Мы проверим его перед публикацией.</p>
-      <Link className="button wide" href="/" referrerPolicy="no-referrer">
-        Вернуться на сайт
+      <Link
+        className="button wide"
+        href={accountReview ? accountSections.reviews.href : '/'}
+        referrerPolicy="no-referrer"
+      >
+        {accountReview ? 'К моим отзывам' : 'Вернуться на сайт'}
       </Link>
+      {accountReview && (
+        <Link className="text-button" href="/">
+          Вернуться на сайт
+        </Link>
+      )}
     </FormResult>
   ) : (
     <>
-      <h1>Поделитесь впечатлениями</h1>
+      <h1>{accountReview ? 'Оставить отзыв' : 'Поделитесь впечатлениями'}</h1>
       <p className="muted">
         Расскажите о выборе септика, монтаже или обслуживании.
       </p>
+      {loginHref && (
+        <p>
+          <Link
+            className="text-button"
+            href={loginHref}
+            referrerPolicy="no-referrer"
+          >
+            Войти, чтобы связать отзыв с аккаунтом
+          </Link>
+        </p>
+      )}
       <form
         className="request-form"
         noValidate
@@ -49,6 +88,11 @@ export function ReviewForm() {
         onSubmit={submit}
       >
         <FormFeedback message={validationMessage} />
+        {submissionError && (
+          <p className="field-error" role="alert">
+            {submissionError}
+          </p>
+        )}
         <fieldset className="request-fields" disabled={isSubmitting}>
           <FormField
             id="review-name"
@@ -58,56 +102,71 @@ export function ReviewForm() {
             <input
               id="review-name"
               {...nameInput}
+              maxLength={100}
               required
               autoComplete="given-name"
               aria-invalid={Boolean(errors.name)}
               aria-describedby={errors.name ? 'review-name-error' : undefined}
             />
           </FormField>
-          <FormField
-            id="review-avatar"
-            label="Ваше фото *"
-            error={errors.avatar?.message}
-            errorRole="alert"
-          >
-            <span className="caption" id="avatar-help">
-              JPG, PNG или WebP, до 2 МБ.
-            </span>
+          {profileAvatar ? (
             <div className="avatar-upload">
-              {avatar ? (
-                <Image
-                  sizes="64px"
-                  src={avatar}
-                  alt="Выбранное фото автора"
-                  width={64}
-                  height={64}
-                />
-              ) : (
-                <ImagePlus aria-hidden="true" />
-              )}
-              <input
-                id="review-avatar"
-                {...photoInput}
-                type="file"
-                required
-                accept="image/jpeg,image/png,image/webp"
-                aria-invalid={Boolean(errors.avatar)}
-                aria-describedby={
-                  errors.avatar
-                    ? 'avatar-help review-avatar-error'
-                    : 'avatar-help'
-                }
+              <Image
+                src={profileAvatar}
+                alt="Фото из вашего профиля"
+                width={64}
+                height={64}
+                unoptimized
               />
+              <p className="caption">
+                К отзыву будет прикреплено фото из профиля.
+              </p>
             </div>
-          </FormField>
-          <FormField id="review-model" label="Модель">
-            <ModelSelect
-              id="review-model"
-              {...register('model')}
-              autoComplete="off"
-              emptyLabel="Без привязки к модели"
-            />
-          </FormField>
+          ) : (
+            <FormField
+              id="review-avatar"
+              label="Ваше фото *"
+              error={errors.avatar?.message}
+              errorRole="alert"
+            >
+              <span className="caption" id="avatar-help">
+                JPG, PNG или WebP, до 2 МБ.
+              </span>
+              <div className="avatar-upload">
+                {avatar ? (
+                  <Image
+                    sizes="64px"
+                    src={avatar}
+                    alt="Выбранное фото автора"
+                    width={64}
+                    height={64}
+                  />
+                ) : (
+                  <ImagePlus aria-hidden="true" />
+                )}
+                <div className={accountReview ? 'avatar-picker' : undefined}>
+                  <input
+                    id="review-avatar"
+                    {...photoInput}
+                    type="file"
+                    required
+                    accept={imageMimeTypes.join(',')}
+                    aria-invalid={Boolean(errors.avatar)}
+                    aria-describedby={
+                      errors.avatar
+                        ? 'avatar-help review-avatar-error'
+                        : 'avatar-help'
+                    }
+                  />
+                  {accountReview && (
+                    <span className="button secondary" aria-hidden="true">
+                      {avatar ? 'Заменить фото' : 'Выбрать фото'}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </FormField>
+          )}
           <FormField
             id="review-text"
             label="Ваш отзыв *"
@@ -121,14 +180,42 @@ export function ReviewForm() {
               placeholder="Например, что помогло вам выбрать септик…"
               autoComplete="off"
               aria-invalid={Boolean(errors.text)}
-              aria-describedby={errors.text ? 'review-text-error' : undefined}
+              maxLength={400}
+              aria-describedby={
+                errors.text
+                  ? 'review-text-help review-text-error'
+                  : 'review-text-help'
+              }
             />
+            <span id="review-text-help" className="caption">
+              До 400 символов
+            </span>
           </FormField>
           <ConsentField
             {...register('consent')}
+            disabled={consentVersionId === null}
             error={errors.consent?.message}
           />
-          <SubmitButton submitting={isSubmitting}>Отправить отзыв</SubmitButton>
+          {consentFailed && (
+            <div>
+              <p className="field-error" role="alert">
+                Не удалось загрузить согласие.
+              </p>
+              <button
+                className="text-button"
+                type="button"
+                onClick={retryConsent}
+              >
+                Повторить загрузку
+              </button>
+            </div>
+          )}
+          <SubmitButton
+            submitting={isSubmitting}
+            disabled={consentVersionId === null}
+          >
+            Отправить отзыв
+          </SubmitButton>
         </fieldset>
       </form>
     </>

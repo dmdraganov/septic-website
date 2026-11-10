@@ -2,6 +2,7 @@ import type { DbQueryOptions } from '@/shared/infra/db/model/query-options';
 import { usersTable } from '@/shared/infra/db/schema';
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/zod';
 import z from 'zod';
+import { cyrillicNameSchema } from '@/shared/domain/person-name';
 import { phoneSchema } from '@/shared/domain/phone';
 import { roleSchema } from './role';
 
@@ -12,6 +13,7 @@ export const userColumns = {
   patronymic: true,
   email: true,
   phone: true,
+  avatarPath: true,
   emailVerifiedAt: true,
   authVersion: true,
   roleId: true,
@@ -25,11 +27,11 @@ export const userSchema = createSelectSchema(usersTable)
   .extend({ role: roleSchema });
 
 export const createUserSchema = createInsertSchema(usersTable, {
-  name: (schema) => schema.trim().min(1),
-  surname: (schema) => schema.trim().min(1),
-  patronymic: (schema) => schema.trim().min(1),
+  name: (schema) => schema.pipe(cyrillicNameSchema('имя').min(1)),
+  surname: (schema) => schema.pipe(cyrillicNameSchema('фамилию').min(1)),
+  patronymic: (schema) => schema.pipe(cyrillicNameSchema('отчество').min(1)),
   email: (schema) => schema.trim().pipe(z.email()),
-  phone: () => phoneSchema.nullable().optional(),
+  phone: () => phoneSchema,
   passwordHash: (schema) => schema.min(1),
   roleId: (schema) => schema.positive(),
 })

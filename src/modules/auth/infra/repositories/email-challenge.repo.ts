@@ -79,30 +79,38 @@ class EmailChallengeRepository {
         .from(challenges)
         .where(and(eq(challenges.id, id), eq(challenges.purpose, purpose)))
         .for('update');
-      if (
-        !challenge ||
-        challenge.expiresAt.getTime() <= Date.now() ||
-        challenge.attempts >= emailCodeMaxAttempts
-      ) {
-        return { valid: false } as const;
+      if (!challenge) return { error: 'invalid_code' } as const;
+      if (challenge.expiresAt.getTime() <= Date.now()) {
+        return { error: 'code_expired' } as const;
+      }
+      if (challenge.attempts >= emailCodeMaxAttempts) {
+        return { error: 'code_attempts_exhausted' } as const;
       }
       const actual = Buffer.from(hashEmailCode(id, purpose, code), 'hex');
       const expected = Buffer.from(challenge.codeHash, 'hex');
       if (
         actual.length !== expected.length ||
-        !timingSafeEqual(actual, expected)
+        !timingSafeEqual(actual, expected) ||
+        (challenge.payload.kind === 'password_reset' &&
+          challenge.payload.userId === null)
       ) {
+        const attempts = challenge.attempts + 1;
         await tx
           .update(challenges)
-          .set({ attempts: challenge.attempts + 1 })
+          .set({ attempts })
           .where(eq(challenges.id, id));
-        return { valid: false } as const;
+        return {
+          error:
+            attempts >= emailCodeMaxAttempts
+              ? 'code_attempts_exhausted'
+              : 'code_incorrect',
+        } as const;
       }
       const value = await operation(tx, challenge.payload);
       await tx.delete(challenges).where(eq(challenges.id, id));
-      return { valid: true, value } as const;
+      return { value } as const;
     });
-    if (!result.valid) throw new AuthError('invalid_code');
+    if (result.error) throw new AuthError(result.error);
     return result.value;
   }
 }

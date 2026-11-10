@@ -1,5 +1,8 @@
 type AuthErrorCode =
   | 'invalid_code'
+  | 'code_incorrect'
+  | 'code_expired'
+  | 'code_attempts_exhausted'
   | 'rate_limited'
   | 'email_unavailable'
   | 'consent_unavailable'

@@ -1,0 +1,196 @@
+import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
+import { createHash, randomBytes } from 'node:crypto';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { db, type DbClient } from '@/shared/infra/db/db';
+import {
+  requestsTable,
+  reviewInvitesTable,
+  reviewsTable,
+} from '@/shared/infra/db/schema';
+import { isReviewable } from '@/modules/service-account/domain/service-account';
+
+function hashToken(token: string) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+type NewReview = Pick<
+  typeof reviewsTable.$inferInsert,
+  'name' | 'text' | 'productId' | 'userId' | 'consentDocumentId' | 'avatarPath'
+>;
+
+function requestForReview(client: DbClient, id: number) {
+  return client
+    .select({
+      userId: requestsTable.userId,
+      productId: requestsTable.productId,
+      status: requestsTable.status,
+      reviewId: reviewsTable.id,
+    })
+    .from(requestsTable)
+    .leftJoin(reviewsTable, eq(reviewsTable.requestId, requestsTable.id))
+    .where(eq(requestsTable.id, id));
+}
+
+async function insertReview(
+  client: DbClient,
+  review: NewReview,
+  source: Pick<typeof reviewsTable.$inferInsert, 'inviteId' | 'requestId'>
+) {
+  const [created] = await client
+    .insert(reviewsTable)
+    .values({ ...review, ...source })
+    .onConflictDoNothing({ target: reviewsTable.requestId })
+    .returning({ id: reviewsTable.id });
+  return Boolean(created);
+}
+
+class ReviewRepository {
+  async createForCompletedRequest(client: DbClient, requestId: number) {
+    const [request] = await requestForReview(client, requestId).for('share', {
+      of: requestsTable,
+    });
+    if (!request || !isReviewable(request.status) || request.reviewId)
+      return null;
+    await client
+      .update(reviewInvitesTable)
+      .set({ revokedAt: new Date() })
+      .where(
+        and(
+          eq(reviewInvitesTable.requestId, requestId),
+          isNull(reviewInvitesTable.consumedAt),
+          isNull(reviewInvitesTable.revokedAt)
+        )
+      );
+    const token = randomBytes(32).toString('base64url');
+    const [invite] = await client
+      .insert(reviewInvitesTable)
+      .values({ tokenHash: hashToken(token), requestId })
+      .returning({ id: reviewInvitesTable.id });
+    return { ...invite, token };
+  }
+
+  async findInvite(token: string) {
+    const [invite] = await db
+      .select({
+        consumedAt: reviewInvitesTable.consumedAt,
+        revokedAt: reviewInvitesTable.revokedAt,
+        expiresAt: reviewInvitesTable.expiresAt,
+        status: requestsTable.status,
+        reviewId: reviewsTable.id,
+      })
+      .from(reviewInvitesTable)
+      .innerJoin(
+        requestsTable,
+        eq(requestsTable.id, reviewInvitesTable.requestId)
+      )
+      .leftJoin(
+        reviewsTable,
+        eq(reviewsTable.requestId, reviewInvitesTable.requestId)
+      )
+      .where(eq(reviewInvitesTable.tokenHash, hashToken(token)));
+    return invite;
+  }
+
+  async canReview(requestId: number, userId: number) {
+    const [request] = await requestForReview(db, requestId);
+    return Boolean(
+      request &&
+      request.userId === userId &&
+      !request.reviewId &&
+      isReviewable(request.status)
+    );
+  }
+
+  async createFromAccount(
+    requestId: number,
+    review: NewReview & { userId: number }
+  ) {
+    return db.transaction(async (tx) => {
+      await new ConsentDocumentRepository(tx).assertCurrentRevision(
+        review.consentDocumentId
+      );
+      const [request] = await requestForReview(tx, requestId).for('update', {
+        of: requestsTable,
+      });
+      if (
+        !request ||
+        request.userId !== review.userId ||
+        request.reviewId ||
+        !isReviewable(request.status)
+      ) {
+        return false;
+      }
+      const saved = await insertReview(
+        tx,
+        { ...review, productId: request.productId },
+        { requestId }
+      );
+      if (saved) {
+        await tx
+          .update(reviewInvitesTable)
+          .set({ consumedAt: new Date() })
+          .where(
+            and(
+              eq(reviewInvitesTable.requestId, requestId),
+              isNull(reviewInvitesTable.consumedAt),
+              isNull(reviewInvitesTable.revokedAt),
+              gt(reviewInvitesTable.expiresAt, sql`clock_timestamp()`)
+            )
+          );
+      }
+      return saved;
+    });
+  }
+
+  async create(token: string, review: NewReview) {
+    return db.transaction(async (tx) => {
+      await new ConsentDocumentRepository(tx).assertCurrentRevision(
+        review.consentDocumentId
+      );
+      const tokenHash = hashToken(token);
+      const [candidate] = await tx
+        .select({ requestId: reviewInvitesTable.requestId })
+        .from(reviewInvitesTable)
+        .where(eq(reviewInvitesTable.tokenHash, tokenHash));
+      if (!candidate) return false;
+      const [request] = await requestForReview(tx, candidate.requestId).for(
+        'update',
+        { of: requestsTable }
+      );
+      if (!request || request.reviewId || !isReviewable(request.status))
+        return false;
+      const [invite] = await tx
+        .select({
+          id: reviewInvitesTable.id,
+          requestId: reviewInvitesTable.requestId,
+        })
+        .from(reviewInvitesTable)
+        .where(
+          and(
+            eq(reviewInvitesTable.tokenHash, tokenHash),
+            isNull(reviewInvitesTable.consumedAt),
+            isNull(reviewInvitesTable.revokedAt),
+            gt(reviewInvitesTable.expiresAt, sql`clock_timestamp()`)
+          )
+        )
+        .for('update');
+      if (!invite) return false;
+      const saved = await insertReview(
+        tx,
+        { ...review, productId: request.productId },
+        {
+          inviteId: invite.id,
+          requestId: invite.requestId,
+        }
+      );
+      if (!saved) return false;
+      await tx
+        .update(reviewInvitesTable)
+        .set({ consumedAt: sql`clock_timestamp()` })
+        .where(eq(reviewInvitesTable.id, invite.id));
+      return true;
+    });
+  }
+}
+
+export const reviewRepository = new ReviewRepository();
