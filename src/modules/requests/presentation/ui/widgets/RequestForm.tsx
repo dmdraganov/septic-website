@@ -10,6 +10,8 @@ import { SubmitButton } from '@/shared/presentation/components/forms/SubmitButto
 import { useConsentVersion } from '@/modules/legal-documents/presentation/hooks/useConsentVersion';
 import { useRequestForm } from '../hooks/useRequestForm';
 import { RequestSuccess } from '../components/RequestSuccess';
+import { useEffect } from 'react';
+import { usePublicRequestOptions } from '../model/request-options-context';
 
 export function RequestForm({ inDialog = false }: { inDialog?: boolean }) {
   const resetVersion = useRequestSelector((state) => state.resetVersion);
@@ -20,6 +22,10 @@ export function RequestForm({ inDialog = false }: { inDialog?: boolean }) {
 
 function RequestFields() {
   const topics = useRequestTopics();
+  const { options, failed: optionsFailed, load } = usePublicRequestOptions();
+  useEffect(() => {
+    void load();
+  }, [load]);
   const submissionError = useRequestSelector((state) => state.submissionError);
   const { consentVersionId, setConsentVersionId, failed, retry } =
     useConsentVersion();
@@ -46,6 +52,22 @@ function RequestFields() {
         <p className="field-error" role="alert">
           {submissionError}
         </p>
+      )}
+      {optionsFailed ? (
+        <div>
+          <p className="field-error" role="alert">
+            Не удалось загрузить темы обращения и модели.
+          </p>
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => void load()}
+          >
+            Повторить загрузку
+          </button>
+        </div>
+      ) : (
+        !options && <p role="status">Загружаем параметры заявки…</p>
       )}
       <fieldset className="request-fields" disabled={isSubmitting}>
         <div className="form-grid">
@@ -83,7 +105,12 @@ function RequestFields() {
           />
         </FormField>
         <FormField {...getFormFieldProps('topicId')} label="Тема обращения *">
-          <select {...getInputProps('topicId')} required>
+          <select
+            key={options ? 'ready' : 'loading'}
+            {...getInputProps('topicId')}
+            disabled={!options}
+            required
+          >
             {topics.map((topic) => (
               <option key={topic.id} value={topic.id}>
                 {topic.name}
@@ -92,7 +119,12 @@ function RequestFields() {
           </select>
         </FormField>
         <FormField {...getFormFieldProps('productId')} label="Модель">
-          <ModelSelect valueKey="id" {...getInputProps('productId')} />
+          <ModelSelect
+            key={options ? 'ready' : 'loading'}
+            valueKey="id"
+            {...getInputProps('productId')}
+            disabled={!options}
+          />
         </FormField>
         <FormField {...getFormFieldProps('text')} label="Комментарий">
           <textarea
@@ -122,7 +154,7 @@ function RequestFields() {
         )}
         <SubmitButton
           submitting={isSubmitting}
-          disabled={consentVersionId === null}
+          disabled={consentVersionId === null || !options}
         >
           Отправить заявку
         </SubmitButton>

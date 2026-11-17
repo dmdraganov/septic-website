@@ -12,6 +12,7 @@ const input = {
   text: ' Дом для семьи ',
   consent: true,
   consentVersionId: 23,
+  submissionId: '746b39df-2405-4bd7-97a1-87f768f06d65',
 };
 
 async function setup(t: TestContext) {
@@ -27,8 +28,15 @@ async function setup(t: TestContext) {
   const { requestTopicController } =
     await import('@/modules/requests/presentation/controllers/request-topic.controller');
   const { productCatalogController } =
-    await import('@/modules/products/presentation/controllers/catalog.contoller');
+    await import('@/modules/products/presentation/controllers/catalog.controller');
   const { db } = await import('@/shared/infra/db/db');
+  const { requestRepository } =
+    await import('@/modules/requests/infra/repositories/request.repo');
+  const findSubmission = t.mock.method(
+    requestRepository,
+    'findPublicSubmission',
+    async () => undefined
+  );
   t.mock.method(requestTopicController, 'getAll', async () => [
     { id: 17, code: REQUEST_TOPICS.selection, name: 'Подбор септика' },
   ]);
@@ -45,6 +53,7 @@ async function setup(t: TestContext) {
     requestTopicController,
     productCatalogController,
     consentDocuments,
+    findSubmission,
   };
 }
 
@@ -81,10 +90,11 @@ test('the API passes backend field names to the controller, ignoring forged requ
     consentDocumentId: 23,
     userId: null,
   });
+  assert.equal(create.mock.calls[0].arguments[1]?.id, input.submissionId);
 });
 
-test('the API rejects malformed JSON, missing consent and values that exceed database limits before creation', async (t) => {
-  const { POST, create } = await setup(t);
+test('the API rejects malformed JSON, missing submission ID or consent, and values that exceed database limits', async (t) => {
+  const { POST, create, findSubmission } = await setup(t);
   assert.equal(
     (
       await POST(
@@ -97,6 +107,8 @@ test('the API rejects malformed JSON, missing consent and values that exceed dat
     400
   );
   for (const invalid of [
+    { submissionId: undefined },
+    { submissionId: 'invalid' },
     { consent: false },
     { consentVersionId: undefined },
     { consentVersionId: 0 },
@@ -110,6 +122,7 @@ test('the API rejects malformed JSON, missing consent and values that exceed dat
   ])
     assert.equal((await POST(request({ ...input, ...invalid }))).status, 400);
   assert.equal(create.mock.callCount(), 0);
+  assert.equal(findSubmission.mock.callCount(), 0);
 });
 
 test('a request is linked to the account from the session cookie', async (t) => {
@@ -137,6 +150,23 @@ test('a request is linked to the account from the session cookie', async (t) => 
   assert.equal(create.mock.calls[0].arguments[0]?.userId, 7);
 });
 
+test('a session store outage keeps a signed-in submission retryable', async (t) => {
+  const { POST, create, findSubmission } = await setup(t);
+  const { sessionRepository } =
+    await import('@/modules/auth/infra/repositories/session.repo');
+  t.mock.method(sessionRepository, 'findIdentity', async () => {
+    throw Object.assign(new Error('Redis unavailable'), {
+      code: 'ECONNREFUSED',
+    });
+  });
+  const response = await POST(request(input, 'a'.repeat(43)));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, 'SESSION_UNAVAILABLE');
+  assert.ok(response.headers.get('X-Request-Id'));
+  assert.equal(create.mock.callCount(), 0);
+  assert.equal(findSubmission.mock.callCount(), 0);
+});
+
 test('unavailable topics and models cannot be saved', async (t) => {
   const { POST, create } = await setup(t);
   assert.equal((await POST(request({ ...input, productId: 999 }))).status, 400);
@@ -147,7 +177,7 @@ test('unavailable topics and models cannot be saved', async (t) => {
 test('a selected catalog model is saved by ID', async (t) => {
   const { POST, create, productCatalogController } = await setup(t);
   t.mock.method(productCatalogController, 'getAllProducts', async () => [
-    { id: 31, name: 'Септима 5' },
+    { id: 31, name: 'ТАНОС 5' },
   ]);
   const response = await POST(request({ ...input, productId: 31, text: '' }));
   assert.equal(response.status, 201);

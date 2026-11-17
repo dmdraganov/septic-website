@@ -1,81 +1,89 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useId, useState } from 'react';
 import { ImagePlus } from 'lucide-react';
-import { Field } from './OfficeForm';
+import { officeImageFormSchema } from '@/modules/products/domain/office-image-form';
+import {
+  ActionField as Field,
+  ActionForm,
+  useActionFieldError,
+} from '@/shared/presentation/components/forms/ActionForm';
+import type { FormActionResult } from '@/shared/presentation/components/forms/form-action';
+
+function ImageField({
+  fileName,
+  onSelect,
+}: {
+  fileName: string;
+  onSelect: (file: string) => void;
+}) {
+  const id = useId();
+  const error = useActionFieldError('file');
+  return (
+    <div className="action-field">
+      <label htmlFor={id}>Фотография *</label>
+      <div className="office-image-picker">
+        <input
+          id={id}
+          type="file"
+          name="file"
+          accept="image/jpeg,image/png,image/webp"
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={id + '-hint' + (error ? ' ' + id + '-error' : '')}
+          onChange={(event) =>
+            onSelect(event.currentTarget.files?.[0]?.name ?? '')
+          }
+          required
+        />
+        <div className="office-image-choice">
+          <span aria-hidden="true">
+            {fileName ? 'Заменить фото' : 'Выбрать фото'}
+          </span>
+          <span role="status">{fileName || 'Файл не выбран'}</span>
+        </div>
+      </div>
+      <small id={id + '-hint'}>JPEG, PNG или WebP до 10 МиБ.</small>
+      {error && (
+        <p role="alert" id={id + '-error'} className="action-alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function OfficeImageUpload({ id }: { id: number }) {
-  const router = useRouter();
-  const [status, setStatus] = useState({
-    pending: false,
-    error: '',
-    message: '',
-  });
+  const [fileName, setFileName] = useState('');
+
+  async function upload(data: FormData): Promise<FormActionResult> {
+    const response = await fetch('/api/admin/products/' + id + '/images', {
+      method: 'POST',
+      body: data,
+    });
+    if (!response.ok) {
+      const result: FormActionResult = await response.json().catch(() => ({}));
+      return {
+        ...result,
+        error: result.error ?? 'Не удалось загрузить фото. Повторите попытку.',
+      };
+    }
+    setFileName('');
+    return { message: 'Фото добавлено в черновик.' };
+  }
+
   return (
-    <form
-      className="office-form"
-      aria-busy={status.pending}
-      onSubmit={async (event) => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const data = new FormData(form);
-        setStatus({ pending: true, error: '', message: '' });
-        try {
-          const response = await fetch(
-            '/api/admin/products/' + id + '/images',
-            { method: 'POST', body: data }
-          );
-          if (!response.ok) {
-            const data = await response.json();
-            throw new Error(data.error ?? 'Повторите загрузку фотографии.');
-          }
-          form.reset();
-          setStatus({
-            pending: false,
-            error: '',
-            message: 'Фото добавлено в черновик.',
-          });
-          router.refresh();
-        } catch (error) {
-          setStatus({
-            pending: false,
-            error:
-              error instanceof Error
-                ? error.message
-                : 'Повторите загрузку фотографии.',
-            message: '',
-          });
-        }
-      }}
+    <ActionForm
+      action={upload}
+      validate={() => officeImageFormSchema}
+      submit="Добавить фото"
+      pendingLabel="Загружаем…"
+      icon={<ImagePlus size={20} aria-hidden />}
+      secondary
+      protectChanges
+      resetOnSuccess
     >
-      <fieldset disabled={status.pending}>
-        <label className="office-field">
-          <span>Фотография *</span>
-          <input
-            type="file"
-            name="file"
-            accept="image/jpeg,image/png,image/webp"
-            required
-          />
-          <small>JPEG, PNG или WebP до 10 МиБ.</small>
-        </label>
-        <Field name="alt" label="Описание для посетителей" maxLength={250} />
-        <button className="office-button office-secondary">
-          <ImagePlus size={19} aria-hidden />
-          {status.pending ? 'Загружаем…' : 'Добавить фото'}
-        </button>
-      </fieldset>
-      {status.error && (
-        <p role="alert" className="office-alert">
-          {status.error}
-        </p>
-      )}
-      {status.message && (
-        <p role="status" className="office-message">
-          {status.message}
-        </p>
-      )}
-    </form>
+      <ImageField fileName={fileName} onSelect={setFileName} />
+      <Field name="alt" label="Описание для посетителей" maxLength={250} />
+    </ActionForm>
   );
 }

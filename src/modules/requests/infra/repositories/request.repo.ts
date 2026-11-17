@@ -12,6 +12,10 @@ import {
 import { eq } from 'drizzle-orm';
 import { DbQueryOptions } from '@/shared/infra/db/model/query-options';
 import type { RequestStatus } from '../../domain/request-status';
+import {
+  PublicSubmissionConflict,
+  type PublicSubmission,
+} from '../../domain/public-submission';
 
 type FindRequestOptions = DbQueryOptions<
   {
@@ -23,25 +27,65 @@ type FindRequestOptions = DbQueryOptions<
 export class RequestRepository {
   constructor(private readonly db: DbClient) {}
 
-  async create(input: CreateRequestDto, checkConsent = false) {
+  async findPublicSubmission({ id, hash }: PublicSubmission) {
+    const [request] = await this.db
+      .select({
+        id: requestsTable.id,
+        hash: requestsTable.publicSubmissionHash,
+      })
+      .from(requestsTable)
+      .where(eq(requestsTable.publicSubmissionId, id));
+    if (!request) return;
+    if (request.hash !== hash) throw new PublicSubmissionConflict();
+    return { id: request.id };
+  }
+
+  create(
+    input: CreateRequestDto & { userId: number; submissionId: string }
+  ): Promise<{ id: number }[]>;
+  create(
+    input: CreateRequestDto,
+    publicSubmission: PublicSubmission
+  ): Promise<{ id: number }[]>;
+  async create(input: CreateRequestDto, publicSubmission?: PublicSubmission) {
     return this.db.transaction(async (tx) => {
-      if (checkConsent)
+      const repository = new RequestRepository(tx);
+      if (publicSubmission) {
+        const previous =
+          await repository.findPublicSubmission(publicSubmission);
+        if (previous) return [previous];
         await new ConsentDocumentRepository(tx).assertCurrentRevision(
           input.consentDocumentId
         );
-      const insert = tx.insert(requestsTable).values(input);
+      }
+      const insert = tx.insert(requestsTable).values(
+        publicSubmission
+          ? {
+              ...input,
+              publicSubmissionId: publicSubmission.id,
+              publicSubmissionHash: publicSubmission.hash,
+            }
+          : input
+      );
       const [request] = await (
-        input.submissionId
+        publicSubmission
           ? insert.onConflictDoNothing({
+              target: requestsTable.publicSubmissionId,
+            })
+          : insert.onConflictDoNothing({
               target: [requestsTable.userId, requestsTable.submissionId],
             })
-          : insert
       ).returning({
         id: requestsTable.id,
         status: requestsTable.status,
         createdAt: requestsTable.createdAt,
       });
-      if (!request) return [];
+      if (!request) {
+        const previous =
+          publicSubmission &&
+          (await repository.findPublicSubmission(publicSubmission));
+        return previous ? [previous] : [];
+      }
 
       await tx.insert(requestStatusHistoryTable).values({
         requestId: request.id,

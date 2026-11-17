@@ -71,6 +71,7 @@ test(
     );
     const messages = new Map<string, string>();
     let mailStatus = 200;
+    let checkPersistedCode: ((id: string) => Promise<void>) | undefined;
     const send = t.mock.method(
       globalThis,
       'fetch',
@@ -80,6 +81,7 @@ test(
         const body = JSON.parse(String(options?.body));
         const headers = options?.headers as Record<string, string>;
         const id = headers['Idempotency-Key'].replace('auth/', '');
+        await checkPersistedCode?.(id);
         const code = /Ваш код: (\d{6})/.exec(body.text)?.[1];
         assert.ok(code);
         messages.set(id, code);
@@ -327,6 +329,26 @@ test(
         );
         assert.equal(await userRepository.findByEmail(stale.email), undefined);
         await db.$client.query('DELETE FROM consent_documents WHERE id=2');
+      }
+    );
+
+    await t.test(
+      'a code is committed before Resend is called',
+      async (child) => {
+        let checked = false;
+        checkPersistedCode = async (id) => {
+          const { rows } = await db.$client.query(
+            'SELECT code_hash FROM auth_email_challenges WHERE id = $1 AND replaced_by IS NULL',
+            [id]
+          );
+          assert.match(rows[0]?.code_hash ?? '', /^[a-f0-9]{64}$/);
+          checked = true;
+        };
+        child.after(() => {
+          checkPersistedCode = undefined;
+        });
+        await register(input('persisted-before-email@example.test'));
+        assert.equal(checked, true);
       }
     );
 

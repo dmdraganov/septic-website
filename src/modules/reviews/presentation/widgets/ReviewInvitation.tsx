@@ -1,4 +1,4 @@
-import { getSessionUser } from '@/modules/auth/presentation/session';
+import { getSessionUser } from '@/modules/auth/presentation/http-session';
 import { authPageHref } from '@/modules/auth/presentation/return-to';
 import { profileAvatarPath } from '@/shared/domain/media/image';
 import { getReviewInviteState } from '../../application/get-review-invite-state';

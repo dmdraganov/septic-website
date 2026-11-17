@@ -1,10 +1,17 @@
 'use client';
 
-import { formatSpec } from '@/shared/presentation/lib/format';
+import {
+  formatSpec,
+  formatProductDischarge,
+  formatProductUsers,
+} from '../lib/format';
 import type { Product } from '@/modules/products/infra/models/product';
-import { formatProductDischarge, formatProductUsers } from '../lib/format';
 
-export function ProductCharacteristics({ product }: { product: Product }) {
+export function ProductCharacteristics({
+  product,
+}: {
+  product: Omit<Product, 'images'>;
+}) {
   const specs = [
     ['Количество пользователей', formatProductUsers(product)],
     ['Производительность', formatSpec(product.performanceM3PerDay, 'м³/сутки')],

@@ -1,4 +1,4 @@
-import { getCurrentConsentDocument } from '@/modules/legal-documents/application/consent/get-current';
+import { getCurrentConsentDocument } from '@/modules/legal-documents/application/read-legal-documents';
 
 export async function GET() {
   const headers = { 'Cache-Control': 'no-store' };

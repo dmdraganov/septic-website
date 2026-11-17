@@ -1,6 +1,5 @@
 import { index, pgEnum, snakeCase } from 'drizzle-orm/pg-core';
 import { ids, timestamps } from '../../columns';
-import { productsTable } from '@/shared/infra/db/schema/products/products.table';
 import { reviewInvitesTable } from '@/shared/infra/db/schema/reviews/review-invites.table';
 import { consentDocumentsTable } from '../legal-documents/consent-documents';
 import { usersTable } from '../users/users.table';
@@ -31,7 +30,6 @@ export const reviewsTable = snakeCase.table(
     publicationRevokedAt: t.timestamp({ withTimezone: true }),
     publishedAt: t.timestamp({ withTimezone: true }),
     consentTokenHash: t.varchar({ length: 64 }).unique(),
-    productId: t.integer().references(() => productsTable.id), // Возможно стоит переместить в review invites
     inviteId: t
       .integer()
       .references(() => reviewInvitesTable.id)
@@ -42,6 +40,7 @@ export const reviewsTable = snakeCase.table(
       .references(() => requestsTable.id)
       .unique(),
     consentDocumentId: t.integer().references(() => consentDocumentsTable.id),
+    submissionId: t.uuid(),
     createdAt: timestamps.createdAt,
   }),
   (t) => [

@@ -44,9 +44,19 @@ function AssistantChatMessage({
 }
 
 export function AssistantChatHistory() {
-  const { messages, status, isBusy, error, scroll, onHistoryScroll, retry } =
-    useAssistantChat();
+  const {
+    messages,
+    status,
+    isBusy,
+    error,
+    scroll,
+    onHistoryScroll,
+    retry,
+    reset,
+  } = useAssistantChat();
   const lastMessageId = messages.at(-1)?.id;
+  const errorStatus =
+    error && 'statusCode' in error ? error.statusCode : undefined;
 
   return (
     <div
@@ -75,9 +85,17 @@ export function AssistantChatHistory() {
       )}
       {error && (
         <div className="assistant-chat-error">
-          <p role="alert">Не удалось получить ответ. Попробуйте ещё раз.</p>
-          <button className="text-button" onClick={retry}>
-            Повторить запрос
+          <p role="alert">
+            {errorStatus === 413
+              ? 'Диалог слишком длинный. Начните новый диалог.'
+              : 'Не удалось получить ответ. Попробуйте ещё раз.'}
+          </p>
+          <button
+            className="text-button"
+            type="button"
+            onClick={errorStatus === 413 ? reset : retry}
+          >
+            {errorStatus === 413 ? 'Начать новый диалог' : 'Повторить запрос'}
           </button>
         </div>
       )}

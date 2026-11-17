@@ -1,10 +1,14 @@
-import { getEnvConfig } from '@/shared/config/env-config';
+import { getDatabaseConfig } from '@/shared/config/env-config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { relations } from './relations';
 
-const envConfig = getEnvConfig();
+const envConfig = getDatabaseConfig();
 
-export const db = drizzle(envConfig.DB_URL, {
+export const db = drizzle({
+  connection: {
+    connectionString: envConfig.DB_URL,
+    connectionTimeoutMillis: 5_000,
+  },
   relations,
 });
 

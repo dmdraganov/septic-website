@@ -1,14 +1,13 @@
 import { ConsentRevisionChanged } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
-import { getRequestUser } from '@/modules/auth/presentation/session';
-import { getCurrentConsentDocument } from '@/modules/legal-documents/application/consent/get-current';
-import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.contoller';
-import { reviewInviteTokenPattern } from '@/modules/reviews/domain/review-invite';
-import { reviewRepository } from '@/modules/reviews/infra/repositories/review.repo';
-import { reviewFieldsSchema } from '@/modules/reviews/presentation/model/review-schema';
-import { avatarMaxBytes, profileAvatarPath } from '@/shared/domain/media/image';
-import { encodeImage } from '@/shared/infra/media/encode-image';
-import { localMedia } from '@/shared/infra/media/local-media';
-import { storeBoundImage } from '@/shared/infra/media/media-bindings';
+import { getRequestUser } from '@/modules/auth/presentation/http-session';
+import { isSessionStoreUnavailable } from '@/modules/auth/domain/auth-error';
+import { sessionUnavailableResponse } from '@/modules/auth/presentation/session-failure';
+import {
+  submitReview,
+  type ReviewSubmissionResult,
+} from '@/modules/reviews/application/submit-review';
+import { reviewSubmissionSchema } from '@/modules/reviews/presentation/contracts/review-submission';
+import { avatarMaxBytes } from '@/shared/domain/media/image';
 import {
   isUploadOriginAllowed,
   readImageForm,
@@ -16,47 +15,63 @@ import {
   uploadErrorResponse,
 } from '@/shared/presentation/media/upload-request';
 import type { NextRequest } from 'next/server';
-import z from 'zod';
 
 export const runtime = 'nodejs';
 
-const positiveId = z.coerce.number().int().positive().max(2_147_483_647);
-const reviewSubmissionSchema = reviewFieldsSchema
-  .extend({
-    model: z
-      .literal('')
-      .transform(() => null)
-      .or(positiveId),
-    consentVersionId: positiveId,
-    expectedAvatarPath: z.string().max(200).optional(),
-  })
-  .and(
-    z.union(
-      [
-        z.object({
-          token: z
-            .string()
-            .regex(
-              reviewInviteTokenPattern,
-              'Ссылка для отзыва недействительна.'
-            ),
-          requestId: z.never().optional(),
-        }),
-        z.object({ token: z.never().optional(), requestId: positiveId }),
-      ],
-      { error: 'Укажите действующее приглашение или заявку.' }
-    )
-  );
-
-function avatarChanged(currentAvatarPath: string | null) {
-  return Response.json(
-    {
-      error:
-        'Фото профиля изменилось. Проверьте фото и отправьте отзыв ещё раз.',
-      currentAvatarPath,
-    },
-    { status: 409 }
-  );
+function reviewResponse(result: ReviewSubmissionResult) {
+  switch (result.kind) {
+    case 'created':
+      return new Response(null, { status: 201 });
+    case 'session-required':
+      return Response.json(
+        { error: 'Войдите в аккаунт, чтобы оставить отзыв.' },
+        { status: 401 }
+      );
+    case 'consent-unavailable':
+      return Response.json(
+        { error: 'Согласие временно недоступно. Попробуйте позже.' },
+        { status: 503 }
+      );
+    case 'consent-changed':
+      return Response.json(
+        {
+          error:
+            'Согласие обновилось. Ознакомьтесь с новой редакцией и подтвердите его заново.',
+          currentConsentVersionId: result.currentConsentVersionId,
+        },
+        { status: 409 }
+      );
+    case 'avatar-changed':
+      return Response.json(
+        {
+          error:
+            'Фото профиля изменилось. Проверьте фото и отправьте отзыв ещё раз.',
+          currentAvatarPath: result.currentAvatarPath,
+        },
+        { status: 409 }
+      );
+    case 'avatar-unavailable':
+      return Response.json(
+        {
+          error:
+            'Фото профиля недоступно. Замените его в профиле и повторите отправку.',
+        },
+        { status: 503 }
+      );
+    case 'invitation-unavailable':
+      return Response.json(
+        {
+          error:
+            'Приглашение недействительно, просрочено или уже использовано.',
+        },
+        { status: 409 }
+      );
+    case 'request-unavailable':
+      return Response.json(
+        { error: 'Отзыв по этой заявке сейчас недоступен или уже отправлен.' },
+        { status: 409 }
+      );
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -79,108 +94,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const {
-      token,
-      requestId,
-      name,
-      text,
-      model,
-      consentVersionId,
-      expectedAvatarPath,
-    } = parsed.data;
-    const [user, consentDocument, products] = await Promise.all([
-      getRequestUser(request),
-      getCurrentConsentDocument(),
-      model === null ? [] : productCatalogController.getAllProducts(),
-    ]);
-    if (requestId !== undefined && !user) {
-      return Response.json(
-        { error: 'Войдите в аккаунт, чтобы оставить отзыв.' },
-        { status: 401 }
-      );
-    }
-    if (model !== null && !products.some(({ id }) => id === model)) {
-      return Response.json(
-        { error: 'Выбранная модель недоступна.' },
-        { status: 400 }
-      );
-    }
-    if (!consentDocument) {
-      return Response.json(
-        { error: 'Согласие временно недоступно. Попробуйте позже.' },
-        { status: 503 }
-      );
-    }
-    if (consentVersionId !== consentDocument.id) {
-      return Response.json(
-        {
-          error:
-            'Согласие обновилось. Ознакомьтесь с новой редакцией и подтвердите его заново.',
-          currentConsentVersionId: consentDocument.id,
-        },
-        { status: 409 }
-      );
-    }
-
-    const currentAvatar = profileAvatarPath(user?.avatarPath);
-    if (
-      expectedAvatarPath !== undefined &&
-      expectedAvatarPath !== (currentAvatar ?? '')
-    )
-      return avatarChanged(currentAvatar);
-
-    const bytes = currentAvatar
-      ? await localMedia.read('avatars', currentAvatar)
-      : await encodeImage(requireImageFile(form, 'avatar'), 'avatar');
-    if (!bytes) {
-      const latestAvatar = profileAvatarPath(
-        (await getRequestUser(request))?.avatarPath
-      );
-      if (latestAvatar !== currentAvatar) return avatarChanged(latestAvatar);
-      return Response.json(
-        {
-          error:
-            'Фото профиля недоступно. Замените его в профиле и повторите отправку.',
-        },
-        { status: 503 }
-      );
-    }
-
-    const created = await storeBoundImage(
-      'reviews',
-      bytes,
-      async (avatarPath) => {
-        const review = {
-          name,
-          text,
-          avatarPath,
-          productId: model,
-          userId: user?.id ?? null,
-          consentDocumentId: consentDocument.id,
-        };
-        if (token !== undefined) return reviewRepository.create(token, review);
-        return user && requestId !== undefined
-          ? reviewRepository.createFromAccount(requestId, {
-              ...review,
-              userId: user.id,
-            })
-          : false;
-      }
+    return reviewResponse(
+      await submitReview(
+        parsed.data,
+        () => getRequestUser(request),
+        () => requireImageFile(form, 'avatar')
+      )
     );
-    if (!created) {
-      return Response.json(
-        {
-          error:
-            requestId === undefined
-              ? 'Приглашение недействительно, просрочено или уже использовано.'
-              : 'Отзыв по этой заявке сейчас недоступен или уже отправлен.',
-        },
-        { status: 409 }
-      );
-    }
-
-    return new Response(null, { status: 201 });
   } catch (error) {
+    if (isSessionStoreUnavailable(error))
+      return sessionUnavailableResponse('reviews.submit', error);
     if (error instanceof ConsentRevisionChanged) {
       return Response.json(
         {

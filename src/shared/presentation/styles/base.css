@@ -104,9 +104,6 @@ main:focus {
 .white-section {
   background: var(--surface);
 }
-[id] {
-  scroll-margin-top: 104px;
-}
 .muted,
 .caption {
   color: var(--muted);
@@ -169,12 +166,6 @@ main:focus {
   }
   .section {
     padding-block: 64px;
-  }
-  :root {
-    scroll-padding-top: 24px;
-  }
-  [id] {
-    scroll-margin-top: 24px;
   }
 }
 @media (max-width: 767px) {

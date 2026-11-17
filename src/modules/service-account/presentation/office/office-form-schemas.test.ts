@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { officeCommandSchema } from '../../domain/office-command';
+import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
+import { officeImageFormSchema } from '@/modules/products/domain/office-image-form';
+import { officeFilterSchema, parseOfficeSearch } from './search-params';
+
+test('the product editor reports the price and capacity against their fields', () => {
+  const input = {
+    operation: 'save',
+    name: 'ТАНОС 5',
+    slug: 'tanos-5',
+    price: '0',
+    dischargeType: 'gravity',
+    heightMm: '1500',
+    widthMm: '1000',
+    lengthMm: '1000',
+    usersMin: '5',
+    usersMax: '4',
+    weightKg: '150',
+    peakFlowL: '200',
+    depthInflowCm: '50',
+    performanceM3PerDay: '0,8',
+    energyConsumptionKwtPerDay: '0,2',
+  };
+  const invalid = officeProductFormSchema.safeParse(input);
+  assert.equal(invalid.success, false);
+  assert.deepEqual(
+    invalid.error?.issues.map(({ path }) => path[0]),
+    ['price', 'usersMax']
+  );
+
+  const valid = officeProductFormSchema.parse({
+    ...input,
+    price: '89990,50',
+    usersMax: '6',
+  });
+  assert.equal(valid.operation, 'save');
+  assert.equal(valid.draft.price, '89990.50');
+  assert.equal(valid.draft.performanceM3PerDay, 0.8);
+});
+
+test('equipment accepts a Russian phone number and a model selected from the catalog', () => {
+  const input = {
+    operation: 'editEquipment',
+    productId: '7',
+    customerName: 'Клиент',
+    contactPhone: '+7 (999) 123-45-67',
+    locality: 'Истра',
+    address: 'Лесная, 5',
+    serialNumber: '',
+  };
+  const valid = officeCommandSchema.parse(input);
+  assert.equal(valid.operation, 'editEquipment');
+  assert.equal(valid.externalModel, '');
+  const invalid = officeCommandSchema.safeParse({
+    ...input,
+    contactPhone: '+375 (29) 123-45-67',
+  });
+  assert.equal(invalid.error?.issues[0].path[0], 'contactPhone');
+});
+
+test('a manual request accepts only the +7 dialing format', () => {
+  const input = {
+    operation: 'manualRequest',
+    key: '7936c994-8300-49c3-85cc-f3bd8cff77a5',
+    name: 'Клиент',
+    topicId: '1',
+    locality: 'Истра',
+    address: '',
+    text: '',
+    source: 'phone',
+    evidence: 'Подтверждено по телефону',
+    consentVersionId: '1',
+    consentAt: '2026-11-17T12:00',
+  };
+  for (const phone of [
+    '+7 (999) 123-45-67',
+    '+79991234567',
+    '8 999 123-45-67',
+  ]) {
+    assert.equal(
+      officeCommandSchema.safeParse({ ...input, phone }).success,
+      true
+    );
+  }
+  const invalid = officeCommandSchema.safeParse({
+    ...input,
+    phone: '+1 (202) 555-0100',
+  });
+  assert.equal(invalid.error?.issues[0].path[0], 'phone');
+});
+
+test('date-range filters report errors near the end and revisions use numeric IDs', () => {
+  const range = officeFilterSchema('/admin/visits').safeParse({
+    from: '2026-11-18',
+    to: '2026-11-16',
+  });
+  assert.equal(range.error?.issues[0].path[0], 'to');
+  assert.equal(
+    officeFilterSchema('/admin/documents/consent').safeParse({
+      from: '1',
+      to: '2',
+    }).success,
+    true
+  );
+  assert.deepEqual(
+    parseOfficeSearch({ page: '-1', from: '31.02.2026', q: ['two', 'values'] }),
+    { from: '31.02.2026' }
+  );
+});
+
+test('an empty product photo and overlong alt text have distinct field errors', () => {
+  const invalid = officeImageFormSchema.safeParse({
+    file: new File([], 'photo.png', { type: 'image/png' }),
+    alt: 'а'.repeat(251),
+  });
+  assert.deepEqual(
+    invalid.error?.issues.map(({ path }) => path[0]),
+    ['file', 'alt']
+  );
+});
+
+test('an unchecked checkbox is false and malformed checkbox values are rejected', () => {
+  const input = { operation: 'crew', name: 'Бригада' };
+  const result = officeCommandSchema.parse(input);
+  assert.equal(result.operation, 'crew');
+  assert.equal(result.active, false);
+  assert.equal(
+    officeCommandSchema.safeParse({ ...input, active: 'yes' }).success,
+    false
+  );
+});

@@ -1,0 +1,55 @@
+import z from 'zod';
+import { officeCommandSchema } from '../../domain/office-command';
+import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
+
+const id = z.coerce.number().int().positive().max(2147483647);
+
+export const officeAccountSearchSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(3, 'Введите хотя бы 3 символа имени, телефона или почты.')
+    .max(100, 'Сократите запрос до 100 символов.'),
+});
+
+export const reviewOfficeFormSchema = z.discriminatedUnion('operation', [
+  z.object({
+    operation: z.literal('issueReviewInvite'),
+    requestId: id,
+    key: z.uuid().optional(),
+  }),
+  z.object({ operation: z.literal('revokeReviewInvite'), inviteId: id }),
+  z.object({
+    operation: z.literal('review'),
+    reviewId: z.uuid(),
+    action: z.enum(['accept', 'reject', 'publish', 'unpublish', 'consentLink']),
+  }),
+]);
+
+export const officeDocumentFormSchema = z.object({
+  markdown: z
+    .string()
+    .trim()
+    .min(1, 'Введите текст документа.')
+    .max(100000, 'Сократите текст до 100 000 символов.'),
+  key: z.uuid().optional(),
+});
+
+export function officeFormSchema(data: FormData) {
+  const operation = data.get('operation');
+  switch (operation) {
+    case null:
+      return undefined;
+    case 'issueReviewInvite':
+    case 'revokeReviewInvite':
+    case 'review':
+      return reviewOfficeFormSchema;
+    case 'save':
+    case 'archive':
+    case 'restore':
+    case 'deleteDraft':
+      return officeProductFormSchema;
+    default:
+      return officeCommandSchema;
+  }
+}

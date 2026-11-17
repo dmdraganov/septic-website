@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptyDraft, type AssistantHandoff } from '../model/request';
+import { REQUEST_TOPICS } from '../../../domain/request-topic';
 import {
   createInitialRequestState,
   requestActions,
@@ -16,6 +17,32 @@ const filledDraft = {
   locality: 'Истра',
   text: 'Дом для четырёх человек',
 };
+
+test('loading request options applies the requested topic and preserves typed fields', () => {
+  const opened = requestReducer(
+    initialRequestState,
+    requestActions.opened({
+      topicId: 0,
+      productId: 31,
+      pendingTopic: REQUEST_TOPICS.installation,
+    })
+  );
+  const edited = requestReducer(
+    opened,
+    requestActions.draftChanged({ name: 'Анна' })
+  );
+  const loaded = requestReducer(
+    edited,
+    requestActions.topicsLoaded([
+      { id: 17, code: REQUEST_TOPICS.selection, name: 'Подбор' },
+      { id: 19, code: REQUEST_TOPICS.installation, name: 'Монтаж' },
+    ])
+  );
+  assert.equal(loaded.draft.topicId, 19);
+  assert.equal(loaded.draft.name, 'Анна');
+  assert.equal(loaded.draft.productId, 31);
+  assert.equal(loaded.defaultTopicId, 17);
+});
 
 test('resetting a request restores the database ID of the default topic', () => {
   const initial = createInitialRequestState(17);

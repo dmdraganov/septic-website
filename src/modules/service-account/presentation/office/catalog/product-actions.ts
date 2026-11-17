@@ -1,0 +1,76 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { requireRole } from '@/modules/auth/application/require-role';
+import { OfficeError } from '@/shared/domain/office-operation';
+import {
+  archiveOfficeProduct,
+  changeOfficeGallery,
+  deleteOfficeProductDraft,
+  saveOfficeProduct,
+} from '@/modules/products/application/management/office-catalog';
+import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
+import type { FormActionResult } from '@/shared/presentation/components/forms/form-action';
+import { token, failure } from '../office-action-support';
+
+export async function productAction(data: FormData): Promise<FormActionResult> {
+  try {
+    const actor = await requireRole(await token(), ['admin']);
+    const input = officeProductFormSchema.parse(Object.fromEntries(data));
+    if (input.operation === 'save') {
+      const { id, version, key, dataSignature, draft } = input;
+      const saved = await saveOfficeProduct(
+        actor.id,
+        draft,
+        id,
+        version,
+        key,
+        dataSignature
+      );
+      return id
+        ? { message: 'Черновик сохранён.' }
+        : { href: '/admin/catalog/' + saved };
+    }
+    const { id, operation } = input;
+    if (input.operation === 'deleteDraft') {
+      await deleteOfficeProductDraft(actor.id, id, input.version);
+      revalidatePath('/admin/catalog');
+      revalidatePath('/admin/catalog/' + id);
+      revalidatePath('/admin/catalog/' + id + '/preview');
+      const search = new URLSearchParams(
+        typeof input.back === 'string' &&
+          input.back.startsWith('/admin/catalog?')
+          ? input.back.slice('/admin/catalog?'.length)
+          : ''
+      );
+      search.set('draftDeleted', '1');
+      return { href: '/admin/catalog?' + search.toString() };
+    }
+    if (operation === 'archive' || operation === 'restore') {
+      await archiveOfficeProduct(actor.id, id, operation === 'archive');
+      revalidatePath('/', 'layout');
+      return { message: 'Изменения сохранены.' };
+    }
+    if ('index' in input) {
+      const { index, version } = input;
+      const changed = await changeOfficeGallery(
+        id,
+        actor.id,
+        input.operation === 'move'
+          ? { index, version, operation: input.operation, to: input.to }
+          : { index, version, operation: input.operation }
+      );
+      if (!changed) throw new OfficeError('Модель не найдена.');
+      revalidatePath('/admin/catalog/' + id);
+      return {
+        message:
+          input.operation === 'remove'
+            ? 'Фото удалено из черновика.'
+            : 'Порядок фото сохранён в черновике.',
+      };
+    }
+    throw new OfficeError('Выберите действие с моделью.');
+  } catch (error) {
+    return failure(error);
+  }
+}

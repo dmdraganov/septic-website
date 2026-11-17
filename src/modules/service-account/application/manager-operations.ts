@@ -5,13 +5,12 @@ import { manageReview } from '@/modules/reviews/application/review-publication';
 import { reviewRepository } from '@/modules/reviews/infra/repositories/review.repo';
 import { db } from '@/shared/infra/db/db';
 import { requestsTable } from '@/shared/infra/db/schema';
+import { executeOfficeCommand } from './office-commands';
+import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
 import {
-  executeOfficeCommand,
   officeAudit,
   runOfficeCommandOnce,
-  OfficeError,
-  staffRoles,
-} from './office-commands';
+} from '@/shared/infra/db/office-operation';
 import { serviceId } from '../domain/service-account';
 
 const operationSchema = z.object({ operation: z.string() });
@@ -22,7 +21,6 @@ export async function executeManagerServiceCommand(
 ): Promise<{
   id: number | string;
   equipmentId?: number;
-  code?: string;
   path?: string;
   replayed?: boolean;
 }> {

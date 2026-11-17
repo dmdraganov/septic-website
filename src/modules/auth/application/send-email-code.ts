@@ -3,17 +3,14 @@ import type { DbClient } from '@/shared/infra/db/db';
 import { sendAuthEmail } from '../infra/auth-email';
 import { createEmailCode } from '../infra/email-code';
 import { emailChallengeRepository } from '../infra/repositories/email-challenge.repo';
+import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
 
-export async function issueEmailChallenge(
+export async function prepareEmailChallenge(
   email: string,
   payload: EmailChallengePayload,
-  client?: DbClient
+  source?: { transaction: DbClient; verifiedId: string }
 ) {
   const { id, code, codeHash } = createEmailCode(payload.kind);
-  // Recovery attempts for unknown addresses share the same expiry and limits.
-  if (payload.kind !== 'password_reset' || payload.userId !== null) {
-    await sendAuthEmail(email, code, payload.kind, id);
-  }
   await emailChallengeRepository.issue(
     {
       id,
@@ -22,7 +19,32 @@ export async function issueEmailChallenge(
       payload,
       codeHash,
     },
-    client
+    source
   );
-  return { id, email };
+  return {
+    async deliver() {
+      // Recovery attempts for unknown addresses share the same expiry and limits.
+      if (payload.kind !== 'password_reset' || payload.userId !== null) {
+        try {
+          await sendAuthEmail(email, code, payload.kind, id);
+        } catch (error) {
+          try {
+            await emailChallengeRepository.cancelIssue(id);
+          } catch (rollbackError) {
+            logUnexpectedError('auth.restore_email_challenge', rollbackError);
+          }
+          throw error;
+        }
+      }
+      return { id, email };
+    },
+  };
+}
+
+export async function issueEmailChallenge(
+  email: string,
+  payload: EmailChallengePayload
+) {
+  const challenge = await prepareEmailChallenge(email, payload);
+  return challenge.deliver();
 }

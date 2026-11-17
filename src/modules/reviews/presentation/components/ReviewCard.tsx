@@ -1,20 +1,14 @@
 'use client';
 
-import type { Product } from '@/modules/products/infra/models/product';
-import { type Review } from '../model/review';
+import { type Review } from '../../domain/review';
 import { ReviewAvatar } from './ReviewAvatar';
 import { ReviewDate } from './ReviewDate';
 import { Modal } from '@/shared/presentation/components/Modal';
 import Link from 'next/link';
 import { useLayoutEffect, useRef, useState } from 'react';
 
-export function ReviewCard({
-  review,
-  model,
-}: {
-  review: Review;
-  model?: Product;
-}) {
+export function ReviewCard({ review }: { review: Review }) {
+  const { productName, productSlug } = review;
   const [open, setOpen] = useState(false);
   const [truncated, setTruncated] = useState(false);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -39,9 +33,12 @@ export function ReviewCard({
             <h3>{review.author}</h3>
             <div className="review-card-meta">
               <ReviewDate date={review.date} />
-              {model ? (
-                <Link className="review-model" href={`/products/${model.slug}`}>
-                  {model.name}
+              {productName && productSlug ? (
+                <Link
+                  className="review-model"
+                  href={`/products/${productSlug}`}
+                >
+                  {productName}
                 </Link>
               ) : null}
             </div>
@@ -76,7 +73,7 @@ export function ReviewCard({
           <ReviewAvatar review={review} />
           <div>
             <ReviewDate date={review.date} />
-            {model ? <p className="caption">{model.name}</p> : null}
+            {productName ? <p className="caption">{productName}</p> : null}
           </div>
         </div>
         <p className="review-full-text">{review.text}</p>

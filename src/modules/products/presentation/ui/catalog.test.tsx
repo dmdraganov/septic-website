@@ -112,7 +112,7 @@ test('missing database images and descriptions do not render mock content', () =
     </>
   );
   assert.match(html, /Фото скоро появится/);
-  assert.match(html, /Фотографии Модель из каталога скоро появятся/);
+  assert.match(html, /Фото готовится/);
   assert.doesNotMatch(html, /<img/);
   assert.doesNotMatch(html, /product-description/);
 });

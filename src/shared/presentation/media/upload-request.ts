@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { getEnvConfig } from '@/shared/config/env-config';
+import { getSiteConfig } from '@/shared/config/env-config';
 import { ImageUploadError } from '@/shared/domain/media/image';
 
 const formOverhead = 64 * 1024;
@@ -7,7 +7,7 @@ const formOverhead = 64 * 1024;
 export function isUploadOriginAllowed(request: NextRequest) {
   const origin = request.headers.get('origin');
   if (!origin) return true;
-  const { NODE_ENV, APP_BASE_URL } = getEnvConfig();
+  const { NODE_ENV, APP_BASE_URL } = getSiteConfig();
   const configured = NODE_ENV === 'production' && APP_BASE_URL;
   return (
     origin ===

@@ -1,14 +1,13 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { CatalogContext } from '../model/catalog-context';
-import type { Product } from '@/modules/products/infra/models/product';
+import { CatalogContext, type CatalogOption } from '../model/catalog-context';
 
 export function CatalogProvider({
   products,
   children,
 }: {
-  products: Product[];
+  products: CatalogOption[];
   children: ReactNode;
 }) {
   return (

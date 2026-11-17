@@ -14,8 +14,9 @@ import { hashPassword } from '../infra/password';
 import { limitEmailDelivery } from '../infra/rate-limit';
 import { emailChallengeRepository } from '../infra/repositories/email-challenge.repo';
 import { requireUser } from './require-user';
-import { issueEmailChallenge } from './send-email-code';
+import { issueEmailChallenge, prepareEmailChallenge } from './send-email-code';
 import { createSession } from './session';
+import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
 
 type AccountUser = Awaited<ReturnType<typeof requireUser>>;
 
@@ -111,15 +112,15 @@ export async function confirmAccountChange(
         if (change.field === 'email' && payload.stage === 'current_email') {
           await assertEmailAvailable(change.value);
           await limitEmailDelivery(change.value);
-          const challenge = await issueEmailChallenge(
+          const challenge = await prepareEmailChallenge(
             change.value,
             {
               ...payload,
               stage: 'new_email',
             },
-            tx
+            { transaction: tx, verifiedId: id }
           );
-          return { status: 'new_email', ...challenge } as const;
+          return { status: 'new_email', challenge } as const;
         }
         const [updated] = await new UserRepository(tx).updateConfirmedAccount(
           user.id,
@@ -132,7 +133,12 @@ export async function confirmAccountChange(
         return { status: 'updated', authVersion: updated.authVersion } as const;
       }
     );
-    if (result.status === 'new_email') return result;
+    if (result.status === 'new_email') {
+      return {
+        status: result.status,
+        ...(await result.challenge.deliver()),
+      } as const;
+    }
     // The data is already committed. A Redis outage must not report it as unsaved.
     try {
       return {
@@ -144,6 +150,7 @@ export async function confirmAccountChange(
         error instanceof AuthError &&
         error.code === 'session_store_unavailable'
       ) {
+        logUnexpectedError('account.renew_session', error);
         return { status: 'reauthenticate' } as const;
       }
       throw error;

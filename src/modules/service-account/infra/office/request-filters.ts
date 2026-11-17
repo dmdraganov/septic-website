@@ -1,0 +1,98 @@
+import {
+  and,
+  eq,
+  gte,
+  ilike,
+  isNull,
+  lt,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import {
+  equipmentTable,
+  requestEventsTable,
+  requestsTable,
+} from '@/shared/infra/db/schema';
+import { requestStatusSchema } from '@/modules/requests/domain/request-status';
+import { isoDay, dayStart, addDays } from '../../domain/office-date';
+import { requestSources } from '../../domain/office-request';
+import {
+  type Search,
+  integer,
+} from '@/modules/service-account/domain/office-search';
+import { phoneDigits, escapeSearch } from './search-sql';
+
+const open = notInArray(requestsTable.status, ['completed', 'cancelled']);
+
+export const unassigned = and(open, isNull(requestsTable.assigneeId));
+
+export const overdue = (now: Date) =>
+  and(open, lt(requestsTable.nextContactAt, now));
+
+export function requestFilters(search: Search, actorId: number, now: Date) {
+  const query = search.q?.trim().slice(0, 100);
+  const source = requestSources.find((value) => value === search.source);
+  const topic = integer(search.topic);
+  const assignee = integer(search.assignee);
+  const tab = search.view;
+  const status = requestStatusSchema.options.find(
+    (value) => value === search.status
+  );
+  const from = isoDay(search.from);
+  const to = isoDay(search.to);
+  const closedFrom = isoDay(search.closedFrom);
+  const closedTo = isoDay(search.closedTo);
+  const reason = search.reason;
+  const contactRecorded = sql`exists (select 1 from ${requestEventsTable} where ${requestEventsTable.requestId} = ${requestsTable.id} and ${requestEventsTable.kind} = 'contact')`;
+  const filters: (SQL | undefined)[] = [
+    tab === 'confirmed-purchase'
+      ? sql`exists (select 1 from ${equipmentTable} where ${equipmentTable.purchaseRequestId} = ${requestsTable.id})`
+      : undefined,
+    tab === 'uncontacted'
+      ? sql`not ${contactRecorded}`
+      : tab === 'contacted'
+        ? contactRecorded
+        : undefined,
+    tab === 'unassigned'
+      ? unassigned
+      : tab === 'overdue'
+        ? overdue(now)
+        : tab === 'mine'
+          ? and(open, eq(requestsTable.assigneeId, actorId))
+          : undefined,
+    search.status === 'open'
+      ? open
+      : status
+        ? eq(requestsTable.status, status)
+        : undefined,
+    source ? eq(requestsTable.source, source) : undefined,
+    assignee ? eq(requestsTable.assigneeId, assignee) : undefined,
+    topic ? eq(requestsTable.topicId, topic) : undefined,
+    from ? gte(requestsTable.createdAt, dayStart(from)) : undefined,
+    to ? lt(requestsTable.createdAt, dayStart(addDays(to, 1))) : undefined,
+    closedFrom ? gte(requestsTable.closedAt, dayStart(closedFrom)) : undefined,
+    closedTo
+      ? lt(requestsTable.closedAt, dayStart(addDays(closedTo, 1)))
+      : undefined,
+    reason ? eq(requestsTable.closeReason, reason) : undefined,
+  ];
+  if (query) {
+    const requestId = integer(query.replace(/^№\s*/, ''));
+    const digits = query.replace(/\D/g, '');
+    filters.push(
+      or(
+        requestId ? eq(requestsTable.id, requestId) : undefined,
+        /^[+\d\s().-]+$/.test(query) && digits.length >= 3
+          ? ilike(phoneDigits(requestsTable.phone), `%${digits.slice(-10)}%`)
+          : undefined,
+        ilike(
+          sql`concat_ws(' ', ${requestsTable.locality}, ${requestsTable.address})`,
+          `%${escapeSearch(query)}%`
+        )
+      )
+    );
+  }
+  return and(...filters);
+}

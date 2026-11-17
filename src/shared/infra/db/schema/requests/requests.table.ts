@@ -29,6 +29,8 @@ export const requestsTable = snakeCase.table(
     topicId: nonNullableInt().references(() => requestTopicsTable.id),
     locality: t.varchar({ length: 50 }).notNull(),
     submissionId: t.uuid(),
+    publicSubmissionId: t.uuid(),
+    publicSubmissionHash: t.varchar({ length: 64 }),
     address: t.varchar({ length: 255 }),
     equipmentId: t.integer().references((): AnyPgColumn => equipmentTable.id),
     scheduledAt: t.timestamp({ withTimezone: true }),
@@ -60,5 +62,6 @@ export const requestsTable = snakeCase.table(
     index('requests_created_idx').on(t.createdAt),
     index('requests_equipment_id_idx').on(t.equipmentId),
     uniqueIndex('requests_user_submission_idx').on(t.userId, t.submissionId),
+    uniqueIndex('requests_public_submission_idx').on(t.publicSubmissionId),
   ]
 );

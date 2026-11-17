@@ -8,6 +8,7 @@ import { AuthError } from '../domain/auth-error';
 import { emailCodeSchema, registrationSchema } from '../domain/credentials';
 import { emailChallengeRepository } from '../infra/repositories/email-challenge.repo';
 import { createSession } from './session';
+import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
 
 export async function confirmRegistration(input: unknown) {
   const { id, code } = emailCodeSchema.parse(input);
@@ -61,6 +62,7 @@ export async function confirmRegistration(input: unknown) {
       error.code !== 'session_store_unavailable'
     )
       throw error;
+    logUnexpectedError('auth.create_registration_session', error);
     return { status: 'registered_without_session' } as const;
   }
 }

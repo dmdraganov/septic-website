@@ -1,5 +1,10 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import {
+  REQUEST_TOPICS,
+  type RequestTopicCode,
+} from '../../../domain/request-topic';
+import type { RequestTopic } from '../../../infra/models/request-topic';
+import {
   emptyDraft,
   type AssistantHandoff,
   type RequestDraft,
@@ -18,6 +23,7 @@ export interface RequestState {
   assistantHandoff: AssistantHandoff | null;
   submissionError: string | null;
   defaultTopicId: number;
+  pendingTopic?: RequestTopicCode;
 }
 
 const initialRequestState: RequestState = {
@@ -79,13 +85,34 @@ const requestSlice = createSlice({
     },
     opened(
       state,
-      { payload }: PayloadAction<Pick<RequestDraft, 'topicId' | 'productId'>>
+      {
+        payload,
+      }: PayloadAction<
+        Pick<RequestDraft, 'topicId' | 'productId'> & {
+          pendingTopic?: RequestTopicCode;
+        }
+      >
     ) {
       state.isOpen = true;
       if (state.status === 'submitting') return;
-      Object.assign(state.draft, payload);
+      const { pendingTopic, ...fields } = payload;
+      Object.assign(state.draft, fields);
+      state.pendingTopic = pendingTopic;
       state.status = 'idle';
       state.submissionError = null;
+    },
+    topicsLoaded(state, { payload }: PayloadAction<RequestTopic[]>) {
+      const fallback =
+        payload.find(({ code }) => code === REQUEST_TOPICS.selection) ??
+        payload[0];
+      if (!fallback) return;
+      state.defaultTopicId = fallback.id;
+      if (!state.draft.topicId) {
+        state.draft.topicId =
+          payload.find(({ code }) => code === state.pendingTopic)?.id ??
+          fallback.id;
+      }
+      state.pendingTopic = undefined;
     },
     closed(state) {
       state.isOpen = false;

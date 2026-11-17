@@ -20,12 +20,12 @@ async function loadPrepare(t: TestContext) {
   process.env.REDIS_PASSWORD ??= 'test-password';
   process.env.AI_API_KEY ??= 'test-key';
   process.env.AI_API_URL ??= 'https://provider.invalid/v1';
-  const { productCatalogController } =
-    await import('@/modules/products/presentation/controllers/catalog.contoller');
-  const { requestTopicController } =
-    await import('@/modules/requests/presentation/controllers/request-topic.controller');
-  t.mock.method(productCatalogController, 'getAllProducts', async () => []);
-  t.mock.method(requestTopicController, 'getAll', async () => [
+  const { productCatalogRepository } =
+    await import('@/modules/products/infra/product-catalog.repo');
+  const { requestTopicRepository } =
+    await import('@/modules/requests/infra/repositories/topic.repo');
+  t.mock.method(productCatalogRepository, 'findAll', async () => []);
+  t.mock.method(requestTopicRepository, 'findAll', async () => [
     { id: 1, code: REQUEST_TOPICS.selection, name: 'Подбор септика' },
     { id: 5, code: REQUEST_TOPICS.other, name: 'Другой вопрос' },
   ]);

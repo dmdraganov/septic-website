@@ -1,15 +1,22 @@
 'use client';
 
-export default function OfficeError({ reset }: { reset: () => void }) {
+import Link from 'next/link';
+
+export default function OfficeError({ retry }: { retry: () => void }) {
   return (
-    <main className="office-main">
-      <div className="office-content">
-        <h1>Не удалось загрузить панель</h1>
-        <p>Проверьте подключение и повторите попытку.</p>
-        <button className="office-button" onClick={reset}>
-          Повторить
-        </button>
+    <section className="office-panel">
+      <h1>Не удалось загрузить раздел</h1>
+      <div role="alert">
+        <p>Раздел временно недоступен. Повторите загрузку.</p>
       </div>
-    </main>
+      <div className="action-row">
+        <button className="action-button" type="button" onClick={retry}>
+          Повторить загрузку
+        </button>
+        <Link href="/admin" className="action-button action-secondary">
+          К разделу «Сегодня»
+        </Link>
+      </div>
+    </section>
   );
 }

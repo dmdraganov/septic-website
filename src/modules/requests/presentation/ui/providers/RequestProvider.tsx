@@ -2,17 +2,19 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { REQUEST_TOPICS } from '../../../domain/request-topic';
 import type { RequestTopic } from '../../../infra/models/request-topic';
 import {
   RequestContactContext,
   type RequestContact,
 } from '../model/request-contact-context';
 import { RequestTopicsContext } from '../model/request-topics-context';
+import { CatalogProvider } from '@/modules/products/presentation/ui/providers/CatalogProvider';
+import { useRequestOptions } from '../hooks/useRequestOptions';
+import { RequestOptionsContext } from '../model/request-options-context';
 import { RequestDialog } from '../widgets/RequestDialog';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { useRequestDispatch, useRequestSelector } from '../hooks/useRequest';
-import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { useUnsavedChangesGuard } from '../../../../../shared/presentation/hooks/useUnsavedChangesGuard';
 import { requestActions } from '../lib/request-state';
 import {
   cancelRequestSubmission,
@@ -20,29 +22,33 @@ import {
   resetRequest,
 } from '../lib/request-store';
 
+const emptyTopics: RequestTopic[] = [];
 export function RequestProvider({
   children,
-  topics,
   contact,
 }: {
   children: ReactNode;
-  topics: RequestTopic[];
   contact: RequestContact | null;
 }) {
-  const [store] = useState(() => {
-    const defaultTopicId =
-      topics.find(({ code }) => code === REQUEST_TOPICS.selection)?.id ?? 0;
-    return createRequestStore(defaultTopicId);
-  });
+  const requestOptions = useRequestOptions();
+  const topics = requestOptions.options?.topics ?? emptyTopics;
+  const [store] = useState(() => createRequestStore(0));
+  useEffect(() => {
+    if (topics.length) store.dispatch(requestActions.topicsLoaded(topics));
+  }, [store, topics]);
 
   return (
     <Provider store={store}>
-      <RequestTopicsContext.Provider value={topics}>
-        <RequestContactContext.Provider value={contact}>
-          {children}
-          <RequestOverlays />
-        </RequestContactContext.Provider>
-      </RequestTopicsContext.Provider>
+      <RequestOptionsContext.Provider value={requestOptions}>
+        <RequestTopicsContext.Provider value={topics}>
+          <RequestContactContext.Provider value={contact}>
+            <CatalogProvider products={requestOptions.options?.products ?? []}>
+              {children}
+              <RequestOverlays />
+            </CatalogProvider>
+          </RequestContactContext.Provider>
+        </RequestTopicsContext.Provider>
+      </RequestOptionsContext.Provider>
     </Provider>
   );
 }

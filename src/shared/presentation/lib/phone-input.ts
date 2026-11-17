@@ -6,6 +6,7 @@ import {
 import z from 'zod';
 
 const phoneTemplate = '+7 (___) ___-__-__';
+export const phoneInputPlaceholder = '+7 (999) 123-45-67';
 
 export const phoneInputPattern = phoneTemplate
   .replace(/[+()]/g, '\\$&')

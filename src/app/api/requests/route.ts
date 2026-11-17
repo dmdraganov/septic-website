@@ -1,10 +1,18 @@
 import { ConsentRevisionChanged } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
-import { getRequestUser } from '@/modules/auth/presentation/session';
-import { getCurrentConsentDocument } from '@/modules/legal-documents/application/consent/get-current';
-import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.contoller';
+import { getRequestUser } from '@/modules/auth/presentation/http-session';
+import { isSessionStoreUnavailable } from '@/modules/auth/domain/auth-error';
+import { sessionUnavailableResponse } from '@/modules/auth/presentation/session-failure';
+import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
+import { getCurrentConsentDocument } from '@/modules/legal-documents/application/read-legal-documents';
+import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.controller';
 import { requestController } from '@/modules/requests/presentation/controllers/request.controller';
 import { requestTopicController } from '@/modules/requests/presentation/controllers/request-topic.controller';
-import { requestSubmissionSchema } from '@/modules/requests/presentation/ui/model/request-schema';
+import { requestSubmissionSchema } from '@/modules/requests/presentation/contracts/request-submission';
+import {
+  findPublicSubmission,
+  publicSubmissionFor,
+} from '@/modules/requests/application/create-request';
+import { PublicSubmissionConflict } from '@/modules/requests/domain/public-submission';
 import type { NextRequest } from 'next/server';
 
 export async function POST(request: NextRequest) {
@@ -24,6 +32,22 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const user = await getRequestUser(request);
+    const dto = {
+      userId: user?.id ?? null,
+      name: input.data.name,
+      phone: input.data.phone,
+      locality: input.data.locality,
+      ...(input.data.address ? { address: input.data.address } : {}),
+      topicId: input.data.topicId,
+      productId: input.data.productId,
+      text: input.data.text || null,
+      consentDocumentId: input.data.consentVersionId,
+    };
+    const submission = publicSubmissionFor(input.data.submissionId, dto);
+    const previous = await findPublicSubmission(submission);
+    if (previous) return Response.json(previous, { status: 201 });
+
     const [topics, products] = await Promise.all([
       requestTopicController.getAll(),
       input.data.productId !== null
@@ -69,20 +93,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const user = await getRequestUser(request);
-    const [created] = await requestController.create({
-      userId: user?.id ?? null,
-      name: input.data.name,
-      phone: input.data.phone,
-      locality: input.data.locality,
-      ...(input.data.address ? { address: input.data.address } : {}),
-      topicId: topic.id,
-      productId: product?.id ?? null,
-      text: input.data.text || null,
-      consentDocumentId: consentDocument.id,
-    });
+    const [created] = await requestController.create(dto, submission);
     return Response.json({ id: created.id }, { status: 201 });
   } catch (error) {
+    if (isSessionStoreUnavailable(error))
+      return sessionUnavailableResponse('requests.submit', error);
+    if (error instanceof PublicSubmissionConflict) {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
     if (error instanceof ConsentRevisionChanged) {
       return Response.json(
         {
@@ -94,12 +112,10 @@ export async function POST(request: NextRequest) {
         }
       );
     }
-    console.error('Request creation failed', {
-      name: error instanceof Error ? error.name : 'UnknownError',
-    });
+    const requestId = logUnexpectedError('requests.submit', error);
     return Response.json(
       { error: 'Не удалось отправить заявку. Попробуйте ещё раз.' },
-      { status: 503 }
+      { status: 503, headers: { 'X-Request-Id': requestId } }
     );
   }
 }

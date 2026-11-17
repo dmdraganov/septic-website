@@ -8,6 +8,7 @@ import {
   reviewsTable,
 } from '@/shared/infra/db/schema';
 import { isReviewable } from '@/modules/service-account/domain/service-account';
+import type { ReviewSubmissionSource } from '../../domain/review';
 
 function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
@@ -15,14 +16,18 @@ function hashToken(token: string) {
 
 type NewReview = Pick<
   typeof reviewsTable.$inferInsert,
-  'name' | 'text' | 'productId' | 'userId' | 'consentDocumentId' | 'avatarPath'
+  | 'name'
+  | 'text'
+  | 'userId'
+  | 'consentDocumentId'
+  | 'avatarPath'
+  | 'submissionId'
 >;
 
 function requestForReview(client: DbClient, id: number) {
   return client
     .select({
       userId: requestsTable.userId,
-      productId: requestsTable.productId,
       status: requestsTable.status,
       reviewId: reviewsTable.id,
     })
@@ -45,6 +50,34 @@ async function insertReview(
 }
 
 class ReviewRepository {
+  async hasSubmission(submissionId: string, source: ReviewSubmissionSource) {
+    const query = db.select({ id: reviewsTable.id }).from(reviewsTable);
+    const submission = eq(reviewsTable.submissionId, submissionId);
+    if ('token' in source) {
+      const [review] = await query
+        .innerJoin(
+          reviewInvitesTable,
+          eq(reviewsTable.inviteId, reviewInvitesTable.id)
+        )
+        .where(
+          and(
+            submission,
+            eq(reviewInvitesTable.tokenHash, hashToken(source.token))
+          )
+        );
+      return Boolean(review);
+    }
+    const [review] = await query.where(
+      and(
+        submission,
+        eq(reviewsTable.requestId, source.requestId),
+        eq(reviewsTable.userId, source.userId),
+        isNull(reviewsTable.inviteId)
+      )
+    );
+    return Boolean(review);
+  }
+
   async createForCompletedRequest(client: DbClient, requestId: number) {
     const [request] = await requestForReview(client, requestId).for('share', {
       of: requestsTable,
@@ -120,11 +153,7 @@ class ReviewRepository {
       ) {
         return false;
       }
-      const saved = await insertReview(
-        tx,
-        { ...review, productId: request.productId },
-        { requestId }
-      );
+      const saved = await insertReview(tx, review, { requestId });
       if (saved) {
         await tx
           .update(reviewInvitesTable)
@@ -175,14 +204,10 @@ class ReviewRepository {
         )
         .for('update');
       if (!invite) return false;
-      const saved = await insertReview(
-        tx,
-        { ...review, productId: request.productId },
-        {
-          inviteId: invite.id,
-          requestId: invite.requestId,
-        }
-      );
+      const saved = await insertReview(tx, review, {
+        inviteId: invite.id,
+        requestId: invite.requestId,
+      });
       if (!saved) return false;
       await tx
         .update(reviewInvitesTable)

@@ -1,4 +1,4 @@
-import { getEnvConfig } from '@/shared/config/env-config';
+import { getMailConfig } from '@/shared/config/env-config';
 
 export function postResendEmail(input: {
   to: string;
@@ -7,7 +7,7 @@ export function postResendEmail(input: {
   key: string;
   tags?: { name: string; value: string }[];
 }) {
-  const { RESEND_API_KEY, RESEND_FROM_EMAIL } = getEnvConfig();
+  const { RESEND_API_KEY, RESEND_FROM_EMAIL } = getMailConfig();
   if (!RESEND_API_KEY || !RESEND_FROM_EMAIL)
     throw new Error('Email provider unavailable');
   return fetch('https://api.resend.com/emails', {

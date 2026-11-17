@@ -11,16 +11,21 @@ import {
   resetPassword,
 } from '../../application/password-reset';
 import z from 'zod';
-import { AuthError } from '../../domain/auth-error';
-import { sessionCookieName, setSessionCookie } from '../session';
+import { AuthError, isSessionStoreUnavailable } from '../../domain/auth-error';
+import { sessionCookieName, setSessionCookie } from '../http-session';
+import { sessionUnavailableMessage } from '../session-failure';
+import { logAuthFailure } from './log-auth-failure';
 
 export async function logoutAction(): Promise<string | null> {
   const cookieStore = await cookies();
 
   try {
     await logout(cookieStore.get(sessionCookieName)?.value);
-  } catch {
-    return 'Не удалось выйти из аккаунта. Попробуйте ещё раз.';
+  } catch (error) {
+    logAuthFailure('auth.logout', error);
+    return isSessionStoreUnavailable(error)
+      ? sessionUnavailableMessage
+      : 'Не удалось выйти из аккаунта. Попробуйте ещё раз.';
   }
 
   cookieStore.delete(sessionCookieName);
@@ -45,14 +50,18 @@ export async function loginAction(input: unknown) {
         message: 'Неверная электронная почта или пароль.',
       } as const;
     }
+    logAuthFailure('auth.login', error);
     return {
       ok: false,
-      message: 'Не удалось войти. Попробуйте позже.',
+      message: isSessionStoreUnavailable(error)
+        ? sessionUnavailableMessage
+        : 'Не удалось войти. Попробуйте позже.',
     } as const;
   }
 }
 
-function emailFailure(error: unknown) {
+function emailFailure(operation: string, error: unknown) {
+  logAuthFailure(operation, error);
   if (error instanceof AuthError) {
     const messages: Partial<Record<AuthError['code'], string>> = {
       email_taken:
@@ -67,6 +76,7 @@ function emailFailure(error: unknown) {
       rate_limited:
         'Слишком много запросов. Повторная отправка доступна через минуту, не более 5 писем в час.',
       email_unavailable: 'Не удалось отправить письмо. Попробуйте позже.',
+      session_store_unavailable: sessionUnavailableMessage,
     };
     return {
       ok: false,
@@ -99,7 +109,7 @@ export async function registerAction(input: unknown) {
         } as const;
       }
     }
-    return emailFailure(error);
+    return emailFailure('auth.register', error);
   }
 }
 
@@ -110,7 +120,7 @@ export async function resendRegistrationAction(id: string) {
       ...(await resendRegistrationCode(z.uuid().parse(id))),
     } as const;
   } catch (error) {
-    return emailFailure(error);
+    return emailFailure('auth.resend_registration', error);
   }
 }
 
@@ -123,7 +133,7 @@ export async function confirmRegistrationAction(input: unknown) {
       withoutSession: result.status === 'registered_without_session',
     } as const;
   } catch (error) {
-    return emailFailure(error);
+    return emailFailure('auth.confirm_registration', error);
   }
 }
 
@@ -131,7 +141,7 @@ export async function requestPasswordResetAction(input: unknown) {
   try {
     return { ok: true, ...(await requestPasswordReset(input)) } as const;
   } catch (error) {
-    return emailFailure(error);
+    return emailFailure('auth.request_password_reset', error);
   }
 }
 
@@ -141,6 +151,6 @@ export async function resetPasswordAction(input: unknown) {
     (await cookies()).delete(sessionCookieName);
     return { ok: true } as const;
   } catch (error) {
-    return emailFailure(error);
+    return emailFailure('auth.reset_password', error);
   }
 }

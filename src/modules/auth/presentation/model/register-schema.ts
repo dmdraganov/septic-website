@@ -1,4 +1,4 @@
-import { consentSchema } from '@/modules/legal-documents/presentation/lib/consent-schema';
+import { consentSchema } from '@/modules/legal-documents/domain/consent-schema';
 import z from 'zod';
 import { credentialLimits, registrationSchema } from '../../domain/credentials';
 import { loginFormSchema } from './login-schema';

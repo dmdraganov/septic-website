@@ -1,8 +1,8 @@
 import { defineConfig } from 'drizzle-kit';
-import { getEnvConfig, loadProjectEnv } from '@/shared/config/env-config';
+import { getDatabaseConfig, loadProjectEnv } from '@/shared/config/env-config';
 
 loadProjectEnv();
-const envConfig = getEnvConfig();
+const envConfig = getDatabaseConfig();
 
 export default defineConfig({
   out: './drizzle/',

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
-import { officePage, type Search } from '../../infra/office-queries';
+import { type OfficePage } from '../../infra/office/pagination';
+import { type Search } from '@/modules/service-account/domain/office-search';
+import { dayStart } from '../../domain/office-date';
 
 export const when = new Intl.DateTimeFormat('ru-RU', {
   dateStyle: 'short',
@@ -24,6 +26,13 @@ export const compactDay = new Intl.DateTimeFormat('ru-RU', {
   month: 'short',
   timeZone: 'Europe/Moscow',
 });
+export const calendarDate = new Intl.DateTimeFormat('ru-RU', {
+  dateStyle: 'medium',
+  timeZone: 'Europe/Moscow',
+});
+export function OfficeDate({ day }: { day: string }) {
+  return <time dateTime={day}>{calendarDate.format(dayStart(day))}</time>;
+}
 export const money = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
   currency: 'RUB',
@@ -55,7 +64,7 @@ export function Heading({
   back,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   action?: ReactNode;
   back?: { href: string; label: string };
 }) {
@@ -79,20 +88,34 @@ export function Heading({
 }
 
 export function Panel({
+  id,
   title,
+  count,
   action,
   children,
   className = '',
 }: {
+  id?: string;
   title: string;
+  count?: number;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <section className={'office-panel ' + className}>
+    <section id={id} className={'office-panel ' + className}>
       <div className="office-panel-heading">
-        <h2>{title}</h2>
+        <h2
+          className={count === undefined ? undefined : 'office-count-heading'}
+        >
+          {title}
+          {count !== undefined && (
+            <span className="office-panel-count">
+              <span className="sr-only">Всего: </span>
+              {count}
+            </span>
+          )}
+        </h2>
         {action}
       </div>
       {children}
@@ -102,15 +125,17 @@ export function Panel({
 
 export function Disclosure({
   id,
+  open,
   title,
   children,
 }: {
   id?: string;
-  title: string;
+  open?: boolean;
+  title: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <details id={id} className="office-disclosure">
+    <details id={id} className="office-disclosure" open={open}>
       <summary>
         {title}
         <ChevronRight size={18} aria-hidden />
@@ -141,26 +166,37 @@ export function Empty({ children }: { children: ReactNode }) {
 export function DataTable({
   columns,
   rows,
+  numericColumns = [],
 }: {
   columns: string[];
   rows: { key: string | number; cells: ReactNode[] }[];
+  numericColumns?: readonly number[];
 }) {
   return (
-    <table className="office-table">
-      <thead>
-        <tr>
-          {columns.map((column) => (
-            <th key={column} scope="col">
+    <table className="office-table" role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          {columns.map((column, index) => (
+            <th
+              key={column}
+              scope="col"
+              role="columnheader"
+              data-numeric={numericColumns.includes(index) || undefined}
+            >
               {column}
             </th>
           ))}
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {rows.map(({ key, cells }) => (
-          <tr key={key}>
+          <tr key={key} role="row">
             {cells.map((cell, index) => (
-              <td key={columns[index]} data-label={columns[index]}>
+              <td
+                key={columns[index]}
+                role="cell"
+                data-numeric={numericColumns.includes(index) || undefined}
+              >
                 {index > 0 && (
                   <span className="office-table-label" aria-hidden>
                     {columns[index]}
@@ -221,30 +257,29 @@ export function notificationTime(item: {
 export function OfficePagination({
   path,
   search,
-  total,
+  pagination: { page, pageSize, total },
+  pageParam = 'page',
+  label = 'Страницы списка',
+  anchor,
 }: {
   path: string;
   search: Search;
-  total: number;
+  pagination: OfficePage;
+  pageParam?: string;
+  label?: string;
+  anchor?: string;
 }) {
-  const { page, size } = officePage(search);
-  if (page === 1 && total <= size) return null;
+  if (page === 1 && total <= pageSize) return null;
+  const href = (number: number) =>
+    officeHref(path, { ...search, [pageParam]: String(number) }) +
+    (anchor ? '#' + anchor : '');
   return (
-    <nav className="office-actions" aria-label="Страницы списка">
-      {page > 1 && (
-        <Link href={officeHref(path, { ...search, page: String(page - 1) })}>
-          Предыдущая страница
-        </Link>
-      )}
+    <nav className="office-pagination" aria-label={label}>
+      {page > 1 && <Link href={href(page - 1)}>Назад</Link>}
       <span>
-        Страница {page}
-        {total > 0 ? ' из ' + Math.ceil(total / size) : ''}
+        Страница {page} из {Math.ceil(total / pageSize)}
       </span>
-      {page * size < total && (
-        <Link href={officeHref(path, { ...search, page: String(page + 1) })}>
-          Следующая страница
-        </Link>
-      )}
+      {page * pageSize < total && <Link href={href(page + 1)}>Далее</Link>}
     </nav>
   );
 }

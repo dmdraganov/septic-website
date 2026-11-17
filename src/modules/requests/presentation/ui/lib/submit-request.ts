@@ -1,4 +1,4 @@
-import type { RequestSubmissionInput } from '../model/request';
+import type { RequestSubmissionInput } from '../../contracts/request-submission';
 
 export class ConsentVersionConflict extends Error {
   constructor(
@@ -25,7 +25,7 @@ export async function submitRequest(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
-      signal,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
     });
     result = await response.json();
   } catch {

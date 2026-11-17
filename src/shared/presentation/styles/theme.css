@@ -52,6 +52,8 @@
   --danger-bg: #fef3f2;
   --success: #216e45;
   --success-bg: #edf7ef;
+  --warning: #8a4b0f;
+  --warning-bg: #fff4e5;
   --radius-control: 8px;
   --radius-card: 16px;
   --radius-panel: 24px;
@@ -67,5 +69,4 @@
   background: var(--background);
   font-synthesis: none;
   scroll-behavior: smooth;
-  scroll-padding-top: 104px;
 }

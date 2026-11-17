@@ -1,0 +1,380 @@
+.office-request-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.office-request-overview-item,
+.office-deadline {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.office-deadline time,
+.office-calendar-day time,
+.office-availability li {
+  font-variant-numeric: tabular-nums;
+}
+.office-availability {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border-left: 2px solid var(--control-border);
+  background: var(--surface-muted);
+}
+.office-availability p {
+  color: var(--muted);
+}
+.office-availability ul {
+  display: grid;
+  gap: 0.25rem;
+}
+.office-definition dd a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+}
+#request-account {
+  scroll-margin-block-start: 4.75rem;
+}
+.office-request-account {
+  display: grid;
+  gap: 0.875rem;
+  min-width: 0;
+}
+.office-account-identity {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.office-account-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+.office-account-comparison > div {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+.office-account-comparison dt {
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.office-account-comparison dd {
+  margin: 0;
+}
+.office-disclosure {
+  border-top: 1px solid var(--border);
+}
+.office-disclosure summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  min-height: 2.75rem;
+  color: var(--primary);
+  font-weight: 750;
+  scroll-margin-block: 1rem;
+}
+.office-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+.office-disclosure summary > svg {
+  flex: none;
+}
+.office-disclosure[open] summary > svg {
+  rotate: 90deg;
+}
+.office-disclosure > div {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.5rem 0 0.75rem;
+}
+.office-detail-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.625rem;
+}
+.office-detail-list li + li {
+  border-top: 1px solid var(--border);
+}
+.office-history {
+  display: grid;
+  gap: 0.75rem;
+}
+.office-history li {
+  border-left: 2px solid var(--border);
+  padding-left: 0.75rem;
+}
+.office-history li p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.office-audit-data {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 26rem;
+  font: inherit;
+}
+.office-audit-details summary {
+  min-height: 2.75rem;
+  align-content: center;
+  color: var(--primary);
+  cursor: pointer;
+}
+.office-audit-changes {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0 0.75rem;
+}
+.office-audit-changes > div {
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: 0.5rem;
+}
+.office-audit-changes dt {
+  font-weight: 700;
+}
+.office-audit-changes dd {
+  margin-inline-start: 0;
+}
+.office-audit-changes dd > span {
+  color: var(--muted);
+}
+.office-audit-raw summary {
+  color: var(--muted);
+}
+.office-panel[id],
+.office-disclosure[id] {
+  scroll-margin-block-start: 1rem;
+}
+.office-visit-schedule > .office-panel-heading {
+  display: grid;
+  gap: 0.5rem;
+}
+.office-calendar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.office-calendar[data-week='true'] {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.office-calendar-agenda {
+  display: none;
+}
+.office-calendar-day {
+  min-width: 0;
+  border-top: 2px solid var(--border);
+  padding: 0.625rem 0.5rem;
+  background: var(--background);
+}
+.office-calendar-day:is([data-today='true'], [data-next='true']) {
+  border-color: var(--primary);
+}
+.office-calendar-day > small {
+  display: block;
+  color: var(--primary);
+}
+.office-calendar-day h3 {
+  font-size: 0.875rem;
+  margin-bottom: 0.5rem;
+}
+.office-calendar-day p {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.office-calendar-day a {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.625rem 0;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+.office-calendar-day a:hover {
+  text-decoration: underline;
+}
+.office-calendar-day li + li {
+  border-top: 1px solid var(--border);
+}
+.office-review {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+.office-review > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.office-review img {
+  object-fit: cover;
+  border-radius: var(--radius-control);
+}
+.office-review p + p,
+.office-review small + p {
+  margin-top: 0.5rem;
+}
+.office-image-picker {
+  position: relative;
+}
+.office-image-picker > input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.office-image-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-height: 3rem;
+  padding: 0.25rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.office-image-choice > span:first-child {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--primary);
+  font-weight: 600;
+}
+.office-image-choice > span:last-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 0.25rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.office-image-picker
+  > input:hover:not(:disabled)
+  + .office-image-choice
+  > span:first-child {
+  background: var(--primary-subtle);
+}
+.office-image-picker > input:focus-visible + .office-image-choice {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.office-image-picker > input[aria-invalid='true'] + .office-image-choice {
+  border-color: var(--danger);
+}
+.office-image-picker > input:disabled {
+  cursor: not-allowed;
+}
+.office-image-picker > input:disabled + .office-image-choice,
+.office-image-picker > input:disabled + .office-image-choice > span {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+}
+.office .office-product-preview {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.office .product-preview-title {
+  font-size: clamp(2rem, 3vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.office-product-preview .product-purchase span.button {
+  cursor: default;
+  justify-content: center;
+}
+.office-pre-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.office-document-editor {
+  min-height: 16rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.office-markdown-field {
+  grid-template-columns: minmax(0, 1fr);
+}
+.office-markdown-field .mdxeditor {
+  min-width: 0;
+  max-width: 100%;
+}
+.office-markdown-field .mdxeditor-toolbar {
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.office-markdown-field .mdxeditor-toolbar :is(button, [role='combobox']) {
+  min-height: 2.75rem;
+}
+.office-markdown-field .mdxeditor-toolbar button:not([role='combobox']) {
+  min-width: 2.75rem;
+}
+.office-markdown-field :is(.cm-editor, .cm-mergeView) {
+  max-width: 100%;
+  min-width: 0;
+}
+.office-markdown-field .cm-scroller {
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+}
+.office-markdown-field [contenteditable]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.office-markdown-field [aria-invalid='true'] {
+  border: 1px solid var(--danger);
+}
+.office-document-preview {
+  width: 100%;
+  min-width: 0;
+}
+.office-compare pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.office-compare > div {
+  padding: 0.75rem;
+  background: var(--surface-muted);
+  border-radius: var(--radius-control);
+}
+.office-compare > [data-change='removed']:has(pre) {
+  background: var(--danger-bg);
+}
+.office-compare > [data-change='added']:has(pre) {
+  background: var(--success-bg);
+}
+
+.office-service-summary > .office-definition {
+  max-width: 30rem;
+}
+.office-service-summary .action-form {
+  max-width: 30rem;
+}

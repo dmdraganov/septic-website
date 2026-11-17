@@ -1,4 +1,6 @@
-import { getRequestUser } from '@/modules/auth/presentation/session';
+import { getRequestUser } from '@/modules/auth/presentation/http-session';
+import { isSessionStoreUnavailable } from '@/modules/auth/domain/auth-error';
+import { sessionUnavailableResponse } from '@/modules/auth/presentation/session-failure';
 import { userRepository } from '@/modules/users/infra/repositories/user.repo';
 import { avatarMaxBytes } from '@/shared/domain/media/image';
 import { encodeImage } from '@/shared/infra/media/encode-image';
@@ -52,6 +54,8 @@ export async function PUT(request: NextRequest) {
       await removeUnreferencedMedia('avatars', saved.previousPath);
     return Response.json({ avatarPath: saved.avatarPath });
   } catch (error) {
+    if (isSessionStoreUnavailable(error))
+      return sessionUnavailableResponse('account.upload_avatar', error);
     return uploadErrorResponse(
       error,
       'Не удалось сохранить фото. Попробуйте ещё раз.'

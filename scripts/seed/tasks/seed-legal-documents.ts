@@ -1,3 +1,4 @@
+import { LegalDocumentRepository } from '@/modules/legal-documents/infra/repositories/legal-document.repo';
 import { sql } from 'drizzle-orm';
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
 import { PrivacyDocumentRepository } from '@/modules/legal-documents/infra/repositories/privacy-document.repo';
@@ -20,11 +21,15 @@ export async function seedLegalDocuments(db: DbClient) {
 
   const consent = new ConsentDocumentRepository(db);
   if (!(await consent.findCurrent())) {
-    await consent.create({ text: INITIAL_CONSENT_MARKDOWN });
+    await new LegalDocumentRepository(db, 'consent').createPublished(
+      INITIAL_CONSENT_MARKDOWN
+    );
   }
 
   const privacy = new PrivacyDocumentRepository(db);
   if (!(await privacy.findCurrent())) {
-    await privacy.create({ text: INITIAL_PRIVACY_MARKDOWN });
+    await new LegalDocumentRepository(db, 'privacy').createPublished(
+      INITIAL_PRIVACY_MARKDOWN
+    );
   }
 }

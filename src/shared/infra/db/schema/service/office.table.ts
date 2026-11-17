@@ -1,17 +1,17 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  foreignKey,
   index,
   pgEnum,
   snakeCase,
+  unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { ids, timestamps } from '../../columns';
 import { requestsTable } from '../requests/requests.table';
 import { usersTable } from '../users/users.table';
 import { equipmentTable } from './equipment.table';
-import { productsTable } from '../products/products.table';
-import type { CreateProductDto } from '@/modules/products/infra/models/product';
 
 export const visitStatus = pgEnum('visit_status', [
   'scheduled',
@@ -46,11 +46,16 @@ export const visitsTable = snakeCase.table(
     ...timestamps,
   }),
   (t) => [
+    unique('service_visits_id_request_key').on(t.id, t.requestId),
     uniqueIndex('service_visits_open_request_idx')
       .on(t.requestId)
       .where(sql`${t.status} in ('scheduled', 'confirmed')`),
     index('service_visits_crew_start_idx').on(t.crewId, t.startsAt),
     index('service_visits_start_idx').on(t.startsAt),
+    index('service_visits_request_history_idx').on(
+      t.requestId,
+      t.startsAt.desc().nullsFirst()
+    ),
     check(
       'service_visits_interval',
       sql`${t.endsAt} is null or ${t.endsAt} > ${t.startsAt}`
@@ -98,28 +103,6 @@ export const requestLinksTable = snakeCase.table(
   ]
 );
 
-export const requestClaimsTable = snakeCase.table(
-  'request_account_claims',
-  (t) => ({
-    requestId: t
-      .integer()
-      .primaryKey()
-      .references(() => requestsTable.id),
-    userId: t
-      .integer()
-      .notNull()
-      .references(() => usersTable.id),
-    actorId: t
-      .integer()
-      .notNull()
-      .references(() => usersTable.id),
-    hash: t.text().notNull(),
-    expiresAt: t.timestamp({ withTimezone: true }).notNull(),
-    attempts: t.integer().notNull().default(0),
-  }),
-  (t) => [index('request_account_claims_user_idx').on(t.userId)]
-);
-
 export const officeCommandsTable = snakeCase.table('office_commands', (t) => ({
   id: t.uuid().primaryKey(),
   actorId: t
@@ -136,7 +119,7 @@ export const manualContactsTable = snakeCase.table(
   (t) => ({
     id: ids.incremental,
     requestId: t.integer().references(() => requestsTable.id),
-    visitId: t.integer().references(() => visitsTable.id),
+    visitId: t.integer(),
     visitVersion: t.integer(),
     equipmentId: t.integer().references(() => equipmentTable.id),
     serviceOn: t.date(),
@@ -146,6 +129,11 @@ export const manualContactsTable = snakeCase.table(
     createdAt: timestamps.createdAt,
   }),
   (t) => [
+    foreignKey({
+      name: 'service_manual_contacts_visit_request_fk',
+      columns: [t.visitId, t.requestId],
+      foreignColumns: [visitsTable.id, visitsTable.requestId],
+    }),
     uniqueIndex('service_manual_contact_event_idx').on(
       t.visitId,
       t.visitVersion
@@ -168,17 +156,4 @@ export const manualContactsTable = snakeCase.table(
 export const serviceWorkerTable = snakeCase.table('service_worker', (t) => ({
   name: t.text().primaryKey(),
   lastSuccessAt: t.timestamp({ withTimezone: true }).notNull(),
-}));
-
-export const productDraftsTable = snakeCase.table('product_drafts', (t) => ({
-  productId: t
-    .integer()
-    .primaryKey()
-    .references(() => productsTable.id),
-  data: t.jsonb().$type<CreateProductDto>().notNull(),
-  images: t
-    .jsonb()
-    .$type<Array<{ path: string; alt: string | null }>>()
-    .notNull(),
-  version: t.integer().notNull().default(1),
 }));

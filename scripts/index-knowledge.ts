@@ -1,4 +1,4 @@
-import { readKnowledgeBase } from '@/modules/ai/application/knowledge/read-knowledge';
+import { readKnowledgeBase } from '@/modules/ai/infra/knowledge-files';
 import { loadProjectEnv } from '@/shared/config/env-config';
 
 loadProjectEnv();

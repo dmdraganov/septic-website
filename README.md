@@ -63,6 +63,15 @@ module boundaries.
 App Router files use the standard Next.js names: `page.tsx`, `layout.tsx`,
 `not-found.tsx`, and `route.ts`. No custom `pageExtensions` setting is needed.
 
+## Search indexing
+
+Set `APP_BASE_URL` to the public site origin (for example, `https://example.ru`)
+on the public production deployment. `/robots.txt` links to `/sitemap.xml`,
+which lists public pages and currently published, non-archived products.
+In development, both files use `APP_BASE_URL` or default to
+`http://localhost:3000`. For a preview running in production mode, leave
+`APP_BASE_URL` empty to disable crawling and keep the sitemap unavailable.
+
 ## Uploaded images
 
 Uploads are stored as WebP in `MEDIA_STORAGE_DIR`, which defaults to
@@ -80,14 +89,31 @@ The copy becomes accessible by URL when the review is approved.
 The catalog upload contract and database role setup are in
 [the admin panel guide](docs/ADMIN_PANEL.md#загрузка-фото-товара).
 
+## Database seed
+
+Set `DB_URL` in `.env` or in the shell, then run `npm run db:migrate`.
+The initial migration starts from an empty database, so use a new database
+when switching from the earlier development migration history. Migrations
+create the request and visit statuses as PostgreSQL enums.
+
+```sh
+npm run db:seed
+npm run db:seed -- products
+npm run db:seed -- roles request-topics
+npm run db:seed -- --help
+```
+
+Without arguments, the seed runs all four groups. Selected groups always run
+in the order below, in a single transaction.
+
+- `roles` adds the `user`, `manager`, and `admin` roles.
+- `request-topics` adds standard topics and updates their names by code.
+- `legal-documents` publishes the initial consent and privacy documents where
+  a published version is missing.
+- `products` adds products and their photos for slugs absent from the catalog.
+
 ## Legal documents
 
-For a fresh database, run `npm run db:migrate` and then
-`npm run db:seed`. The initial migration starts from an empty database, so
-use a new database when switching from the earlier development migration
-history. The seed initializes the consent and privacy documents, catalog,
-request topics, and the `user`, `manager` and `admin` roles. Migrations
-create the request and visit statuses as PostgreSQL enums.
 The document management use cases support saving a Markdown draft, loading it
 for preview, and publishing it with the editor's user ID. The history includes
 publication dates and publisher IDs. Restoring a version publishes a new copy.

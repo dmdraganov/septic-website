@@ -13,7 +13,7 @@ export function OfficeActionTrigger({
     <button
       type="button"
       aria-controls={id}
-      className={'office-button' + (secondary ? ' office-secondary' : '')}
+      className={'action-button' + (secondary ? ' action-secondary' : '')}
       onClick={() => {
         const details = document.getElementById(id);
         if (!(details instanceof HTMLDetailsElement)) return;

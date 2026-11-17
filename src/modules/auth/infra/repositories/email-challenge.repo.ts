@@ -1,6 +1,7 @@
 import { db, type DbClient } from '@/shared/infra/db/db';
 import { authEmailChallengesTable as challenges } from '@/shared/infra/db/schema';
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, isNull, lt, notExists, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { timingSafeEqual } from 'node:crypto';
 import { AuthError } from '../../domain/auth-error';
 import {
@@ -15,22 +16,66 @@ type Challenge = typeof challenges.$inferInsert;
 
 class EmailChallengeRepository {
   async issue(
-    input: Omit<Challenge, 'attempts' | 'expiresAt'>,
-    client: DbClient = db
+    input: Omit<Challenge, 'attempts' | 'expiresAt' | 'replacedBy'>,
+    source?: { transaction: DbClient; verifiedId: string }
   ) {
-    await client.delete(challenges).where(lt(challenges.expiresAt, new Date()));
-    const challenge = {
-      ...input,
-      attempts: 0,
-      expiresAt: new Date(Date.now() + emailCodeLifetimeMs),
-    };
-    await client
-      .insert(challenges)
-      .values(challenge)
-      .onConflictDoUpdate({
-        target: [challenges.email, challenges.purpose],
-        set: challenge,
+    const save = async (tx: DbClient) => {
+      const now = new Date();
+      await tx.delete(challenges).where(lt(challenges.expiresAt, now));
+      await tx
+        .update(challenges)
+        .set({ replacedBy: input.id })
+        .where(
+          and(
+            isNull(challenges.replacedBy),
+            or(
+              and(
+                eq(challenges.email, input.email),
+                eq(challenges.purpose, input.purpose)
+              ),
+              source && eq(challenges.id, source.verifiedId)
+            )
+          )
+        );
+      await tx.insert(challenges).values({
+        ...input,
+        expiresAt: new Date(now.getTime() + emailCodeLifetimeMs),
       });
+    };
+    if (source) await save(source.transaction);
+    else await db.transaction(save);
+  }
+
+  async cancelIssue(id: string) {
+    await db.transaction(async (tx) => {
+      const [cancelled] = await tx
+        .delete(challenges)
+        .where(and(eq(challenges.id, id), isNull(challenges.replacedBy)))
+        .returning({ id: challenges.id });
+      if (!cancelled) return;
+
+      const active = alias(challenges, 'active_challenge');
+      await tx
+        .update(challenges)
+        .set({ replacedBy: null })
+        .where(
+          and(
+            eq(challenges.replacedBy, id),
+            notExists(
+              tx
+                .select({ id: active.id })
+                .from(active)
+                .where(
+                  and(
+                    eq(active.email, challenges.email),
+                    eq(active.purpose, challenges.purpose),
+                    isNull(active.replacedBy)
+                  )
+                )
+            )
+          )
+        );
+    });
   }
 
   async findRegistration(id: string) {
@@ -38,7 +83,11 @@ class EmailChallengeRepository {
       .select()
       .from(challenges)
       .where(
-        and(eq(challenges.id, id), eq(challenges.purpose, 'registration'))
+        and(
+          eq(challenges.id, id),
+          eq(challenges.purpose, 'registration'),
+          isNull(challenges.replacedBy)
+        )
       );
     if (
       !challenge ||
@@ -55,7 +104,11 @@ class EmailChallengeRepository {
       .select()
       .from(challenges)
       .where(
-        and(eq(challenges.id, id), eq(challenges.purpose, 'account_change'))
+        and(
+          eq(challenges.id, id),
+          eq(challenges.purpose, 'account_change'),
+          isNull(challenges.replacedBy)
+        )
       );
     if (
       !challenge ||
@@ -77,7 +130,13 @@ class EmailChallengeRepository {
       const [challenge] = await tx
         .select()
         .from(challenges)
-        .where(and(eq(challenges.id, id), eq(challenges.purpose, purpose)))
+        .where(
+          and(
+            eq(challenges.id, id),
+            eq(challenges.purpose, purpose),
+            isNull(challenges.replacedBy)
+          )
+        )
         .for('update');
       if (!challenge) return { error: 'invalid_code' } as const;
       if (challenge.expiresAt.getTime() <= Date.now()) {
@@ -107,7 +166,9 @@ class EmailChallengeRepository {
         } as const;
       }
       const value = await operation(tx, challenge.payload);
-      await tx.delete(challenges).where(eq(challenges.id, id));
+      await tx
+        .delete(challenges)
+        .where(and(eq(challenges.id, id), isNull(challenges.replacedBy)));
       return { value } as const;
     });
     if (result.error) throw new AuthError(result.error);

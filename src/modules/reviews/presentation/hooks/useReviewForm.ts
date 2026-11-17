@@ -42,7 +42,6 @@ export function useReviewForm(
     defaultValues: {
       name,
       avatar: null,
-      model: '',
       text: '',
       consent: false,
     },
@@ -53,6 +52,9 @@ export function useReviewForm(
   const [avatar, setAvatar] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [submissionError, setSubmissionError] = useState('');
+  const submission = useRef<{ id: string; fields: string; file?: File } | null>(
+    null
+  );
   const pending = useRef(false);
   const resultHeading = useRef<HTMLHeadingElement>(null);
 
@@ -86,13 +88,30 @@ export function useReviewForm(
       body.set('name', input.name);
       body.set('expectedAvatarPath', profileAvatar ?? '');
       if (!profileAvatar && input.avatar) body.set('avatar', input.avatar);
-      body.set('model', input.model);
       body.set('text', input.text);
       body.set('consent', String(input.consent));
       body.set('consentVersionId', String(consentVersionId));
+      const file = !profileAvatar && input.avatar ? input.avatar : undefined;
+      const fields = JSON.stringify([
+        source,
+        input.name,
+        input.text,
+        profileAvatar,
+        consentVersionId,
+      ]);
+      if (
+        submission.current?.fields !== fields ||
+        submission.current.file !== file
+      )
+        submission.current = { id: crypto.randomUUID(), fields, file };
+      body.set('submissionId', submission.current.id);
 
       try {
-        const response = await fetch('/api/reviews', { method: 'POST', body });
+        const response = await fetch('/api/reviews', {
+          method: 'POST',
+          body,
+          signal: AbortSignal.timeout(15_000),
+        });
         if (response.status !== 201) {
           const { error, currentConsentVersionId, currentAvatarPath } =
             await response.json();
@@ -121,6 +140,7 @@ export function useReviewForm(
           return;
         }
         reset();
+        submission.current = null;
         setAvatar('');
         dispatch(requestActions.extraDirtyChanged(false));
         setSubmitted(true);

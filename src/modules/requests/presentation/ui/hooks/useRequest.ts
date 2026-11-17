@@ -31,8 +31,15 @@ export function useOpenRequest() {
       const topicId =
         topics.find(({ code }) => code === topicCode)?.id ??
         topics.find(({ code }) => code === REQUEST_TOPICS.selection)?.id ??
+        topics[0]?.id ??
         0;
-      dispatch(requestActions.opened({ topicId, productId }));
+      dispatch(
+        requestActions.opened({
+          topicId,
+          productId,
+          pendingTopic: topics.length ? undefined : topicCode,
+        })
+      );
     },
     [dispatch, topics]
   );

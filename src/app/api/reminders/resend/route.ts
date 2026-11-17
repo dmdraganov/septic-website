@@ -1,7 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import z from 'zod';
-import { getEnvConfig } from '@/shared/config/env-config';
+import { getMailConfig } from '@/shared/config/env-config';
 import { recordReminderReceipt } from '@/modules/service-account/application/deliver-reminders';
+import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
+import { readRequestBody } from '@/shared/presentation/http/read-request-body';
 
 const eventSchema = z.object({
   type: z.string(),
@@ -45,24 +47,24 @@ function verified(headers: Headers, payload: Buffer, secret: string) {
 }
 
 export async function POST(request: Request) {
-  const secret = getEnvConfig().RESEND_WEBHOOK_SECRET;
-  if (!secret) return new Response(null, { status: 404 });
-  if (!request.body) return new Response(null, { status: 400 });
-
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > 64 * 1024) {
-      await reader.cancel();
-      return new Response(null, { status: 413 });
-    }
-    chunks.push(value);
+  try {
+    const secret = getMailConfig().RESEND_WEBHOOK_SECRET;
+    if (!secret) return new Response(null, { status: 404 });
+    return await receiveReceipt(request, secret);
+  } catch (error) {
+    const requestId = logUnexpectedError('reminders.record_receipt', error);
+    return new Response(null, {
+      status: 503,
+      headers: { 'X-Request-Id': requestId },
+    });
   }
-  const payload = Buffer.concat(chunks);
+}
+
+async function receiveReceipt(request: Request, secret: string) {
+  const body = await readRequestBody(request, 64 * 1024);
+  if (body.kind === 'too-large') return new Response(null, { status: 413 });
+  if (body.kind === 'invalid') return new Response(null, { status: 400 });
+  const payload = body.bytes;
   if (!verified(request.headers, payload, secret))
     return new Response(null, { status: 401 });
   let raw: unknown;
@@ -85,5 +87,5 @@ export async function POST(request: Request) {
   ) {
     await recordReminderReceipt(id, type, new Date(created_at));
   }
-  return new Response(null, { status: 204 });
+  return new Response(null, { status: 200 });
 }

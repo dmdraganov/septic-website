@@ -1,6 +1,6 @@
 import z from 'zod';
 import { phoneSchema } from '@/shared/domain/phone';
-import { consentSchema } from '@/modules/legal-documents/presentation/lib/consent-schema';
+import { consentSchema } from '@/modules/legal-documents/domain/consent-schema';
 import { serviceAddress, serviceId, serviceLocality } from './service-account';
 
 export const repeatRequestSchema = z.object({

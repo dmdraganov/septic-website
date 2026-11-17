@@ -24,6 +24,8 @@ export const createRequestSchema = createInsertSchema(
   requestSchemaRefine
 ).omit({
   status: true,
+  publicSubmissionId: true,
+  publicSubmissionHash: true,
   updatedAt: true,
   createdAt: true,
 });

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { NextRequest } from 'next/server';
 import sharp from 'sharp';
-import { getEnvConfig } from '@/shared/config/env-config';
+import { getMediaConfig } from '@/shared/config/env-config';
 import { localMedia } from '@/shared/infra/media/local-media';
 
 const invite = 'a'.repeat(43);
@@ -23,7 +23,7 @@ async function setup(t: TestContext) {
   process.env.AI_API_KEY ??= 'test-key';
   process.env.AI_API_URL ??= 'https://provider.invalid/v1';
   const directory = await mkdtemp(join(tmpdir(), 'review-photos-'));
-  const env = getEnvConfig();
+  const env = getMediaConfig();
   const previousDirectory = env.MEDIA_STORAGE_DIR;
   env.MEDIA_STORAGE_DIR = directory;
   t.after(() => {
@@ -53,7 +53,7 @@ async function setup(t: TestContext) {
     'createFromAccount',
     async () => true
   );
-  return { POST, create, createFromAccount, directory, user };
+  return { POST, create, createFromAccount, directory, user, reviewRepository };
 }
 
 function request(
@@ -68,7 +68,6 @@ function request(
     avatar: new File([new Uint8Array(png)], 'photo.png', {
       type: 'image/png',
     }),
-    model: '',
     consent: 'true',
     consentVersionId: '23',
     userId: '999',
@@ -174,4 +173,32 @@ test('account reviews require a session and a single submission source', async (
   assert.equal(review?.userId, 7);
   assert.equal(createFromAccount.mock.callCount(), 1);
   assert.equal(create.mock.callCount(), 0);
+});
+
+test('an invitation retry confirms the saved review even if consent or photo has changed', async (t) => {
+  const { POST, create, reviewRepository } = await setup(t);
+  const submissionId = '746b39df-2405-4bd7-97a1-87f768f06d65';
+  t.mock.method(
+    reviewRepository,
+    'hasSubmission',
+    async (
+      id: string,
+      source: Parameters<typeof reviewRepository.hasSubmission>[1]
+    ) =>
+      id === submissionId &&
+      'token' in source &&
+      source.token === invite &&
+      create.mock.callCount() > 0
+  );
+  assert.equal((await POST(request({ submissionId }))).status, 201);
+  assert.equal(create.mock.calls[0].arguments[1]?.submissionId, submissionId);
+  assert.equal(
+    (
+      await POST(
+        request({ submissionId, avatar: undefined, consentVersionId: '22' })
+      )
+    ).status,
+    201
+  );
+  assert.equal(create.mock.callCount(), 1);
 });

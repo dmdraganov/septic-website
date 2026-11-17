@@ -1,23 +1,96 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { guardHistoryTraversal } from '../components/forms/HistoryTraversalListener';
 
 const confirmedForms = new WeakSet<HTMLFormElement>();
 
 type PendingNavigation = { href: string } | { form: HTMLFormElement };
+type HistoryNavigation = EventTarget & {
+  currentEntry?: { index: number } | null;
+};
+type HistoryNavigateEvent = Event & {
+  navigationType: string;
+  destination: { url: string; sameDocument: boolean };
+};
+
+function samePage(left: URL, right: URL) {
+  return (
+    left.origin === right.origin &&
+    left.pathname === right.pathname &&
+    left.search === right.search
+  );
+}
 
 export function useUnsavedChangesGuard(
   hasChanges: boolean,
-  onDiscard: () => void
+  onDiscard: () => void,
+  watchHistory = false
 ) {
   const router = useRouter();
   const [pending, setPending] = useState<PendingNavigation | null>(null);
   const allowExit = useRef(false);
+  const discard = useEffectEvent(onDiscard);
 
   useEffect(() => {
     if (!hasChanges) return;
     allowExit.current = false;
+    const source = window.location.href;
+    const sourceState = window.history.state;
+    const navigation = (window as Window & { navigation?: HistoryNavigation })
+      .navigation;
+    const sourceIndex = navigation?.currentEntry?.index;
+    let restoring = false;
+
+    function confirmHistoryTraversal() {
+      if (
+        !window.confirm('Уйти без сохранения? Введённые данные будут потеряны.')
+      )
+        return false;
+      allowExit.current = true;
+      discard();
+      return true;
+    }
+
+    function handleNavigate(event: Event) {
+      const { navigationType, destination } = event as HistoryNavigateEvent;
+      if (
+        restoring ||
+        allowExit.current ||
+        !event.cancelable ||
+        navigationType !== 'traverse' ||
+        !destination.sameDocument ||
+        samePage(new URL(source), new URL(destination.url))
+      )
+        return;
+      // Cancel before the browser restores the previous entry's form values.
+      if (!confirmHistoryTraversal()) event.preventDefault();
+    }
+
+    function handlePopState(event: PopStateEvent) {
+      if (restoring) {
+        restoring = false;
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (allowExit.current) return;
+      if (samePage(new URL(source), new URL(location.href))) return;
+      if (confirmHistoryTraversal()) return;
+
+      event.stopImmediatePropagation();
+      const destinationIndex = navigation?.currentEntry?.index;
+      if (
+        sourceIndex != null &&
+        destinationIndex != null &&
+        sourceIndex !== destinationIndex
+      ) {
+        restoring = true;
+        window.history.go(sourceIndex - destinationIndex);
+      } else {
+        window.history.pushState(sourceState, '', source);
+      }
+    }
 
     function handleBeforeUnload(event: BeforeUnloadEvent) {
       if (allowExit.current) return;
@@ -74,14 +147,20 @@ export function useUnsavedChangesGuard(
     }
 
     window.addEventListener('beforeunload', handleBeforeUnload);
+    const removeTraversalGuard = watchHistory
+      ? guardHistoryTraversal(handlePopState)
+      : undefined;
+    if (watchHistory) navigation?.addEventListener('navigate', handleNavigate);
     document.addEventListener('click', handleLinkClick, true);
     document.addEventListener('submit', handleFormSubmit, true);
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      navigation?.removeEventListener('navigate', handleNavigate);
+      removeTraversalGuard?.();
       document.removeEventListener('click', handleLinkClick, true);
       document.removeEventListener('submit', handleFormSubmit, true);
     };
-  }, [hasChanges]);
+  }, [hasChanges, watchHistory]);
 
   function cancelNavigation() {
     setPending(null);
@@ -92,6 +171,10 @@ export function useUnsavedChangesGuard(
     setPending(null);
     if ('form' in pending) {
       const { form } = pending;
+      if (form.method.toLowerCase() === 'get') {
+        allowExit.current = true;
+        onDiscard();
+      }
       confirmedForms.add(form);
       try {
         form.requestSubmit();

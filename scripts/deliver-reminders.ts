@@ -1,6 +1,10 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
-import { getEnvConfig, loadProjectEnv } from '@/shared/config/env-config';
+import {
+  getMailConfig,
+  getSiteConfig,
+  loadProjectEnv,
+} from '@/shared/config/env-config';
 
 const intervalMs = 5 * 60_000;
 
@@ -34,7 +38,8 @@ async function main() {
         throw new Error('Reminder worker or queue is overdue');
       return;
     }
-    const { APP_BASE_URL, RESEND_API_KEY, RESEND_FROM_EMAIL } = getEnvConfig();
+    const { APP_BASE_URL } = getSiteConfig();
+    const { RESEND_API_KEY, RESEND_FROM_EMAIL } = getMailConfig();
     if (!APP_BASE_URL)
       throw new Error('APP_BASE_URL is required for reminders');
     if (watch && (!RESEND_API_KEY || !RESEND_FROM_EMAIL))

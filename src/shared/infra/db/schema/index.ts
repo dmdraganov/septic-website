@@ -2,6 +2,7 @@ export * from './users/users.table';
 export * from './users/auth-email-challenges.table';
 export * from './users/roles.table';
 export * from './products/products.table';
+export * from './products/product-drafts.table';
 export * from './products/product-images.table';
 export * from './reviews/reviews.table';
 export * from './reviews/review-invites.table';

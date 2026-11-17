@@ -1,10 +1,6 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { db, type DbClient } from '@/shared/infra/db/db';
 import { consentDocumentsTable } from '@/shared/infra/db/schema';
-import type {
-  CreateConsentDocumentDto,
-  FindConsentDocumentOptions,
-} from '../models/consent-document';
 
 export class ConsentRevisionChanged extends Error {
   constructor(readonly currentConsentVersionId: number | null) {
@@ -16,57 +12,6 @@ export class ConsentRevisionChanged extends Error {
 
 export class ConsentDocumentRepository {
   constructor(private readonly db: DbClient) {}
-
-  async create(input: CreateConsentDocumentDto, publisherId?: number) {
-    return this.db
-      .insert(consentDocumentsTable)
-      .values({
-        ...input,
-        publishedAt: sql`clock_timestamp()`,
-        publisherId,
-      })
-      .returning();
-  }
-
-  async createDraft(text: string) {
-    const [draft] = await this.db
-      .insert(consentDocumentsTable)
-      .values({ text })
-      .returning();
-    return draft;
-  }
-
-  async updateDraft(id: number, text: string) {
-    const [draft] = await this.db
-      .update(consentDocumentsTable)
-      .set({ text })
-      .where(
-        and(
-          eq(consentDocumentsTable.id, id),
-          isNull(consentDocumentsTable.publishedAt)
-        )
-      )
-      .returning();
-    return draft;
-  }
-
-  async publishDraft(id: number, publisherId: number) {
-    const [document] = await this.db
-      .update(consentDocumentsTable)
-      .set({ publishedAt: sql`clock_timestamp()`, publisherId })
-      .where(
-        and(
-          eq(consentDocumentsTable.id, id),
-          isNull(consentDocumentsTable.publishedAt)
-        )
-      )
-      .returning();
-    return document;
-  }
-
-  async findById(id: number) {
-    return this.db.query.consentDocuments.findFirst({ where: { id } });
-  }
 
   async findCurrent() {
     return this.db.query.consentDocuments.findFirst({
@@ -97,30 +42,6 @@ export class ConsentDocumentRepository {
       with: { consentDocument: true },
     });
     return request?.consentDocument;
-  }
-
-  async findAll({ filters, pagination, sort }: FindConsentDocumentOptions) {
-    const orderBy =
-      sort?.field === 'id'
-        ? { id: sort.direction }
-        : {
-            [sort?.field ?? 'createdAt']: sort?.direction ?? 'desc',
-            id: 'desc' as const,
-          };
-
-    return this.db.query.consentDocuments.findMany({
-      with: { publisher: { columns: { id: true, name: true, surname: true } } },
-      where: {
-        ...(filters?.id !== undefined && { id: filters.id }),
-        ...(filters?.text !== undefined && { text: filters.text }),
-        ...(filters?.status && {
-          publishedAt:
-            filters.status === 'draft' ? { isNull: true } : { isNotNull: true },
-        }),
-      },
-      orderBy,
-      ...pagination,
-    });
   }
 }
 

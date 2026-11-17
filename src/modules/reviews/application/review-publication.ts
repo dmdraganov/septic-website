@@ -9,12 +9,9 @@ import {
   reviewInvitesTable,
   serviceAuditTable,
 } from '@/shared/infra/db/schema';
-import {
-  officeAudit,
-  OfficeError,
-  staffRoles,
-} from '@/modules/service-account/application/office-commands';
-import type { Review } from '../presentation/model/review';
+import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
+import { officeAudit } from '@/shared/infra/db/office-operation';
+import type { Review } from '../domain/review';
 
 export const reviewConsentVersion = '1';
 export const reviewConsentText =
@@ -41,6 +38,7 @@ export async function publishedReviewRows(
       avatar: reviewsTable.avatarPath,
       createdAt: reviewsTable.createdAt,
       slug: productsTable.slug,
+      productName: productsTable.name,
     })
     .from(reviewsTable)
     .innerJoin(requestsTable, eq(requestsTable.id, reviewsTable.requestId))
@@ -67,6 +65,7 @@ export async function publishedReviewRows(
     avatar: row.avatar,
     date: row.createdAt.toISOString(),
     productSlug: row.slug ?? undefined,
+    productName: row.productName ?? undefined,
     status: 'accepted',
   }));
 }

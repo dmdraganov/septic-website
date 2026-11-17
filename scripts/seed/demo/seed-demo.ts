@@ -1,0 +1,141 @@
+import { eq, inArray, sql } from 'drizzle-orm';
+import { hashPassword } from '@/modules/auth/infra/password';
+import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
+import { PrivacyDocumentRepository } from '@/modules/legal-documents/infra/repositories/privacy-document.repo';
+import type { DbClient } from '@/shared/infra/db/db';
+import {
+  requestsTable,
+  requestTopicsTable,
+  rolesTable,
+  usersTable,
+} from '@/shared/infra/db/schema';
+import { seedLegalDocuments } from '../tasks/seed-legal-documents';
+import { seedProducts } from '../tasks/seed-products';
+import { seedRequestTopics } from '../tasks/seed-request-topics';
+import { seedRoles } from '../tasks/seed-roles';
+import { seedDemoCatalog, seedDemoDocuments, seedDemoReviews } from './content';
+import { seedDemoRequests, demoSubmissionId } from './requests';
+
+export const demoAccounts = [
+  {
+    role: 'admin',
+    name: 'Алексей',
+    email: 'admin@septima-demo.test',
+    phone: '+70000000001',
+  },
+  {
+    role: 'manager',
+    name: 'Мария',
+    email: 'manager@septima-demo.test',
+    phone: '+70000000002',
+  },
+  {
+    role: 'user',
+    name: 'Анна',
+    email: 'client@septima-demo.test',
+    phone: '+70000000003',
+  },
+  {
+    role: 'user',
+    name: 'Илья',
+    email: 'client2@septima-demo.test',
+    phone: '+70000000004',
+  },
+] as const;
+
+export type WriteDemoImage = (
+  kind: 'products' | 'reviews',
+  file: string
+) => Promise<string>;
+
+export async function seedDemo(
+  tx: DbClient,
+  password: string,
+  writeImage: WriteDemoImage
+) {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${demoSubmissionId}, 0))`
+  );
+  const [seeded] = await tx
+    .select({ id: requestsTable.id })
+    .from(requestsTable)
+    .where(eq(requestsTable.publicSubmissionId, demoSubmissionId));
+  if (seeded) return;
+
+  await seedRoles(tx);
+  await seedRequestTopics(tx, { updateNames: false });
+  await seedLegalDocuments(tx);
+  await seedProducts(tx);
+
+  const now = new Date();
+  const consent = await new ConsentDocumentRepository(tx).findCurrent();
+  const privacy = await new PrivacyDocumentRepository(tx).findCurrent();
+  if (!consent || !privacy)
+    throw new Error('Не найдены действующие документы.');
+
+  const roles = new Map(
+    (await tx.select().from(rolesTable)).map(({ name, id }) => [name, id])
+  );
+  const topics = new Map(
+    (await tx.select().from(requestTopicsTable)).map(({ code, id }) => [
+      code,
+      id,
+    ])
+  );
+  const [existingAccount] = await tx
+    .select({ email: usersTable.email })
+    .from(usersTable)
+    .where(
+      inArray(
+        sql`lower(${usersTable.email})`,
+        demoAccounts.map(({ email }) => email)
+      )
+    );
+  if (existingAccount) {
+    throw new Error(`Демоадрес уже используется: ${existingAccount.email}.`);
+  }
+
+  const accounts = [];
+  for (const { role, ...account } of demoAccounts) {
+    const roleId = roles.get(role);
+    if (!roleId) throw new Error(`Не найдена роль ${role}.`);
+    const [created] = await tx
+      .insert(usersTable)
+      .values({
+        ...account,
+        roleId,
+        passwordHash: await hashPassword(password),
+        emailVerifiedAt: now,
+        consentDocumentId: consent.id,
+      })
+      .onConflictDoNothing()
+      .returning({
+        id: usersTable.id,
+        name: usersTable.name,
+        phone: usersTable.phone,
+      });
+    if (!created)
+      throw new Error(`Демоадрес уже используется: ${account.email}.`);
+    accounts.push(created);
+  }
+  const [admin, manager, client, client2] = accounts;
+
+  const productId = await seedDemoCatalog(tx, admin.id, now, writeImage);
+  const reviewRequests = await seedDemoRequests(tx, {
+    now,
+    topics,
+    consentId: consent.id,
+    productId,
+    managerId: manager.id,
+    client,
+    client2,
+  });
+  await seedDemoDocuments(tx, admin.id, consent.text, privacy.text);
+  return seedDemoReviews(tx, {
+    ...reviewRequests,
+    now,
+    adminId: admin.id,
+    consentId: consent.id,
+    writeImage,
+  });
+}

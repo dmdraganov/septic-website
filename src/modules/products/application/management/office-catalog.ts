@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db, type DbClient } from '@/shared/infra/db/db';
 import {
   productDraftsTable,
@@ -10,12 +10,14 @@ import {
   createProductSchema,
   type CreateProductDto,
 } from '../../infra/models/product';
+import { OfficeError } from '@/shared/domain/office-operation';
 import {
   officeAudit,
   runOfficeCommandOnce,
-  OfficeError,
-} from '@/modules/service-account/application/office-commands';
+} from '@/shared/infra/db/office-operation';
 import { removeUnreferencedMedia } from '@/shared/infra/media/media-bindings';
+import { ProductGalleryFullError } from '../../domain/gallery-error';
+import { moveGalleryImage } from '../../domain/move-gallery-image';
 
 export async function officeProduct(id: number, client: DbClient = db) {
   const [row] = await client
@@ -42,15 +44,45 @@ export async function officeProduct(id: number, client: DbClient = db) {
   };
 }
 
-export function officeProducts() {
+export function officeProducts({
+  q,
+  publication,
+}: { q?: string; publication?: string } = {}) {
+  const term = q?.trim().slice(0, 100);
   return db
-    .select({ product: productsTable, draft: productDraftsTable.productId })
+    .select({
+      product: productsTable,
+      draft: productDraftsTable.productId,
+      total: sql<number>`count(*) over ()::int`,
+    })
     .from(productsTable)
     .leftJoin(
       productDraftsTable,
       eq(productDraftsTable.productId, productsTable.id)
     )
-    .orderBy(asc(productsTable.name));
+    .where(
+      and(
+        term
+          ? sql`position(lower(${term}) in lower(${productsTable.name})) > 0 or position(lower(${term}) in lower(${productDraftsTable.data}->>'name')) > 0`
+          : undefined,
+        publication === 'published'
+          ? and(
+              isNotNull(productsTable.publishedAt),
+              isNull(productsTable.deletedAt)
+            )
+          : publication === 'archived'
+            ? isNotNull(productsTable.deletedAt)
+            : publication === 'unpublished'
+              ? and(
+                  isNull(productsTable.publishedAt),
+                  isNull(productsTable.deletedAt)
+                )
+              : publication === 'draft'
+                ? isNotNull(productDraftsTable.productId)
+                : undefined
+      )
+    )
+    .orderBy(asc(productsTable.name), asc(productsTable.id));
 }
 
 export async function saveOfficeProduct(
@@ -58,7 +90,8 @@ export async function saveOfficeProduct(
   data: CreateProductDto,
   id?: number,
   expectedVersion = 0,
-  key?: string
+  key?: string,
+  expectedDataSignature?: string
 ) {
   return db.transaction(async (tx) => {
     if (!id) {
@@ -90,7 +123,12 @@ export async function saveOfficeProduct(
       .where(eq(productsTable.id, id))
       .for('update');
     const current = await officeProduct(id, tx);
-    if (!current || current.version !== expectedVersion)
+    if (
+      !current ||
+      (current.version !== expectedVersion &&
+        productDataSignature(current.data, current.product.officeRevision) !==
+          expectedDataSignature)
+    )
       throw new OfficeError(
         'Черновик изменился. Загрузите актуальную версию.',
         true
@@ -120,6 +158,7 @@ export async function changeOfficeGallery(
   change:
     | { append: { path: string; alt: string | null } }
     | { index: number; operation: 'up' | 'down' | 'remove'; version: number }
+    | { index: number; operation: 'move'; to: number; version: number }
 ) {
   const result = await db.transaction(async (tx) => {
     await tx
@@ -129,12 +168,13 @@ export async function changeOfficeGallery(
       .for('update');
     const current = await officeProduct(id, tx);
     if (!current) return null;
-    const images = [...current.images];
+    let images = [...current.images];
     let removed: string | undefined;
+    let index: number;
     if ('append' in change) {
-      if (images.length >= 24)
-        throw new OfficeError('В галерее может быть до 24 фотографий.');
+      if (images.length >= 24) throw new ProductGalleryFullError();
       images.push(change.append);
+      index = images.length - 1;
     } else {
       if (change.version !== current.version)
         throw new OfficeError(
@@ -142,15 +182,22 @@ export async function changeOfficeGallery(
           true
         );
       if (!images[change.index]) throw new OfficeError('Фото не найдено.');
-      if (change.operation === 'remove')
-        [removed] = images.splice(change.index, 1).map((image) => image.path);
-      else {
-        const neighbor = change.index + (change.operation === 'up' ? -1 : 1);
-        if (!images[neighbor]) return { index: change.index };
-        [images[neighbor], images[change.index]] = [
-          images[change.index],
-          images[neighbor],
-        ];
+      index = change.index;
+      if (change.operation === 'remove') {
+        removed = images.splice(index, 1)[0].path;
+      } else {
+        const destination =
+          change.operation === 'move'
+            ? change.to
+            : index + (change.operation === 'up' ? -1 : 1);
+        if (!images[destination]) {
+          if (change.operation === 'move')
+            throw new OfficeError('Эта позиция недоступна.');
+          return { index };
+        }
+        if (index === destination) return { index };
+        images = moveGalleryImage(images, index, destination);
+        index = destination;
       }
     }
     const draft = { data: current.data, images, version: current.version + 1 };
@@ -162,14 +209,18 @@ export async function changeOfficeGallery(
       from: current.images,
       to: images,
     });
-    return {
-      index: 'append' in change ? images.length - 1 : change.index,
-      removed,
-    };
+    return { index, removed };
   });
   if (result?.removed)
     await removeUnreferencedMedia('products', result.removed);
   return result;
+}
+
+export function productDataSignature(data: CreateProductDto, revision: number) {
+  return createHash('sha256')
+    .update(`${revision}:`)
+    .update(JSON.stringify(data, Object.keys(data).sort()))
+    .digest('hex');
 }
 
 export function productPreviewSignature(
@@ -201,7 +252,10 @@ export async function publishOfficeProduct(
       current.version !== expectedVersion ||
       productPreviewSignature(current) !== fingerprint
     )
-      throw new OfficeError('Черновик изменился. Снова откройте предпросмотр.');
+      throw new OfficeError(
+        'Черновик изменился. Загрузите актуальную версию перед публикацией.',
+        true
+      );
     const previous = await tx
       .delete(productImagesTable)
       .where(eq(productImagesTable.productId, id))
@@ -243,6 +297,58 @@ export async function publishOfficeProduct(
   });
   await Promise.all(
     removed.map(({ path }) => removeUnreferencedMedia('products', path))
+  );
+}
+
+export async function deleteOfficeProductDraft(
+  actorId: number,
+  id: number,
+  expectedVersion: number
+) {
+  const paths = await db.transaction(async (tx) => {
+    await tx
+      .select({ id: productsTable.id })
+      .from(productsTable)
+      .where(eq(productsTable.id, id))
+      .for('update');
+    const current = await officeProduct(id, tx);
+    if (!current) return [];
+    if (!current.draft || current.version !== expectedVersion)
+      throw new OfficeError(
+        'Черновик изменился. Загрузите актуальную версию перед удалением.',
+        true
+      );
+
+    await tx
+      .delete(productDraftsTable)
+      .where(eq(productDraftsTable.productId, id));
+    const removedProduct = !current.product.publishedAt;
+    const paths = new Set(current.images.map(({ path }) => path));
+    if (removedProduct) {
+      const images = await tx
+        .delete(productImagesTable)
+        .where(eq(productImagesTable.productId, id))
+        .returning({ path: productImagesTable.path });
+      for (const { path } of images) paths.add(path);
+      await tx.delete(productsTable).where(eq(productsTable.id, id));
+    } else {
+      await tx
+        .update(productsTable)
+        .set({
+          officeRevision: current.version + 1,
+          updatedAt: current.product.updatedAt,
+        })
+        .where(eq(productsTable.id, id));
+    }
+    await officeAudit(tx, actorId, 'deleteProductDraft', id, {
+      from: { ...current.data, images: current.images },
+      to: null,
+      removedProduct,
+    });
+    return paths;
+  });
+  await Promise.all(
+    Array.from(paths, (path) => removeUnreferencedMedia('products', path))
   );
 }
 

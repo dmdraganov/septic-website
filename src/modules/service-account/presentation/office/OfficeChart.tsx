@@ -29,6 +29,7 @@ const colors = [
   '#387277',
   '#a14a56',
 ];
+const linePatterns = ['', '6 3', '2 3', '10 4 2 4'];
 
 export function OfficeChart({
   title,
@@ -84,17 +85,20 @@ export function OfficeChart({
                   name={item.label}
                   stroke={colors[index % colors.length]}
                   strokeWidth={2}
+                  strokeDasharray={linePatterns[index % linePatterns.length]}
                   dot={false}
                   activeDot={({ cx, cy, index, fill }) => (
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={6}
-                      fill={fill}
-                      stroke="white"
-                      cursor="pointer"
-                      onClick={() => follow(item.key, index)}
-                    />
+                    <g cursor="pointer" onClick={() => follow(item.key, index)}>
+                      <circle cx={cx} cy={cy} r={22} fill="transparent" />
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={5}
+                        fill={fill}
+                        stroke="white"
+                        pointerEvents="none"
+                      />
+                    </g>
                   )}
                   isAnimationActive={false}
                 />
@@ -120,38 +124,37 @@ export function OfficeChart({
         </ResponsiveContainer>
       </div>
       <details className="office-chart-data">
-        <summary>Данные графика «{title}»</summary>
-        <table className="office-table">
-          <thead>
-            <tr>
-              <th scope="col">Период</th>
+        <summary aria-label={`Таблица данных: ${title}`}>
+          Таблица данных
+        </summary>
+        <table className="office-table" role="table" aria-label={title}>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                Период
+              </th>
               {series.map(({ key, label }) => (
-                <th scope="col" key={key}>
+                <th scope="col" role="columnheader" data-numeric key={key}>
                   {label}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {rows.map((row, index) => (
-              <tr key={index}>
-                <th scope="row">{row.label}</th>
+              <tr role="row" key={index}>
+                <th scope="row" role="rowheader">
+                  {row.label}
+                </th>
                 {series.map(({ key, label }) => (
-                  <td key={key}>
+                  <td key={key} role="cell" data-numeric>
                     <span className="office-table-label" aria-hidden>
                       {label}
                     </span>
                     {row.links[key] ? (
                       <Link
                         href={row.links[key]}
-                        aria-label={
-                          row.label +
-                          ' · ' +
-                          label +
-                          ' · ' +
-                          (row.points[key] ?? 0) +
-                          (unit ? ' ' + unit : '')
-                        }
+                        aria-label={`${row.label}, ${label}: ${row.points[key] ?? 0}${unit ? ' ' + unit : ''}`}
                       >
                         {row.points[key] ?? 0}
                         {unit ? ' ' + unit : ''}

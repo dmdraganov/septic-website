@@ -15,6 +15,16 @@ export const phoneSchema = z
   )
   .regex(new RegExp(`^(?:${phonePattern})$`), phoneError);
 
+export const russianPhoneSchema = z
+  .string()
+  .trim()
+  .min(1, 'Укажите телефон для связи')
+  .max(phoneMaxLength)
+  .refine(
+    (value) => /^(?:\+?7|8)?\d{10}$/.test(value.replace(/[\s().-]/g, '')),
+    'Введите российский номер в формате +7 и 10 цифр'
+  );
+
 export function normalizePhone(value: string) {
   if (!phoneSchema.safeParse(value).success) return null;
   const digits = value.replace(/\D/g, '');

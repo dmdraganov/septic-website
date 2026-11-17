@@ -1,5 +1,5 @@
 import { MDocument } from '@mastra/rag';
-import { embeddingService } from '../embedding.service';
+import { embeddingService } from '../../infra/embedding-provider';
 
 export async function chunkKnowledge(markdown: string) {
   const chunks = await MDocument.fromMarkdown(markdown).chunk({

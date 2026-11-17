@@ -1,0 +1,103 @@
+.office-tabs,
+.office-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.875rem;
+  align-items: center;
+}
+.office-tabs a,
+.office-pagination a {
+  min-height: 2.75rem;
+  align-content: center;
+  font-weight: 700;
+}
+.office-tabs a {
+  padding-inline: 0.5rem;
+  border-bottom: 2px solid transparent;
+  text-decoration: none;
+  color: var(--muted);
+}
+.office-tabs a[aria-current='page'] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.office-pagination {
+  justify-content: end;
+}
+.office-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.office-table th,
+.office-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.625rem 0.5rem;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.office-table th {
+  color: var(--muted);
+  background: var(--background);
+  font-weight: 700;
+}
+.office-table :is([data-numeric], time),
+.office-pagination {
+  font-variant-numeric: tabular-nums;
+}
+.office-table time {
+  overflow-wrap: normal;
+}
+.office-table [data-numeric] {
+  text-align: right;
+}
+.office-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.office-table tbody tr:focus-within {
+  background: var(--primary-subtle);
+}
+.office-table small,
+.office-detail-list small {
+  display: block;
+}
+.office-table td a,
+.office-detail-list a,
+.office-link-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.office-table-label {
+  display: none;
+}
+.office-record-link {
+  font-weight: 800;
+}
+.office-definition {
+  container: office-definition / inline-size;
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+.office-definition div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 0.75fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.office-definition dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.office-definition dd {
+  margin: 0;
+}
+
+@container office-definition (width < 21rem) {
+  .office-definition div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}

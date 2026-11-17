@@ -4,11 +4,13 @@ import {
   reviewConsentText,
   reviewConsentVersion,
 } from '../../application/review-publication';
-import { reviewConsentAction } from '@/modules/service-account/presentation/office/customer-actions';
+import { reviewConsentAction } from '@/modules/reviews/presentation/actions/review-consent';
 import {
-  Hidden,
-  OfficeForm,
-} from '@/modules/service-account/presentation/office/OfficeForm';
+  HiddenFields as Hidden,
+  ActionForm,
+} from '@/shared/presentation/components/forms/ActionForm';
+
+const consentSnapshotFields = ['version'];
 
 export async function ReviewPermission({
   owner,
@@ -23,10 +25,11 @@ export async function ReviewPermission({
     'token' in owner ? owner : { reviewId: owner.reviewId }
   );
   return (
-    <div className="office-public-form">
+    <div className="action-form-panel">
       <p>{reviewConsentText}</p>
-      <OfficeForm
+      <ActionForm
         action={action}
+        snapshotFields={consentSnapshotFields}
         submit={allowed ? 'Отозвать согласие' : 'Разрешить публикацию'}
         confirmation={
           allowed
@@ -41,12 +44,12 @@ export async function ReviewPermission({
           }}
         />
         {!allowed && (
-          <label className="office-check">
+          <label className="action-check">
             <input type="checkbox" name="permission" required />
             Разрешаю публикацию отзыва *
           </label>
         )}
-      </OfficeForm>
+      </ActionForm>
     </div>
   );
 }

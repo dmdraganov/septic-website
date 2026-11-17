@@ -69,6 +69,7 @@
   align-items: center;
   border-block: 1px solid var(--border);
   padding-block: 16px;
+  margin-top: auto;
   margin-bottom: 24px;
   gap: 12px;
   font-size: 0.8125rem;
@@ -94,6 +95,9 @@
 }
 .card-bottom {
   margin-top: auto;
+}
+.card-specs + .card-bottom {
+  margin-top: 0;
 }
 .card-bottom .caption {
   margin-bottom: 24px;

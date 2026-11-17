@@ -1,8 +1,12 @@
 'use client';
 
 import { type Product } from '@/modules/products/infra/models/product';
-import { formatPrice, formatSpec } from '@/shared/presentation/lib/format';
-import { formatProductDischarge, formatProductUsers } from '../lib/format';
+import {
+  formatPrice,
+  formatSpec,
+  formatProductDischarge,
+  formatProductUsers,
+} from '../lib/format';
 import { ArrowRight, Droplets } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';

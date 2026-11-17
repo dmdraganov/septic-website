@@ -1,4 +1,5 @@
-import { index, pgEnum, snakeCase } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, index, pgEnum, snakeCase } from 'drizzle-orm/pg-core';
 import { ids, nonNullableInt, timestamps } from '../../columns';
 import { PRODUCT_DISCHARGE_TYPES } from '@/modules/products/domain/discharge-type';
 
@@ -31,9 +32,30 @@ export const productsTable = snakeCase.table(
     depthInflowCm: nonNullableInt(),
     ...timestamps,
     officeRevision: t.integer().notNull().default(0),
-    publishedAt: t.timestamp({ withTimezone: true }).defaultNow(),
+    publishedAt: t.timestamp({ withTimezone: true }),
   }),
   (table) => [
     index('product_name_tgrm_idx').using('gin', table.name.op('gin_trgm_ops')),
+    check(
+      'products_positive_price',
+      sql`${table.price} > 0 and ${table.price} <> 'NaN'::numeric`
+    ),
+    check(
+      'products_positive_dimensions',
+      sql`${table.heightMm} > 0 and ${table.widthMm} > 0 and ${table.lengthMm} > 0
+        and ${table.weightKg} > 0 and ${table.peakFlowL} > 0 and ${table.depthInflowCm} > 0`
+    ),
+    check(
+      'products_users_range',
+      sql`${table.usersMin} > 0 and ${table.usersMax} >= ${table.usersMin}`
+    ),
+    check(
+      'products_finite_performance',
+      sql`${table.performanceM3PerDay} > 0 and ${table.performanceM3PerDay} < 'Infinity'::real`
+    ),
+    check(
+      'products_finite_energy_consumption',
+      sql`${table.energyConsumptionKwtPerDay} >= 0 and ${table.energyConsumptionKwtPerDay} < 'Infinity'::real`
+    ),
   ]
 );

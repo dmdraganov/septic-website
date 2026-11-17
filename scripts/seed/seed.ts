@@ -1,22 +1,73 @@
-import { runSeedTask } from './run-task';
+import { loadProjectEnv } from '@/shared/config/env-config';
 
-void runSeedTask('Database seed', async () => {
-  const [
-    { seedRoles },
-    { seedRequestTopics },
-    { seedLegalDocuments },
-    { seedProducts },
-  ] = await Promise.all([
-    import('./tasks/seed-roles'),
-    import('./tasks/seed-request-topics'),
-    import('./tasks/seed-legal-documents'),
-    import('./tasks/seed-products'),
-  ]);
+const seedGroups = [
+  {
+    name: 'roles',
+    load: async () => (await import('./tasks/seed-roles')).seedRoles,
+  },
+  {
+    name: 'request-topics',
+    load: async () =>
+      (await import('./tasks/seed-request-topics')).seedRequestTopics,
+  },
+  {
+    name: 'legal-documents',
+    load: async () =>
+      (await import('./tasks/seed-legal-documents')).seedLegalDocuments,
+  },
+  {
+    name: 'products',
+    load: async () => (await import('./tasks/seed-products')).seedProducts,
+  },
+];
 
-  return async (db) => {
-    await seedRoles(db);
-    await seedRequestTopics(db);
-    await seedLegalDocuments(db);
-    await seedProducts(db);
-  };
+async function main(args: string[]) {
+  const groupNames = seedGroups.map(({ name }) => name);
+  if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
+    console.log(
+      [
+        'Usage:',
+        '  npm run db:seed                     Seed all groups',
+        '  npm run db:seed -- <group> [...]    Seed the selected groups',
+        '  npm run db:seed -- --help           Show this help',
+        '',
+        `Groups: ${groupNames.join(', ')}`,
+      ].join('\n')
+    );
+    return;
+  }
+
+  const unknownGroups = args.filter((arg) => !groupNames.includes(arg));
+  if (unknownGroups.length > 0) {
+    console.error(
+      `Unknown seed group(s): ${unknownGroups.join(', ')}. Choose from: ${groupNames.join(', ')}.`
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  const selectedGroups = seedGroups.filter(
+    ({ name }) => args.length === 0 || args.includes(name)
+  );
+  loadProjectEnv();
+  const { db } = await import('@/shared/infra/db/db');
+  try {
+    const tasks = await Promise.all(selectedGroups.map(({ load }) => load()));
+    await db.transaction(async (tx) => {
+      for (const task of tasks) {
+        await task(tx);
+      }
+    });
+  } finally {
+    await db.$client.end();
+  }
+
+  console.log(
+    `Database seed completed: ${selectedGroups.map(({ name }) => name).join(', ')}`
+  );
+}
+
+void main(process.argv.slice(2)).catch((error: unknown) => {
+  console.error('Database seed failed', error);
+  process.exitCode = 1;
 });

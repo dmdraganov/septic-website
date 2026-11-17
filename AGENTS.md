@@ -2,6 +2,13 @@
 
 Сайт компании по септикам.
 
+## Стек
+
+- Next.js (App Router), React, TypeScript, Tailwind CSS
+- PostgreSQL (pgvector), Drizzle ORM, Redis
+- Vercel AI SDK, Mastra RAG, Resend
+- npm, Docker Compose
+
 ## Структура
 
 - `src/app/` — страницы, layouts, метаданные и API (`api/chat`, `api/requests`); страницы собираются из виджетов.

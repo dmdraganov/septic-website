@@ -1,11 +1,18 @@
 'use client';
 
 import { type Product } from '@/modules/products/infra/models/product';
-import { formatSpec } from '@/shared/presentation/lib/format';
-import { formatProductDischarge, formatProductUsers } from '../lib/format';
+import {
+  formatSpec,
+  formatProductDischarge,
+  formatProductUsers,
+} from '../lib/format';
 import { Droplets, Users, Waves } from 'lucide-react';
 
-export function ProductHighlights({ product }: { product: Product }) {
+export function ProductHighlights({
+  product,
+}: {
+  product: Omit<Product, 'images'>;
+}) {
   const highlights = [
     {
       label: 'Пользователи',

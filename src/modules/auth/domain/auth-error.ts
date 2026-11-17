@@ -26,3 +26,11 @@ export class AuthError extends Error {
     this.currentConsentVersionId = options?.currentConsentVersionId;
   }
 }
+
+export function isSessionStoreUnavailable(
+  error: unknown
+): error is AuthError & { code: 'session_store_unavailable' } {
+  return (
+    error instanceof AuthError && error.code === 'session_store_unavailable'
+  );
+}

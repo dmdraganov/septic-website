@@ -1,28 +1,15 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
-import {
-  consentDocumentsTable,
-  privacyDocumentsTable,
-  usersTable,
-} from '@/shared/infra/db/schema';
+import { OfficeError } from '@/shared/domain/office-operation';
 import {
   officeAudit,
   runOfficeCommandOnce,
-  OfficeError,
-} from '@/modules/service-account/application/office-commands';
+} from '@/shared/infra/db/office-operation';
 import type { LegalDocumentKind } from '../domain/legal-document-kind';
 import { assertDocumentText } from '../domain/assert-document-text';
-
-const tableFor = (kind: LegalDocumentKind) =>
-  kind === 'consent' ? consentDocumentsTable : privacyDocumentsTable;
+import { LegalDocumentRepository } from '../infra/repositories/legal-document.repo';
 
 export function officeDocumentRows(kind: LegalDocumentKind) {
-  const table = tableFor(kind);
-  return db
-    .select({ document: table, publisher: usersTable.name })
-    .from(table)
-    .leftJoin(usersTable, eq(table.publisherId, usersTable.id))
-    .orderBy(desc(table.publishedAt), desc(table.id));
+  return new LegalDocumentRepository(db, kind).list();
 }
 
 export async function saveOfficeDocument(
@@ -34,8 +21,8 @@ export async function saveOfficeDocument(
   key?: string
 ) {
   assertDocumentText(text);
-  const table = tableFor(kind);
   return db.transaction(async (tx) => {
+    const documents = new LegalDocumentRepository(tx, kind);
     if (!id && actorId) {
       const result = await runOfficeCommandOnce(
         tx,
@@ -43,7 +30,7 @@ export async function saveOfficeDocument(
         key,
         { operation: 'newDocument', kind, text },
         async () => {
-          const [draft] = await tx.insert(table).values({ text }).returning();
+          const draft = await documents.createDraft(text);
           await officeAudit(tx, actorId, 'documentDraft', draft.id, {
             kind,
             from: null,
@@ -52,25 +39,11 @@ export async function saveOfficeDocument(
           return draft;
         }
       );
-      const [draft] = await tx
-        .select()
-        .from(table)
-        .where(eq(table.id, result.id));
-      return draft;
+      return documents.find(result.id);
     }
-    const [document] = await (id
-      ? tx
-          .update(table)
-          .set({ text })
-          .where(
-            and(
-              eq(table.id, id),
-              isNull(table.publishedAt),
-              eq(table.text, previousText ?? '')
-            )
-          )
-          .returning()
-      : tx.insert(table).values({ text }).returning());
+    const document = id
+      ? await documents.updateDraft(id, text, previousText ?? '')
+      : await documents.createDraft(text);
     if (!document)
       throw new OfficeError(
         'Редакция изменилась. Загрузите актуальный черновик.',
@@ -94,24 +67,16 @@ export async function publishOfficeDocument(
   restore: boolean,
   key?: string
 ) {
-  const table = tableFor(kind);
   return db.transaction(async (tx) => {
+    const documents = new LegalDocumentRepository(tx, kind);
+    const operation = restore ? 'restoreDocument' : 'publishDocument';
     const result = await runOfficeCommandOnce(
       tx,
       actorId,
       key,
-      {
-        operation: restore ? 'restoreDocument' : 'publishDocument',
-        kind,
-        id,
-        previewText,
-      },
+      { operation, kind, id, previewText },
       async () => {
-        const [selected] = await tx
-          .select()
-          .from(table)
-          .where(eq(table.id, id))
-          .for('update');
+        const selected = await documents.find(id, true);
         if (
           !selected ||
           selected.text !== previewText ||
@@ -121,35 +86,17 @@ export async function publishOfficeDocument(
             'Редакция изменилась. Снова откройте предпросмотр.'
           );
         }
-        const publishedAt = new Date();
-        const [document] = await (restore
-          ? tx
-              .insert(table)
-              .values({
-                text: selected.text,
-                publishedAt,
-                publisherId: actorId,
-              })
-              .returning()
-          : tx
-              .update(table)
-              .set({ publishedAt, publisherId: actorId })
-              .where(eq(table.id, id))
-              .returning());
-        await officeAudit(
-          tx,
-          actorId,
-          restore ? 'restoreDocument' : 'publishDocument',
-          document.id,
-          { kind, from: id, to: document.id }
-        );
+        const document = restore
+          ? await documents.createPublished(selected.text, actorId)
+          : await documents.publishDraft(id, actorId);
+        await officeAudit(tx, actorId, operation, document.id, {
+          kind,
+          from: id,
+          to: document.id,
+        });
         return document;
       }
     );
-    const [document] = await tx
-      .select()
-      .from(table)
-      .where(eq(table.id, result.id));
-    return document;
+    return documents.find(result.id);
   });
 }

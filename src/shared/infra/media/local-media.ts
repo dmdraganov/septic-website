@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { getEnvConfig } from '@/shared/config/env-config';
+import { getMediaConfig } from '@/shared/config/env-config';
 import {
   mediaFilename,
   mediaPath,
@@ -9,7 +9,7 @@ import {
 } from '@/shared/domain/media/image';
 
 function mediaDirectory(kind: MediaKind) {
-  return resolve(getEnvConfig().MEDIA_STORAGE_DIR, kind);
+  return resolve(getMediaConfig().MEDIA_STORAGE_DIR, kind);
 }
 
 function diskPath(kind: MediaKind, path: string) {

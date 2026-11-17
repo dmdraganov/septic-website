@@ -9,7 +9,7 @@ type CreateProductWithImages = CreateProductDto & {
 export const PRODUCTS: CreateProductWithImages[] = [
   {
     slug: 'septima-3',
-    name: 'Септима 3',
+    name: 'ТАНОС 3',
     summary: 'Компактное решение для дачи',
     description:
       'Компактная модель для небольшого загородного дома. Подойдёт для семьи, которая проводит за городом выходные или живёт на даче сезонно. Перед выбором уточним расход воды и условия участка.',
@@ -28,21 +28,21 @@ export const PRODUCTS: CreateProductWithImages[] = [
     images: [
       {
         path: '/images/septic-product.webp',
-        alt: 'Септик Септима-3',
+        alt: 'Септик ТАНОС 3',
       },
       {
         path: '/images/production-team.webp',
-        alt: 'Работа с Септима-3 в мастерской',
+        alt: 'Работа с моделью ТАНОС 3 в мастерской',
       },
       {
         path: '/images/installation-hero.webp',
-        alt: 'Пример монтажа Септима-3 на участке',
+        alt: 'Пример монтажа модели ТАНОС 3 на участке',
       },
     ],
   },
   {
     slug: 'septima-5',
-    name: 'Септима 5',
+    name: 'ТАНОС 5',
     summary: 'Для повседневной жизни за городом',
     description:
       'Модель для дома с постоянным проживанием семьи. Производительность рассчитана на повседневное использование кухни, душа и другой домашней сантехники. При подборе учтём количество приборов и одновременный расход воды.',
@@ -61,13 +61,13 @@ export const PRODUCTS: CreateProductWithImages[] = [
     images: [
       {
         path: '/images/septic-product-2.webp',
-        alt: 'Септик Септима-5',
+        alt: 'Септик ТАНОС 5',
       },
     ],
   },
   {
     slug: 'septima-8',
-    name: 'Септима 8',
+    name: 'ТАНОС 8',
     // summary: 'Для большой семьи и гостей'
     description:
       'Решение для просторного дома и большой семьи. Принудительный отвод позволяет направлять воду с помощью насоса. Место отвода и комплектацию согласуем после знакомства с участком.',
@@ -86,7 +86,7 @@ export const PRODUCTS: CreateProductWithImages[] = [
     images: [
       {
         path: '/images/septic-product-3.webp',
-        alt: 'Септик Септима-8',
+        alt: 'Септик ТАНОС 8',
       },
     ],
   },

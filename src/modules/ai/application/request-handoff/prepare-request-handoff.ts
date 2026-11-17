@@ -1,17 +1,17 @@
 import { generateText, Output } from 'ai';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
-import { requestTopicController } from '@/modules/requests/presentation/controllers/request-topic.controller';
+import { getAllRequestTopics } from '@/modules/requests/application/get-all-topics';
 import {
   handoffDraftSchema,
   type HandoffMessage,
 } from '../../domain/request-handoff';
 import { modelProvider } from '../../infra/model-provider';
-import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.contoller';
+import { getAllProducts } from '@/modules/products/application/catalog/get-all-products';
 
 export async function prepareRequestHandoff(messages: HandoffMessage[]) {
   const [products, topics] = await Promise.all([
-    productCatalogController.getAllProducts(),
-    requestTopicController.getAll(),
+    getAllProducts(),
+    getAllRequestTopics(),
   ]);
   const otherTopicId = topics.find(
     ({ code }) => code === REQUEST_TOPICS.other
@@ -42,7 +42,6 @@ export async function prepareRequestHandoff(messages: HandoffMessage[]) {
     ],
     maxRetries: 0,
   });
-  console.log('Ai response: ', output);
   const parsed = handoffDraftSchema.parse(output);
   if (
     !topics.some(({ id }) => id === parsed.topicId) ||
@@ -53,6 +52,5 @@ export async function prepareRequestHandoff(messages: HandoffMessage[]) {
       'Request handoff references an unavailable topic or product'
     );
   }
-  console.log('Parsed ai response: ', parsed);
   return parsed;
 }

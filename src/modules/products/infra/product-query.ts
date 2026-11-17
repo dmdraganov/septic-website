@@ -20,10 +20,6 @@ export type FindProductOptions = Omit<ProductQueryOptions, 'pagination'> & {
   pagination?: ProductQueryOptions['pagination'];
 };
 
-export type FindManagedProductOptions = FindProductOptions & {
-  filters?: ProductFilters & { status?: 'active' | 'archived' };
-};
-
 export function productWhere(filters: ProductFilters = {}) {
   const {
     name,

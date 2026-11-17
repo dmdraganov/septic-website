@@ -1,6 +1,6 @@
 'use client';
 
-import { type Review } from '../model/review';
+import { type Review } from '../../domain/review';
 import Image from 'next/image';
 
 export function ReviewAvatar({

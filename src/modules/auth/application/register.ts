@@ -5,7 +5,7 @@ import type { RegistrationDraft } from '../domain/email-challenge';
 import { limitEmailDelivery } from '../infra/rate-limit';
 import { hashPassword } from '../infra/password';
 import { emailChallengeRepository } from '../infra/repositories/email-challenge.repo';
-import { getCurrentConsentDocument } from '@/modules/legal-documents/application/consent/get-current';
+import { getCurrentConsentDocument } from '@/modules/legal-documents/application/read-legal-documents';
 import { issueEmailChallenge } from './send-email-code';
 
 export async function register(input: unknown) {

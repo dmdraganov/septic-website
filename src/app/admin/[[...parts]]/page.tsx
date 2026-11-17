@@ -1,36 +1,39 @@
-import { getRequestConsentDocument } from '@/modules/legal-documents/application/consent/get-for-request';
+import { getRequestConsentDocument } from '@/modules/legal-documents/application/read-legal-documents';
 import { LegalDocumentContent } from '@/modules/legal-documents/presentation/widgets/LegalDocumentContent';
-import { Heading } from '@/modules/service-account/presentation/office/office-ui';
+import {
+  Heading,
+  officeHref,
+} from '@/modules/service-account/presentation/office/office-ui';
 import { notFound, redirect } from 'next/navigation';
-import { getSessionUser } from '@/modules/auth/presentation/session';
+import { getSessionUser } from '@/modules/auth/presentation/http-session';
 import { authPageHref } from '@/modules/auth/presentation/return-to';
+import { integer } from '@/modules/service-account/domain/office-search';
 import {
-  integer,
-  type Search,
-} from '@/modules/service-account/infra/office-queries';
+  parseOfficeSearch,
+  type SearchParams,
+} from '@/modules/service-account/presentation/office/search-params';
 import { OfficeDashboard } from '@/modules/service-account/presentation/office/OfficeDashboard';
-import { OfficeNav } from '@/modules/service-account/presentation/office/OfficeNav';
+import { OfficeRequestDetail } from '@/modules/service-account/presentation/office/requests/OfficeRequestDetail';
 import {
-  OfficeRequestDetail,
   OfficeNewRequest,
   OfficeRequestList,
-} from '@/modules/service-account/presentation/office/OfficeRequests';
+} from '@/modules/service-account/presentation/office/requests/OfficeRequests';
+import { OfficeAudit } from '@/modules/service-account/presentation/office/audit/OfficeAudit';
 import {
-  OfficeAudit,
   OfficeClient,
   OfficeClients,
-  OfficeEquipment,
+} from '@/modules/service-account/presentation/office/clients/OfficeClients';
+import { OfficeEquipment } from '@/modules/service-account/presentation/office/equipment/OfficeEquipment';
+import {
   OfficeEquipmentDetail,
   OfficeNewEquipment,
-  OfficeNotifications,
-  OfficeReviews,
-  OfficeVisits,
-} from '@/modules/service-account/presentation/office/OfficeOperations';
-import {
-  OfficeCatalog,
-  OfficeDocuments,
-  OfficeProduct,
-} from '@/modules/service-account/presentation/office/OfficeContent';
+} from '@/modules/service-account/presentation/office/equipment/OfficeEquipmentDetail';
+import { OfficeNotifications } from '@/modules/service-account/presentation/office/notifications/OfficeNotifications';
+import { OfficeReviews } from '@/modules/service-account/presentation/office/reviews/OfficeReviews';
+import { OfficeVisits } from '@/modules/service-account/presentation/office/visits/OfficeVisits';
+import { OfficeCatalog } from '@/modules/service-account/presentation/office/catalog/OfficeCatalog';
+import { OfficeLegalDocuments } from '@/modules/service-account/presentation/office/documents/OfficeLegalDocuments';
+import { OfficeProductEditor } from '@/modules/service-account/presentation/office/catalog/OfficeProductEditor';
 
 const adminSections = new Set(['catalog', 'documents', 'access', 'audit']);
 
@@ -39,9 +42,9 @@ export default async function OfficePage({
   searchParams,
 }: {
   params: Promise<{ parts?: string[] }>;
-  searchParams: Promise<Search>;
+  searchParams: Promise<SearchParams>;
 }) {
-  const [{ parts = [] }, search, user] = await Promise.all([
+  const [{ parts = [] }, rawSearch, user] = await Promise.all([
     params,
     searchParams,
     getSessionUser(),
@@ -52,16 +55,17 @@ export default async function OfficePage({
         '/login',
         '/admin' +
           parts.map((part) => '/' + encodeURIComponent(part)).join('') +
-          (Object.keys(search).length
+          (Object.keys(rawSearch).length
             ? '?' +
               new URLSearchParams(
-                Object.entries(search).flatMap(([key, value]) =>
+                Object.entries(rawSearch).flatMap(([key, value]) =>
                   typeof value === 'string' ? [[key, value]] : []
                 )
               ).toString()
             : '')
       )
     );
+  const search = parseOfficeSearch(rawSearch);
   const admin = user.role.name === 'admin';
   if (!admin && user.role.name !== 'manager') notFound();
   const [section, item, third, fourth, extra] = parts;
@@ -75,7 +79,8 @@ export default async function OfficePage({
     content = (
       <>
         <Heading
-          title={'Согласие · редакция №' + document.id}
+          title="Согласие на обработку данных"
+          description={'Редакция №' + document.id}
           back={{ href: '/admin/requests/' + id, label: 'К заявке' }}
         />
         <article className="document-page office-document-preview">
@@ -101,11 +106,20 @@ export default async function OfficePage({
       ) : !item ? (
         <OfficeRequestList search={search} actorId={user.id} />
       ) : null;
-  } else if (section === 'clients' && !third) {
+  } else if ((section === 'clients' || section === 'access') && !third) {
+    const access = section === 'access';
+    if (
+      id &&
+      admin &&
+      !access &&
+      /^\/admin\/access(\?|$)/.test(search.back ?? '')
+    ) {
+      redirect(officeHref('/admin/access/' + id, { back: search.back }));
+    }
     content = id ? (
-      <OfficeClient id={id} search={search} admin={admin} />
+      <OfficeClient id={id} search={search} admin={admin} access={access} />
     ) : !item ? (
-      <OfficeClients search={search} />
+      <OfficeClients search={search} access={access} />
     ) : null;
   } else if (section === 'equipment' && !third) {
     content =
@@ -123,9 +137,13 @@ export default async function OfficePage({
   ) {
     content =
       id || item === 'new' ? (
-        <OfficeProduct id={id} preview={third === 'preview'} />
+        <OfficeProductEditor
+          id={id}
+          preview={third === 'preview'}
+          backToCatalog={search.back}
+        />
       ) : !item ? (
-        <OfficeCatalog />
+        <OfficeCatalog search={search} />
       ) : null;
   } else if (
     section === 'documents' &&
@@ -133,7 +151,7 @@ export default async function OfficePage({
     (!fourth || (integer(third) && fourth === 'preview'))
   ) {
     content = (
-      <OfficeDocuments
+      <OfficeLegalDocuments
         kind={item as 'consent' | 'privacy' | undefined}
         version={third}
         preview={fourth === 'preview'}
@@ -147,14 +165,8 @@ export default async function OfficePage({
       content = <OfficeReviews search={search} admin={admin} />;
     if (section === 'notifications')
       content = <OfficeNotifications search={search} />;
-    if (section === 'access')
-      content = <OfficeClients search={search} access />;
     if (section === 'audit') content = <OfficeAudit search={search} />;
   }
   if (!content) notFound();
-  return (
-    <OfficeNav name={user.name ?? user.email} admin={admin}>
-      {content}
-    </OfficeNav>
-  );
+  return content;
 }

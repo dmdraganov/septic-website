@@ -3,12 +3,10 @@
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import type { RequestTopicCode } from '@/modules/requests/domain/request-topic';
 
-import {
-  useRequestDispatch,
-  useRequestTopics,
-} from '@/modules/requests/presentation/ui/hooks/useRequest';
+import { useRequestDispatch } from '@/modules/requests/presentation/ui/hooks/useRequest';
+import { usePublicRequestOptions } from '@/modules/requests/presentation/ui/model/request-options-context';
 import { requestActions } from '@/modules/requests/presentation/ui/lib/request-state';
-import type { Product } from '@/modules/products/infra/models/product';
+import type { CatalogOption } from '@/modules/products/presentation/ui/model/catalog-context';
 import { type AssistantHandoff } from '@/modules/requests/presentation/ui/model/request';
 import { useChat } from '@ai-sdk/react';
 import { useEffect, useRef, useState } from 'react';
@@ -20,9 +18,9 @@ import { requestAssistantHandoff } from '../lib/handoff';
 import { useChatScroll } from './chat-view';
 import { chatFormSchema, chatInputSchema } from '../lib/validation';
 
-export function useAssistantChatState(currentProduct?: Product) {
+export function useAssistantChatState(currentProduct?: CatalogOption) {
   const dispatch = useRequestDispatch();
-  const topics = useRequestTopics();
+  const { load } = usePublicRequestOptions();
   const [open, setOpen] = useState(false);
   const [isPreparingHandoff, setIsPreparingHandoff] = useState(false);
   const handoffRequest = useRef<symbol | null>(null);
@@ -32,7 +30,7 @@ export function useAssistantChatState(currentProduct?: Product) {
     mode: 'onChange',
   });
   const [topic, setTopic] = useState<RequestTopicCode>(DEFAULT_TOPIC);
-  const [model, setModel] = useState<Product | undefined>();
+  const [model, setModel] = useState<CatalogOption | undefined>();
   const [announcement, setAnnouncement] = useState('');
   const chat = useChat({
     onFinish: ({ message, isAbort, isError }) => {
@@ -83,10 +81,14 @@ export function useAssistantChatState(currentProduct?: Product) {
     void chat.sendMessage({ text });
   };
 
-  const openAssistantChat = (product?: Product, trigger?: HTMLElement) => {
+  const openAssistantChat = (
+    product?: CatalogOption,
+    trigger?: HTMLElement
+  ) => {
     // Modal restores focus to the element focused before it opens.
     if (!open) (trigger ?? launcher.current)?.focus({ preventScroll: true });
     setOpen(true);
+    void load();
     if (product && !isBusy && !handoffRequest.current) {
       setModel(product);
       setTopic(REQUEST_TOPICS.purchase);
@@ -127,7 +129,10 @@ export function useAssistantChatState(currentProduct?: Product) {
     setIsPreparingHandoff(true);
     setAnnouncement('Подготавливаем заявку…');
     try {
-      const topicId = topics.find(({ code }) => code === topic)?.id ?? 0;
+      const options = await load();
+      if (handoffRequest.current !== request) return;
+      const topicId =
+        options?.topics.find(({ code }) => code === topic)?.id ?? 0;
       const result = await requestAssistantHandoff(messages, topicId);
       // A closed or reset chat must not reopen the form when the response arrives.
       if (handoffRequest.current !== request) return;

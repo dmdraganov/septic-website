@@ -3,7 +3,7 @@ import {
   type ThunkAction,
   type UnknownAction,
 } from '@reduxjs/toolkit';
-import type { RequestSubmissionInput } from '../model/request';
+import type { RequestSubmissionInput } from '../../contracts/request-submission';
 import {
   createInitialRequestState,
   requestActions,
@@ -17,6 +17,7 @@ import {
 
 interface Submission {
   current: AbortController | null;
+  retry?: { id: string; payload: string };
   save: typeof saveRequest;
 }
 
@@ -45,6 +46,7 @@ export function cancelRequestSubmission(): RequestThunk {
   return (_dispatch, _getState, submission) => {
     submission.current?.abort();
     submission.current = null;
+    submission.retry = undefined;
   };
 }
 
@@ -56,17 +58,25 @@ export function resetRequest(): RequestThunk {
 }
 
 export function submitRequest(
-  input: RequestSubmissionInput
+  input: Omit<RequestSubmissionInput, 'submissionId'>
 ): RequestThunk<Promise<number | void>> {
   return async (dispatch, getState, submission) => {
     if (getState().status !== 'idle' || submission.current) return;
+    const payload = JSON.stringify(input);
+    if (submission.retry?.payload !== payload) {
+      submission.retry = { id: crypto.randomUUID(), payload };
+    }
     const controller = new AbortController();
     submission.current = controller;
     dispatch(requestActions.submissionStarted());
 
     try {
-      await submission.save(input, controller.signal);
+      await submission.save(
+        { ...input, submissionId: submission.retry.id },
+        controller.signal
+      );
       if (submission.current !== controller) return;
+      submission.retry = undefined;
       dispatch(requestActions.submissionSucceeded());
     } catch (error) {
       if (submission.current !== controller) return;

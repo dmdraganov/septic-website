@@ -11,13 +11,16 @@ import {
   confirmAccountChange,
 } from '../../application/account';
 import { AuthError } from '../../domain/auth-error';
-import { sessionCookieName, setSessionCookie } from '../session';
+import { sessionCookieName, setSessionCookie } from '../http-session';
+import { sessionUnavailableMessage } from '../session-failure';
+import { logAuthFailure } from './log-auth-failure';
 
 async function token() {
   return (await cookies()).get(sessionCookieName)?.value;
 }
 
-function failure(error: unknown) {
+function failure(operation: string, error: unknown) {
+  logAuthFailure(operation, error);
   if (error instanceof AuthError) {
     const messages: Partial<Record<AuthError['code'], string>> = {
       unauthenticated: 'Сессия завершилась. Войдите в аккаунт снова.',
@@ -30,6 +33,7 @@ function failure(error: unknown) {
       rate_limited:
         'Слишком много запросов. Повторная отправка доступна через минуту, не более 5 писем в час.',
       email_unavailable: 'Не удалось отправить письмо. Попробуйте позже.',
+      session_store_unavailable: sessionUnavailableMessage,
     };
     return {
       ok: false,
@@ -66,7 +70,7 @@ export async function updateProfileAction(input: unknown) {
         return { ok: false, code: 'invalid_profile', fieldErrors } as const;
       }
     }
-    return failure(error);
+    return failure('account.update_profile', error);
   }
 }
 
@@ -77,7 +81,7 @@ export async function requestAccountChangeAction(input: unknown) {
       ...(await requestAccountChange(await token(), input)),
     } as const;
   } catch (error) {
-    return failure(error);
+    return failure('account.request_change', error);
   }
 }
 
@@ -88,7 +92,7 @@ export async function resendAccountChangeAction(id: string) {
       ...(await resendAccountChange(await token(), id)),
     } as const;
   } catch (error) {
-    return failure(error);
+    return failure('account.resend_change', error);
   }
 }
 
@@ -101,6 +105,6 @@ export async function confirmAccountChangeAction(input: unknown) {
     revalidatePath(accountSections.profile.href);
     return { ok: true, status: result.status } as const;
   } catch (error) {
-    return failure(error);
+    return failure('account.confirm_change', error);
   }
 }

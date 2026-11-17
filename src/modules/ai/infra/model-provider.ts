@@ -1,10 +1,16 @@
-import { getEnvConfig } from '@/shared/config/env-config';
+import { getAiConfig } from '@/shared/config/env-config';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 
-const envConfig = getEnvConfig();
+let provider: ReturnType<typeof createOpenAICompatible> | undefined;
 
-export const modelProvider = createOpenAICompatible({
-  name: 'cloudru',
-  baseURL: envConfig.AI_API_URL,
-  apiKey: envConfig.AI_API_KEY,
-});
+export function modelProvider(modelId: string) {
+  if (!provider) {
+    const { AI_API_URL, AI_API_KEY } = getAiConfig();
+    provider = createOpenAICompatible({
+      name: 'cloudru',
+      baseURL: AI_API_URL,
+      apiKey: AI_API_KEY,
+    });
+  }
+  return provider(modelId);
+}

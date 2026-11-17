@@ -7,7 +7,7 @@ export const knowledgeDocumentsTable = snakeCase.table(
     id: ids.incremental,
     title: t.varchar({ length: 65 }).notNull(),
     path: t.varchar({ length: 200 }).unique().notNull(),
-    contentHash: t.varchar({ length: 64 }).unique().notNull(),
+    contentHash: t.varchar({ length: 64 }).notNull(),
     createdAt: timestamps.createdAt,
     updatedAt: timestamps.updatedAt,
   })

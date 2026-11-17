@@ -11,14 +11,17 @@ const input = {
   topicId: 17,
   consent: true as const,
   consentVersionId: 23,
+  submissionId: '746b39df-2405-4bd7-97a1-87f768f06d65',
 };
 
 test('submission posts validated form data and waits for a saved request ID', async () => {
-  const signal = new AbortController().signal;
-  await submitRequest(input, signal, async (url, init) => {
+  const controller = new AbortController();
+  await submitRequest(input, controller.signal, async (url, init) => {
     assert.equal(url, '/api/requests');
     assert.equal(init?.method, 'POST');
-    assert.equal(init?.signal, signal);
+    assert.equal(init?.signal?.aborted, false);
+    controller.abort();
+    assert.equal(init?.signal?.aborted, true);
     assert.deepEqual(JSON.parse(String(init?.body)), input);
     return Response.json({ id: 42 }, { status: 201 });
   });

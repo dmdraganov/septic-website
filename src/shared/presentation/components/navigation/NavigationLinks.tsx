@@ -14,7 +14,7 @@ export function NavigationLinks({
   const pathname = usePathname() ?? '/';
   const isCurrent = (href: string) =>
     href === '/#products'
-      ? pathname === '/' || pathname.startsWith('/products/')
+      ? pathname.startsWith('/products/')
       : pathname === href;
   return navigation.map((item) => (
     <Link

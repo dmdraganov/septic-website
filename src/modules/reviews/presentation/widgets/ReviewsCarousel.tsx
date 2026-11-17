@@ -1,26 +1,23 @@
 'use client';
 
-import { useCatalog } from '@/modules/products/presentation/ui/hooks/useCatalog';
-import { type Review } from '../model/review';
+import { type Review } from '../../domain/review';
 import { ReviewCard } from '../components/ReviewCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 
 export function ReviewsCarousel({
   reviews,
-  productSlug,
+  productName,
 }: {
   reviews: Review[];
-  productSlug?: string;
+  productName?: string;
 }) {
-  const products = useCatalog();
   const trackId = useId();
   const titleId = useId();
   const hintId = useId();
   const trackRef = useRef<HTMLDivElement>(null);
   const targetIndex = useRef(0);
   const [range, setRange] = useState({ first: 0, count: 1 });
-  const model = products.find((product) => product.slug === productSlug);
   const last = Math.min(range.first + range.count, reviews.length);
   const canScroll = reviews.length > range.count;
 
@@ -100,7 +97,7 @@ export function ReviewsCarousel({
       <div className="container">
         <div className="reviews-heading">
           <h2 id={titleId}>
-            {model ? `Отзывы о модели ${model.name}` : 'Отзывы клиентов'}
+            {productName ? `Отзывы о модели ${productName}` : 'Отзывы клиентов'}
           </h2>
           {canScroll ? (
             <div
@@ -188,12 +185,7 @@ export function ReviewsCarousel({
               aria-label={`Отзыв ${index + 1} из ${reviews.length}`}
               inert={index < range.first || index >= last}
             >
-              <ReviewCard
-                review={review}
-                model={products.find(
-                  (product) => product.slug === review.productSlug
-                )}
-              />
+              <ReviewCard review={review} />
             </div>
           ))}
         </div>

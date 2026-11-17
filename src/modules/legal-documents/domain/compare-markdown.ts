@@ -1,33 +1,24 @@
-// Return the smallest line range that contains every change.
+import { Chunk } from '@codemirror/merge';
+import { Text } from '@codemirror/state';
+
 export function compareMarkdown(before: string, after: string) {
-  const previous = before.split(/\r?\n/);
-  const next = after.split(/\r?\n/);
-  let start = 0;
-  let previousEnd = previous.length;
-  let nextEnd = next.length;
+  const previous = Text.of(before.split(/\r?\n/));
+  const next = Text.of(after.split(/\r?\n/));
 
-  while (
-    start < previousEnd &&
-    start < nextEnd &&
-    previous[start] === next[start]
-  ) {
-    start++;
-  }
-
-  if (start === previousEnd && start === nextEnd) return null;
-
-  while (
-    previousEnd > start &&
-    nextEnd > start &&
-    previous[previousEnd - 1] === next[nextEnd - 1]
-  ) {
-    previousEnd--;
-    nextEnd--;
-  }
-
-  return {
-    startLine: start + 1,
-    removed: previous.slice(start, previousEnd),
-    added: next.slice(start, nextEnd),
-  };
+  return Chunk.build(previous, next, { scanLimit: 5000, timeout: 150 }).map(
+    (chunk) => ({
+      beforeLine: previous.lineAt(Math.min(chunk.fromA, previous.length))
+        .number,
+      afterLine: next.lineAt(Math.min(chunk.fromB, next.length)).number,
+      removed:
+        chunk.fromA === chunk.toA
+          ? null
+          : previous.sliceString(chunk.fromA, chunk.endA),
+      added:
+        chunk.fromB === chunk.toB
+          ? null
+          : next.sliceString(chunk.fromB, chunk.endB),
+      precise: chunk.precise,
+    })
+  );
 }

@@ -43,11 +43,15 @@ test(
       await import('@/modules/reviews/infra/repositories/review.repo');
     const { getReviewInviteState } =
       await import('@/modules/reviews/application/get-review-invite-state');
-    const { getClientDashboard } = await import('../infra/client-data');
+    const { getClientDashboard } =
+      await import('../infra/client-account.queries');
     const { moscowDate } = await import('../domain/service-account');
-    const { crewBusyIntervals, officeDashboard, requestList } =
-      await import('../infra/office-queries');
-    const { redeemOfficeClaim } = await import('./office-commands');
+    const { crewBusyIntervals } =
+      await import('../infra/office/visits.queries');
+    const { officeDashboard } =
+      await import('../infra/office/dashboard.queries');
+    const { requestDetail, requestList } =
+      await import('../infra/office/requests.queries');
     const { executeManagerServiceCommand } =
       await import('./manager-operations');
     const { createRepeatRequest } = await import('./repeat-request');
@@ -79,8 +83,8 @@ test(
     INSERT INTO consent_documents(text, published_at) VALUES ('Test consent', now());
     INSERT INTO request_topics(name, code) VALUES ('Покупка','purchase'), ('Обслуживание','maintenance');
     INSERT INTO products(name, price, slug, height_mm, width_mm, length_mm, users_min, users_max, weight_kg,
-      performance_m_3_per_day, peak_flow_l, energy_consumption_kwt_per_day, depth_inflow_cm)
-      VALUES ('Септима 5', 10000, 'test-model', 1, 1, 1, 1, 2, 1, 1, 1, 1, 1);
+      performance_m_3_per_day, peak_flow_l, energy_consumption_kwt_per_day, depth_inflow_cm, published_at)
+      VALUES ('ТАНОС 5', 10000, 'test-model', 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, now());
     INSERT INTO requests(user_id, name, phone, topic_id, locality, consent_document_id, status)
       VALUES (1,'Клиент','+7 999 123 45 67',1,'Истра',1,'new'),
         (NULL,'Гость','+7 999 123 45 67',1,'Истра',1,'new'),
@@ -280,8 +284,8 @@ test(
     assert.equal(keys[0], keys[1]);
     const { POST: receiveReceipt } =
       await import('@/app/api/reminders/resend/route');
-    const { getEnvConfig } = await import('@/shared/config/env-config');
-    const config = getEnvConfig();
+    const { getMailConfig } = await import('@/shared/config/env-config');
+    const config = getMailConfig();
     const signingKey = Buffer.from('test-only-signing-key');
     config.RESEND_WEBHOOK_SECRET = 'whsec_' + signingKey.toString('base64');
     const id = Number(keys[1].split('/')[1]);
@@ -306,8 +310,20 @@ test(
       });
     }
     assert.equal((await receiveReceipt(receipt('invalid'))).status, 401);
-    assert.equal((await receiveReceipt(receipt(signature))).status, 204);
-    assert.equal((await receiveReceipt(receipt(signature))).status, 204);
+    const unavailable = t.mock.method(db, 'select', () => {
+      throw Object.assign(new Error('Temporary database outage'), {
+        code: '08006',
+      });
+    });
+    try {
+      const response = await receiveReceipt(receipt(signature));
+      assert.equal(response.status, 503);
+      assert.ok(response.headers.get('X-Request-Id'));
+    } finally {
+      unavailable.mock.restore();
+    }
+    assert.equal((await receiveReceipt(receipt(signature))).status, 200);
+    assert.equal((await receiveReceipt(receipt(signature))).status, 200);
     assert.equal(
       (
         await sql(
@@ -359,21 +375,54 @@ test(
       key: randomUUID(),
     });
     assert.ok(guest.equipmentId);
-    const claim = await executeManagerServiceCommand(actor, {
-      operation: 'issueClaim',
+    const guestDetail = await requestDetail(2);
+    assert.ok(guestDetail);
+    assert.equal(guestDetail.account, null);
+    const link = {
+      operation: 'linkAccount',
       requestId: 2,
+      revision: guestDetail.request.revision,
       userId: 2,
+      key: randomUUID(),
+    };
+    await assert.rejects(executeManagerServiceCommand(customer, link), {
+      code: 'forbidden',
     });
-    assert.ok(claim.code);
-    assert.equal(await redeemOfficeClaim(1, 2, claim.code), false);
-    assert.equal(await redeemOfficeClaim(2, 2, claim.code), true);
-    assert.equal(await redeemOfficeClaim(2, 2, claim.code), false);
+    assert.deepEqual(await executeManagerServiceCommand(actor, link), {
+      id: 2,
+    });
+    assert.deepEqual(await executeManagerServiceCommand(actor, link), {
+      id: 2,
+      replayed: true,
+    });
+    await assert.rejects(
+      executeManagerServiceCommand(actor, {
+        ...link,
+        revision: link.revision + 1,
+        key: randomUUID(),
+        userId: 1,
+      }),
+      /Сначала отвяжите текущий аккаунт/
+    );
+    assert.equal((await requestDetail(2))?.account?.id, 2);
+    assert.deepEqual(
+      (
+        await sql(
+          "select actor_id, change from service_audit where operation = 'linkAccount' and target_id = '2'"
+        )
+      ).rows,
+      [{ actor_id: 3, change: { from: null, to: 2 } }]
+    );
     assert.equal((await getClientDashboard(2)).equipment.length, 1);
-    await executeManagerServiceCommand(adminToken, {
+    const unlink = {
       operation: 'unlink',
       requestId: 2,
       reason: 'Проверка исправления привязки',
+    };
+    await assert.rejects(executeManagerServiceCommand(actor, unlink), {
+      code: 'forbidden',
     });
+    await executeManagerServiceCommand(adminToken, unlink);
     assert.equal((await getClientDashboard(2)).equipment.length, 0);
     const dashboard = await getClientDashboard(1);
     assert.equal(dashboard.equipment[0].nextServiceOn, nextServiceOn);
@@ -401,6 +450,7 @@ test(
       text: 'Спасибо!',
       consentDocumentId: 1,
       avatarPath: '/media/reviews/930fc816-8784-46be-911c-e535e1f68a7e.webp',
+      submissionId: randomUUID(),
     };
     assert.equal(
       await reviewRepository.createFromAccount(requestId, {
@@ -414,6 +464,23 @@ test(
       reviewRepository.create(token, { ...review, userId: null }),
     ]);
     assert.equal(attempts.filter(Boolean).length, 1);
+    assert.equal(
+      await reviewRepository.hasSubmission(review.submissionId, {
+        requestId,
+        userId: 1,
+      }),
+      attempts[0]
+    );
+    assert.equal(
+      await reviewRepository.hasSubmission(review.submissionId, { token }),
+      attempts[1]
+    );
+    assert.equal(
+      await reviewRepository.hasSubmission(review.submissionId, {
+        token: oldToken,
+      }),
+      false
+    );
     assert.equal(await getReviewInviteState(token), 'used');
     assert.equal(await reviewRepository.create(token, review), false);
     assert.equal(
@@ -489,8 +556,8 @@ test(
       'profile and catalog photos use local files and database bindings',
       async (mediaTest) => {
         const directory = await mkdtemp(join(tmpdir(), 'septic-media-'));
-        const { getEnvConfig } = await import('@/shared/config/env-config');
-        const env = getEnvConfig();
+        const { getMediaConfig } = await import('@/shared/config/env-config');
+        const env = getMediaConfig();
         const previousDirectory = env.MEDIA_STORAGE_DIR;
         env.MEDIA_STORAGE_DIR = directory;
         mediaTest.after(() => {
@@ -507,8 +574,10 @@ test(
         const {
           archiveOfficeProduct,
           changeOfficeGallery,
+          deleteOfficeProductDraft,
           officeProduct,
           publishOfficeProduct,
+          productDataSignature,
           productPreviewSignature,
           saveOfficeProduct,
         } =
@@ -643,11 +712,30 @@ test(
         );
         const preview = await officeProduct(1);
         assert.ok(preview?.draft);
+        await assert.rejects(
+          changeOfficeGallery(1, 4, {
+            index: 2,
+            operation: 'move',
+            to: 3,
+            version: preview.version,
+          }),
+          /Позиция недоступна/i
+        );
         await changeOfficeGallery(1, 4, {
           index: 2,
-          operation: 'up',
+          operation: 'move',
+          to: 0,
           version: preview.version,
         });
+        await assert.rejects(
+          changeOfficeGallery(1, 4, {
+            index: 0,
+            operation: 'move',
+            to: 1,
+            version: preview.version,
+          }),
+          /Галерея изменилась/
+        );
         await assert.rejects(
           publishOfficeProduct(
             4,
@@ -655,7 +743,7 @@ test(
             preview.version,
             productPreviewSignature(preview)
           ),
-          /Снова откройте/
+          /Загрузите актуальную версию/
         );
         const changed = await officeProduct(1);
         assert.ok(changed);
@@ -670,7 +758,9 @@ test(
           4,
           { ...changed.data, price: '14000' },
           1,
-          changed.version
+          preview.version,
+          undefined,
+          productDataSignature(preview.data, preview.product.officeRevision)
         );
         const final = await officeProduct(1);
         assert.ok(final);
@@ -683,8 +773,10 @@ test(
         const gallery = (
           await productCatalogRepository.findBySlug('test-model')
         )?.images;
-        assert.equal(gallery?.[0].path, '/cover.webp');
-        assert.equal(gallery?.[1].path, preview.images[2].path);
+        assert.deepEqual(
+          gallery?.map(({ path }) => path),
+          [preview.images[2].path, '/cover.webp', preview.images[1].path]
+        );
         for (const path of paths)
           assert.equal((await getMedia(path)).status, 200);
         assert.equal(
@@ -714,6 +806,90 @@ test(
           undefined
         );
         await archiveOfficeProduct(4, 1, false);
+
+        await mediaTest.test('deleting a product draft', async () => {
+          const published = await officeProduct(1);
+          assert.ok(published);
+          const unpublished = await saveOfficeProduct(4, {
+            ...published.data,
+            name: 'Черновик новой модели',
+            slug: 'draft-only-model',
+          });
+          const unpublishedPhoto = await localMedia.write('products', webp);
+          await changeOfficeGallery(unpublished, 4, {
+            append: { path: unpublishedPhoto, alt: null },
+          });
+          const onlyDraft = await officeProduct(unpublished);
+          assert.ok(onlyDraft?.draft);
+          await deleteOfficeProductDraft(4, unpublished, onlyDraft.version);
+          await deleteOfficeProductDraft(4, unpublished, onlyDraft.version);
+          assert.equal(await officeProduct(unpublished), null);
+          assert.equal(
+            await localMedia.read('products', unpublishedPhoto),
+            null
+          );
+          assert.equal(
+            (await saveOfficeProduct(4, onlyDraft.data)) > unpublished,
+            true
+          );
+
+          const privatePhoto = await localMedia.write('products', webp);
+          await changeOfficeGallery(1, 4, {
+            append: { path: privatePhoto, alt: null },
+          });
+          const draft = await officeProduct(1);
+          assert.ok(draft?.draft);
+          await assert.rejects(
+            deleteOfficeProductDraft(4, 1, published.version),
+            /Черновик изменился/
+          );
+          await deleteOfficeProductDraft(4, 1, draft.version);
+          const restored = await officeProduct(1);
+          assert.ok(restored);
+          assert.equal(restored.draft, null);
+          assert.deepEqual(restored.data, published.data);
+          assert.deepEqual(restored.images, published.images);
+          assert.deepEqual(
+            restored.product.publishedAt,
+            published.product.publishedAt
+          );
+          assert.equal(await localMedia.read('products', privatePhoto), null);
+          for (const path of paths)
+            assert.equal((await getMedia(path)).status, 200);
+          await assert.rejects(
+            saveOfficeProduct(
+              4,
+              draft.data,
+              1,
+              draft.version,
+              undefined,
+              productDataSignature(draft.data, draft.product.officeRevision)
+            ),
+            /Черновик изменился/
+          );
+
+          await archiveOfficeProduct(4, 1, true);
+          const archived = await officeProduct(1);
+          assert.ok(archived?.product.deletedAt);
+          await saveOfficeProduct(
+            4,
+            { ...archived.data, name: 'Правка архива' },
+            1,
+            archived.version
+          );
+          const archivedDraft = await officeProduct(1);
+          assert.ok(archivedDraft?.draft);
+          await deleteOfficeProductDraft(4, 1, archivedDraft.version);
+          assert.deepEqual(
+            (await officeProduct(1))?.product.deletedAt,
+            archived.product.deletedAt
+          );
+          assert.equal(
+            await productCatalogRepository.findBySlug('test-model'),
+            undefined
+          );
+          await archiveOfficeProduct(4, 1, false);
+        });
 
         const snapshot = await localMedia.write('reviews', webp);
         await sql('UPDATE reviews SET avatar_path = $1 WHERE id = $2', [
@@ -800,6 +976,33 @@ test(
           true
         );
         assert.notEqual(published.id, restored.id);
+        for (const table of ['consent_documents', 'privacy_documents']) {
+          const kind = table === 'consent_documents' ? 'consent' : 'privacy';
+          const draft = await saveOfficeDocument(kind, 'Проверка публикации');
+          await sql(`update ${table} set text = $1 where id = $2`, [
+            'Исправленный черновик',
+            draft.id,
+          ]);
+          await publishOfficeDocument(
+            4,
+            kind,
+            draft.id,
+            'Исправленный черновик',
+            false
+          );
+          await assert.rejects(
+            sql(`update ${table} set text = 'Изменение' where id = $1`, [
+              draft.id,
+            ]),
+            { code: '23514' }
+          );
+          await assert.rejects(
+            sql(`update ${table} set published_at = null where id = $1`, [
+              draft.id,
+            ]),
+            { code: '23514' }
+          );
+        }
         assert.equal(
           (await sql('SELECT consent_document_id FROM requests WHERE id = 1'))
             .rows[0].consent_document_id,
@@ -890,7 +1093,7 @@ test(
     );
 
     await t.test(
-      'relinking a purchase revokes related access and requires a separate work claim',
+      'relinking a purchase revokes related access and requires linking each work request',
       async () => {
         const [{ id: related }] = (
           await sql(
@@ -908,24 +1111,37 @@ test(
             .rows[0].user_id,
           null
         );
-        const key = randomUUID();
-        const issued = await executeManagerServiceCommand(adminToken, {
-          operation: 'issueClaim',
-          requestId: 1,
+        const [purchaseDetail, workDetail] = await Promise.all([
+          requestDetail(1),
+          requestDetail(related),
+        ]);
+        assert.ok(purchaseDetail && workDetail);
+        const workLink = {
+          operation: 'linkAccount',
+          requestId: related,
+          revision: workDetail.request.revision,
           userId: 2,
-          key,
-        });
-        assert.ok(issued.code);
-        assert.deepEqual(
-          await executeManagerServiceCommand(adminToken, {
-            operation: 'issueClaim',
-            requestId: 1,
-            userId: 2,
-            key,
-          }),
-          { id: 1, replayed: true }
+          key: randomUUID(),
+        };
+        await assert.rejects(
+          executeManagerServiceCommand(adminToken, workLink),
+          /Сначала привяжите к этому аккаунту заявку на покупку №1/
         );
-        assert.equal(await redeemOfficeClaim(2, 1, issued.code), true);
+        const purchaseLink = {
+          operation: 'linkAccount',
+          requestId: 1,
+          revision: purchaseDetail.request.revision,
+          userId: 2,
+          key: randomUUID(),
+        };
+        await assert.rejects(
+          executeManagerServiceCommand(adminToken, {
+            ...purchaseLink,
+            revision: purchaseLink.revision - 1,
+          }),
+          /Запись изменена/
+        );
+        await executeManagerServiceCommand(adminToken, purchaseLink);
         assert.equal(
           (await sql('select user_id from equipment where id = 1')).rows[0]
             .user_id,
@@ -936,13 +1152,8 @@ test(
             .rows[0].user_id,
           null
         );
-        const workClaim = await executeManagerServiceCommand(adminToken, {
-          operation: 'issueClaim',
-          requestId: related,
-          userId: 2,
-        });
-        assert.ok(workClaim.code);
-        assert.equal(await redeemOfficeClaim(2, related, workClaim.code), true);
+        await executeManagerServiceCommand(adminToken, workLink);
+        assert.equal((await requestDetail(related))?.account?.id, 2);
       }
     );
 
@@ -1105,6 +1316,324 @@ test(
             await sql(
               'select id from reminders where request_id = $1 and sent_at is null and cancelled_at is null',
               [sendingRequest]
+            )
+          ).rowCount,
+          0
+        );
+      }
+    );
+
+    await t.test(
+      'concurrent public submissions create one request and one history entry',
+      async () => {
+        const { POST } = await import('@/app/api/requests/route');
+        const { id: consentVersionId } = (
+          await sql(
+            'select id from consent_documents where published_at is not null order by published_at desc, id desc limit 1'
+          )
+        ).rows[0];
+        const input = {
+          name: 'Клиент с сайта',
+          phone: '+7 999 123 45 67',
+          locality: 'Истра',
+          topicId: 1,
+          productId: null,
+          text: 'Подбор модели',
+          consent: true,
+          consentVersionId,
+          submissionId: randomUUID(),
+        };
+        const post = (body: typeof input) =>
+          POST(
+            new NextRequest('http://localhost/api/requests', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            })
+          );
+        const [first, retry] = await Promise.all([post(input), post(input)]);
+        assert.equal(first.status, 201);
+        assert.equal(retry.status, 201);
+        const created = await first.json();
+        assert.deepEqual(await retry.json(), created);
+        assert.equal(
+          (await post({ ...input, text: 'Другие данные' })).status,
+          409
+        );
+        assert.equal(
+          (
+            await sql(
+              'select count(*)::int as count from request_status_history where request_id = $1',
+              [created.id]
+            )
+          ).rows[0].count,
+          1
+        );
+        await sql(
+          "insert into consent_documents(text, published_at) values ('Updated consent', clock_timestamp())"
+        );
+        const afterPublication = await post(input);
+        assert.equal(afterPublication.status, 201);
+        assert.deepEqual(await afterPublication.json(), created);
+      }
+    );
+
+    await t.test(
+      'client pagination returns the last remaining page when the current one disappears',
+      async () => {
+        const { pagedClientList } =
+          await import('../infra/office/clients.queries');
+        await sql(`
+        insert into users(name, email, phone, password_hash, role_id)
+        select 'Клиент', 'pagination-' || n || '@example.test',
+          '+7 999 123 45 67', 'test', roles.id
+        from generate_series(1, 31) n cross join roles where roles.name = 'user'
+      `);
+        const search = { q: 'pagination-', page: '2' };
+        const before = await pagedClientList(search);
+        assert.equal(before.page, 2);
+        assert.equal(before.rows.length, 1);
+        await sql(
+          "delete from users where email = 'pagination-31@example.test'"
+        );
+        const after = await pagedClientList(search);
+        assert.equal(after.page, 1);
+        assert.equal(after.total, 30);
+        assert.equal(after.rows.length, 30);
+      }
+    );
+
+    await t.test(
+      'visits and their notifications respect database constraints',
+      async () => {
+        const { rows: requests } = await sql(`
+        insert into requests (name, phone, topic_id, locality, consent_document_id)
+        select 'Проверка выезда', '0', 1, 'Истра', 1 from generate_series(1, 3)
+        returning id
+      `);
+        const [first, second, third] = requests.map(({ id }) => id);
+        const {
+          rows: [crew],
+        } = await sql(
+          "insert into service_crews (name) values ('Проверка ограничений') returning id"
+        );
+        const insertVisit = `
+        insert into service_visits (request_id, crew_id, starts_at, ends_at, status)
+        values ($1, $2, $3, $4, $5) returning id
+      `;
+        const {
+          rows: [visit],
+        } = await sql(insertVisit, [
+          first,
+          crew.id,
+          '2100-01-01T10:00Z',
+          '2100-01-01T12:00Z',
+          'confirmed',
+        ]);
+        const overlap = [
+          second,
+          crew.id,
+          '2100-01-01T11:00Z',
+          '2100-01-01T13:00Z',
+        ];
+        await assert.rejects(sql(insertVisit, [...overlap, 'scheduled']), {
+          code: '23P01',
+          constraint: 'service_visits_crew_no_overlap',
+        });
+        await sql(insertVisit, [...overlap, 'cancelled']);
+        await sql(insertVisit, [
+          second,
+          crew.id,
+          '2100-01-01T12:00Z',
+          '2100-01-01T14:00Z',
+          'scheduled',
+        ]);
+        await sql(insertVisit, [
+          third,
+          crew.id,
+          '2100-01-01T11:00Z',
+          null,
+          'scheduled',
+        ]);
+
+        const insertReminder = `
+        insert into reminders
+          (user_id, request_id, equipment_id, visit_id, visit_version, kind, channel, event_at, available_at)
+        values (1, $1, $2, $3, $4, $5, 'account', '2100-01-01T10:00Z', '2099-12-31T10:00Z')
+      `;
+        await assert.rejects(
+          sql(insertReminder, [second, null, visit.id, 1, 'visit_due']),
+          { code: '23503', constraint: 'reminders_visit_request_fk' }
+        );
+        for (const [request, equipment, id, version] of [
+          [first, null, visit.id, null],
+          [first, null, null, 1],
+          [null, 1, visit.id, 1],
+        ]) {
+          await assert.rejects(
+            sql(insertReminder, [request, equipment, id, version, 'visit_due']),
+            { code: '23514', constraint: 'reminders_visit_source' }
+          );
+        }
+        await sql(insertReminder, [first, null, null, null, 'visit_due']);
+        await sql(insertReminder, [null, 1, null, null, 'service_due']);
+        await sql('update service_visits set version = 2 where id = $1', [
+          visit.id,
+        ]);
+        await sql(insertReminder, [first, null, visit.id, 1, 'visit_due']);
+        const insertContact = `
+        insert into service_manual_contacts (request_id, visit_id, visit_version, reason)
+        values ($1, $2, 1, 'Проверка ограничений')
+      `;
+        await assert.rejects(sql(insertContact, [second, visit.id]), {
+          code: '23503',
+          constraint: 'service_manual_contacts_visit_request_fk',
+        });
+        await sql(insertContact, [first, visit.id]);
+      }
+    );
+
+    await t.test(
+      'catalog constraints require valid values and explicit publication',
+      async () => {
+        const insertProduct = `
+        insert into products (name, price, slug, height_mm, width_mm, length_mm,
+          users_min, users_max, weight_kg, performance_m_3_per_day, peak_flow_l,
+          energy_consumption_kwt_per_day, depth_inflow_cm)
+        values ('Проверка модели', $1, 'audit-draft', $2, 1, 1, 1, $3, 1, $4, 1, $5, 1)
+        returning published_at
+      `;
+        const valid = [1000, 1, 2, 1, 0];
+        for (const [index, value, constraint] of [
+          [0, -1, 'products_positive_price'],
+          [0, 'NaN', 'products_positive_price'],
+          [1, 0, 'products_positive_dimensions'],
+          [2, 0, 'products_users_range'],
+          [3, 'Infinity', 'products_finite_performance'],
+          [4, 'NaN', 'products_finite_energy_consumption'],
+        ] as const) {
+          const input = valid.map((original, position) =>
+            position === index ? value : original
+          );
+          await assert.rejects(sql(insertProduct, input), {
+            code: '23514',
+            constraint,
+          });
+        }
+        const {
+          rows: [draft],
+        } = await sql(insertProduct, valid);
+        assert.equal(draft.published_at, null);
+        const { productCatalogRepository } =
+          await import('@/modules/products/infra/product-catalog.repo');
+        assert.equal(
+          await productCatalogRepository.findBySlug('audit-draft'),
+          undefined
+        );
+      }
+    );
+
+    await t.test(
+      'a published review follows a correction to the completed work',
+      async () => {
+        const {
+          rows: [product],
+        } = await sql(`
+        update products set published_at = now() where slug = 'audit-draft' returning id
+      `);
+        assert.ok(product);
+        const {
+          rows: [equipment],
+        } = await sql(
+          `
+        insert into equipment (user_id, product_id, locality, address, contact_phone)
+        select user_id, $1, locality, 'Другая установка', phone
+        from requests where id = $2 returning id
+      `,
+          [product.id, requestId]
+        );
+        assert.ok(equipment);
+        const {
+          rows: [review],
+        } = await sql('select id from reviews where request_id = $1', [
+          requestId,
+        ]);
+        assert.ok(review);
+        await sql(
+          `
+        update reviews set status = 'accepted', publication_consent_at = now(),
+          publication_consent_version = '1', published_at = now()
+        where id = $1
+      `,
+          [review.id]
+        );
+        const { publishedReviewRows } =
+          await import('@/modules/reviews/application/review-publication');
+        assert.ok(
+          (await publishedReviewRows('test-model')).some(
+            ({ id }) => id === review.id
+          )
+        );
+        await executeManagerServiceCommand(adminToken, {
+          operation: 'correct',
+          requestId,
+          equipmentId: equipment.id,
+          summary: 'Работы на другой установке',
+          reason: 'Исправление привязки',
+        });
+        assert.ok(
+          !(await publishedReviewRows('test-model')).some(
+            ({ id }) => id === review.id
+          )
+        );
+        assert.deepEqual(
+          (await publishedReviewRows('audit-draft')).map(({ id }) => id),
+          [review.id]
+        );
+      }
+    );
+
+    await t.test(
+      'knowledge sync supports renames and identical files at different paths',
+      async (t) => {
+        const { embeddingService } =
+          await import('@/modules/ai/infra/embedding-provider');
+        t.mock.method(
+          embeddingService,
+          'embedChunks',
+          async (chunks: string[]) =>
+            chunks.map(() => [1, ...Array<number>(383).fill(0)])
+        );
+        const { syncKnowledge } =
+          await import('@/modules/ai/application/knowledge/sync-knowledge');
+        const markdown =
+          '---\ntitle: Обслуживание\n---\n\n# Инструкция\nТекст инструкции.';
+        await syncKnowledge([{ path: 'old.md', markdown }]);
+        const {
+          rows: [original],
+        } = await sql(
+          "select id from knowledge_documents where path = 'old.md'"
+        );
+        await syncKnowledge([
+          { path: 'renamed.md', markdown },
+          { path: 'copy.md', markdown },
+        ]);
+        const {
+          rows: [result],
+        } = await sql(`
+        select array_agg(distinct d.path order by d.path) as paths,
+          count(distinct d.content_hash)::int as hashes,
+          count(distinct d.id) filter (where c.id is not null)::int as indexed
+        from knowledge_documents d left join knowledge_chunks c on c.document_id = d.id
+      `);
+        assert.deepEqual(result.paths, ['copy.md', 'renamed.md']);
+        assert.equal(result.hashes, 1);
+        assert.equal(result.indexed, 2);
+        assert.equal(
+          (
+            await sql(
+              'select id from knowledge_chunks where document_id = $1',
+              [original.id]
             )
           ).rowCount,
           0

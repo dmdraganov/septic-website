@@ -15,13 +15,8 @@ export const searchProductTool = tool({
       .string()
       .min(1)
       .describe(
-        'Только название одной модели, например «Септима 5». Нормализуй очевидные варианты записи: «септима8» → «Септима 8». Не добавляй слова «цена», «характеристики» и не придумывай суффиксы модели.'
+        'Только название одной модели, например «ТАНОС 5». Нормализуй очевидные варианты записи: «танос8» → «ТАНОС 8». Не добавляй слова «цена», «характеристики» и не придумывай суффиксы модели.'
       ),
   }),
-  execute: async ({ productName }) => {
-    console.log('product searching: ' + productName);
-    const result = await searchProduct(productName);
-    console.log(result);
-    return result;
-  },
+  execute: ({ productName }) => searchProduct(productName),
 });

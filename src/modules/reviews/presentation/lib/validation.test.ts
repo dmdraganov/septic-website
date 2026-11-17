@@ -19,7 +19,6 @@ test('a valid review keeps its photo and normalizes text without modifying the d
     name: '  Александр  ',
     text: '  Спасибо за установку!  ',
     avatar: photo(),
-    model: '',
     consent: true,
   };
   const original = { ...draft };
@@ -36,7 +35,6 @@ test('a review requires a nonblank name, photo, nonblank text and consent', () =
     name: ' \t ',
     avatar: null,
     text: '\n ',
-    model: '',
     consent: false,
   });
   if (result.success) assert.fail('Expected required-field errors');
@@ -53,7 +51,6 @@ test('a profile avatar allows the form to submit without a separate file', () =>
     name: 'Александр',
     avatar: null,
     text: 'Спасибо!',
-    model: '',
     consent: true,
   });
   assert.equal(result.success, true);
@@ -105,7 +102,6 @@ test('react-hook-form rejects invalid photos on submit and accepts a corrected f
       name: 'Александр',
       avatar: photo('image/gif'),
       text: 'Спасибо!',
-      model: '',
       consent: true,
     },
   });
