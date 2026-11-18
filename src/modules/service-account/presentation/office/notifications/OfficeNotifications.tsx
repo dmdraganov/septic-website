@@ -5,6 +5,7 @@ import {
   DataTable,
   Empty,
   Heading,
+  OfficeDate,
   notificationState,
   notificationTime,
   OfficePagination,
@@ -16,6 +17,7 @@ import {
 } from '../office-ui';
 
 export async function OfficeNotifications({ search }: { search: Search }) {
+  const now = new Date();
   const failed = search.view === 'failed';
   const path = '/admin/notifications';
   const delivery = search.delivery ?? (failed ? 'failed' : 'all');
@@ -25,7 +27,7 @@ export async function OfficeNotifications({ search }: { search: Search }) {
     deliveryPage: search.deliveryPage ?? search.page,
     page: undefined,
   };
-  const data = await notificationRows(state);
+  const data = await notificationRows(state, now);
   const back = officeHref(path, state);
   const filterLink = (change: Search, anchor: string) =>
     officeHref(path, { ...state, ...change }) + '#' + anchor;
@@ -68,22 +70,43 @@ export async function OfficeNotifications({ search }: { search: Search }) {
               const id = item.equipmentId ?? item.requestId;
               const label = item.equipmentId ? 'Установка' : 'Заявка';
               return (
-                <li key={item.id}>
+                <li key={item.id} id={'contact-task-' + item.id}>
                   <div>
-                    <strong>{item.reason}</strong>
+                    <strong>{item.customer ?? 'Клиент'}</strong>
                     <small className="office-meta">
                       <span>
                         {label} №{id}
                       </span>
-                      <time dateTime={item.createdAt.toISOString()}>
-                        {when.format(item.createdAt)}
-                      </time>
+                      {item.phone && (
+                        <a href={'tel:' + item.phone}>{item.phone}</a>
+                      )}
                     </small>
+                    <p>{item.reason}</p>
+                    {item.dueAt && (
+                      <p className="office-meta">
+                        {item.dueAt <= now && (
+                          <Status tone="attention">Просрочено</Status>
+                        )}
+                        {item.serviceOn ? (
+                          <span>
+                            Обслуживание <OfficeDate day={item.serviceOn} />
+                          </span>
+                        ) : (
+                          <span>
+                            Выезд{' '}
+                            <time dateTime={item.dueAt.toISOString()}>
+                              {when.format(item.dueAt)}
+                            </time>{' '}
+                            МСК
+                          </span>
+                        )}
+                      </p>
+                    )}
                   </div>
                   <Link
                     href={
                       officeHref('/admin/' + object + '/' + id, {
-                        back: back + '#manual-contacts',
+                        back: back + '#contact-task-' + item.id,
                         task: String(item.id),
                       }) +
                       '#manual-contact-' +
@@ -97,7 +120,11 @@ export async function OfficeNotifications({ search }: { search: Search }) {
             })}
           </ul>
         ) : (
-          <Empty>Сейчас нет задач ручного контакта в этом списке.</Empty>
+          <Empty>
+            {failed
+              ? 'Нет открытых задач после ошибки отправки.'
+              : 'Сейчас не нужно связываться с клиентами вручную.'}
+          </Empty>
         )}
         <OfficePagination
           path={path}
@@ -108,34 +135,64 @@ export async function OfficeNotifications({ search }: { search: Search }) {
           anchor="manual-contacts"
         />
       </Panel>
-      <Panel
-        id="notification-deliveries"
-        title="История отправок"
-        action={
-          <Status tone={workerLate ? 'attention' : 'good'}>
-            {workerLate
-              ? 'Автоотправка требует проверки'
-              : 'Автоотправка работает'}
-          </Status>
-        }
-      >
-        <p className="office-muted">
-          {data.worker
-            ? 'Последняя успешная обработка: ' +
-              when.format(data.worker.lastSuccessAt) +
-              '. '
-            : 'Автоотправка ещё не запускалась. '}
-          {data.pending ? 'Просрочено в очереди: ' + data.pending + '. ' : ''}
-          {workerLate &&
-            'Свяжитесь с клиентами из списка вручную и сообщите администратору о сбое.'}
-        </p>
+      <Panel id="notification-deliveries" title="История отправок">
+        <dl className="office-definition">
+          <div>
+            <dt>Обработчик</dt>
+            <dd>
+              <Status tone={workerLate ? 'attention' : 'neutral'}>
+                {data.worker
+                  ? workerLate
+                    ? 'Давно не было успешной обработки'
+                    : 'Недавно обработал очередь'
+                  : 'Нет успешных запусков'}
+              </Status>
+              {data.worker && (
+                <small>
+                  Последняя успешная обработка{' '}
+                  <time dateTime={data.worker.lastSuccessAt.toISOString()}>
+                    {when.format(data.worker.lastSuccessAt)}
+                  </time>{' '}
+                  МСК
+                </small>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>Очередь</dt>
+            <dd>
+              {data.pending ? (
+                <Link
+                  href={filterLink(
+                    { delivery: 'overdue', deliveryPage: undefined },
+                    'notification-deliveries'
+                  )}
+                >
+                  <Status tone="attention">
+                    Просрочено: {data.pending.toLocaleString('ru-RU')}
+                  </Status>
+                </Link>
+              ) : (
+                <Status tone="neutral">Нет просроченных отправок</Status>
+              )}
+            </dd>
+          </div>
+        </dl>
+        {(workerLate || data.pending > 0) && (
+          <p className="office-muted">
+            Сообщите администратору, если очередь не обрабатывается. По срочным
+            событиям свяжитесь с клиентом из карточки заявки или установки.
+          </p>
+        )}
         <nav className="office-tabs" aria-label="Фильтр истории отправок">
           <Link
             href={filterLink(
               { delivery: 'all', deliveryPage: undefined },
               'notification-deliveries'
             )}
-            aria-current={delivery !== 'failed' ? 'page' : undefined}
+            aria-current={
+              delivery === 'all' || delivery === '' ? 'page' : undefined
+            }
           >
             Все отправки
           </Link>
@@ -148,6 +205,15 @@ export async function OfficeNotifications({ search }: { search: Search }) {
           >
             Ошибки отправки
           </Link>
+          <Link
+            href={filterLink(
+              { delivery: 'overdue', deliveryPage: undefined },
+              'notification-deliveries'
+            )}
+            aria-current={delivery === 'overdue' ? 'page' : undefined}
+          >
+            Просрочены
+          </Link>
         </nav>
         {data.queue.rows.length ? (
           <DataTable
@@ -157,20 +223,34 @@ export async function OfficeNotifications({ search }: { search: Search }) {
               'Событие',
               'Канал',
               'Состояние',
-              'Время',
+              'Обновление, МСК',
               'Попытки',
             ]}
             rows={data.queue.rows.map((item) => ({
               key: item.id,
               cells: [
-                item.requestId ? (
-                  <Link href={'/admin/requests/' + item.requestId}>
+                item.equipmentId ? (
+                  <Link
+                    id={'delivery-' + item.id}
+                    href={officeHref('/admin/equipment/' + item.equipmentId, {
+                      back: back + '#delivery-' + item.id,
+                    })}
+                  >
+                    Установка №{item.equipmentId}
+                  </Link>
+                ) : item.requestId ? (
+                  <Link
+                    id={'delivery-' + item.id}
+                    href={
+                      officeHref('/admin/requests/' + item.requestId, {
+                        back: back + '#delivery-' + item.id,
+                      }) + (item.visitId ? '#visit-' + item.visitId : '')
+                    }
+                  >
                     Заявка №{item.requestId}
                   </Link>
                 ) : (
-                  <Link href={'/admin/equipment/' + item.equipmentId}>
-                    Установка №{item.equipmentId}
-                  </Link>
+                  'Объект не указан'
                 ),
                 <>
                   {notificationKind[item.kind]}
@@ -183,18 +263,33 @@ export async function OfficeNotifications({ search }: { search: Search }) {
                 </>,
                 item.channel === 'email' ? 'Email' : 'Кабинет',
                 <>
-                  {notificationState(item)}
+                  {item.isOverdue ? (
+                    <Status tone="attention">Просрочено</Status>
+                  ) : (
+                    notificationState(item)
+                  )}
                   {(item.failureReason || item.cancelReason) && (
                     <small>{item.failureReason || item.cancelReason}</small>
                   )}
                 </>,
-                when.format(notificationTime(item)),
+                <time
+                  key="updated"
+                  dateTime={notificationTime(item).toISOString()}
+                >
+                  {when.format(notificationTime(item))}
+                </time>,
                 item.attempts,
               ],
             }))}
           />
         ) : (
-          <Empty>Отправок пока нет.</Empty>
+          <Empty>
+            {delivery === 'overdue'
+              ? 'Нет просроченных отправок.'
+              : delivery === 'failed'
+                ? 'Ошибок отправки не зарегистрировано.'
+                : 'Здесь появится история, когда в очередь будут добавлены уведомления.'}
+          </Empty>
         )}
         <OfficePagination
           path={path}

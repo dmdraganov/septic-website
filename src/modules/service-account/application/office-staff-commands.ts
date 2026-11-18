@@ -54,8 +54,14 @@ export async function processStaffCommand(
         .select({ id: usersTable.id, role: rolesTable.name })
         .from(usersTable)
         .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
-        .where(eq(usersTable.id, command.userId));
+        .where(eq(usersTable.id, command.userId))
+        .for('update', { of: usersTable });
       if (!previous) throw new OfficeError('Аккаунт не найден.');
+      if (previous.role !== command.expectedRole)
+        throw new OfficeError(
+          'Роль уже изменили. Загрузите актуальные данные и проверьте права аккаунта.',
+          true
+        );
       if (previous.role === command.role) return { id: previous.id };
       if (previous.role === 'admin') {
         const admins = await tx
@@ -114,7 +120,10 @@ export async function processStaffCommand(
         from: previous.role,
         to: command.role,
       });
-      return { id: command.userId };
+      return {
+        id: command.userId,
+        ownRoleChanged: actorId === command.userId,
+      };
     }
   }
 }

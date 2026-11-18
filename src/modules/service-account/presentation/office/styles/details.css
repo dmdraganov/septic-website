@@ -117,6 +117,12 @@
 .office-detail-list li + li {
   border-top: 1px solid var(--border);
 }
+#visits li[id] {
+  scroll-margin-block-start: 1rem;
+}
+#visits li[id]:target {
+  background: var(--primary-subtle);
+}
 .office-history {
   display: grid;
   gap: 0.75rem;
@@ -377,4 +383,8 @@
 }
 .office-service-summary .action-form {
   max-width: 30rem;
+}
+[id^='calendar-visit-'],
+[id^='today-visit-'] {
+  scroll-margin-block: 1.5rem;
 }

@@ -4,6 +4,52 @@ import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { type OfficePage } from '../../infra/office/pagination';
 import { type Search } from '@/modules/service-account/domain/office-search';
 import { dayStart } from '../../domain/office-date';
+import { moscowDate } from '../../domain/service-account';
+import { visitLabels } from './labels';
+
+export function officeVisitStatus(visit: {
+  status: keyof typeof visitLabels;
+  crewId: number | null;
+  endsAt: Date | null;
+  address: string | null;
+  contact: string | null;
+}) {
+  return {
+    label:
+      visit.status === 'scheduled' &&
+      (!visit.crewId || !visit.endsAt || !visit.address || !visit.contact)
+        ? 'Уточнить выезд'
+        : visitLabels[visit.status],
+    tone:
+      visit.status === 'scheduled'
+        ? 'attention'
+        : visit.status === 'confirmed'
+          ? 'good'
+          : 'neutral',
+  } as const;
+}
+
+export function OfficeVisitTime({
+  day,
+  start,
+  end,
+}: {
+  day: string;
+  start: Date;
+  end: Date | null;
+}) {
+  const stamp = (date: Date) => (
+    <time dateTime={date.toISOString()}>
+      {(moscowDate(date) === day ? clock : when).format(date)}
+    </time>
+  );
+  return (
+    <>
+      {stamp(start)}
+      {end && <>–{stamp(end)}</>}
+    </>
+  );
+}
 
 export const when = new Intl.DateTimeFormat('ru-RU', {
   dateStyle: 'short',
@@ -169,7 +215,7 @@ export function DataTable({
   numericColumns = [],
 }: {
   columns: string[];
-  rows: { key: string | number; cells: ReactNode[] }[];
+  rows: { key: string | number; id?: string; cells: ReactNode[] }[];
   numericColumns?: readonly number[];
 }) {
   return (
@@ -189,8 +235,8 @@ export function DataTable({
         </tr>
       </thead>
       <tbody role="rowgroup">
-        {rows.map(({ key, cells }) => (
-          <tr key={key} role="row">
+        {rows.map(({ key, id, cells }) => (
+          <tr key={key} id={id} role="row">
             {cells.map((cell, index) => (
               <td
                 key={columns[index]}

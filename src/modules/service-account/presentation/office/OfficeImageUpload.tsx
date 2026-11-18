@@ -42,7 +42,7 @@ function ImageField({
           <span role="status">{fileName || 'Файл не выбран'}</span>
         </div>
       </div>
-      <small id={id + '-hint'}>JPEG, PNG или WebP до 10 МиБ.</small>
+      <small id={id + '-hint'}>JPEG, PNG или WebP. До 10 МиБ и 40 Мп.</small>
       {error && (
         <p role="alert" id={id + '-error'} className="action-alert">
           {error}
@@ -83,7 +83,12 @@ export function OfficeImageUpload({ id }: { id: number }) {
       resetOnSuccess
     >
       <ImageField fileName={fileName} onSelect={setFileName} />
-      <Field name="alt" label="Описание для посетителей" maxLength={250} />
+      <Field
+        name="alt"
+        label="Описание фото"
+        maxLength={250}
+        hint="До 250 символов."
+      />
     </ActionForm>
   );
 }

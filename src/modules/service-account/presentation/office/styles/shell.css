@@ -26,7 +26,7 @@
 .office h3 {
   margin: 0;
 }
-.office :is(ol, ul) {
+.office :is(ol, ul):not(:where(.document-page *, .office-document-editor *)) {
   padding: 0;
   margin: 0;
   list-style: none;
@@ -298,8 +298,9 @@
   min-width: 0;
   background: var(--background);
 }
-.office-main:focus {
-  outline: none;
+.office-main:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .office-content {
   container: office-content / inline-size;

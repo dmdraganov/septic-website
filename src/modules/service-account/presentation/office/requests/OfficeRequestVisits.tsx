@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import Link from 'next/link';
 import { visitLabels } from '../labels';
 import {
   ActionField as Field,
@@ -31,6 +32,8 @@ export function RequestVisitsPanel({
   visit,
   snapshot,
   request,
+  admin,
+  now,
 }: {
   data: Pick<RequestDetailData, 'visits'>;
   active: boolean;
@@ -38,14 +41,23 @@ export function RequestVisitsPanel({
   visit: ActiveVisit | undefined;
   snapshot: RequestSnapshot;
   request: RequestDetailData['request'];
+  admin: boolean;
+  now: Date;
 }) {
+  const canConfirm =
+    visit?.status === 'scheduled' &&
+    visit.crewId &&
+    visit.endsAt &&
+    visit.endsAt > now &&
+    visit.address &&
+    visit.contact;
   return (
     <div id="visits">
       <Panel title="Выезды">
         {data.visits.length ? (
           <ul className="office-detail-list">
             {data.visits.map(({ visit, crew }) => (
-              <li key={visit.id}>
+              <li key={visit.id} id={'visit-' + visit.id} tabIndex={-1}>
                 <div>
                   <strong>
                     {when.format(visit.startsAt)}
@@ -78,14 +90,27 @@ export function RequestVisitsPanel({
           (activeCrews.length ? (
             <Disclosure
               id="request-schedule"
-              title={visit ? 'Перенести или уточнить выезд' : 'Назначить выезд'}
+              title={
+                visit
+                  ? 'Перенести выезд или сменить бригаду'
+                  : 'Назначить выезд'
+              }
             >
               <OfficeForm
                 action={officeAction}
                 protectChanges
-                submit={visit ? 'Сохранить новое время' : 'Назначить выезд'}
+                submit={
+                  visit ? 'Изменить расписание выезда' : 'Назначить выезд'
+                }
                 pendingLabel={visit ? 'Переносим выезд…' : 'Назначаем выезд…'}
-                successLabel={visit ? 'Выезд перенесён.' : 'Выезд назначен.'}
+                successLabel={
+                  visit ? 'Расписание выезда изменено.' : 'Выезд назначен.'
+                }
+                confirmation={
+                  visit
+                    ? 'Выезд нужно будет подтвердить снова. Клиент получит уведомление или появится задача связаться с ним.'
+                    : undefined
+                }
               >
                 <Hidden
                   fields={{
@@ -137,12 +162,54 @@ export function RequestVisitsPanel({
             </Disclosure>
           ) : (
             <p className="office-muted">
-              Добавьте действующую бригаду в календаре, чтобы назначить выезд.
+              {admin ? (
+                <Link className="office-text-link" href="/admin/visits#crews">
+                  Добавьте действующую бригаду в календаре, чтобы назначить
+                  выезд.
+                </Link>
+              ) : (
+                'Попросите администратора добавить действующую бригаду, чтобы назначить выезд.'
+              )}
             </p>
           ))}
         {visit && active && (
           <div className="office-stack">
-            {visit.status === 'scheduled' && visit.crewId && visit.endsAt && (
+            <Disclosure title="Уточнить адрес и контакт">
+              <OfficeForm
+                action={officeAction}
+                protectChanges
+                submit="Сохранить адрес и контакт"
+                pendingLabel="Сохраняем адрес и контакт…"
+                successLabel="Адрес и контакт выезда сохранены."
+              >
+                <Hidden
+                  fields={{
+                    ...snapshot,
+                    operation: 'editVisitDetails',
+                    visitId: visit.id,
+                    version: visit.version,
+                  }}
+                />
+                <p className="office-muted">
+                  Дата, бригада и статус выезда сохранятся.
+                </p>
+                <Field
+                  name="address"
+                  label="Адрес выезда"
+                  initial={visit.address ?? request.address}
+                  required
+                  maxLength={255}
+                />
+                <Field
+                  name="contact"
+                  label="Контакт на объекте"
+                  initial={visit.contact ?? request.phone}
+                  required
+                  maxLength={150}
+                />
+              </OfficeForm>
+            </Disclosure>
+            {canConfirm && (
               <OfficeForm
                 action={officeAction}
                 submit="Подтвердить выезд"
@@ -162,7 +229,13 @@ export function RequestVisitsPanel({
                 />
               </OfficeForm>
             )}
-            <Disclosure title="Отменить или отметить несостоявшимся">
+            <Disclosure
+              title={
+                visit.startsAt <= now
+                  ? 'Отменить или отметить несостоявшимся'
+                  : 'Отменить выезд'
+              }
+            >
               <OfficeForm
                 action={officeAction}
                 submit="Обновить статус выезда"
@@ -181,7 +254,9 @@ export function RequestVisitsPanel({
                   label="Статус"
                   options={[
                     { value: 'cancelled', label: 'Отменён' },
-                    { value: 'missed', label: 'Не состоялся' },
+                    ...(visit.startsAt <= now
+                      ? [{ value: 'missed', label: 'Не состоялся' }]
+                      : []),
                   ]}
                   required
                 />

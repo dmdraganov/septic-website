@@ -72,7 +72,18 @@ export default async function OfficePage({
   if (extra || (!admin && adminSections.has(section))) notFound();
   const id = integer(item);
   let content;
-  if (!section) content = <OfficeDashboard search={search} actorId={user.id} />;
+  if (!section)
+    content = (
+      <>
+        {!admin && search.roleChanged === '1' && (
+          <p className="action-message" role="status">
+            Ваша роль изменена на «Менеджер». Здесь доступны рабочие разделы
+            панели.
+          </p>
+        )}
+        <OfficeDashboard search={search} actorId={user.id} />
+      </>
+    );
   else if (section === 'requests' && id && third === 'consent' && !fourth) {
     const document = await getRequestConsentDocument(id);
     if (!document) notFound();
@@ -81,7 +92,10 @@ export default async function OfficePage({
         <Heading
           title="Согласие на обработку данных"
           description={'Редакция №' + document.id}
-          back={{ href: '/admin/requests/' + id, label: 'К заявке' }}
+          back={{
+            href: officeHref('/admin/requests/' + id, { back: search.back }),
+            label: 'К заявке',
+          }}
         />
         <article className="document-page office-document-preview">
           <LegalDocumentContent
@@ -117,7 +131,13 @@ export default async function OfficePage({
       redirect(officeHref('/admin/access/' + id, { back: search.back }));
     }
     content = id ? (
-      <OfficeClient id={id} search={search} admin={admin} access={access} />
+      <OfficeClient
+        id={id}
+        search={search}
+        admin={admin}
+        actorId={user.id}
+        access={access}
+      />
     ) : !item ? (
       <OfficeClients search={search} access={access} />
     ) : null;
@@ -141,6 +161,8 @@ export default async function OfficePage({
           id={id}
           preview={third === 'preview'}
           backToCatalog={search.back}
+          previewCard={search.catalogPreview === 'card'}
+          result={search.catalogResult}
         />
       ) : !item ? (
         <OfficeCatalog search={search} />

@@ -12,6 +12,8 @@ import {
 import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
 import type { FormActionResult } from '@/shared/presentation/components/forms/form-action';
 import { token, failure } from '../office-action-support';
+import { officeReturnHref } from '../../../domain/office-search';
+import { officeHref } from '../office-ui';
 
 export async function productAction(data: FormData): Promise<FormActionResult> {
   try {
@@ -27,9 +29,15 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
         key,
         dataSignature
       );
-      return id
-        ? { message: 'Черновик сохранён.' }
-        : { href: '/admin/catalog/' + saved };
+      return {
+        href: officeHref('/admin/catalog/' + saved, {
+          back: officeReturnHref(input.back, [
+            '/admin/catalog',
+            '/admin/audit',
+          ]),
+          catalogResult: 'draft-saved',
+        }),
+      };
     }
     const { id, operation } = input;
     if (input.operation === 'deleteDraft') {
@@ -49,7 +57,12 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
     if (operation === 'archive' || operation === 'restore') {
       await archiveOfficeProduct(actor.id, id, operation === 'archive');
       revalidatePath('/', 'layout');
-      return { message: 'Изменения сохранены.' };
+      return {
+        message:
+          operation === 'archive'
+            ? 'Модель скрыта, прямая ссылка отключена.'
+            : 'Модель снова доступна на сайте.',
+      };
     }
     if ('index' in input) {
       const { index, version } = input;
@@ -58,7 +71,14 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
         actor.id,
         input.operation === 'move'
           ? { index, version, operation: input.operation, to: input.to }
-          : { index, version, operation: input.operation }
+          : input.operation === 'editPhotoAlt'
+            ? {
+                index,
+                version,
+                operation: input.operation,
+                alt: input.alt || null,
+              }
+            : { index, version, operation: input.operation }
       );
       if (!changed) throw new OfficeError('Модель не найдена.');
       revalidatePath('/admin/catalog/' + id);
@@ -66,7 +86,9 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
         message:
           input.operation === 'remove'
             ? 'Фото удалено из черновика.'
-            : 'Порядок фото сохранён в черновике.',
+            : input.operation === 'editPhotoAlt'
+              ? 'Описание фото сохранено в черновике.'
+              : 'Порядок фото сохранён в черновике.',
       };
     }
     throw new OfficeError('Выберите действие с моделью.');

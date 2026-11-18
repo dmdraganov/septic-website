@@ -61,7 +61,7 @@ export function OfficeDateField({
   withTime = false,
   min = '1900-01-01',
   max = '9998-12-31',
-  onValueChange,
+  onDayChange,
 }: {
   name: string;
   label: string;
@@ -72,7 +72,7 @@ export function OfficeDateField({
   withTime?: boolean;
   min?: string;
   max?: string;
-  onValueChange?: (value: string) => void;
+  onDayChange?: (day: string | undefined) => void;
 }) {
   const id = useId();
   const textInput = useRef<HTMLInputElement>(null);
@@ -118,7 +118,10 @@ export function OfficeDateField({
     const submitted = invalid ? '' : (value ?? '');
     if (picker.current && picker.current.value !== submitted)
       picker.current.value = submitted;
-    onValueChange?.(submitted);
+    if (onDayChange) {
+      const day = parseOfficeDate(input.value.trim().slice(0, 10));
+      onDayChange(day && day >= min && day <= max ? day : undefined);
+    }
   }
 
   return (

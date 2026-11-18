@@ -137,9 +137,15 @@ export async function processRequestDetailsCommand(
           'Укажите время контакта между поступлением заявки и текущим временем.'
         );
       if (command.manualId) {
-        const [resolved] = await tx
-          .update(manualContactsTable)
-          .set({ resolvedAt: now, resolution: command.summary })
+        if (!command.manualAction)
+          throw new OfficeError(
+            'Выберите, нужна ли ещё одна попытка.',
+            false,
+            'manualAction'
+          );
+        const [task] = await tx
+          .select({ id: manualContactsTable.id })
+          .from(manualContactsTable)
           .where(
             and(
               eq(manualContactsTable.id, command.manualId),
@@ -147,20 +153,24 @@ export async function processRequestDetailsCommand(
               isNull(manualContactsTable.resolvedAt)
             )
           )
-          .returning();
-        if (!resolved) throw new OfficeError('Задача связи уже закрыта.');
+          .for('update');
+        if (!task) throw new OfficeError('Задача связи уже закрыта.');
+        if (command.manualAction === 'resolve')
+          await tx
+            .update(manualContactsTable)
+            .set({ resolvedAt: now, resolution: command.summary })
+            .where(eq(manualContactsTable.id, task.id));
       }
       await event(tx, actorId, requestId, 'contact', command.summary, {
         manualId: command.manualId,
+        manualAction: command.manualAction,
         contactAt: new Date(
           Math.max(contactAt.getTime(), request.createdAt.getTime())
         ).toISOString(),
       });
-      if (open)
+      if (open && command.nextContactAt)
         await updateRequest(tx, request, actorId, {
-          nextContactAt: command.nextContactAt
-            ? moscowTime(command.nextContactAt)
-            : null,
+          nextContactAt: moscowTime(command.nextContactAt),
         });
       return result;
     }

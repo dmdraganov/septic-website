@@ -25,6 +25,7 @@ export const officeProductFormSchema = z.discriminatedUnion('operation', [
       id: id.optional(),
       version: version.default(0),
       key: z.uuid().optional(),
+      back: z.string().max(4096).optional(),
       dataSignature: z.hash('sha256').optional(),
       name: z
         .string()
@@ -71,14 +72,17 @@ export const officeProductFormSchema = z.discriminatedUnion('operation', [
       path: ['usersMax'],
       message: 'Максимум не может быть меньше минимума.',
     })
-    .transform(({ operation, id, version, key, dataSignature, ...draft }) => ({
-      operation,
-      id,
-      version,
-      key,
-      dataSignature,
-      draft,
-    })),
+    .transform(
+      ({ operation, id, version, key, dataSignature, back, ...draft }) => ({
+        operation,
+        id,
+        version,
+        key,
+        dataSignature,
+        back,
+        draft,
+      })
+    ),
   z.object({ operation: z.enum(['archive', 'restore']), id }),
   z.object({
     operation: z.literal('deleteDraft'),
@@ -88,4 +92,9 @@ export const officeProductFormSchema = z.discriminatedUnion('operation', [
   }),
   z.object({ operation: z.enum(['remove', 'up', 'down']), ...gallery }),
   z.object({ operation: z.literal('move'), ...gallery, to: version }),
+  z.object({
+    operation: z.literal('editPhotoAlt'),
+    ...gallery,
+    alt: z.string().trim().max(250),
+  }),
 ]);

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
 import { Phone } from 'lucide-react';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import { moscowDate } from '../../../domain/service-account';
@@ -11,7 +12,11 @@ import {
 } from '../../../infra/office/lookups.queries';
 import { requestDetail } from '../../../infra/office/requests.queries';
 import { requestLabels } from '../labels';
-import { type Search } from '@/modules/service-account/domain/office-search';
+import {
+  officeClientPath,
+  officeReturnHref,
+  type Search,
+} from '@/modules/service-account/domain/office-search';
 import {
   ActionField as Field,
   HiddenFields as Hidden,
@@ -19,7 +24,14 @@ import {
 import { OfficeForm } from '../OfficeForm';
 import { OfficeActionTrigger } from '../OfficeActionTrigger';
 import { officeAction } from '../office-actions';
-import { Disclosure, Heading, Panel, Status, when } from '../office-ui';
+import {
+  Disclosure,
+  Heading,
+  officeHref,
+  Panel,
+  Status,
+  when,
+} from '../office-ui';
 import { sourceLabel, ContactDeadline } from './office-request-ui';
 import {
   RequestContactPanel,
@@ -99,12 +111,28 @@ export async function OfficeRequestDetail({
     productOptions(),
     !request.userId && accountQuery ? clientList({ q: accountQuery }, 12) : [],
   ]);
-  const backValue = search.back;
-  const back =
-    backValue &&
-    /^\/admin\/(requests|visits|notifications)(\?|$)/.test(backValue)
-      ? backValue
-      : '/admin/requests';
+  const backValue = officeReturnHref(search.back, [
+    '/admin',
+    '/admin/requests',
+    '/admin/visits',
+    '/admin/notifications',
+    '/admin/reviews',
+    '/admin/audit',
+    officeClientPath,
+    /^\/admin\/equipment\/[1-9]\d*$/u,
+  ]);
+  const back = backValue ?? '/admin/requests';
+  const backSection = back.split(/[?#]/u, 1)[0].split('/')[2];
+  const backLabels: Record<string, string> = {
+    visits: 'К календарю',
+    notifications: 'К уведомлениям',
+    reviews: 'К отзывам',
+    audit: 'К журналу',
+    clients: 'К клиенту',
+    access: 'К аккаунту',
+    equipment: 'К установке',
+    requests: 'К заявкам',
+  };
   const active =
     request.status !== 'completed' && request.status !== 'cancelled';
   const now = new Date();
@@ -112,9 +140,16 @@ export async function OfficeRequestDetail({
     active && request.nextContactAt !== null && request.nextContactAt < now;
   const assignee = staff.find(({ id }) => id === request.assigneeId);
   const assigneeLabel = assignee?.name ?? assignee?.email ?? 'Не назначен';
-  const visit = data.visits.find(
+  const activeVisit = data.visits.find(
     ({ visit }) => visit.status === 'scheduled' || visit.status === 'confirmed'
-  )?.visit;
+  );
+  const visit = activeVisit?.visit;
+  const sourceContact = data.events.find(
+    ({ entry }) =>
+      entry.kind === 'consent' &&
+      entry.details?.channel === 'messenger' &&
+      typeof entry.details?.sourceContact === 'string'
+  )?.entry.details?.sourceContact;
   const purchase = topicCode === REQUEST_TOPICS.purchase;
   const works =
     topicCode === REQUEST_TOPICS.installation ||
@@ -122,7 +157,7 @@ export async function OfficeRequestDetail({
   const activeCrews = crews.filter(({ active }) => active);
   const requestId = request.id;
   const snapshot = { requestId, revision: request.revision };
-  const today = moscowDate();
+  const today = moscowDate(now);
   const lastContact = data.events
     .filter(({ entry }) => entry.kind === 'contact')
     .map(({ entry }) => ({
@@ -166,11 +201,7 @@ export async function OfficeRequestDetail({
         }
         back={{
           href: back,
-          label: back.startsWith('/admin/visits')
-            ? 'К календарю'
-            : back.startsWith('/admin/notifications')
-              ? 'К уведомлениям'
-              : 'К заявкам',
+          label: backSection ? backLabels[backSection] : 'К сводке за сегодня',
         }}
       />
       <section
@@ -202,6 +233,11 @@ export async function OfficeRequestDetail({
             now={now}
             active={active}
           />
+          {visit && (
+            <Link className="office-text-link" href={'#visit-' + visit.id}>
+              Выезд: {when.format(visit.startsAt)}
+            </Link>
+          )}
         </div>
         {active && (
           <div className="action-row">
@@ -246,6 +282,10 @@ export async function OfficeRequestDetail({
             actorId={actorId}
             staff={staff}
             overdue={overdue}
+            sourceContact={
+              typeof sourceContact === 'string' ? sourceContact : undefined
+            }
+            back={back}
           />
           <RequestVisitsPanel
             data={data}
@@ -254,6 +294,8 @@ export async function OfficeRequestDetail({
             visit={visit}
             snapshot={snapshot}
             request={request}
+            admin={admin}
+            now={now}
           />
           <RequestOutcomePanel
             request={request}
@@ -263,51 +305,20 @@ export async function OfficeRequestDetail({
             snapshot={snapshot}
             purchase={purchase}
             visit={visit}
+            visitCrew={activeVisit?.crew}
+            now={now}
             today={today}
             products={products}
             admin={admin}
+            returnHref={officeHref('/admin/requests/' + requestId, {
+              back: backValue,
+            })}
           />
           <ReopenRequestPanel
             admin={admin}
             request={request}
             snapshot={snapshot}
           />
-          <Panel title="История">
-            <Disclosure title="Добавить внутреннюю заметку">
-              <OfficeForm
-                action={officeAction}
-                submit="Добавить заметку"
-                pendingLabel="Добавляем заметку…"
-                successLabel="Заметка добавлена."
-                resetOnSuccess
-              >
-                <Hidden
-                  fields={{ ...snapshot, operation: 'note', key: randomUUID() }}
-                />
-                <Field
-                  name="summary"
-                  label="Заметка для сотрудников"
-                  type="textarea"
-                  required
-                  maxLength={2000}
-                />
-              </OfficeForm>
-            </Disclosure>
-            <ol className="office-history">
-              {history.map(({ id, at, actor, title, text }) => (
-                <li key={id}>
-                  <strong>{title}</strong>
-                  {text.map((line, index) => (
-                    <p key={index}>{line}</p>
-                  ))}
-                  <small className="office-meta">
-                    <time dateTime={at.toISOString()}>{when.format(at)}</time>
-                    {actor && <span>{actor}</span>}
-                  </small>
-                </li>
-              ))}
-            </ol>
-          </Panel>
         </div>
         <div className="office-stack">
           <RequestAccountPanel
@@ -334,9 +345,53 @@ export async function OfficeRequestDetail({
             overdue={overdue}
             request={request}
           />
-          <ReviewInvitationPanel request={request} data={data} />
+          <ReviewInvitationPanel
+            request={request}
+            data={data}
+            back={
+              officeHref('/admin/requests/' + requestId, {
+                back: backSection === 'reviews' ? undefined : backValue,
+              }) + '#review-invitation'
+            }
+          />
         </div>
       </div>
+      <Panel title="История">
+        <Disclosure title="Добавить внутреннюю заметку">
+          <OfficeForm
+            action={officeAction}
+            submit="Добавить заметку"
+            pendingLabel="Добавляем заметку…"
+            successLabel="Заметка добавлена."
+            resetOnSuccess
+          >
+            <Hidden
+              fields={{ ...snapshot, operation: 'note', key: randomUUID() }}
+            />
+            <Field
+              name="summary"
+              label="Заметка для сотрудников"
+              type="textarea"
+              required
+              maxLength={2000}
+            />
+          </OfficeForm>
+        </Disclosure>
+        <ol className="office-history">
+          {history.map(({ id, at, actor, title, text }) => (
+            <li key={id}>
+              <strong>{title}</strong>
+              {text.map((line, index) => (
+                <p key={index}>{line}</p>
+              ))}
+              <small className="office-meta">
+                <time dateTime={at.toISOString()}>{when.format(at)}</time>
+                {actor && <span>{actor}</span>}
+              </small>
+            </li>
+          ))}
+        </ol>
+      </Panel>
     </>
   );
 }

@@ -1,5 +1,5 @@
-import { OfficeFilterForm } from '../OfficeFilterForm';
-import { randomUUID } from 'node:crypto';
+import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
+import { createHash, randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FilePlus2 } from 'lucide-react';
@@ -9,6 +9,7 @@ import { compareMarkdown } from '@/modules/legal-documents/domain/compare-markdo
 import type { LegalDocumentKind } from '@/modules/legal-documents/domain/legal-document-kind';
 import {
   integer,
+  officeReturnHref,
   type Search,
 } from '@/modules/service-account/domain/office-search';
 import {
@@ -19,7 +20,15 @@ import { OfficeForm } from '../OfficeForm';
 import { OfficeMarkdown } from '../OfficeMarkdown';
 import { saveDocumentEdit } from './document-actions';
 import { publishDocumentPreview } from './publish-document-preview';
-import { DataTable, Empty, Heading, Panel, Status, when } from '../office-ui';
+import {
+  DataTable,
+  Empty,
+  Heading,
+  officeHref,
+  Panel,
+  Status,
+  when,
+} from '../office-ui';
 
 const kinds = {
   consent: 'Согласие на обработку персональных данных',
@@ -60,6 +69,7 @@ export async function OfficeLegalDocuments({
     );
   const rows = await officeDocumentRows(kind);
   const path = '/admin/documents/' + kind;
+  const auditBack = officeReturnHref(search.back, ['/admin/audit']);
   const current = rows.filter(({ document }) => document.publishedAt);
   const relatedKind = kind === 'consent' ? 'privacy' : 'consent';
   const selected = rows.find(
@@ -73,6 +83,10 @@ export async function OfficeLegalDocuments({
       const restore = Boolean(doc.publishedAt);
       const active = current[0]?.document.id === doc.id;
       const id = doc.id;
+      const restoredFrom = current.find(
+        ({ document }) =>
+          document.id === integer(search.from) && document.id !== id
+      );
       const commandKey = randomUUID();
       async function publish() {
         'use server';
@@ -88,11 +102,29 @@ export async function OfficeLegalDocuments({
             }
             description={kinds[kind]}
             back={{
-              href: preview && !doc.publishedAt ? path + '/' + doc.id : path,
+              href:
+                preview && !doc.publishedAt
+                  ? officeHref(path + '/' + doc.id, { back: auditBack })
+                  : (auditBack ?? path),
               label:
-                preview && !doc.publishedAt ? 'К черновику' : 'К редакциям',
+                preview && !doc.publishedAt
+                  ? 'К черновику'
+                  : auditBack
+                    ? 'К журналу'
+                    : 'К редакциям',
             }}
           />
+          {active && search.documentResult === 'published' && (
+            <p className="action-message" role="status">
+              Редакция №{id} опубликована.
+            </p>
+          )}
+          {active && search.documentResult === 'restored' && restoredFrom && (
+            <p className="action-message" role="status">
+              Редакция №{restoredFrom.document.id} восстановлена как редакция №
+              {id}.
+            </p>
+          )}
           <Panel
             title={kinds[kind]}
             action={
@@ -147,29 +179,46 @@ export async function OfficeLegalDocuments({
       );
     }
     const save = saveDocumentEdit.bind(null, kind, doc?.id, doc?.text);
+    const initial = doc?.text ?? current[0]?.document.text ?? '';
+    const editorKey = doc
+      ? doc.id + ':' + createHash('sha256').update(initial).digest('base64url')
+      : 'new';
     return (
       <>
         <Heading
           title={doc ? 'Черновик №' + doc.id : 'Новый черновик'}
           description={kinds[kind]}
-          back={{ href: path, label: 'К редакциям' }}
+          back={{
+            href: auditBack ?? path,
+            label: auditBack ? 'К журналу' : 'К редакциям',
+          }}
           action={
             doc && (
               <Link
                 className="action-button action-secondary"
-                href={path + '/' + doc.id + '/preview'}
+                href={officeHref(path + '/' + doc.id + '/preview', {
+                  back: auditBack,
+                })}
               >
                 Предпросмотр
               </Link>
             )
           }
         />
+        {doc && search.documentResult === 'saved' && (
+          <p className="action-message" role="status">
+            Черновик №{doc.id} сохранён.
+          </p>
+        )}
         <Panel title="Редактор">
-          <OfficeForm action={save} submit="Сохранить черновик" document>
+          <OfficeForm
+            key={editorKey}
+            action={save}
+            submit="Сохранить черновик"
+            document
+          >
             {!doc && <Hidden fields={{ key: randomUUID() }} />}
-            <OfficeMarkdown
-              initial={doc?.text ?? current[0]?.document.text ?? ''}
-            />
+            <OfficeMarkdown initial={initial} />
           </OfficeForm>
         </Panel>
       </>
@@ -179,8 +228,13 @@ export async function OfficeLegalDocuments({
     ({ document }) => document.id === integer(search.from)
   );
   const to = current.find(({ document }) => document.id === integer(search.to));
+  const sameRevision = Boolean(
+    from && to && from.document.id === to.document.id
+  );
   const comparison =
-    from && to ? compareMarkdown(from.document.text, to.document.text) : [];
+    from && to && !sameRevision
+      ? compareMarkdown(from.document.text, to.document.text)
+      : [];
   return (
     <>
       <Heading
@@ -237,7 +291,11 @@ export async function OfficeLegalDocuments({
       </Panel>
       {current.length > 1 && (
         <Panel title="Сравнить редакции">
-          <OfficeFilterForm action={path} className="office-filters">
+          <OfficeFilterForm
+            key={JSON.stringify(search)}
+            action={path}
+            className="office-filters"
+          >
             {(
               [
                 ['from', 'Было', from?.document.id ?? current[1]?.document.id],
@@ -251,12 +309,20 @@ export async function OfficeLegalDocuments({
                 initial={initial}
                 options={current.map(({ document }) => ({
                   value: document.id,
-                  label: 'Редакция №' + document.id,
+                  label: [
+                    'Редакция №' + document.id,
+                    document.publishedAt && when.format(document.publishedAt),
+                    document.id === current[0]?.document.id && 'действует',
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
                 }))}
                 required
               />
             ))}
-            <button className="action-button action-secondary">Сравнить</button>
+            <OfficeFilterSubmit pendingLabel="Сравниваем…">
+              Сравнить
+            </OfficeFilterSubmit>
           </OfficeFilterForm>
           {comparison.some(({ precise }) => !precise) && (
             <p className="office-muted">
@@ -296,7 +362,14 @@ export async function OfficeLegalDocuments({
               )}
             </ol>
           ) : (
-            from && to && <Empty>Тексты совпадают.</Empty>
+            from &&
+            to && (
+              <Empty>
+                {sameRevision
+                  ? 'Выберите две разные редакции.'
+                  : 'Тексты совпадают.'}
+              </Empty>
+            )
           )}
         </Panel>
       )}

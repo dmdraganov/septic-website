@@ -1,5 +1,6 @@
 import type { Search } from '../../domain/office-search';
 import z from 'zod';
+import { auditEntities } from '../../domain/office-audit';
 import {
   officeDateRangeError,
   parseOfficeDate,
@@ -31,6 +32,7 @@ const searchFields = z
     closedTo: dayText,
     back: z.string().max(4096),
     operation: z.string().max(60),
+    auditEntity: z.enum(['', ...Object.keys(auditEntities)]),
     reason: z.enum(['', 'declined', 'duplicate', 'unreachable', 'other']),
     source: z.enum(['', 'site', 'phone', 'messenger']),
     status: z.enum([
@@ -43,7 +45,7 @@ const searchFields = z
       'cancelled',
     ]),
     publication: z.enum(['', 'published', 'draft', 'unpublished', 'archived']),
-    delivery: z.enum(['', 'all', 'failed']),
+    delivery: z.enum(['', 'all', 'failed', 'overdue']),
     period: z.enum(['', 'day']),
     scope: z.enum(['', 'all']),
     view: z.enum([
@@ -56,6 +58,7 @@ const searchFields = z
       'confirmed-purchase',
       'pending',
       'active',
+      'workload',
       'clarify',
       'confirmed',
       'completed',
@@ -66,12 +69,22 @@ const searchFields = z
     ]),
     review: z.uuid(),
     draftDeleted: z.literal('1'),
+    catalogPreview: z.literal('card'),
+    catalogResult: z.enum(['published', 'archive-saved', 'draft-saved']),
+    documentResult: z.enum(['saved', 'published', 'restored']),
+    roleChanged: z.literal('1'),
+    accessRole: z.enum(['', 'staff', 'admin', 'manager', 'user']),
   })
   .partial();
 
 export function officeFilterSchema(action: string) {
   if (action.startsWith('/admin/documents/')) {
-    return searchFields.extend({ from: id, to: id });
+    return searchFields
+      .extend({ from: id, to: id })
+      .refine(({ from, to }) => from !== to, {
+        path: ['to'],
+        message: 'Выберите две разные редакции.',
+      });
   }
   return searchFields.superRefine(({ from, to }, context) => {
     const error = officeDateRangeError(

@@ -1,8 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { registrationSchema } from '@/modules/auth/domain/credentials';
 import { loadProjectEnv } from '@/shared/config/env-config';
-import type { MediaKind } from '@/shared/domain/media/image';
 
 async function main() {
   loadProjectEnv(true);
@@ -19,27 +16,10 @@ async function main() {
   const { db } = await import('@/shared/infra/db/db');
   try {
     const { seedDemo, demoAccounts } = await import('./demo/seed-demo');
-    const { localMedia } = await import('@/shared/infra/media/local-media');
-    const { removeUnreferencedMedia } =
-      await import('@/shared/infra/media/media-bindings');
-    const createdMedia: { kind: MediaKind; path: string }[] = [];
-    const invitation = await db
-      .transaction((tx) =>
-        seedDemo(tx, password.data, async (kind, file) => {
-          const bytes = await readFile(join(process.cwd(), 'public', file));
-          const path = await localMedia.write(kind, bytes);
-          createdMedia.push({ kind, path });
-          return path;
-        })
-      )
-      .catch(async (error: unknown) => {
-        await Promise.all(
-          createdMedia.map(({ kind, path }) =>
-            removeUnreferencedMedia(kind, path)
-          )
-        );
-        throw error;
-      });
+    const { seedWithImages } = await import('./seed-images');
+    const invitation = await seedWithImages(db, (tx, writeImage) =>
+      seedDemo(tx, password.data, writeImage)
+    );
 
     if (invitation) {
       console.log('Демоданные загружены.');

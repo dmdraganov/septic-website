@@ -9,6 +9,8 @@ import { ProductCharacteristics } from './widgets/ProductCharacteristics';
 import { ProductDescription } from './widgets/ProductDescription';
 import { ProductGallery } from './widgets/ProductGallery';
 
+const imagePath = '/media/products/930fc816-8784-46be-911c-e535e1f68a7e.webp';
+
 const product = productSchema.parse({
   id: 42,
   slug: 'catalog-model-42',
@@ -33,7 +35,7 @@ const product = productSchema.parse({
   images: [
     {
       id: 1,
-      path: '/images/catalog-model-42.webp',
+      path: imagePath,
       alt: 'Фото модели из каталога',
       sortOrder: 0,
       createdAt: new Date('2026-10-24T00:00:00Z'),
@@ -84,7 +86,7 @@ test('cards render database prices, images and specifications', () => {
   assert.match(html, /3–5\sчеловек/);
   assert.match(html, /1,2\sм³\/сутки/);
   assert.match(html, /Принудительный/);
-  assert.match(html, /catalog-model-42.webp/);
+  assert.ok(html.includes(`src="${imagePath}"`));
   assert.match(html, /Краткое описание модели/);
 });
 
@@ -117,11 +119,24 @@ test('missing database images and descriptions do not render mock content', () =
   assert.doesNotMatch(html, /product-description/);
 });
 
+test('cards and galleries ignore legacy public photos', () => {
+  const images = [
+    { ...product.images[0], path: '/images/production-team.webp' },
+  ];
+  const html = renderToStaticMarkup(
+    <>
+      <ProductCard product={{ ...product, images }} />
+      <ProductGallery name={product.name} images={images} />
+    </>
+  );
+  assert.doesNotMatch(html, /<img/);
+});
+
 test('the gallery renders the selected product images and alt text', () => {
   const html = renderToStaticMarkup(
     <ProductGallery name={product.name} images={product.images} />
   );
-  assert.match(html, /catalog-model-42.webp/);
+  assert.ok(html.includes(`src="${imagePath}"`));
   assert.match(html, /Модель из каталога: Фото модели из каталога/);
   assert.doesNotMatch(html, /installation-hero|production-team|septic-product/);
 });

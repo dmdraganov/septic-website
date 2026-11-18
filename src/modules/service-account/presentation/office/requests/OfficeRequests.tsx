@@ -1,10 +1,14 @@
-import { OfficeFilterForm } from '../OfficeFilterForm';
+import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
 import { getCurrentConsentDocument } from '@/modules/legal-documents/application/read-legal-documents';
 import { OfficeDateField } from '../OfficeDateField';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { ClipboardPlus } from 'lucide-react';
-import { closeReasons } from '../../../domain/office-request';
+import {
+  closeReasons,
+  isOpenRequestQueue,
+  normalizeRequestQueueFilters,
+} from '../../../domain/office-request';
 import { requestLabels, sources } from '../labels';
 import { requestList } from '../../../infra/office/requests.queries';
 import {
@@ -38,18 +42,20 @@ const allSources = Object.entries(sources).map(([value, label]) => ({
 }));
 
 export async function OfficeRequestList({
-  search,
+  search: input,
   actorId,
 }: {
   search: Search;
   actorId: number;
 }) {
+  const search = normalizeRequestQueueFilters(input);
   const [list, staff, topics] = await Promise.all([
     requestList(search, actorId),
     staffDirectory(),
     requestTopics(),
   ]);
   const view = search.view ?? '';
+  const openQueue = isOpenRequestQueue(view);
   const tabs = [
     ['', 'Все заявки'],
     ['mine', 'Мои открытые'],
@@ -96,7 +102,14 @@ export async function OfficeRequestList({
           <Link
             key={key}
             aria-current={view === key ? 'page' : undefined}
-            href={officeHref('/admin/requests', { view: key })}
+            href={officeHref(
+              '/admin/requests',
+              normalizeRequestQueueFilters({
+                ...search,
+                view: key,
+                page: undefined,
+              })
+            )}
           >
             {label}
           </Link>
@@ -130,25 +143,34 @@ export async function OfficeRequestList({
             label="Статус"
             initial={search.status}
             options={[
-              { value: '', label: 'Все статусы' },
-              { value: 'open', label: 'Открытые' },
+              {
+                value: '',
+                label: openQueue ? 'Все открытые статусы' : 'Все статусы',
+              },
+              ...(openQueue ? [] : [{ value: 'open', label: 'Открытые' }]),
               ...Object.entries(requestLabels)
-                .filter(([key]) => key !== 'scheduled')
+                .filter(
+                  ([key]) =>
+                    key !== 'scheduled' &&
+                    (!openQueue || (key !== 'completed' && key !== 'cancelled'))
+                )
                 .map(([value, label]) => ({ value, label })),
             ]}
           />
-          <Field
-            name="assignee"
-            label="Ответственный"
-            initial={search.assignee}
-            options={[
-              { value: '', label: 'Все сотрудники' },
-              ...staff.map((item) => ({
-                value: item.id,
-                label: item.name ?? item.email,
-              })),
-            ]}
-          />
+          {view !== 'mine' && view !== 'unassigned' && (
+            <Field
+              name="assignee"
+              label="Ответственный"
+              initial={search.assignee}
+              options={[
+                { value: '', label: 'Все сотрудники' },
+                ...staff.map((item) => ({
+                  value: item.id,
+                  label: item.name ?? item.email,
+                })),
+              ]}
+            />
+          )}
         </div>
         <Disclosure
           title={
@@ -183,9 +205,9 @@ export async function OfficeRequestList({
           </div>
         </Disclosure>
         <div className="action-row">
-          <button className="action-button action-secondary">
+          <OfficeFilterSubmit pendingLabel="Ищем…">
             Найти заявки
-          </button>
+          </OfficeFilterSubmit>
           {hasFilters && (
             <Link
               className="office-text-link"
@@ -357,6 +379,7 @@ export async function OfficeNewRequest() {
             label="Комментарий клиента"
             type="textarea"
             maxLength={255}
+            hint="До 255 символов."
           />
           <OfficeDateField
             name="consentAt"
@@ -370,7 +393,7 @@ export async function OfficeNewRequest() {
             type="textarea"
             required
             maxLength={500}
-            hint="Зафиксируйте, как клиент подтвердил указанную редакцию по исходному каналу."
+            hint="Зафиксируйте ответ клиента в исходном канале. До 500 символов."
           />
           <Link
             href="/consent"

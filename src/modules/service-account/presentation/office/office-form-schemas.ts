@@ -16,12 +16,14 @@ export const reviewOfficeFormSchema = z.discriminatedUnion('operation', [
   z.object({
     operation: z.literal('issueReviewInvite'),
     requestId: id,
+    expectedActiveInviteId: z.coerce.number().int().min(0).max(2147483647),
     key: z.uuid().optional(),
   }),
   z.object({ operation: z.literal('revokeReviewInvite'), inviteId: id }),
   z.object({
     operation: z.literal('review'),
     reviewId: z.uuid(),
+    expectedState: z.hash('sha256'),
     action: z.enum(['accept', 'reject', 'publish', 'unpublish', 'consentLink']),
   }),
 ]);
@@ -48,6 +50,7 @@ export function officeFormSchema(data: FormData) {
     case 'archive':
     case 'restore':
     case 'deleteDraft':
+    case 'editPhotoAlt':
       return officeProductFormSchema;
     default:
       return officeCommandSchema;

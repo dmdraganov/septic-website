@@ -1,4 +1,4 @@
-import { OfficeFilterForm } from './OfficeFilterForm';
+import { OfficeFilterForm, OfficeFilterSubmit } from './OfficeFilterForm';
 import Link from 'next/link';
 import { CalendarDays, ChevronRight, ClipboardPlus, Phone } from 'lucide-react';
 import { addDays, dayStart } from '../../domain/office-date';
@@ -9,20 +9,22 @@ import {
   requestTopics,
   staffDirectory,
 } from '../../infra/office/lookups.queries';
-import { sources, visitLabels } from './labels';
+import { sources } from './labels';
 import { type Search } from '@/modules/service-account/domain/office-search';
 import { closeReasons } from '../../domain/office-request';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeDateField } from './OfficeDateField';
 import { OfficeChart, type ChartRow } from './OfficeChart';
 import {
-  clock,
+  calendarDate,
   compactDay,
   Disclosure,
   Empty,
   fullDay,
   Heading,
   officeHref,
+  officeVisitStatus,
+  OfficeVisitTime,
   Panel,
   Status,
 } from './office-ui';
@@ -33,6 +35,22 @@ const sourceOptions = Object.entries(sources).map(([value, label]) => ({
   value,
   label,
 }));
+
+function appliedOptions(
+  selected: string | undefined,
+  all: string,
+  entity: string,
+  options: { value: number; label: string }[]
+) {
+  return [
+    { value: '', label: all },
+    ...options,
+    ...(selected && !options.some(({ value }) => value === Number(selected))
+      ? [{ value: selected, label: `${entity} №${selected} · недоступно` }]
+      : []),
+  ];
+}
+
 function duration(minutes: number) {
   const unit = minutes >= 1440 ? 'day' : minutes >= 60 ? 'hour' : 'minute';
   const value = minutes / (unit === 'day' ? 1440 : unit === 'hour' ? 60 : 1);
@@ -42,6 +60,14 @@ function duration(minutes: number) {
     unitDisplay: 'long',
     maximumFractionDigits: 1,
   }).format(value);
+}
+
+function periodLabel(start: string, end: string, includeYear = false) {
+  const formatter =
+    includeYear || start.slice(0, 4) !== end.slice(0, 4)
+      ? calendarDate
+      : compactDay;
+  return formatter.formatRange(dayStart(start), dayStart(end));
 }
 
 function firstDayOfWeek(day: string) {
@@ -77,7 +103,7 @@ export async function OfficeDashboard({
           href: '/admin/requests?view=unassigned',
         },
         {
-          title: 'Выезды без подтверждения',
+          title: 'Ждут подтверждения сегодня',
           count: counts.unconfirmed,
           href: officeHref('/admin/visits', {
             from: today,
@@ -96,7 +122,7 @@ export async function OfficeDashboard({
           href: '/admin/reviews?view=new',
         },
         {
-          title: 'Ошибки уведомлений',
+          title: 'Требуется связаться с клиентом',
           count: counts.failed,
           href: '/admin/notifications?view=failed',
         },
@@ -139,6 +165,14 @@ export async function OfficeDashboard({
     assignee: search.assignee,
     source: search.source,
   };
+  const topicOptions = (topics ?? []).map(({ id, name }) => ({
+    value: id,
+    label: name,
+  }));
+  const assigneeOptions = (staff ?? []).map(({ id, name, email }) => ({
+    value: id,
+    label: name ?? email,
+  }));
   const arrivals: ChartRow[] = days.map((day) => {
     const start = day < from ? from : day;
     const end =
@@ -148,7 +182,9 @@ export async function OfficeDashboard({
           ? until
           : day;
     return {
-      label: compactDay.format(dayStart(day)),
+      label: grouped
+        ? periodLabel(start, end, from.slice(0, 4) !== until.slice(0, 4))
+        : compactDay.format(dayStart(day)),
       points: Object.fromEntries(
         chartSources.map(({ value: source }) => [
           source,
@@ -170,13 +206,7 @@ export async function OfficeDashboard({
       ),
     };
   });
-  const active = (data.loadVisits ?? []).filter(
-    ({ visit, crew }) =>
-      crew &&
-      visit.crewId &&
-      visit.endsAt &&
-      (visit.status === 'scheduled' || visit.status === 'confirmed')
-  );
+  const active = data.loadVisits ?? [];
   const crews = (crewDirectory ?? [])
     .filter(
       (crew) =>
@@ -216,7 +246,7 @@ export async function OfficeDashboard({
             from: day,
             to: day,
             crew: key,
-            view: 'active',
+            view: 'workload',
           }),
         ])
       ),
@@ -226,7 +256,7 @@ export async function OfficeDashboard({
     const start = addDays(today, offset * 7);
     const end = addDays(start, 6);
     return {
-      label: compactDay.format(dayStart(start)),
+      label: periodLabel(start, end),
       points: {
         total: (data.services ?? [])
           .filter(({ day }) => day && day >= start && day <= end)
@@ -303,7 +333,7 @@ export async function OfficeDashboard({
             </>
           ) : (
             <p className="action-alert" role="alert">
-              Не удалось загрузить рабочие счётчики.
+              Не удалось загрузить рабочие счётчики. Обновите страницу.
             </p>
           )}
         </Panel>
@@ -326,43 +356,39 @@ export async function OfficeDashboard({
             </p>
           ) : visits.length ? (
             <ol className="office-timeline">
-              {visits.map(({ visit, crew, topic, customer }) => (
-                <li key={visit.id}>
-                  <Link href={'/admin/requests/' + visit.requestId + '#visits'}>
-                    <span className="office-timeline-time">
-                      <time dateTime={visit.startsAt.toISOString()}>
-                        {clock.format(visit.startsAt)}
-                      </time>
-                      {visit.endsAt && (
-                        <>
-                          –
-                          <time dateTime={visit.endsAt.toISOString()}>
-                            {clock.format(visit.endsAt)}
-                          </time>
-                        </>
-                      )}
-                    </span>
-                    <span className="office-timeline-body">
-                      <strong>{topic}</strong>
-                      <span>{visit.address || customer}</span>
-                      <span>{crew ?? 'Бригада не указана'}</span>
-                    </span>
-                    <Status
-                      tone={
-                        visit.status === 'scheduled'
-                          ? 'attention'
-                          : visit.status === 'confirmed'
-                            ? 'good'
-                            : 'neutral'
+              {visits.map(({ visit, crew, topic, customer }) => {
+                const status = officeVisitStatus(visit);
+                const anchor = 'today-visit-' + visit.id;
+                return (
+                  <li key={visit.id} id={anchor}>
+                    <Link
+                      href={
+                        officeHref('/admin/requests/' + visit.requestId, {
+                          back: officeHref('/admin', search) + '#' + anchor,
+                        }) +
+                        '#visit-' +
+                        visit.id
                       }
                     >
-                      {visit.endsAt && crew
-                        ? visitLabels[visit.status]
-                        : 'Уточнить выезд'}
-                    </Status>
-                  </Link>
-                </li>
-              ))}
+                      <span className="office-timeline-time">
+                        <OfficeVisitTime
+                          day={today}
+                          start={visit.startsAt}
+                          end={visit.endsAt}
+                        />
+                      </span>
+                      <span className="office-timeline-body">
+                        <strong>
+                          {topic} №{visit.requestId}
+                        </strong>
+                        <span>{visit.address || customer}</span>
+                        <span>{crew ?? 'Бригада не указана'}</span>
+                      </span>
+                      <Status tone={status.tone}>{status.label}</Status>
+                    </Link>
+                  </li>
+                );
+              })}
             </ol>
           ) : (
             <Empty>На сегодня выездов нет.</Empty>
@@ -391,7 +417,11 @@ export async function OfficeDashboard({
           <h2 id="analytics-heading">Поток заявок</h2>
           <p>Поступление и обработка за выбранный период</p>
         </div>
-        <OfficeFilterForm className="office-filters" action="/admin">
+        <OfficeFilterForm
+          key={JSON.stringify(search)}
+          className="office-filters"
+          action="/admin"
+        >
           <OfficeDateField
             name="from"
             label="Начало периода"
@@ -414,27 +444,29 @@ export async function OfficeDashboard({
             name="topic"
             label="Тема"
             initial={cohorts.topic}
-            options={[
-              { value: '', label: 'Все темы' },
-              ...(topics ?? []).map((item) => ({
-                value: item.id,
-                label: item.name,
-              })),
-            ]}
+            hint={topics === null ? 'Не удалось загрузить темы.' : undefined}
+            options={appliedOptions(
+              cohorts.topic,
+              'Все темы',
+              'Тема',
+              topicOptions
+            )}
           />
           <Field
             name="assignee"
             label="Ответственный"
             initial={cohorts.assignee}
-            options={[
-              { value: '', label: 'Все сотрудники' },
-              ...(staff ?? []).map((item) => ({
-                value: item.id,
-                label: item.name ?? item.email,
-              })),
-            ]}
+            hint={
+              staff === null ? 'Не удалось загрузить сотрудников.' : undefined
+            }
+            options={appliedOptions(
+              cohorts.assignee,
+              'Все сотрудники',
+              'Сотрудник',
+              assigneeOptions
+            )}
           />
-          <button className="action-button action-secondary">Применить</button>
+          <OfficeFilterSubmit>Применить</OfficeFilterSubmit>
         </OfficeFilterForm>
         {!dateError && (
           <>
@@ -463,7 +495,7 @@ export async function OfficeDashboard({
                 </h3>
                 <div className="office-indicator-result">
                   {data.contacts === null ? (
-                    <p role="alert">Ошибка загрузки</p>
+                    <p role="alert">Не удалось загрузить данные.</p>
                   ) : data.contacts.median == null ? (
                     <p>Нет зарегистрированных попыток</p>
                   ) : (
@@ -507,7 +539,7 @@ export async function OfficeDashboard({
                 </h3>
                 <div className="office-indicator-result">
                   {data.purchases === null ? (
-                    <p role="alert">Ошибка загрузки</p>
+                    <p role="alert">Не удалось загрузить данные.</p>
                   ) : purchaseTotal ? (
                     <>
                       <strong>
@@ -562,6 +594,7 @@ export async function OfficeDashboard({
                   title="Причины закрытия"
                   rows={reasons}
                   series={[{ key: 'total', label: 'Заявки' }]}
+                  rowHeading="Причина"
                 />
               ) : (
                 <Empty>

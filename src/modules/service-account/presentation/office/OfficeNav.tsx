@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -67,11 +68,14 @@ export function OfficeNav({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const [menu, setMenu] = useState(false);
+  const [menuPage, setMenuPage] = useState<string | null>(null);
+  const menu = menuPage === pathname;
   const [width, setWidth] = useState(defaultWidth);
   const [collapsed, setCollapsed] = useState(false);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const focusDestination = useRef<string | null>(null);
   const drag = useRef<{
     pointerId: number;
     startX: number;
@@ -85,6 +89,26 @@ export function OfficeNav({
   const sidebarAction = sidebarCollapsed
     ? 'Развернуть боковую панель'
     : 'Свернуть боковую панель';
+
+  useEffect(() => {
+    if (focusDestination.current === pathname) {
+      focusDestination.current = null;
+      main.current?.focus({ preventScroll: true });
+    }
+    if (menuPage && menuPage !== pathname) {
+      if (menuToggle.current?.offsetWidth)
+        main.current?.focus({ preventScroll: true });
+      const frame = requestAnimationFrame(() => setMenuPage(null));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [menuPage, pathname]);
+
+  function selectSection(href: string) {
+    if (!menu || !menuToggle.current?.offsetWidth) return;
+    if (href === pathname) main.current?.focus({ preventScroll: true });
+    else focusDestination.current = href;
+    setMenuPage(null);
+  }
 
   function startResize(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || drag.current) return;
@@ -175,7 +199,7 @@ export function OfficeNav({
           aria-current={active ? 'page' : undefined}
           aria-label={label}
           title={label}
-          onClick={() => setMenu(false)}
+          onNavigate={() => selectSection(href)}
         >
           <Icon size={20} aria-hidden />
           <span className="office-nav-label">{label}</span>
@@ -203,7 +227,7 @@ export function OfficeNav({
             menu &&
             menuToggle.current?.offsetWidth
           ) {
-            setMenu(false);
+            setMenuPage(null);
             menuToggle.current.focus();
           }
         }}
@@ -214,7 +238,7 @@ export function OfficeNav({
               href="/admin"
               aria-label="Септима — рабочая панель"
               title="Рабочая панель"
-              onClick={() => setMenu(false)}
+              onNavigate={() => selectSection('/admin')}
             >
               <span className="office-brand-mark" aria-hidden>
                 <Wrench size={21} />
@@ -246,7 +270,7 @@ export function OfficeNav({
               aria-expanded={menu}
               aria-controls="office-navigation"
               aria-label={menu ? 'Закрыть меню' : 'Открыть меню'}
-              onClick={() => setMenu(!menu)}
+              onClick={() => setMenuPage(menu ? null : pathname)}
             >
               {menu ? (
                 <X size={23} aria-hidden />
@@ -276,7 +300,7 @@ export function OfficeNav({
                 href="/account"
                 aria-label="Личный кабинет"
                 title="Личный кабинет"
-                onClick={() => setMenu(false)}
+                onNavigate={() => selectSection('/account')}
               >
                 <CircleUserRound size={20} aria-hidden />
                 <span className="office-nav-label">Личный кабинет</span>
@@ -309,7 +333,7 @@ export function OfficeNav({
           }}
         />
       </aside>
-      <main id="office-main" tabIndex={-1} className="office-main">
+      <main ref={main} id="office-main" tabIndex={-1} className="office-main">
         <div className="office-content">{children}</div>
       </main>
     </div>

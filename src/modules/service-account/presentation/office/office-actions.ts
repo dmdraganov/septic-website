@@ -15,6 +15,7 @@ import { addDays, isoDay } from '../../domain/office-date';
 import { crewBusyIntervals } from '../../infra/office/visits.queries';
 import { clientList } from '../../infra/office/clients.queries';
 import { token, positiveId, failure } from './office-action-support';
+import { officeRoleLabels } from './labels';
 import {
   officeAccountSearchSchema,
   reviewOfficeFormSchema,
@@ -75,6 +76,7 @@ export async function officeAction(data: FormData): Promise<FormActionResult> {
         const result = await executeManagerServiceCommand(session, {
           operation,
           requestId: review.requestId,
+          expectedActiveInviteId: review.expectedActiveInviteId,
           key: review.key,
         });
         if (result.replayed)
@@ -96,22 +98,59 @@ export async function officeAction(data: FormData): Promise<FormActionResult> {
         await revokeReviewInvite(session, review.inviteId);
         return { message: 'Приглашение отозвано.' };
       }
-      const link = await manageReview(session, review.reviewId, review.action);
+      const link = await manageReview(
+        session,
+        review.reviewId,
+        review.action,
+        review.expectedState
+      );
       revalidatePath('/', 'layout');
       return link
         ? {
             message: 'Передайте ссылку автору по исходному контакту.',
             copy: link,
           }
-        : { message: 'Отзыв обновлён.' };
+        : {
+            message: {
+              accept: 'Отзыв одобрен.',
+              reject: 'Отзыв отклонён и скрыт с сайта.',
+              publish: 'Отзыв опубликован на сайте.',
+              unpublish: 'Отзыв снят с публикации.',
+              consentLink: 'Ссылка подготовлена.',
+            }[review.action],
+          };
     }
     const result = await executeOfficeCommand(session, input);
+    if (operation === 'role') {
+      const role = String(input.role);
+      return result.ownRoleChanged
+        ? {
+            href:
+              role === 'manager'
+                ? '/admin?roleChanged=1'
+                : '/account?roleChanged=1',
+          }
+        : { message: `Назначена роль «${officeRoleLabels[role]}».` };
+    }
     if (operation === 'manualRequest')
       return { href: '/admin/requests/' + result.id };
     if (operation === 'editEquipment' && !input.equipmentId)
       return { href: '/admin/equipment/' + result.id };
     if (operation === 'linkAccount')
       return { message: 'Заявка доступна в кабинете клиента.' };
+    if (operation === 'linkEquipmentAccount')
+      return { message: 'Установка доступна в выбранном кабинете.' };
+    if (operation === 'setService')
+      return { message: 'Дата обслуживания сохранена.' };
+    if (operation === 'clearService')
+      return { message: 'Дата обслуживания снята.' };
+    if (operation === 'resolveServiceContact')
+      return {
+        message:
+          input.manualAction === 'retry'
+            ? 'Попытка записана. Задача связи остаётся открытой.'
+            : 'Задача связи закрыта.',
+      };
     return { message: 'Изменения сохранены.' };
   } catch (error) {
     return failure(error);

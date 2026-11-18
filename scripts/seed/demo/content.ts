@@ -11,13 +11,13 @@ import {
 } from '@/shared/infra/db/schema';
 import { PRODUCTS } from '../data/products';
 import type { seedDemoRequests } from './requests';
-import type { WriteDemoImage } from './seed-demo';
+import type { WriteSeedImage } from '../seed-images';
 
 export async function seedDemoCatalog(
   tx: DbClient,
   adminId: number,
   now: Date,
-  writeImage: WriteDemoImage
+  writeImage: WriteSeedImage
 ) {
   const { images, ...example } = PRODUCTS[0];
   const data = {
@@ -33,10 +33,10 @@ export async function seedDemoCatalog(
   if (!product) throw new Error(`Адрес модели ${data.slug} уже используется.`);
 
   const gallery = [];
-  for (const { path, alt } of images.slice(0, 2)) {
+  for (const { file, alt } of images.slice(0, 2)) {
     gallery.push({
-      path: await writeImage('products', path.slice(1)),
-      alt: alt ?? null,
+      path: await writeImage('products', file),
+      alt,
     });
   }
   await tx.insert(productImagesTable).values(
@@ -84,7 +84,7 @@ type DemoReviews = Awaited<ReturnType<typeof seedDemoRequests>> & {
   adminId: number;
   consentId: number;
   now: Date;
-  writeImage: WriteDemoImage;
+  writeImage: WriteSeedImage;
 };
 
 export async function seedDemoReviews(tx: DbClient, demo: DemoReviews) {
@@ -125,7 +125,7 @@ export async function seedDemoReviews(tx: DbClient, demo: DemoReviews) {
         userId: request.userId,
         consentDocumentId: consentId,
         name: request.name,
-        avatarPath: await writeImage('reviews', 'images/reviews/' + file),
+        avatarPath: await writeImage('reviews', file),
         text,
         status,
         createdAt: request.closedAt ?? now,
@@ -145,7 +145,8 @@ export async function seedDemoReviews(tx: DbClient, demo: DemoReviews) {
 
   const invitation = await reviewRepository.createForCompletedRequest(
     tx,
-    guestReview.id
+    guestReview.id,
+    0
   );
   if (!invitation)
     throw new Error('Не удалось создать приглашение для отзыва.');

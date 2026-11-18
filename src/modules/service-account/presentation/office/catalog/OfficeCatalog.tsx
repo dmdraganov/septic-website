@@ -1,4 +1,4 @@
-import { OfficeFilterForm } from '../OfficeFilterForm';
+import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
 import Link from 'next/link';
 import { PackagePlus } from 'lucide-react';
 import { officeProducts } from '@/modules/products/application/management/office-catalog';
@@ -34,7 +34,10 @@ export async function OfficeCatalog({
         title="Каталог"
         description="Карточки септиков, фотографии и публикация на сайте."
         action={
-          <Link className="action-button" href="/admin/catalog/new">
+          <Link
+            className="action-button"
+            href={officeHref(path + '/new', { back: officeHref(path, search) })}
+          >
             <PackagePlus size={19} aria-hidden />
             Новая модель
           </Link>
@@ -45,7 +48,11 @@ export async function OfficeCatalog({
           Черновик удалён.
         </p>
       )}
-      <OfficeFilterForm className="office-filters" action={path}>
+      <OfficeFilterForm
+        key={JSON.stringify(search)}
+        className="office-filters"
+        action={path}
+      >
         <Field
           name="q"
           type="search"
@@ -66,7 +73,7 @@ export async function OfficeCatalog({
             { value: 'archived', label: 'В архиве' },
           ]}
         />
-        <button className="action-button action-secondary">Найти</button>
+        <OfficeFilterSubmit pendingLabel="Ищем…">Найти</OfficeFilterSubmit>
         {filtered && (
           <Link className="office-text-link" href={path}>
             Сбросить
@@ -83,18 +90,23 @@ export async function OfficeCatalog({
               'Черновик',
             ]}
             numericColumns={[1]}
-            rows={list.rows.map(({ product, draft }) => ({
+            rows={list.rows.map(({ product, draft, draftName }) => ({
               key: product.id,
               cells: [
-                <Link
-                  key="name"
-                  className="office-record-link"
-                  href={officeHref(path + '/' + product.id, {
-                    back: officeHref(path, search),
-                  })}
-                >
-                  {product.name}
-                </Link>,
+                <div key="name">
+                  <Link
+                    key="name"
+                    className="office-record-link"
+                    href={officeHref(path + '/' + product.id, {
+                      back: officeHref(path, search),
+                    })}
+                  >
+                    {product.name}
+                  </Link>
+                  {draftName && draftName !== product.name && (
+                    <small>Черновик: {draftName}</small>
+                  )}
+                </div>,
                 product.publishedAt
                   ? money.format(Number(product.price))
                   : 'Пока нет',

@@ -13,9 +13,25 @@ export async function publishDocumentPreview(
   key: string
 ): Promise<FormActionResult> {
   try {
-    await publishOfficeDocument(await adminId(), kind, id, text, restore, key);
+    const document = await publishOfficeDocument(
+      await adminId(),
+      kind,
+      id,
+      text,
+      restore,
+      key
+    );
     revalidatePath('/', 'layout');
-    return { href: '/admin/documents/' + kind };
+    return {
+      href:
+        '/admin/documents/' +
+        kind +
+        '/' +
+        document.id +
+        (restore
+          ? '?documentResult=restored&from=' + id
+          : '?documentResult=published'),
+    };
   } catch (error) {
     return {
       error:

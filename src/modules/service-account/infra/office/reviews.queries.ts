@@ -26,6 +26,8 @@ export function reviewRows(search: Search) {
         createdAt: reviewsTable.createdAt,
         consentAt: reviewsTable.publicationConsentAt,
         revokedAt: reviewsTable.publicationRevokedAt,
+        consentVersion: reviewsTable.publicationConsentVersion,
+        consentTokenHash: reviewsTable.consentTokenHash,
         model: productsTable.name,
         total: totalRows,
         publishedAt: reviewsTable.publishedAt,
@@ -35,7 +37,7 @@ export function reviewRows(search: Search) {
       .leftJoin(productsTable, eq(productsTable.id, requestsTable.productId))
       .where(
         and(
-          filter === 'new' ? pendingReview : undefined,
+          filter === 'new' && !focus ? pendingReview : undefined,
           focus && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(focus)
             ? eq(reviewsTable.id, focus)
             : undefined

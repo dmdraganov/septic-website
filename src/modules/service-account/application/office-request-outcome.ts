@@ -243,8 +243,14 @@ export async function processRequestOutcomeCommand(
     });
     return result;
   }
+  if (Boolean(visit) !== Boolean(command.visitOutcome))
+    throw new OfficeError(
+      'Выберите, как завершить выезд.',
+      false,
+      'visitOutcome'
+    );
   if (
-    command.completedVisit &&
+    command.visitOutcome === 'completed' &&
     (!visit ||
       visit.startsAt > now ||
       command.performedOn < moscowDate(visit.startsAt) ||
@@ -349,14 +355,15 @@ export async function processRequestOutcomeCommand(
     if (updated.nextServiceOn !== equipment.nextServiceOn)
       await replaceServiceReminders(tx, updated, now);
   }
-  if (visit) {
+  if (visit && command.visitOutcome) {
+    const completed = command.visitOutcome === 'completed';
     const updated = await changeVisitStatus(
       tx,
       visit,
-      command.completedVisit ? 'completed' : 'cancelled',
-      command.completedVisit ? null : 'Заявка завершена'
+      command.visitOutcome,
+      completed ? null : 'Заявка завершена'
     );
-    if (command.completedVisit)
+    if (completed)
       await cancelVisitReminders(tx, requestId, now, 'Работы выполнены');
     else await queueVisitChange(tx, request, updated, 'visit_cancelled', now);
   } else
@@ -378,6 +385,7 @@ export async function processRequestOutcomeCommand(
     equipmentId,
     productId,
     performedOn: command.performedOn,
+    visitOutcome: command.visitOutcome,
   });
   return { id: requestId, equipmentId: equipmentId ?? undefined };
 }

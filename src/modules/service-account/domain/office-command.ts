@@ -70,6 +70,7 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     summary: line(2000),
     nextContactAt: optionalTime,
     manualId: optionalId,
+    manualAction: z.enum(['retry', 'resolve']).optional(),
     contactAt: optionalTime,
     key,
   }),
@@ -110,6 +111,12 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     reason: z.string().trim().max(500).default(''),
   }),
   z.object({
+    operation: z.literal('editVisitDetails'),
+    ...versioned,
+    address: line(255),
+    contact: line(150),
+  }),
+  z.object({
     operation: z.literal('visitStatus'),
     ...versioned,
     status: z.enum(['confirmed', 'cancelled', 'missed']),
@@ -128,7 +135,14 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     address: z.string().trim().max(255).optional(),
     serialNumber: z.string().trim().max(100).optional(),
     nextServiceOn: z.preprocess((value) => value || undefined, date.optional()),
-    completedVisit: checkbox,
+    visitOutcome: z.preprocess(
+      (value) => value || undefined,
+      z
+        .enum(['completed', 'cancelled'], {
+          error: 'Выберите, как завершить выезд.',
+        })
+        .optional()
+    ),
   }),
   z.object({
     operation: z.literal('close'),
@@ -172,14 +186,26 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     operation: z.literal('resolveServiceContact'),
     equipmentId: id,
     manualId: id,
+    manualAction: z.enum(['retry', 'resolve']),
     summary: line(2000),
     key,
+  }),
+  z.object({
+    operation: z.literal('linkEquipmentAccount'),
+    equipmentId: id,
+    revision,
+    userId: id,
   }),
   z.object({
     operation: z.literal('setService'),
     equipmentId: id,
     revision: revision.optional(),
-    nextServiceOn: z.preprocess((value) => value || undefined, date.optional()),
+    nextServiceOn: date,
+  }),
+  z.object({
+    operation: z.literal('clearService'),
+    equipmentId: id,
+    revision,
   }),
   z.object({
     operation: z.literal('crew'),
@@ -190,6 +216,7 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
   z.object({
     operation: z.literal('role'),
     userId: id,
+    expectedRole: z.enum(['user', 'manager', 'admin']),
     role: z.enum(['user', 'manager', 'admin']),
   }),
   z.object({

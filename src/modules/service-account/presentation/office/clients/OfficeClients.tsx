@@ -1,12 +1,16 @@
-import { OfficeFilterForm } from '../OfficeFilterForm';
+import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
   clientDetail,
+  hasAnotherAdmin,
   pagedClientList,
 } from '../../../infra/office/clients.queries';
 import { officeRoleLabels as roleLabels, requestLabels } from '../labels';
-import { type Search } from '@/modules/service-account/domain/office-search';
+import {
+  officeReturnHref,
+  type Search,
+} from '@/modules/service-account/domain/office-search';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeRoleForm } from './OfficeRoleForm';
 import {
@@ -19,6 +23,7 @@ import {
   officeHref,
   Panel,
   Status,
+  when,
 } from '../office-ui';
 
 export async function OfficeClients({
@@ -28,7 +33,7 @@ export async function OfficeClients({
   search: Search;
   access?: boolean;
 }) {
-  const list = await pagedClientList(search);
+  const list = await pagedClientList(search, access);
   const clients = list.rows;
   const path = access ? '/admin/access' : '/admin/clients';
   return (
@@ -41,21 +46,47 @@ export async function OfficeClients({
             : 'Найдите аккаунт, связанные заявки и историю обслуживания.'
         }
       />
-      <OfficeFilterForm className="office-filters" action={path}>
+      <OfficeFilterForm
+        key={JSON.stringify(search)}
+        className="office-filters"
+        action={path}
+      >
         <Field
           name="q"
           label="Поиск аккаунта"
           type="search"
           initial={search.q}
-          placeholder="Номер, имя, телефон или email"
+          placeholder="№123, имя, телефон или почта…"
           maxLength={100}
         />
-        <button className="action-button action-secondary">Найти</button>
+        {access && (
+          <Field
+            name="accessRole"
+            label="Роль"
+            initial={search.accessRole}
+            options={[
+              { value: '', label: 'Все аккаунты' },
+              { value: 'staff', label: 'Все сотрудники' },
+              ...Object.entries(roleLabels).map(([value, label]) => ({
+                value,
+                label,
+              })),
+            ]}
+          />
+        )}
+        <OfficeFilterSubmit pendingLabel="Ищем…">Найти</OfficeFilterSubmit>
+        {(search.q || (access && search.accessRole)) && (
+          <Link className="office-text-link" href={path}>
+            Сбросить фильтры
+          </Link>
+        )}
       </OfficeFilterForm>
       <Panel title={access ? 'Аккаунты и роли' : 'Аккаунты клиентов'}>
         {clients.length ? (
           <DataTable
-            columns={['Аккаунт', 'Телефон', 'Роль']}
+            columns={
+              access ? ['Аккаунт', 'Телефон', 'Роль'] : ['Аккаунт', 'Телефон']
+            }
             rows={clients.map((client) => ({
               key: client.id,
               cells: [
@@ -68,6 +99,7 @@ export async function OfficeClients({
                   >
                     {client.name ?? client.email}
                   </Link>
+                  <small>№{client.id}</small>
                   {client.name && <small>{client.email}</small>}
                 </>,
                 client.phone ? (
@@ -75,12 +107,18 @@ export async function OfficeClients({
                 ) : (
                   'Не указан'
                 ),
-                roleLabels[client.role] ?? client.role,
+                ...(access ? [roleLabels[client.role] ?? client.role] : []),
               ],
             }))}
           />
         ) : (
-          <Empty>Аккаунты не найдены. Уточните запрос.</Empty>
+          <Empty>
+            {search.q || (access && search.accessRole)
+              ? 'Аккаунты не найдены. Измените или сбросьте фильтры.'
+              : access
+                ? 'Аккаунтов пока нет.'
+                : 'Клиенты появятся здесь после регистрации.'}
+          </Empty>
         )}
       </Panel>
       <OfficePagination path={path} search={search} pagination={list} />
@@ -92,36 +130,91 @@ export async function OfficeClient({
   id,
   search,
   admin,
+  actorId,
   access = false,
 }: {
   id: number;
   search: Search;
   admin: boolean;
+  actorId: number;
   access?: boolean;
 }) {
   const data = await clientDetail(id);
   if (!data) notFound();
   const { user, requests, equipment, records } = data;
+  const lastAdmin =
+    admin && user.role === 'admin' && !(await hasAnotherAdmin(user.id));
   const path = access ? '/admin/access' : '/admin/clients';
-  const source = search.back;
-  const back =
-    source === path || source?.startsWith(path + '?') ? source : path;
+  const back = officeReturnHref(search.back, [path, '/admin/audit']) ?? path;
+  const detailHref = officeHref(path + '/' + id, { back });
+  const requestLink = (requestId: number, anchor: string) =>
+    officeHref('/admin/requests/' + requestId, {
+      back: detailHref + '#' + anchor,
+    });
+  const equipmentLink = (equipmentId: number, anchor: string) =>
+    officeHref('/admin/equipment/' + equipmentId, {
+      back: detailHref + '#' + anchor,
+    });
+  const activeRequests = requests.filter(
+    ({ status }) => status !== 'completed' && status !== 'cancelled'
+  );
+  const archivedRequests = requests.filter(
+    ({ status }) => status === 'completed' || status === 'cancelled'
+  );
+  const requestItems = (items: typeof requests, anchor: string) => (
+    <ul className="office-detail-list">
+      {items.map((item) => (
+        <li key={item.id}>
+          <div>
+            <Link href={requestLink(item.id, anchor)}>
+              {item.topic} №{item.id}
+            </Link>
+            {item.nextContactAt && (
+              <small>
+                Следующий контакт:{' '}
+                <time dateTime={item.nextContactAt.toISOString()}>
+                  {when.format(item.nextContactAt)}
+                </time>
+              </small>
+            )}
+          </div>
+          <Status>{requestLabels[item.status]}</Status>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <>
       <Heading
         title={user.name ?? user.email}
-        description={roleLabels[user.role] ?? user.role}
+        description={`Аккаунт №${user.id}. ${roleLabels[user.role] ?? user.role}`}
         back={{
           href: back,
-          label: access ? 'К ролям' : 'К клиентам',
+          label: back.startsWith('/admin/audit')
+            ? 'К журналу'
+            : access
+              ? 'К ролям'
+              : 'К клиентам',
         }}
       />
+      {access && admin && (
+        <Panel id="access-role" title="Роль и права">
+          <OfficeRoleForm
+            key={user.id}
+            user={user}
+            ownAccount={actorId === user.id}
+            lastAdmin={lastAdmin}
+          />
+        </Panel>
+      )}
       <div className="office-grid office-grid-two">
         <Panel title="Контакты">
           <dl className="office-definition">
             <div>
-              <dt>Email</dt>
-              <dd>{user.email}</dd>
+              <dt>Электронная почта</dt>
+              <dd>
+                <a href={'mailto:' + user.email}>{user.email}</a>
+              </dd>
             </div>
             <div>
               <dt>Телефон</dt>
@@ -134,35 +227,33 @@ export async function OfficeClient({
               </dd>
             </div>
           </dl>
-          {admin && (
+          {!access && admin && (
             <Disclosure title="Изменить роль">
-              <OfficeRoleForm key={user.id} user={user} />
+              <OfficeRoleForm
+                key={user.id}
+                user={user}
+                ownAccount={actorId === user.id}
+                lastAdmin={lastAdmin}
+              />
             </Disclosure>
           )}
         </Panel>
-        <Panel title="Заявки">
-          {requests.length ? (
-            <ul className="office-detail-list">
-              {requests.map((item) => (
-                <li key={item.id}>
-                  <Link href={'/admin/requests/' + item.id}>
-                    {item.topic} №{item.id}
-                  </Link>
-                  <Status>{requestLabels[item.status]}</Status>
-                </li>
-              ))}
-            </ul>
+        <Panel id="client-requests" title="Открытые заявки">
+          {activeRequests.length ? (
+            requestItems(activeRequests, 'client-requests')
           ) : (
-            <Empty>У аккаунта пока нет связанных заявок.</Empty>
+            <Empty>У клиента нет открытых заявок.</Empty>
           )}
         </Panel>
-        <Panel title="Установки">
+        <Panel id="client-installations" title="Установки">
           {equipment.length ? (
             <ul className="office-detail-list">
               {equipment.map(({ equipment, product }) => (
                 <li key={equipment.id}>
                   <div>
-                    <Link href={'/admin/equipment/' + equipment.id}>
+                    <Link
+                      href={equipmentLink(equipment.id, 'client-installations')}
+                    >
                       {product} №{equipment.id}
                     </Link>
                     <small>{equipment.address}</small>
@@ -182,15 +273,19 @@ export async function OfficeClient({
             <Empty>У аккаунта пока нет установок.</Empty>
           )}
         </Panel>
-        <Panel title="Работы">
+        <Panel id="client-work" title="Работы">
           {records.length ? (
             <ul className="office-detail-list">
-              {records.map(({ service_records: item }) => (
+              {records.map(({ item, product, address }) => (
                 <li key={item.id}>
                   <div>
                     <strong>
                       <OfficeDate day={item.performedOn} />
                     </strong>
+                    <Link href={equipmentLink(item.equipmentId, 'client-work')}>
+                      {product} №{item.equipmentId}
+                    </Link>
+                    <small>{address}</small>
                     <p>{item.summary}</p>
                   </div>
                 </li>
@@ -201,6 +296,13 @@ export async function OfficeClient({
           )}
         </Panel>
       </div>
+      {!!archivedRequests.length && (
+        <Panel id="client-request-history" title="История заявок">
+          <Disclosure title={`Закрытые заявки (${archivedRequests.length})`}>
+            {requestItems(archivedRequests, 'client-request-history')}
+          </Disclosure>
+        </Panel>
+      )}
     </>
   );
 }

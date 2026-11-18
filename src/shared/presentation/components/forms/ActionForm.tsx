@@ -120,6 +120,7 @@ function LeaveFormDialog({
 }
 
 export function ActionForm({
+  id,
   action,
   children,
   submit,
@@ -135,7 +136,9 @@ export function ActionForm({
   successLabel,
   validate,
   icon,
+  externalSubmit = false,
 }: {
+  id?: string;
   action: FormAction;
   children?: ReactNode;
   submit: string;
@@ -151,6 +154,7 @@ export function ActionForm({
   successLabel?: string;
   validate?: ActionValidator;
   icon?: ReactNode;
+  externalSubmit?: boolean;
 }) {
   const router = useRouter();
   const group = useContext(formGroup);
@@ -166,6 +170,7 @@ export function ActionForm({
   const validation = useActionValidation(validate);
   const { formRef, errors, clearErrors, setError } = validation;
   const focusAfterSubmit = useRef(false);
+  const externalError = useRef<HTMLParagraphElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const savedData = useRef<FormData | null>(null);
   const original = useRef<FormData | null>(null);
@@ -181,6 +186,11 @@ export function ActionForm({
   }
 
   useEffect(() => () => group?.(formId, false), [group, formId]);
+
+  useEffect(() => {
+    if (externalSubmit && !pending && result.error && !result.fields)
+      externalError.current?.focus();
+  }, [externalSubmit, pending, result.error, result.fields]);
 
   useEffect(() => {
     if (pending || !focusAfterSubmit.current || !formRef.current) return;
@@ -231,6 +241,7 @@ export function ActionForm({
   return (
     <>
       <form
+        id={id}
         ref={formRef}
         noValidate={Boolean(validate)}
         onBlur={validation.onBlur}
@@ -279,37 +290,39 @@ export function ActionForm({
             <actionPending.Provider value={pending}>
               {children}
             </actionPending.Provider>
-            <button
-              type="submit"
-              disabled={submitDisabled}
-              data-pending={pending || undefined}
-              className={
-                'action-button' +
-                (destructive
-                  ? ' action-danger-outline'
-                  : secondary
-                    ? ' action-secondary'
-                    : '')
-              }
-            >
-              <span className="action-submit-label">
-                <span
-                  hidden={pending}
-                  className={icon ? 'action-submit-pending' : undefined}
-                >
-                  {icon}
-                  {submit}
+            {!externalSubmit && (
+              <button
+                type="submit"
+                disabled={submitDisabled}
+                data-pending={pending || undefined}
+                className={
+                  'action-button' +
+                  (destructive
+                    ? ' action-danger-outline'
+                    : secondary
+                      ? ' action-secondary'
+                      : '')
+                }
+              >
+                <span className="action-submit-label">
+                  <span
+                    hidden={pending}
+                    className={icon ? 'action-submit-pending' : undefined}
+                  >
+                    {icon}
+                    {submit}
+                  </span>
+                  <span className="action-submit-pending" hidden={!pending}>
+                    <LoaderCircle
+                      size={18}
+                      className="loading-spinner"
+                      aria-hidden
+                    />
+                    {pendingLabel}
+                  </span>
                 </span>
-                <span className="action-submit-pending" hidden={!pending}>
-                  <LoaderCircle
-                    size={18}
-                    className="loading-spinner"
-                    aria-hidden
-                  />
-                  {pendingLabel}
-                </span>
-              </span>
-            </button>
+              </button>
+            )}
           </fieldset>
         </actionFieldErrors.Provider>
         {confirmation && (
@@ -345,7 +358,12 @@ export function ActionForm({
           </dialog>
         )}
         {result.error && !result.fields && (
-          <p className="action-alert" role="alert">
+          <p
+            className="action-alert"
+            role="alert"
+            ref={externalSubmit ? externalError : undefined}
+            tabIndex={externalSubmit ? -1 : undefined}
+          >
             {result.error}
           </p>
         )}

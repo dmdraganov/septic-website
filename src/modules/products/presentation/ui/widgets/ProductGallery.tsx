@@ -1,6 +1,7 @@
 'use client';
 
 import type { Product } from '@/modules/products/infra/models/product';
+import { mediaFilename } from '@/shared/domain/media/image';
 import {
   ChevronLeft,
   ChevronRight,
@@ -77,7 +78,7 @@ function GalleryThumbnails({
           <Image
             sizes="80px"
             src={photo.src}
-            unoptimized={!photo.src.startsWith('/images/')}
+            unoptimized
             alt=""
             width={160}
             height={120}
@@ -130,10 +131,14 @@ export function ProductGallery({
   const titleId = useId();
   const gallery = useMemo(
     () =>
-      images.map((image, index) => {
-        const label = image.alt || `Фото ${index + 1}`;
-        return { src: image.path, label, alt: `${name}: ${label}` };
-      }),
+      images
+        .filter(({ path }) =>
+          mediaFilename('products', path.replace(/^\/api\/admin/, ''))
+        )
+        .map((image, index) => {
+          const label = image.alt || `Фото ${index + 1}`;
+          return { src: image.path, label, alt: `${name}: ${label}` };
+        }),
     [images, name]
   );
   const currentImage = gallery[selected];
@@ -161,7 +166,7 @@ export function ProductGallery({
           <Image
             sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 1023px) 720px, (max-width: 1264px) 55vw, 663px"
             src={currentImage.src}
-            unoptimized={!currentImage.src.startsWith('/images/')}
+            unoptimized
             alt={currentImage.alt}
             width={1200}
             height={1200}

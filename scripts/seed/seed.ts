@@ -1,14 +1,23 @@
 import { loadProjectEnv } from '@/shared/config/env-config';
+import type { DbClient } from '@/shared/infra/db/db';
+import type { WriteSeedImage } from './seed-images';
 
-const seedGroups = [
+const seedGroups: {
+  name: string;
+  load: () => Promise<
+    (tx: DbClient, writeImage: WriteSeedImage) => Promise<void>
+  >;
+}[] = [
   {
     name: 'roles',
     load: async () => (await import('./tasks/seed-roles')).seedRoles,
   },
   {
     name: 'request-topics',
-    load: async () =>
-      (await import('./tasks/seed-request-topics')).seedRequestTopics,
+    load: async () => {
+      const { seedRequestTopics } = await import('./tasks/seed-request-topics');
+      return (tx) => seedRequestTopics(tx);
+    },
   },
   {
     name: 'legal-documents',
@@ -52,10 +61,11 @@ async function main(args: string[]) {
   loadProjectEnv();
   const { db } = await import('@/shared/infra/db/db');
   try {
+    const { seedWithImages } = await import('./seed-images');
     const tasks = await Promise.all(selectedGroups.map(({ load }) => load()));
-    await db.transaction(async (tx) => {
+    await seedWithImages(db, async (tx, writeImage) => {
       for (const task of tasks) {
-        await task(tx);
+        await task(tx, writeImage);
       }
     });
   } finally {

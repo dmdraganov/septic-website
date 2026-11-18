@@ -1,4 +1,4 @@
-import { OfficeFilterForm } from '../OfficeFilterForm';
+import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
 import Link from 'next/link';
 import { OfficeDateField } from '../OfficeDateField';
 import { moscowDate } from '../../../domain/service-account';
@@ -22,6 +22,7 @@ import {
 export async function OfficeEquipment({ search }: { search: Search }) {
   const list = await equipmentList(search);
   const equipment = list.rows;
+  const today = moscowDate();
   const href = officeHref('/admin/equipment', search);
   return (
     <>
@@ -48,7 +49,11 @@ export async function OfficeEquipment({ search }: { search: Search }) {
           Просрочено обслуживание
         </Link>
       </nav>
-      <OfficeFilterForm className="office-filters" action="/admin/equipment">
+      <OfficeFilterForm
+        key={JSON.stringify(search)}
+        className="office-filters"
+        action="/admin/equipment"
+      >
         <Hidden fields={{ view: search.view, customer: search.customer }} />
         <Field
           name="q"
@@ -64,7 +69,7 @@ export async function OfficeEquipment({ search }: { search: Search }) {
           initial={search.from}
         />
         <OfficeDateField name="to" label="По" initial={search.to} />
-        <button className="action-button action-secondary">Показать</button>
+        <OfficeFilterSubmit>Показать</OfficeFilterSubmit>
         {(search.q ||
           search.from ||
           search.to ||
@@ -101,11 +106,10 @@ export async function OfficeEquipment({ search }: { search: Search }) {
                 equipment.nextServiceOn ? (
                   <Status
                     tone={
-                      equipment.nextServiceOn < moscowDate()
-                        ? 'attention'
-                        : 'neutral'
+                      equipment.nextServiceOn < today ? 'attention' : 'neutral'
                     }
                   >
+                    {equipment.nextServiceOn < today && 'Просрочено: '}
                     <OfficeDate day={equipment.nextServiceOn} />
                   </Status>
                 ) : (

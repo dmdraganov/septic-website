@@ -39,7 +39,9 @@ async function processCommand(
       return processStaffCommand(tx, actorId, command, now);
     case 'resolveServiceContact':
     case 'editEquipment':
+    case 'linkEquipmentAccount':
     case 'setService':
+    case 'clearService':
       return processEquipmentCommand(tx, actorId, command, now);
   }
   const [row] = await tx
@@ -80,6 +82,7 @@ async function processCommand(
     case 'linkEquipment':
       return processRequestDetailsCommand(context, command);
     case 'scheduleVisit':
+    case 'editVisitDetails':
     case 'visitStatus':
       return processRequestVisitCommand(context, command);
     case 'close':
@@ -112,6 +115,7 @@ export async function executeOfficeCommand(
         'linkEquipment',
         'correct',
         'editEquipment',
+        'linkEquipmentAccount',
       ].includes(command.operation)
     ) {
       await tx.execute(sql`select pg_advisory_xact_lock(6840119)`);

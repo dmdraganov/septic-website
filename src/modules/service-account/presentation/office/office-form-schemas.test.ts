@@ -4,6 +4,22 @@ import { officeCommandSchema } from '../../domain/office-command';
 import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
 import { officeImageFormSchema } from '@/modules/products/domain/office-image-form';
 import { officeFilterSchema, parseOfficeSearch } from './search-params';
+import { officeClientPath, officeReturnHref } from '../../domain/office-search';
+
+test('office return links retain the list context and stay on allowed routes', () => {
+  const allowed = ['/admin/visits', officeClientPath];
+  const calendar = '/admin/visits?crew=1#calendar-visit-2026-11-17-2';
+  assert.equal(officeReturnHref(calendar, allowed), calendar);
+  const client = '/admin/clients/5?back=%2Fadmin%2Fclients%3Fq%3D5#client-work';
+  assert.equal(officeReturnHref(client, allowed), client);
+  for (const href of [
+    '//example.test/admin/visits',
+    '/admin/visits/../../account',
+    '/admin/visits%2f..%2faccess',
+    '/admin/audit#changes',
+  ])
+    assert.equal(officeReturnHref(href, allowed), undefined);
+});
 
 test('the product editor reports the price and capacity against their fields', () => {
   const input = {

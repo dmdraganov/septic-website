@@ -26,10 +26,18 @@ export async function saveDocumentEdit(
       actor.id,
       key
     );
-    return id
-      ? { message: 'Черновик сохранён.' }
-      : { href: '/admin/documents/' + kind + '/' + saved.id };
+    return {
+      href:
+        '/admin/documents/' + kind + '/' + saved.id + '?documentResult=saved',
+    };
   } catch (error) {
-    return failure(error);
+    const result = failure(error);
+    return result.reload
+      ? {
+          ...result,
+          error:
+            'Черновик изменился. Скопируйте свои правки из режима «Исходный текст», если хотите их сохранить. Загрузка актуальных данных заменит текст в редакторе.',
+        }
+      : result;
   }
 }

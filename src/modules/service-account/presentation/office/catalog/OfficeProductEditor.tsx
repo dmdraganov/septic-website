@@ -2,8 +2,12 @@ import { ProductGallery } from '@/modules/products/presentation/ui/widgets/Produ
 import { ProductOverview } from '@/modules/products/presentation/ui/widgets/ProductOverview';
 import { ProductCharacteristics } from '@/modules/products/presentation/ui/widgets/ProductCharacteristics';
 import { ProductDescription } from '@/modules/products/presentation/ui/widgets/ProductDescription';
+import { ProductCard } from '@/modules/products/presentation/ui/components/ProductCard';
 import { randomUUID } from 'node:crypto';
+import { mediaFilename } from '@/shared/domain/media/image';
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import { officeReturnHref } from '../../../domain/office-search';
 import {
   officeProduct,
   productDataSignature,
@@ -19,7 +23,9 @@ import { OfficeProductGallery } from './OfficeProductGallery';
 import { OfficeProductPublication } from './OfficeProductPublication';
 import { productAction } from './product-actions';
 import { publishProductDraft } from './publish-product-draft';
-import { Disclosure, Heading, Panel } from '../office-ui';
+import { Disclosure, Heading, officeHref, Panel } from '../office-ui';
+
+const saveFormId = 'office-product-save';
 
 const numbers = [
   ['heightMm', 'Высота, мм'],
@@ -38,27 +44,29 @@ export async function OfficeProductEditor({
   id,
   preview = false,
   backToCatalog,
+  previewCard,
+  result,
 }: {
   id?: number;
   preview?: boolean;
   backToCatalog?: string;
+  previewCard?: boolean;
+  result?: string;
 }) {
   const current = id ? await officeProduct(id) : null;
   if (id && !current) notFound();
   const data = current?.data;
   const path = id ? '/admin/catalog/' + id : '/admin/catalog/new';
   const catalog =
-    backToCatalog && /^\/admin\/catalog(\?|$)/.test(backToCatalog)
-      ? backToCatalog
-      : '/admin/catalog';
-  const query = backToCatalog
-    ? '?' + new URLSearchParams({ back: catalog })
-    : '';
-  const editorHref = path + query;
+    officeReturnHref(backToCatalog, ['/admin/catalog']) ?? '/admin/catalog';
+  const auditBack = officeReturnHref(backToCatalog, ['/admin/audit']);
+  const back = auditBack ?? (backToCatalog ? catalog : undefined);
+  const editorHref = officeHref(path, { back });
+  const previewHref = officeHref(path + '/preview', { back });
   const images =
     current?.images.map((image) => ({
       ...image,
-      path: image.path.startsWith('/media/')
+      path: mediaFilename('products', image.path)
         ? '/api/admin' + image.path
         : image.path,
     })) ?? [];
@@ -78,7 +86,15 @@ export async function OfficeProductEditor({
       return { error: 'Сохраните карточку в черновик перед публикацией.' };
     }
     const result = await publishProductDraft(id, expectedVersion, fingerprint);
-    return !result.error && preview ? { href: editorHref } : result;
+    return result.error
+      ? result
+      : {
+          href: officeHref(path, {
+            back,
+            catalogResult:
+              visibility === 'archived' ? 'archive-saved' : 'published',
+          }),
+        };
   }
 
   if (preview && current && id) {
@@ -88,6 +104,7 @@ export async function OfficeProductEditor({
       id,
       summary: current.data.summary ?? null,
       description: current.data.description ?? null,
+      images,
     };
     return (
       <>
@@ -96,18 +113,49 @@ export async function OfficeProductEditor({
           description={
             current.draft
               ? 'Сохранённый черновик карточки'
-              : 'Опубликованная версия карточки'
+              : visibility === 'archived'
+                ? 'Последняя публикация. Модель скрыта с сайта.'
+                : visibility === 'published'
+                  ? 'Опубликованная версия карточки'
+                  : 'Модель скрыта с сайта.'
           }
           back={{ href: editorHref, label: 'К редактированию' }}
         />
-        <article className="product-page office-product-preview">
-          <div className="product-detail-grid">
-            <ProductGallery name={model.name} images={images} />
-            <ProductOverview product={model} preview />
+        <nav className="office-tabs" aria-label="Вид предпросмотра модели">
+          <Link
+            href={officeHref(path + '/preview', {
+              back,
+              catalogPreview: 'card',
+            })}
+            aria-current={previewCard ? 'page' : undefined}
+          >
+            Карточка в каталоге
+          </Link>
+          <Link
+            href={previewHref}
+            aria-current={previewCard ? undefined : 'page'}
+          >
+            Страница модели
+          </Link>
+        </nav>
+        {previewCard ? (
+          <div className="office-product-card-preview">
+            <ProductCard
+              product={model}
+              previewHref={previewHref}
+              previewImageSrc={images[0]?.path}
+            />
           </div>
-          <ProductCharacteristics product={model} />
-          <ProductDescription description={model.description} />
-        </article>
+        ) : (
+          <article className="product-page office-product-preview">
+            <div className="product-detail-grid">
+              <ProductGallery name={model.name} images={images} />
+              <ProductOverview product={model} preview />
+            </div>
+            <ProductCharacteristics product={model} />
+            <ProductDescription description={model.description} />
+          </article>
+        )}
         {current.draft && (
           <OfficeProductPublication
             action={publish}
@@ -122,7 +170,10 @@ export async function OfficeProductEditor({
     <>
       <Heading
         title={data?.name ?? 'Новая модель'}
-        back={{ href: catalog, label: 'К каталогу' }}
+        back={{
+          href: auditBack ?? catalog,
+          label: auditBack ? 'К журналу' : 'К каталогу',
+        }}
       />
       {current && (
         <nav
@@ -150,7 +201,9 @@ export async function OfficeProductEditor({
       <Panel id="product-details" title="Карточка модели">
         <OfficeForm
           action={productAction}
+          id={saveFormId}
           submit="Сохранить черновик"
+          externalSubmit
           protectChanges
           snapshotFields={['version', 'dataSignature']}
         >
@@ -166,6 +219,7 @@ export async function OfficeProductEditor({
                   )
                 : undefined,
               key: !id ? randomUUID() : undefined,
+              back,
             }}
           />
           <div className="office-grid office-grid-two">
@@ -174,6 +228,7 @@ export async function OfficeProductEditor({
               label="Название модели"
               initial={data?.name}
               maxLength={65}
+              hint="До 65 символов."
               required
             />
             <Field
@@ -216,7 +271,7 @@ export async function OfficeProductEditor({
               label="Краткое описание"
               initial={data?.summary}
               maxLength={100}
-              hint="На карточке в списке моделей."
+              hint="На карточке в списке моделей, до 100 символов."
             />
             <Field
               name="description"
@@ -259,9 +314,19 @@ export async function OfficeProductEditor({
       {current && id && (
         <>
           <Panel id="product-gallery" title="Фотографии" count={images.length}>
-            <Disclosure open={images.length === 0} title="Загрузить фотографию">
-              <OfficeImageUpload id={id} />
-            </Disclosure>
+            {images.length < 24 ? (
+              <Disclosure
+                open={images.length === 0}
+                title="Загрузить фотографию"
+              >
+                <OfficeImageUpload id={id} />
+              </Disclosure>
+            ) : (
+              <p className="office-muted">
+                В галерее 24 фотографии. Чтобы добавить новую, удалите одну из
+                сохранённых.
+              </p>
+            )}
             <OfficeProductGallery
               id={id}
               version={current.version}
@@ -283,7 +348,7 @@ export async function OfficeProductEditor({
                 confirmation={
                   current.product.deletedAt
                     ? 'На сайте появится последняя опубликованная версия.'
-                    : 'Модель будет скрыта из публичного каталога.'
+                    : `Модель исчезнет из каталога. Прямая ссылка /products/${current.product.slug} перестанет открываться.`
                 }
               >
                 <Hidden
@@ -332,7 +397,17 @@ export async function OfficeProductEditor({
         action={publish}
         visibility={visibility}
         hasDraft={Boolean(current?.draft)}
-        previewHref={current ? path + '/preview' + query : undefined}
+        previewHref={current ? previewHref : undefined}
+        saveFormId={saveFormId}
+        notice={
+          result === 'published'
+            ? 'Черновик опубликован на сайте.'
+            : result === 'archive-saved'
+              ? 'Версия сохранена. Модель остаётся в архиве.'
+              : result === 'draft-saved'
+                ? 'Черновик сохранён.'
+                : undefined
+        }
       />
     </>
   );

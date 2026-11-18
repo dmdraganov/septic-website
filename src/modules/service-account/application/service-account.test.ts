@@ -46,7 +46,7 @@ test(
     const { getClientDashboard } =
       await import('../infra/client-account.queries');
     const { moscowDate } = await import('../domain/service-account');
-    const { crewBusyIntervals } =
+    const { crewBusyIntervals, visitRows } =
       await import('../infra/office/visits.queries');
     const { officeDashboard } =
       await import('../infra/office/dashboard.queries');
@@ -334,6 +334,79 @@ test(
       1
     );
 
+    const [task] = (
+      await sql(
+        'SELECT id FROM service_manual_contacts WHERE request_id = $1 AND resolved_at IS NULL',
+        [requestId]
+      )
+    ).rows;
+    const [beforeDetails] = (
+      await sql('SELECT * FROM service_visits WHERE id = $1', [visit.id])
+    ).rows;
+    const [beforeAttempt] = (
+      await sql('SELECT next_contact_at FROM requests WHERE id = $1', [
+        requestId,
+      ])
+    ).rows;
+    const contactAttempt = {
+      operation: 'contact',
+      requestId,
+      summary: 'Не дозвонились',
+      manualId: task.id,
+    };
+    await assert.rejects(
+      executeManagerServiceCommand(actor, contactAttempt),
+      /Выберите, нужна ли ещё одна попытка/
+    );
+    await executeManagerServiceCommand(actor, {
+      ...contactAttempt,
+      manualAction: 'retry',
+    });
+    const [afterAttempt] = (
+      await sql(
+        'SELECT next_contact_at, resolved_at FROM requests JOIN service_manual_contacts ON request_id = requests.id WHERE service_manual_contacts.id = $1',
+        [task.id]
+      )
+    ).rows;
+    assert.equal(afterAttempt.resolved_at, null);
+    assert.deepEqual(
+      afterAttempt.next_contact_at,
+      beforeAttempt.next_contact_at
+    );
+
+    const editDetails = {
+      operation: 'editVisitDetails',
+      requestId,
+      visitId: visit.id,
+      version: beforeDetails.version,
+      contact: 'Другой контакт',
+      address: 'Лесная, 14',
+    };
+    await executeManagerServiceCommand(actor, editDetails);
+    await assert.rejects(
+      executeManagerServiceCommand(actor, editDetails),
+      /Выезд уже изменён/
+    );
+    const [afterDetails] = (
+      await sql('SELECT * FROM service_visits WHERE id = $1', [visit.id])
+    ).rows;
+    assert.equal(afterDetails.address, editDetails.address);
+    assert.equal(afterDetails.contact, editDetails.contact);
+    assert.equal(afterDetails.version, beforeDetails.version + 1);
+    assert.equal(afterDetails.status, beforeDetails.status);
+    assert.deepEqual(afterDetails.starts_at, beforeDetails.starts_at);
+    assert.deepEqual(afterDetails.ends_at, beforeDetails.ends_at);
+    const [afterTask] = (
+      await sql(
+        'SELECT visit_version, resolved_at FROM service_manual_contacts WHERE id = $1',
+        [task.id]
+      )
+    ).rows;
+    assert.deepEqual(afterTask, {
+      visit_version: afterDetails.version,
+      resolved_at: null,
+    });
+
     const nextServiceOn = moscowDate(new Date(now.getTime() + 10 * day));
     const finish = {
       operation: 'finish',
@@ -341,12 +414,19 @@ test(
       requestId,
       equipmentId: 1,
       visitId: visit.id,
-      version: visit.version + 1,
-      completedVisit: true,
+      version: afterDetails.version,
+      visitOutcome: 'completed',
       performedOn: moscowDate(),
       outcome: 'Проверили оборудование',
       nextServiceOn,
     };
+    await assert.rejects(
+      executeManagerServiceCommand(actor, {
+        ...finish,
+        visitOutcome: undefined,
+      }),
+      /Выберите, как завершить выезд/
+    );
     await assert.rejects(
       executeManagerServiceCommand(actor, finish),
       /выполненный выезд/
@@ -431,20 +511,55 @@ test(
     assert.equal(await reviewRepository.canReview(requestId, 1), true);
     assert.equal(await reviewRepository.canReview(requestId, 2), false);
 
-    const issued = await executeManagerServiceCommand(actor, {
+    const expired = (
+      await sql(
+        "insert into review_invites (request_id, token_hash, expires_at) values ($1, $2, now() - interval '1 hour') returning id",
+        [requestId, 'e'.repeat(64)]
+      )
+    ).rows[0];
+    const createInvite = {
       operation: 'issueReviewInvite',
       requestId,
-    });
+      expectedActiveInviteId: 0,
+    };
+    const initialInvites = await Promise.allSettled([
+      executeManagerServiceCommand(actor, createInvite),
+      executeManagerServiceCommand(adminToken, createInvite),
+    ]);
+    assert.equal(
+      initialInvites.filter(({ status }) => status === 'fulfilled').length,
+      1
+    );
+    const initial = initialInvites.find(({ status }) => status === 'fulfilled');
+    assert.ok(initial?.status === 'fulfilled');
+    const conflict = initialInvites.find(({ status }) => status === 'rejected');
+    assert.ok(conflict?.status === 'rejected');
+    assert.match(conflict.reason.message, /Состояние приглашения изменилось/);
+    const issued = initial.value;
     assert.ok(issued.path);
     const oldToken = issued.path.split('/').at(-1)!;
     const reissued = await executeManagerServiceCommand(actor, {
       operation: 'issueReviewInvite',
       requestId,
+      expectedActiveInviteId: (
+        await sql(
+          'select id from review_invites where request_id = $1 and expires_at > now() and revoked_at is null',
+          [requestId]
+        )
+      ).rows[0].id,
     });
     assert.ok(reissued.path);
     assert.equal(await getReviewInviteState(oldToken), 'invalid');
     const token = reissued.path.split('/').at(-1)!;
     assert.equal(await getReviewInviteState(token), 'available');
+    assert.equal(
+      (
+        await sql('select revoked_at from review_invites where id = $1', [
+          expired.id,
+        ])
+      ).rows[0].revoked_at,
+      null
+    );
     const review = {
       name: 'Клиент',
       text: 'Спасибо!',
@@ -509,15 +624,49 @@ test(
       executeManagerServiceCommand(adminToken, {
         operation: 'role',
         userId: 4,
+        expectedRole: 'admin',
         role: 'user',
       }),
       /остаться администратор/
     );
+    await assert.rejects(
+      executeManagerServiceCommand(adminToken, {
+        operation: 'role',
+        userId: 3,
+        expectedRole: 'user',
+        role: 'admin',
+      }),
+      /Роль уже изменили/
+    );
     await executeManagerServiceCommand(adminToken, {
       operation: 'role',
       userId: 3,
+      expectedRole: 'manager',
       role: 'user',
     });
+    await assert.rejects(
+      executeManagerServiceCommand(adminToken, {
+        operation: 'role',
+        userId: 3,
+        expectedRole: 'manager',
+        role: 'user',
+      }),
+      /Роль уже изменили/
+    );
+    const { auditRows } = await import('../infra/office/audit.queries');
+    const roleAudit = await auditRows({ auditEntity: 'account', q: '3' });
+    assert.deepEqual(
+      roleAudit.rows.map(({ entry, actor: author }) => [
+        entry.operation,
+        entry.change,
+        author?.email,
+      ]),
+      [['role', { from: 'manager', to: 'user' }, 'admin@example.test']]
+    );
+    assert.equal(
+      (await auditRows({ auditEntity: 'product', operation: 'role' })).total,
+      0
+    );
     await assert.rejects(
       executeManagerServiceCommand(actor, {
         operation: 'assign',
@@ -745,6 +894,23 @@ test(
           ),
           /Загрузите актуальную версию/
         );
+        const moved = await officeProduct(1);
+        assert.ok(moved);
+        await assert.rejects(
+          changeOfficeGallery(1, 4, {
+            index: 0,
+            operation: 'editPhotoAlt',
+            alt: 'Устаревшее описание',
+            version: preview.version,
+          }),
+          /Галерея изменилась/
+        );
+        await changeOfficeGallery(1, 4, {
+          index: 0,
+          operation: 'editPhotoAlt',
+          alt: 'Фотография обложки',
+          version: moved.version,
+        });
         const changed = await officeProduct(1);
         assert.ok(changed);
         await executeManagerServiceCommand(adminToken, {
@@ -777,6 +943,7 @@ test(
           gallery?.map(({ path }) => path),
           [preview.images[2].path, '/cover.webp', preview.images[1].path]
         );
+        assert.equal(gallery?.[0]?.alt, 'Фотография обложки');
         for (const path of paths)
           assert.equal((await getMedia(path)).status, 200);
         assert.equal(
@@ -955,8 +1122,19 @@ test(
           'consent',
           'Изменённый текст',
           draft.id,
-          draft.text
+          draft.text,
+          4
         );
+        const draftAudit = await auditRows({
+          auditEntity: 'document',
+          operation: 'documentDraft',
+          q: String(draft.id),
+        });
+        assert.deepEqual(draftAudit.rows[0]?.entry.change, {
+          kind: 'consent',
+          fromLength: draft.text.length,
+          toLength: 'Изменённый текст'.length,
+        });
         await assert.rejects(
           publishOfficeDocument(4, 'consent', draft.id, draft.text, false),
           /Снова откройте/
@@ -1203,18 +1381,19 @@ test(
     );
 
     await t.test(
-      'a standalone installation creates a manual service contact',
+      'standalone installation contact, reassignment and reminder lifecycle',
       async () => {
         const result = await executeManagerServiceCommand(adminToken, {
           operation: 'editEquipment',
           key: randomUUID(),
           externalModel: 'Сторонняя модель',
           customerName: 'Клиент без аккаунта',
-          contactPhone: '+79991234569',
+          contactPhone: '+79991234567',
           locality: 'Истра',
           address: 'Полевая, 1',
           serialNumber: '',
         });
+        assert(typeof result.id === 'number');
         const next = moscowDate(new Date(Date.now() + day));
         await executeManagerServiceCommand(adminToken, {
           operation: 'setService',
@@ -1228,11 +1407,38 @@ test(
           )
         ).rows;
         assert.equal(task.service_on, next);
+        await assert.rejects(
+          executeManagerServiceCommand(adminToken, {
+            operation: 'resolveServiceContact',
+            equipmentId: result.id,
+            manualId: task.id,
+            summary: 'Не дозвонились',
+          })
+        );
         await executeManagerServiceCommand(adminToken, {
           operation: 'resolveServiceContact',
           equipmentId: result.id,
           manualId: task.id,
+          manualAction: 'retry',
+          summary: 'Не дозвонились',
+          key: randomUUID(),
+        });
+        assert.equal(
+          (
+            await sql(
+              'select resolved_at from service_manual_contacts where id = $1',
+              [task.id]
+            )
+          ).rows[0].resolved_at,
+          null
+        );
+        await executeManagerServiceCommand(adminToken, {
+          operation: 'resolveServiceContact',
+          equipmentId: result.id,
+          manualId: task.id,
+          manualAction: 'resolve',
           summary: 'Дату подтвердили',
+          key: randomUUID(),
         });
         assert.ok(
           (
@@ -1241,6 +1447,99 @@ test(
               [task.id]
             )
           ).rows[0].resolved_at
+        );
+        const { equipmentDetail } =
+          await import('../infra/office/equipment.queries');
+        const { notificationRows } =
+          await import('../infra/office/notifications.queries');
+        const data = await equipmentDetail(result.id);
+        assert.deepEqual(
+          data?.history.map(({ summary, actor: author }) => [summary, author]),
+          [
+            ['Дату подтвердили', 'Администратор'],
+            ['Не дозвонились', 'Администратор'],
+          ]
+        );
+        assert.deepEqual(
+          data?.candidates.map(({ id }) => id),
+          [1]
+        );
+        const link = {
+          operation: 'linkEquipmentAccount',
+          equipmentId: result.id,
+          revision: data?.equipment.revision,
+        };
+        await assert.rejects(
+          executeManagerServiceCommand(adminToken, { ...link, userId: 2 }),
+          /Выберите аккаунт клиента/
+        );
+        await executeManagerServiceCommand(adminToken, { ...link, userId: 1 });
+        const [sameCustomerRequest] = (
+          await sql(`
+            insert into requests(user_id, name, phone, topic_id, locality, consent_document_id)
+            values (1, 'Клиент', '+79991234567', 2, 'Истра', 1)
+            returning id
+          `)
+        ).rows;
+        assert.ok(
+          (await requestDetail(sameCustomerRequest.id))?.equipment.some(
+            ({ id }) => id === result.id
+          )
+        );
+        const [newAccount] = (
+          await sql(`
+          insert into users(name, email, phone, password_hash, role_id)
+          select 'Клиент', 'another-cabinet@example.test', '+79991234567', 'test', id from roles where name = 'user'
+          returning id
+        `)
+        ).rows;
+        await assert.rejects(
+          executeManagerServiceCommand(adminToken, {
+            ...link,
+            userId: newAccount.id,
+          }),
+          /Загрузите актуальные данные/
+        );
+        await executeManagerServiceCommand(adminToken, {
+          ...link,
+          revision: data!.equipment.revision + 1,
+          userId: newAccount.id,
+        });
+        assert.deepEqual(
+          (
+            await sql(
+              'select distinct user_id from reminders where equipment_id = $1 and cancelled_at is null',
+              [result.id]
+            )
+          ).rows.map((row) => row.user_id),
+          [newAccount.id]
+        );
+        await sql(
+          "update reminders set available_at = now() - interval '20 minutes' where equipment_id = $1",
+          [result.id]
+        );
+        const deliveries = await notificationRows({ delivery: 'overdue' });
+        assert.ok(
+          deliveries.queue.rows.some((row) => row.equipmentId === result.id)
+        );
+        assert.ok(
+          deliveries.queue.rows.every(
+            (row) => row.isOverdue && !row.cancelledAt
+          )
+        );
+        await executeManagerServiceCommand(adminToken, {
+          operation: 'clearService',
+          equipmentId: result.id,
+          revision: data!.equipment.revision + 2,
+        });
+        assert.equal(
+          (await equipmentDetail(result.id))?.equipment.nextServiceOn,
+          null
+        );
+        assert.ok(
+          !(await notificationRows({ delivery: 'overdue' })).queue.rows.some(
+            (row) => row.equipmentId === result.id
+          )
         );
       }
     );
@@ -1383,6 +1682,20 @@ test(
       async () => {
         const { pagedClientList } =
           await import('../infra/office/clients.queries');
+        const {
+          rows: [staffAccount],
+        } = await sql(
+          "select id from users where email = 'admin@example.test'"
+        );
+        assert.equal(
+          (await pagedClientList({ q: '№' + staffAccount.id })).total,
+          0
+        );
+        assert.equal(
+          (await pagedClientList({ q: '№' + staffAccount.id }, true)).rows[0]
+            ?.id,
+          staffAccount.id
+        );
         await sql(`
         insert into users(name, email, phone, password_hash, role_id)
         select 'Клиент', 'pagination-' || n || '@example.test',
@@ -1455,6 +1768,28 @@ test(
           null,
           'scheduled',
         ]);
+        const workloadDay = '2100-01-01';
+        const workload = await visitRows(
+          workloadDay,
+          workloadDay,
+          crew.id,
+          'workload'
+        );
+        assert.deepEqual(
+          workload.map(({ visit: item }) => item.requestId),
+          [first, second]
+        );
+        const dashboard = await officeDashboard(
+          {},
+          3,
+          new Date('2100-01-01T08:00Z')
+        );
+        assert.deepEqual(
+          dashboard.loadVisits
+            ?.filter(({ visit: item }) => item.crewId === crew.id)
+            .map(({ visit: item }) => item.requestId),
+          [first, second]
+        );
 
         const insertReminder = `
         insert into reminders

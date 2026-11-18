@@ -15,4 +15,5 @@ export type OfficeCommandResult = {
   equipmentId?: number;
   path?: string;
   replayed?: boolean;
+  ownRoleChanged?: boolean;
 };

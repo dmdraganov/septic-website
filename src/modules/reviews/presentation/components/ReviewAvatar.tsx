@@ -1,6 +1,7 @@
 'use client';
 
 import { type Review } from '../../domain/review';
+import { mediaFilename } from '@/shared/domain/media/image';
 import Image from 'next/image';
 
 export function ReviewAvatar({
@@ -10,6 +11,8 @@ export function ReviewAvatar({
   review: Review;
   lazy?: boolean;
 }) {
+  if (!mediaFilename('reviews', review.avatar)) return null;
+
   return (
     <Image
       sizes="48px"

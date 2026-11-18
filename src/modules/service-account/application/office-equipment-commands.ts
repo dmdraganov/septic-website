@@ -7,6 +7,7 @@ import {
   equipmentTable,
   manualContactsTable,
   productsTable,
+  rolesTable,
   serviceRecordsTable,
   usersTable,
 } from '@/shared/infra/db/schema';
@@ -20,7 +21,11 @@ export async function processEquipmentCommand(
   tx: DbClient,
   actorId: number,
   command: OfficeCommand<
-    'resolveServiceContact' | 'editEquipment' | 'setService'
+    | 'resolveServiceContact'
+    | 'editEquipment'
+    | 'linkEquipmentAccount'
+    | 'setService'
+    | 'clearService'
   >,
   now: Date
 ): Promise<OfficeCommandResult> {
@@ -28,8 +33,8 @@ export async function processEquipmentCommand(
   switch (command.operation) {
     case 'resolveServiceContact': {
       const [task] = await tx
-        .update(manualContactsTable)
-        .set({ resolvedAt: now, resolution: command.summary })
+        .select({ id: manualContactsTable.id })
+        .from(manualContactsTable)
         .where(
           and(
             eq(manualContactsTable.id, command.manualId),
@@ -37,11 +42,21 @@ export async function processEquipmentCommand(
             isNull(manualContactsTable.resolvedAt)
           )
         )
-        .returning();
-      if (!task) throw new OfficeError('Задача связи уже закрыта.');
+        .for('update');
+      if (!task)
+        throw new OfficeError(
+          'Задача связи уже закрыта. Загрузите актуальные данные.',
+          true
+        );
+      if (command.manualAction === 'resolve')
+        await tx
+          .update(manualContactsTable)
+          .set({ resolvedAt: now, resolution: command.summary })
+          .where(eq(manualContactsTable.id, task.id));
       await officeAudit(tx, actorId, command.operation, command.equipmentId, {
         from: null,
         to: command.summary,
+        manualAction: command.manualAction,
         task: task.id,
       });
       return { id: command.equipmentId };
@@ -166,8 +181,58 @@ export async function processEquipmentCommand(
       });
       return { id: equipment.id };
     }
-    case 'setService': {
-      if (command.nextServiceOn && command.nextServiceOn <= today)
+    case 'linkEquipmentAccount': {
+      const [before] = await tx
+        .select()
+        .from(equipmentTable)
+        .where(eq(equipmentTable.id, command.equipmentId))
+        .for('update');
+      if (!before) throw new OfficeError('Установка не найдена.');
+      checkRevision(before.revision, command.revision);
+      if (before.purchaseRequestId)
+        throw new OfficeError(
+          'Для этой установки измените аккаунт в заявке на покупку.'
+        );
+      const expectedPhone =
+        before.contactPhone && normalizePhone(before.contactPhone);
+      const [user] = await tx
+        .select({
+          id: usersTable.id,
+          phone: usersTable.phone,
+          role: rolesTable.name,
+        })
+        .from(usersTable)
+        .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
+        .where(eq(usersTable.id, command.userId))
+        .for('share', { of: usersTable });
+      if (
+        user?.role !== 'user' ||
+        !expectedPhone ||
+        !user.phone ||
+        normalizePhone(user.phone) !== expectedPhone
+      )
+        throw new OfficeError(
+          'Выберите аккаунт клиента с телефоном, который указан в карточке установки.',
+          false,
+          'userId'
+        );
+      if (before.userId === user.id) return { id: before.id };
+      await tx
+        .update(equipmentTable)
+        .set({ userId: user.id, revision: before.revision + 1 })
+        .where(eq(equipmentTable.id, before.id));
+      await replaceServiceReminders(tx, { ...before, userId: user.id }, now);
+      await officeAudit(tx, actorId, command.operation, before.id, {
+        from: before.userId,
+        to: user.id,
+      });
+      return { id: before.id };
+    }
+    case 'setService':
+    case 'clearService': {
+      const nextServiceOn =
+        command.operation === 'setService' ? command.nextServiceOn : null;
+      if (nextServiceOn && nextServiceOn <= today)
         throw new OfficeError(
           'Укажите будущую дату обслуживания.',
           false,
@@ -180,14 +245,13 @@ export async function processEquipmentCommand(
         .for('update');
       if (!before) throw new OfficeError('Установка не найдена.');
       checkRevision(before.revision, command.revision);
-      const nextServiceOn = command.nextServiceOn ?? null;
       if (before.nextServiceOn === nextServiceOn) return { id: before.id };
       await tx
         .update(equipmentTable)
         .set({ nextServiceOn, revision: before.revision + 1 })
         .where(eq(equipmentTable.id, before.id));
       await replaceServiceReminders(tx, { ...before, nextServiceOn }, now);
-      await officeAudit(tx, actorId, command.operation, before.id, {
+      await officeAudit(tx, actorId, 'setService', before.id, {
         from: before.nextServiceOn,
         to: nextServiceOn,
       });

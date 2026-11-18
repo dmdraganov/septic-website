@@ -13,6 +13,7 @@ import { seedLegalDocuments } from '../tasks/seed-legal-documents';
 import { seedProducts } from '../tasks/seed-products';
 import { seedRequestTopics } from '../tasks/seed-request-topics';
 import { seedRoles } from '../tasks/seed-roles';
+import type { WriteSeedImage } from '../seed-images';
 import { seedDemoCatalog, seedDemoDocuments, seedDemoReviews } from './content';
 import { seedDemoRequests, demoSubmissionId } from './requests';
 
@@ -43,15 +44,10 @@ export const demoAccounts = [
   },
 ] as const;
 
-export type WriteDemoImage = (
-  kind: 'products' | 'reviews',
-  file: string
-) => Promise<string>;
-
 export async function seedDemo(
   tx: DbClient,
   password: string,
-  writeImage: WriteDemoImage
+  writeImage: WriteSeedImage
 ) {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${demoSubmissionId}, 0))`
@@ -60,12 +56,12 @@ export async function seedDemo(
     .select({ id: requestsTable.id })
     .from(requestsTable)
     .where(eq(requestsTable.publicSubmissionId, demoSubmissionId));
+  await seedProducts(tx, writeImage);
   if (seeded) return;
 
   await seedRoles(tx);
   await seedRequestTopics(tx, { updateNames: false });
   await seedLegalDocuments(tx);
-  await seedProducts(tx);
 
   const now = new Date();
   const consent = await new ConsentDocumentRepository(tx).findCurrent();

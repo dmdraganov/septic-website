@@ -1,7 +1,8 @@
-import { desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import {
   equipmentTable,
+  productsTable,
   requestsTable,
   requestTopicsTable,
   rolesTable,
@@ -14,12 +15,13 @@ import {
 } from '@/modules/service-account/domain/office-search';
 import { escapeSearch, phoneDigits } from './search-sql';
 import { totalRows, paginateOffice, rowTotal } from './pagination';
-import { equipmentRows } from './equipment.queries';
+import { equipmentModel, equipmentRows } from './equipment.queries';
 
-function clientRows(search: Search) {
+function clientRows(search: Search, includeStaff = true) {
   const query = search.q?.trim().slice(0, 100);
   const needle = query ? `%${escapeSearch(query)}%` : undefined;
   const accountId = integer(query?.replace(/^[№#]\s*/, ''));
+  const explicitAccountId = query && /^[№#]/u.test(query);
   const digits = query?.replace(/\D/g, '') ?? '';
   const phone =
     query && /^[+\d\s().-]+$/.test(query) && digits.length >= 3
@@ -37,15 +39,26 @@ function clientRows(search: Search) {
     .from(usersTable)
     .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
     .where(
-      needle
-        ? or(
-            ilike(usersTable.email, needle),
-            ilike(usersTable.name, needle),
-            ilike(usersTable.phone, needle),
-            accountId ? eq(usersTable.id, accountId) : undefined,
-            phone
-          )
-        : undefined
+      and(
+        includeStaff
+          ? search.accessRole === 'staff'
+            ? inArray(rolesTable.name, ['manager', 'admin'])
+            : search.accessRole
+              ? eq(rolesTable.name, search.accessRole)
+              : undefined
+          : eq(rolesTable.name, 'user'),
+        explicitAccountId
+          ? eq(usersTable.id, accountId ?? 0)
+          : needle
+            ? or(
+                ilike(usersTable.email, needle),
+                ilike(usersTable.name, needle),
+                ilike(usersTable.phone, needle),
+                accountId ? eq(usersTable.id, accountId) : undefined,
+                phone
+              )
+            : undefined
+      )
     )
     .orderBy(desc(usersTable.id));
 }
@@ -54,12 +67,25 @@ export function clientList(search: Search, limit = 100) {
   return clientRows(search).limit(limit);
 }
 
-export function pagedClientList(search: Search) {
+export function pagedClientList(search: Search, includeStaff = false) {
   return paginateOffice(
     search,
-    (limit, offset) => clientRows(search).limit(limit).offset(offset),
+    (limit, offset) =>
+      clientRows(search, includeStaff).limit(limit).offset(offset),
     rowTotal
   );
+}
+
+export async function hasAnotherAdmin(accountId: number) {
+  const [other] = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
+    .where(
+      and(eq(rolesTable.name, 'admin'), sql`${usersTable.id} <> ${accountId}`)
+    )
+    .limit(1);
+  return Boolean(other);
 }
 
 export async function clientDetail(id: number) {
@@ -81,6 +107,7 @@ export async function clientDetail(id: number) {
         id: requestsTable.id,
         status: requestsTable.status,
         topic: requestTopicsTable.name,
+        nextContactAt: requestsTable.nextContactAt,
       })
       .from(requestsTable)
       .innerJoin(
@@ -88,15 +115,23 @@ export async function clientDetail(id: number) {
         eq(requestTopicsTable.id, requestsTable.topicId)
       )
       .where(eq(requestsTable.userId, id))
-      .orderBy(desc(requestsTable.id)),
+      .orderBy(
+        sql`${requestsTable.nextContactAt} asc nulls last`,
+        desc(requestsTable.id)
+      ),
     equipmentRows({ customer: String(id) }),
     db
-      .select()
+      .select({
+        item: serviceRecordsTable,
+        address: equipmentTable.address,
+        product: equipmentModel,
+      })
       .from(serviceRecordsTable)
       .innerJoin(
         equipmentTable,
         eq(equipmentTable.id, serviceRecordsTable.equipmentId)
       )
+      .leftJoin(productsTable, eq(productsTable.id, equipmentTable.productId))
       .where(eq(equipmentTable.userId, id))
       .orderBy(desc(serviceRecordsTable.performedOn)),
   ]);

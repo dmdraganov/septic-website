@@ -7,7 +7,7 @@ import {
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
 import { officeAction } from '../office-actions';
-import { Disclosure, money, Panel } from '../office-ui';
+import { Disclosure, money, officeHref, Panel, when } from '../office-ui';
 import { blank, reasonOptions } from './office-request-ui';
 
 import type {
@@ -25,9 +25,12 @@ export function RequestOutcomePanel({
   snapshot,
   purchase,
   visit,
+  visitCrew,
+  now,
   today,
   products,
   admin,
+  returnHref,
 }: {
   request: RequestDetailData['request'];
   active: boolean;
@@ -36,17 +39,22 @@ export function RequestOutcomePanel({
   snapshot: RequestSnapshot;
   purchase: boolean;
   visit: ActiveVisit | undefined;
+  visitCrew: string | null | undefined;
+  now: Date;
   today: string;
   products: Products;
   admin: boolean;
+  returnHref: string;
 }) {
   return (
-    <Panel title="Результат обращения">
+    <Panel id="request-outcome" title="Результат обращения">
       {request.outcome && <p>{request.outcome}</p>}
       {request.equipmentId && (
         <Link
           className="office-text-link"
-          href={'/admin/equipment/' + request.equipmentId}
+          href={officeHref('/admin/equipment/' + request.equipmentId, {
+            back: returnHref + '#request-outcome',
+          })}
         >
           Карточка установки
         </Link>
@@ -75,7 +83,16 @@ export function RequestOutcomePanel({
           </OfficeForm>
         </Disclosure>
       )}
-      {active && (
+      {active && works && !data.equipment.length && (
+        <p className="office-muted">
+          Для завершения работ нужна установка клиента.{' '}
+          <Link href={officeHref('/admin/equipment', { q: request.phone })}>
+            Найдите или добавьте установку
+          </Link>
+          {'. Затем вернитесь к заявке.'}
+        </p>
+      )}
+      {active && (!works || data.equipment.length > 0) && (
         <Disclosure
           title={purchase ? 'Подтвердить покупку' : 'Завершить заявку'}
         >
@@ -83,6 +100,11 @@ export function RequestOutcomePanel({
             action={officeAction}
             protectChanges
             submit={purchase ? 'Подтвердить покупку' : 'Завершить заявку'}
+            confirmation={
+              visit
+                ? 'Заявка будет завершена. Если выбран вариант отмены выезда, клиент получит уведомление или появится задача связаться с ним.'
+                : undefined
+            }
           >
             <Hidden
               fields={{
@@ -93,6 +115,30 @@ export function RequestOutcomePanel({
                 key: randomUUID(),
               }}
             />
+            {visit && (
+              <>
+                <p>
+                  Выезд{' '}
+                  <time dateTime={visit.startsAt.toISOString()}>
+                    {when.format(visit.startsAt)}
+                  </time>
+                  {visitCrew ? ' · ' + visitCrew : ' · Бригада не назначена'}
+                </p>
+                <Field
+                  name="visitOutcome"
+                  label="Что сделать с выездом"
+                  options={[
+                    blank,
+                    ...(visit.startsAt <= now
+                      ? [{ value: 'completed', label: 'Отметить выполненным' }]
+                      : []),
+                    { value: 'cancelled', label: 'Отменить выезд' },
+                  ]}
+                  hint="При отмене клиент получит уведомление или появится задача связаться с ним."
+                  required
+                />
+              </>
+            )}
             <Field
               name="outcome"
               label={works ? 'Результат работ для клиента' : 'Итог обращения'}
@@ -157,12 +203,6 @@ export function RequestOutcomePanel({
                 label="Следующее обслуживание"
               />
             )}
-            {visit && (
-              <label className="action-check">
-                <input name="completedVisit" type="checkbox" />
-                Работы выполнены в рамках этого выезда
-              </label>
-            )}
           </OfficeForm>
         </Disclosure>
       )}
@@ -171,7 +211,11 @@ export function RequestOutcomePanel({
           <OfficeForm
             action={officeAction}
             submit="Закрыть заявку"
-            confirmation="Открытый выезд и его напоминания будут отменены."
+            confirmation={
+              visit
+                ? 'Открытый выезд и его напоминания будут отменены.'
+                : 'Заявка будет закрыта без результата.'
+            }
           >
             <Hidden
               fields={{

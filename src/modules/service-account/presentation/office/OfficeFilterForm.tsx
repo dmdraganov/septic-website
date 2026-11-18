@@ -1,7 +1,15 @@
 'use client';
 
-import { useState, useTransition, type ComponentProps } from 'react';
+import {
+  createContext,
+  useContext,
+  useRef,
+  useState,
+  useTransition,
+  type ComponentProps,
+} from 'react';
 import { useRouter } from 'next/navigation';
+import { LoaderCircle } from 'lucide-react';
 import {
   actionFieldErrors,
   focusInvalidActionField,
@@ -9,18 +17,48 @@ import {
 } from '@/shared/presentation/components/forms/use-action-validation';
 import { officeFilterSchema } from './search-params';
 
+type FilterFormProps = Omit<
+  ComponentProps<'form'>,
+  'action' | 'method' | 'onSubmit'
+> & { action: string };
+
+const filterPending = createContext(false);
+
+export function OfficeFilterSubmit({
+  children,
+  pendingLabel = 'Применяем…',
+}: {
+  children: string;
+  pendingLabel?: string;
+}) {
+  const pending = useContext(filterPending);
+  return (
+    <button
+      type="submit"
+      className="action-button action-secondary"
+      aria-disabled={pending}
+      data-pending={pending || undefined}
+    >
+      {pending && (
+        <LoaderCircle size={16} className="loading-spinner" aria-hidden />
+      )}
+      {pending ? pendingLabel : children}
+    </button>
+  );
+}
+
 export function OfficeFilterForm({
   action,
   children,
   ...props
-}: Omit<ComponentProps<'form'>, 'action' | 'method' | 'onSubmit'> & {
-  action: string;
-}) {
+}: FilterFormProps) {
   const router = useRouter();
   const [formError, setFormError] = useState(false);
   const [pending, start] = useTransition();
-  const { formRef, errors, handleSubmit, onBlur, onInput } =
+  const submitting = useRef(false);
+  const { formRef, errors, handleSubmit, onBlur, onInput, isSubmitting } =
     useActionValidation(() => officeFilterSchema(action));
+  const busy = pending || isSubmitting;
 
   return (
     <form
@@ -28,16 +66,19 @@ export function OfficeFilterForm({
       ref={formRef}
       action={action}
       method="get"
+      autoComplete="off"
       noValidate
-      aria-busy={pending}
+      data-confirm-navigation
+      aria-busy={busy}
       onBlur={onBlur}
       onInput={onInput}
       onSubmit={(event) => {
         if (event.defaultPrevented) return;
-        if (pending) {
+        if (busy || submitting.current) {
           event.preventDefault();
           return;
         }
+        submitting.current = true;
         const form = event.currentTarget;
         const submitter = (event.nativeEvent as SubmitEvent).submitter;
         void handleSubmit(
@@ -57,22 +98,22 @@ export function OfficeFilterForm({
           (fields) => {
             setFormError(!focusInvalidActionField(form, fields));
           }
-        )(event);
+        )(event).finally(() => {
+          submitting.current = false;
+        });
       }}
     >
       <actionFieldErrors.Provider value={{ ...errors }}>
-        {children}
+        <filterPending.Provider value={busy}>{children}</filterPending.Provider>
       </actionFieldErrors.Provider>
       {formError && (
         <p role="alert" className="action-alert">
           Сбросьте фильтры и задайте их заново.
         </p>
       )}
-      {pending && (
-        <span role="status" className="sr-only">
-          Применяем фильтры…
-        </span>
-      )}
+      <span role="status" className="sr-only">
+        {pending && 'Применяем фильтры…'}
+      </span>
     </form>
   );
 }

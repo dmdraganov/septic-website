@@ -1,4 +1,4 @@
-import { OfficeFilterForm } from '../OfficeFilterForm';
+import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
 import Link from 'next/link';
 import { moscowDate } from '../../../domain/service-account';
 import {
@@ -8,6 +8,7 @@ import {
   officeDateRangeError,
 } from '../../../domain/office-date';
 import { crewRows, visitRows } from '../../../infra/office/visits.queries';
+import { paginateOffice, rowTotal } from '../../../infra/office/pagination';
 import {
   integer,
   type Search,
@@ -21,16 +22,37 @@ import { OfficeDateField } from '../OfficeDateField';
 import { OfficeForm } from '../OfficeForm';
 import { officeAction } from '../office-actions';
 import {
-  clock,
   Disclosure,
   Empty,
   fullDay,
   Heading,
   officeHref,
+  OfficePagination,
   Panel,
   Status,
-  when,
+  officeVisitStatus,
+  OfficeVisitTime,
 } from '../office-ui';
+
+const statusOptions = [
+  { value: '', label: 'Все выезды' },
+  { value: 'pending', label: 'Ждут подтверждения' },
+  { value: 'active', label: 'Активные выезды' },
+  { value: 'workload', label: 'Выезды в расчёте загрузки' },
+  { value: 'clarify', label: 'Требуют уточнения' },
+  { value: 'confirmed', label: visitLabels.confirmed },
+  { value: 'completed', label: visitLabels.completed },
+  { value: 'cancelled', label: visitLabels.cancelled },
+  { value: 'missed', label: visitLabels.missed },
+];
+
+const calendarDayWithYear = new Intl.DateTimeFormat('ru-RU', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'Europe/Moscow',
+});
 
 export async function OfficeVisits({
   search,
@@ -62,19 +84,48 @@ export async function OfficeVisits({
         to,
         31
       );
-  const [visits, crews] = await Promise.all([
-    dateError ? [] : visitRows(from, to, crew, filter, allClarifications),
+  const [periodVisits, clarifications, crews] = await Promise.all([
+    dateError || allClarifications ? [] : visitRows(from, to, crew, filter),
+    allClarifications
+      ? paginateOffice(
+          search,
+          (limit, offset) =>
+            visitRows(from, to, crew, filter, true, { limit, offset }),
+          rowTotal
+        )
+      : null,
     crewRows(),
   ]);
-  const days: string[] = [];
-  if (allClarifications)
-    days.push(
-      ...new Set(visits.map(({ visit }) => moscowDate(visit.startsAt)))
+  const visits = clarifications?.rows ?? periodVisits;
+  const byDay = new Map<string, typeof visits>();
+  if (!allClarifications && !dateError)
+    for (let day = from; day <= to; day = addDays(day, 1)) byDay.set(day, []);
+  for (const row of visits) {
+    const { visit } = row;
+    const first = moscowDate(visit.startsAt);
+    if (allClarifications) {
+      const items = byDay.get(first);
+      if (items) items.push(row);
+      else byDay.set(first, [row]);
+      continue;
+    }
+    const last = moscowDate(
+      visit.endsAt ? new Date(visit.endsAt.getTime() - 1) : visit.startsAt
     );
-  else if (!dateError)
-    for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
+    for (
+      let day = first < from ? from : first;
+      day <= last && day <= to;
+      day = addDays(day, 1)
+    )
+      byDay.get(day)?.push(row);
+  }
+  const days = [...byDay.keys()];
   const single = !allClarifications && (dayMode || from === to);
   const nextVisitDay = visits
+    .filter(
+      ({ visit }) =>
+        visit.status === 'scheduled' || visit.status === 'confirmed'
+    )
     .map(({ visit }) => moscowDate(visit.startsAt))
     .find((day) => day >= today && days.includes(day));
   const selectedDay = from <= today && today <= to ? today : from;
@@ -94,18 +145,34 @@ export async function OfficeVisits({
     addDays(from, days.length),
     addDays(to, days.length)
   );
+  const clearFilters = officeHref('/admin/visits', {
+    from,
+    to,
+    period: single ? 'day' : undefined,
+  });
+  const statusLabel = statusOptions.find(
+    ({ value }) => value === filter
+  )?.label;
+  const crewLabel = crews.find(({ id }) => id === crew)?.name;
   return (
     <>
       <Heading
         title="Выезды"
         description="Расписание бригад по московскому времени"
         action={
-          <Link
-            className="action-button action-secondary"
-            href="/admin/requests?status=open"
-          >
-            Открытые заявки
-          </Link>
+          <div className="action-row">
+            <Link
+              className="action-button action-secondary"
+              href="/admin/requests?status=open"
+            >
+              Открытые заявки
+            </Link>
+            {admin && (
+              <Link className="office-text-link" href="#crews">
+                К бригадам
+              </Link>
+            )}
+          </div>
         }
       />
       <nav className="office-tabs" aria-label="Вид календаря">
@@ -140,6 +207,7 @@ export async function OfficeVisits({
         )}
       </nav>
       <OfficeFilterForm
+        key={JSON.stringify(search)}
         className="office-filters office-visit-filters"
         action="/admin/visits"
       >
@@ -182,23 +250,26 @@ export async function OfficeVisits({
             name="view"
             label="Статус"
             initial={filter}
-            options={[
-              { value: '', label: 'Все выезды' },
-              { value: 'pending', label: 'Ждут подтверждения' },
-              { value: 'active', label: 'Активные выезды' },
-              { value: 'clarify', label: 'Требуют уточнения' },
-              { value: 'confirmed', label: visitLabels.confirmed },
-              { value: 'completed', label: visitLabels.completed },
-              { value: 'cancelled', label: visitLabels.cancelled },
-              { value: 'missed', label: visitLabels.missed },
-            ]}
+            options={statusOptions}
           />
         )}
-        <button className="action-button action-secondary">Показать</button>
+        <OfficeFilterSubmit>Показать</OfficeFilterSubmit>
+        {(crew || filter) && (
+          <Link className="office-text-link" href={clearFilters}>
+            Сбросить фильтры
+          </Link>
+        )}
       </OfficeFilterForm>
+      {(crew || filter) && (
+        <p className="office-meta office-muted">
+          {crew ? <span>Бригада: {crewLabel ?? 'Недоступна'}</span> : null}
+          {statusLabel && <span>Статус: {statusLabel}</span>}
+        </p>
+      )}
       {!dateError && (
         <Panel
           className="office-visit-schedule"
+          id="visit-calendar"
           title={
             allClarifications
               ? 'Выезды, требующие уточнения'
@@ -208,6 +279,7 @@ export async function OfficeVisits({
                   ' — ' +
                   fullDay.format(dayStart(to))
           }
+          count={clarifications?.total}
           action={
             !allClarifications && (
               <nav className="action-row" aria-label="Период выездов">
@@ -234,7 +306,9 @@ export async function OfficeVisits({
             <Empty>
               {allClarifications
                 ? 'Нет выездов, требующих уточнения.'
-                : 'В этом периоде выездов нет.'}
+                : crew || filter
+                  ? 'Выездов с такими фильтрами нет. Сбросьте фильтры или выберите другой период.'
+                  : 'В этом периоде выездов нет.'}
             </Empty>
           )}
           {!!visits.length && (
@@ -243,16 +317,7 @@ export async function OfficeVisits({
               data-single={single || allClarifications}
               data-week={days.length === 7 && !allClarifications}
             >
-              {days.map((day) => {
-                const items = visits.filter(
-                  ({ visit }) =>
-                    moscowDate(visit.startsAt) <= day &&
-                    moscowDate(
-                      visit.endsAt
-                        ? new Date(visit.endsAt.getTime() - 1)
-                        : visit.startsAt
-                    ) >= day
-                );
+              {[...byDay].map(([day, items]) => {
                 return (
                   <section
                     key={day}
@@ -261,7 +326,12 @@ export async function OfficeVisits({
                     data-next={day === nextVisitDay}
                     data-empty={!items.length}
                   >
-                    <h3>{fullDay.format(dayStart(day))}</h3>
+                    <h3>
+                      {(allClarifications
+                        ? calendarDayWithYear
+                        : fullDay
+                      ).format(dayStart(day))}
+                    </h3>
                     {day === today ? (
                       <small>Сегодня</small>
                     ) : (
@@ -269,62 +339,52 @@ export async function OfficeVisits({
                     )}
                     {items.length ? (
                       <ol>
-                        {items.map(({ visit, crew, topic }) => (
-                          <li key={visit.id}>
-                            <Link
-                              href={
-                                officeHref(
-                                  '/admin/requests/' + visit.requestId,
-                                  {
-                                    back: allClarifications
-                                      ? officeHref('/admin/visits', search)
-                                      : calendarHref(from, to),
-                                  }
-                                ) + '#visits'
-                              }
-                            >
-                              <strong>
-                                <time dateTime={visit.startsAt.toISOString()}>
-                                  {moscowDate(visit.startsAt) === day
-                                    ? clock.format(visit.startsAt)
-                                    : when.format(visit.startsAt)}
-                                </time>
-                                {visit.endsAt && (
-                                  <>
-                                    –
-                                    <time dateTime={visit.endsAt.toISOString()}>
-                                      {moscowDate(visit.endsAt) === day
-                                        ? clock.format(visit.endsAt)
-                                        : when.format(visit.endsAt)}
-                                    </time>
-                                  </>
-                                )}
-                              </strong>
-                              <span>
-                                {topic} №{visit.requestId}
-                              </span>
-                              <small>{crew ?? 'Бригада не указана'}</small>
-                              {visit.address && <small>{visit.address}</small>}
-                              <Status
-                                tone={
-                                  visit.status === 'scheduled'
-                                    ? 'attention'
-                                    : visit.status === 'confirmed'
-                                      ? 'good'
-                                      : 'neutral'
+                        {items.map(({ visit, crew, topic }) => {
+                          const status = officeVisitStatus(visit);
+                          const visitAnchor = `calendar-visit-${day}-${visit.id}`;
+                          return (
+                            <li key={visit.id} id={visitAnchor}>
+                              <Link
+                                href={
+                                  officeHref(
+                                    '/admin/requests/' + visit.requestId,
+                                    {
+                                      back:
+                                        (clarifications
+                                          ? officeHref('/admin/visits', {
+                                              ...search,
+                                              page: String(clarifications.page),
+                                            })
+                                          : calendarHref(from, to)) +
+                                        '#' +
+                                        visitAnchor,
+                                    }
+                                  ) +
+                                  '#visit-' +
+                                  visit.id
                                 }
                               >
-                                {visit.status === 'scheduled' &&
-                                (!visit.crewId ||
-                                  !visit.endsAt ||
-                                  !visit.address ||
-                                  !visit.contact)
-                                  ? 'Уточнить выезд'
-                                  : visitLabels[visit.status]}
-                              </Status>
-                            </Link>
-                          </li>
-                        ))}
+                                <strong>
+                                  <OfficeVisitTime
+                                    day={day}
+                                    start={visit.startsAt}
+                                    end={visit.endsAt}
+                                  />
+                                </strong>
+                                <span>
+                                  {topic} №{visit.requestId}
+                                </span>
+                                <small>{crew ?? 'Бригада не указана'}</small>
+                                {visit.address && (
+                                  <small>{visit.address}</small>
+                                )}
+                                <Status tone={status.tone}>
+                                  {status.label}
+                                </Status>
+                              </Link>
+                            </li>
+                          );
+                        })}
                       </ol>
                     ) : (
                       <p>Нет выездов</p>
@@ -334,13 +394,23 @@ export async function OfficeVisits({
               })}
             </div>
           )}
+          {clarifications && (
+            <OfficePagination
+              path="/admin/visits"
+              search={search}
+              pagination={clarifications}
+              label="Страницы выездов для уточнения"
+              anchor="visit-calendar"
+            />
+          )}
         </Panel>
       )}
       {admin && (
-        <Panel title="Бригады">
+        <Panel id="crews" title="Бригады">
           {crews.map((item) => (
             <Disclosure
               key={item.id}
+              id={'crew-' + item.id}
               title={
                 <span className="office-meta">
                   <span>{item.name}</span>

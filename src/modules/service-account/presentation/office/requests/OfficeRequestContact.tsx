@@ -8,6 +8,7 @@ import {
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
 import { officeAction } from '../office-actions';
+import { RequestContactTask } from './RequestContactTask';
 import {
   datetimeField,
   Disclosure,
@@ -15,6 +16,7 @@ import {
   notificationState,
   notificationTime,
   notificationKind,
+  officeHref,
   Panel,
   Status,
   when,
@@ -36,6 +38,8 @@ export function RequestContactPanel({
   actorId,
   staff,
   overdue,
+  sourceContact,
+  back,
 }: {
   request: RequestDetailData['request'];
   requestId: number;
@@ -45,6 +49,8 @@ export function RequestContactPanel({
   actorId: number;
   staff: Staff;
   overdue: boolean;
+  sourceContact?: string;
+  back: string;
 }) {
   return (
     <Panel title="Клиент и связь">
@@ -70,6 +76,12 @@ export function RequestContactPanel({
             </a>
           </dd>
         </div>
+        {sourceContact && (
+          <div>
+            <dt>Контакт в мессенджере</dt>
+            <dd>{sourceContact}</dd>
+          </div>
+        )}
         <div>
           <dt>Объект</dt>
           <dd>
@@ -79,7 +91,11 @@ export function RequestContactPanel({
         <div>
           <dt>Согласие на обработку данных</dt>
           <dd>
-            <Link href={`/admin/requests/${requestId}/consent`}>
+            <Link
+              href={officeHref(`/admin/requests/${requestId}/consent`, {
+                back,
+              })}
+            >
               Редакция №{request.consentDocumentId}
             </Link>
           </dd>
@@ -165,6 +181,7 @@ export function RequestContactPanel({
           submit="Записать контакт"
           protectChanges
           resetOnSuccess
+          successLabel="Попытка контакта записана."
         >
           <Hidden
             fields={{
@@ -192,7 +209,7 @@ export function RequestContactPanel({
               label="Следующий контакт, МСК"
               withTime
               initial={overdue ? '' : datetimeField(request.nextContactAt)}
-              hint="Укажите новый срок, если потребуется связаться ещё раз."
+              hint="Если оставить поле пустым, текущий срок сохранится."
             />
           )}
         </OfficeForm>
@@ -219,50 +236,79 @@ export function RequestNotificationsPanel({
   return (
     <Panel title="Уведомления">
       {data.manual
-        .filter(({ resolvedAt, visitId }) => !resolvedAt && visitId !== null)
+        .filter(({ visitId }) => visitId !== null)
         .map((item) => (
-          <Disclosure
+          <RequestContactTask
             key={item.id}
             id={'manual-contact-' + item.id}
-            open={task === String(item.id) || undefined}
-            title="Записать результат контакта"
+            resolved={Boolean(item.resolvedAt)}
           >
-            <p>{item.reason}</p>
-            <OfficeForm
-              action={officeAction}
-              submit="Записать результат"
-              protectChanges
-            >
-              <Hidden
-                fields={{
-                  ...snapshot,
-                  operation: 'contact',
-                  key: randomUUID(),
-                  manualId: item.id,
-                }}
-              />
-              <Field
-                name="summary"
-                label="Результат звонка или сообщения"
-                type="textarea"
-                required
-                maxLength={2000}
-              />
-              <OfficeDateField
-                name="contactAt"
-                label="Когда связались, МСК"
-                withTime
-              />
-              {active && (
-                <OfficeDateField
-                  name="nextContactAt"
-                  label="Следующий контакт, МСК"
-                  withTime
-                  initial={overdue ? '' : datetimeField(request.nextContactAt)}
-                />
-              )}
-            </OfficeForm>
-          </Disclosure>
+            {item.resolvedAt ? (
+              <small>
+                {when.format(item.resolvedAt)}
+                {item.resolution && ' · ' + item.resolution}
+              </small>
+            ) : (
+              <Disclosure
+                open={task === String(item.id) || undefined}
+                title="Записать результат контакта"
+              >
+                <p>{item.reason}</p>
+                <OfficeForm
+                  action={officeAction}
+                  submit="Записать результат"
+                  protectChanges
+                  resetOnSuccess
+                  successLabel="Результат контакта записан."
+                >
+                  <Hidden
+                    fields={{
+                      ...snapshot,
+                      operation: 'contact',
+                      key: randomUUID(),
+                      manualId: item.id,
+                    }}
+                  />
+                  <Field
+                    name="summary"
+                    label="Результат звонка или сообщения"
+                    type="textarea"
+                    required
+                    maxLength={2000}
+                  />
+                  <OfficeDateField
+                    name="contactAt"
+                    label="Когда связались, МСК"
+                    withTime
+                  />
+                  <Field
+                    name="manualAction"
+                    label="Что сделать с задачей связи"
+                    options={[
+                      { value: '', label: 'Выберите…' },
+                      {
+                        value: 'retry',
+                        label: 'Оставить для повторного контакта',
+                      },
+                      { value: 'resolve', label: 'Закрыть задачу' },
+                    ]}
+                    required
+                  />
+                  {active && (
+                    <OfficeDateField
+                      name="nextContactAt"
+                      label="Следующий контакт, МСК"
+                      withTime
+                      initial={
+                        overdue ? '' : datetimeField(request.nextContactAt)
+                      }
+                      hint="Если оставить поле пустым, текущий срок сохранится."
+                    />
+                  )}
+                </OfficeForm>
+              </Disclosure>
+            )}
+          </RequestContactTask>
         ))}
       {data.notices.length ? (
         <ul className="office-detail-list">

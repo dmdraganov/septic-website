@@ -46,6 +46,9 @@ export function OfficeProductGallery({
   const descriptionId = useId();
   const list = useRef<HTMLOListElement>(null);
   const pointer = useRef<ActivePointer | null>(null);
+  const focusAfterRemoval = useRef<{ path: string; index: number } | null>(
+    null
+  );
   const frame = useRef(0);
   const [drag, setDrag] = useState<{ from: number; to: number | null } | null>(
     null
@@ -60,6 +63,17 @@ export function OfficeProductGallery({
   const multiple = ordered.length > 1;
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  useEffect(() => {
+    const removed = focusAfterRemoval.current;
+    if (!removed || pending || images.some(({ path }) => path === removed.path))
+      return;
+    focusAfterRemoval.current = null;
+    const target =
+      list.current?.querySelector(
+        `[data-photo-index="${Math.min(removed.index, images.length - 1)}"] .office-gallery-delete`
+      ) ?? document.querySelector('#product-gallery summary');
+    if (target instanceof HTMLElement) target.focus();
+  }, [images, pending]);
 
   function itemAt(x: number, y: number) {
     const item = document
@@ -115,12 +129,37 @@ export function OfficeProductGallery({
       data.set('version', String(expectedVersion));
       if (to !== undefined) data.set('to', String(to));
       try {
-        setResult(await action(data));
+        const response = await action(data);
+        if (!response.error && to === undefined)
+          focusAfterRemoval.current = { path: images[index].path, index };
+        setResult(response);
       } catch {
         setResult({
           error: 'Связь прервалась. Повторите попытку.',
           reload: true,
         });
+      }
+    });
+  }
+
+  function saveDescription(index: number, data: FormData) {
+    if (pending) return;
+    setResult({});
+    const alt = String(data.get('alt') ?? '').trim();
+    data.set('operation', 'editPhotoAlt');
+    data.set('id', String(id));
+    data.set('index', String(index));
+    data.set('version', String(version));
+    start(async () => {
+      setOrdered(
+        images.map((image, position) =>
+          position === index ? { ...image, alt: alt || null } : image
+        )
+      );
+      try {
+        setResult(await action(data));
+      } catch {
+        setResult({ error: 'Связь прервалась. Повторите попытку.' });
       }
     });
   }
@@ -187,15 +226,19 @@ export function OfficeProductGallery({
               }
             >
               <div className="office-gallery-photo">
-                <Image
-                  src={image.path}
-                  alt=""
-                  width={400}
-                  height={300}
-                  loading="lazy"
-                  draggable={false}
-                  unoptimized
-                />
+                {image.path.startsWith('/api/admin/media/products/') ? (
+                  <Image
+                    src={image.path}
+                    alt=""
+                    width={400}
+                    height={300}
+                    loading="lazy"
+                    draggable={false}
+                    unoptimized
+                  />
+                ) : (
+                  <span>Фото недоступно</span>
+                )}
                 {index === 0 && (
                   <span className="office-gallery-cover">Обложка</span>
                 )}
@@ -251,6 +294,34 @@ export function OfficeProductGallery({
                   </button>
                 </div>
                 {image.alt && <small>{image.alt}</small>}
+                <details className="office-gallery-description">
+                  <summary>Изменить описание</summary>
+                  <form
+                    className="action-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      saveDescription(index, new FormData(event.currentTarget));
+                    }}
+                  >
+                    <label>
+                      Описание фото {index + 1}
+                      <input
+                        name="alt"
+                        defaultValue={image.alt ?? ''}
+                        maxLength={250}
+                        autoComplete="off"
+                      />
+                    </label>
+                    <small>До 250 символов.</small>
+                    <button
+                      type="submit"
+                      className="action-button action-secondary"
+                      disabled={pending}
+                    >
+                      Сохранить описание
+                    </button>
+                  </form>
+                </details>
               </div>
             </li>
           ))}

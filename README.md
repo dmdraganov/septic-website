@@ -111,6 +111,12 @@ in the order below, in a single transaction.
 - `legal-documents` publishes the initial consent and privacy documents where
   a published version is missing.
 - `products` adds products and their photos for slugs absent from the catalog.
+  Re-run this group to move legacy seed photo references in existing products
+  and their drafts to `/media/products/…`.
+
+Both catalog and demo seeds copy their bundled photos from
+`scripts/seed/data/images` into `MEDIA_STORAGE_DIR`. Use the same storage
+directory for the seed and the app.
 
 ## Legal documents
 

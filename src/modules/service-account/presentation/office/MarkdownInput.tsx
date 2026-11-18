@@ -36,14 +36,12 @@ const messages: Record<string, string> = {
   'toolbar.removeBold': 'Убрать полужирный',
   'toolbar.italic': 'Курсив',
   'toolbar.removeItalic': 'Убрать курсив',
-  'toolbar.underline': 'Подчёркивание',
-  'toolbar.removeUnderline': 'Убрать подчёркивание',
   'toolbar.bulletedList': 'Маркированный список',
   'toolbar.numberedList': 'Нумерованный список',
   'toolbar.checkList': 'Список с флажками',
   'toolbar.link': 'Добавить ссылку',
   'toolbar.richText': 'Форматированный текст',
-  'toolbar.diffMode': 'Сравнение изменений',
+  'toolbar.diffMode': 'Сравнение с исходным текстом',
   'toolbar.source': 'Исходный текст',
   'toolbar.toggleGroup': 'Инструменты форматирования',
   'createLink.url': 'Адрес ссылки',
@@ -71,6 +69,7 @@ export function MarkdownInput({ initial }: { initial: string }) {
   const fieldError = useActionFieldError('markdown');
   const pending = useActionPending();
   const [value, setValue] = useState(initial);
+  const [baseline, setBaseline] = useState(initial);
   const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLDivElement>(null);
@@ -88,12 +87,14 @@ export function MarkdownInput({ initial }: { initial: string }) {
         field.setAttribute('aria-labelledby', id + '-label');
         field.setAttribute('aria-required', 'true');
         field.setAttribute('data-action-field', 'markdown');
+        field.setAttribute(
+          'aria-describedby',
+          [id + '-hint', message && id + '-error'].filter(Boolean).join(' ')
+        );
         if (message) {
           field.setAttribute('aria-invalid', 'true');
-          field.setAttribute('aria-describedby', id + '-error');
         } else {
           field.removeAttribute('aria-invalid');
-          field.removeAttribute('aria-describedby');
         }
       }
     }
@@ -108,12 +109,14 @@ export function MarkdownInput({ initial }: { initial: string }) {
   return (
     <div className="action-field office-markdown-field" ref={editor}>
       <span id={id + '-label'}>Текст документа *</span>
+      <small id={id + '-hint'}>До 100 000 символов.</small>
       <MDXEditor
         markdown={initial}
         readOnly={pending}
         onChange={(markdown, initialNormalization) => {
           setValue(markdown);
           setError('');
+          if (initialNormalization) setBaseline(markdown);
           if (!initialNormalization && input.current) {
             input.current.value = markdown;
             input.current.dispatchEvent(new Event('input', { bubbles: true }));
@@ -130,13 +133,13 @@ export function MarkdownInput({ initial }: { initial: string }) {
           linkPlugin(),
           linkDialogPlugin(),
           markdownShortcutPlugin(),
-          diffSourcePlugin({ viewMode: 'rich-text' }),
+          diffSourcePlugin({ viewMode: 'rich-text', diffMarkdown: baseline }),
           toolbarPlugin({
             toolbarContents: () => (
               <DiffSourceToggleWrapper>
                 <UndoRedo />
                 <BlockTypeSelect />
-                <BoldItalicUnderlineToggles />
+                <BoldItalicUnderlineToggles options={['Bold', 'Italic']} />
                 <ListsToggle />
                 <CreateLink />
               </DiffSourceToggleWrapper>

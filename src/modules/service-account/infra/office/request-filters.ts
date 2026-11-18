@@ -17,7 +17,10 @@ import {
 } from '@/shared/infra/db/schema';
 import { requestStatusSchema } from '@/modules/requests/domain/request-status';
 import { isoDay, dayStart, addDays } from '../../domain/office-date';
-import { requestSources } from '../../domain/office-request';
+import {
+  normalizeRequestQueueFilters,
+  requestSources,
+} from '../../domain/office-request';
 import {
   type Search,
   integer,
@@ -31,7 +34,8 @@ export const unassigned = and(open, isNull(requestsTable.assigneeId));
 export const overdue = (now: Date) =>
   and(open, lt(requestsTable.nextContactAt, now));
 
-export function requestFilters(search: Search, actorId: number, now: Date) {
+export function requestFilters(input: Search, actorId: number, now: Date) {
+  const search = normalizeRequestQueueFilters(input);
   const query = search.q?.trim().slice(0, 100);
   const source = requestSources.find((value) => value === search.source);
   const topic = integer(search.topic);

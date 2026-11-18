@@ -2,7 +2,7 @@
 
 import { OfficeDateField } from '../OfficeDateField';
 import { useEffect, useState } from 'react';
-import { isoDay } from '../../../domain/office-date';
+import { addDays, isoDay } from '../../../domain/office-date';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { officeCrewAvailability } from '../office-actions';
 
@@ -105,7 +105,8 @@ export function OfficeVisitTiming({
   const [day, setDay] = useState(isoDay(startsAt.slice(0, 10)));
   const [end, setEnd] = useState(isoDay(endsAt.slice(0, 10)));
   const [selectedCrew, setSelectedCrew] = useState(crew);
-  const endDay = day && end && end >= day ? end : day;
+  const endDay =
+    day && end && end >= day && end <= addDays(day, 30) ? end : day;
   return (
     <>
       <div className="office-grid office-grid-two">
@@ -115,14 +116,15 @@ export function OfficeVisitTiming({
           withTime
           initial={startsAt}
           required
-          onValueChange={(value) => setDay(isoDay(value.slice(0, 10)))}
+          onDayChange={setDay}
+          hint="Введите дату, чтобы проверить занятость до выбора времени."
         />
         <OfficeDateField
           name="endsAt"
           label="Окончание, МСК"
           withTime
           initial={endsAt}
-          onValueChange={(value) => setEnd(isoDay(value.slice(0, 10)))}
+          onDayChange={setEnd}
           required
         />
         <Field

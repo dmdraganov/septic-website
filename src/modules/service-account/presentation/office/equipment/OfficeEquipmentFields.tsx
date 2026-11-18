@@ -114,6 +114,7 @@ export function EquipmentModelFields({
   externalModel?: string | null;
 }) {
   const [productId, setProductId] = useState(initial ? String(initial) : '');
+  const [externalDraft, setExternalDraft] = useState(externalModel ?? '');
   return (
     <>
       <Field
@@ -130,8 +131,10 @@ export function EquipmentModelFields({
         <Field
           name="externalModel"
           label="Название модели вне каталога"
-          initial={externalModel}
+          initial={externalDraft}
           maxLength={100}
+          hint="До 100 символов."
+          onChange={(event) => setExternalDraft(event.currentTarget.value)}
           required
         />
       )}

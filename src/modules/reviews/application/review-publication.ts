@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull } from 'drizzle-orm';
 import { requireRole } from '@/modules/auth/application/require-role';
 import { db } from '@/shared/infra/db/db';
 import {
@@ -18,6 +18,34 @@ export const reviewConsentText =
   'Разрешаю «Септиме» опубликовать моё имя, фотографию и текст отзыва на сайте компании. Я могу отозвать согласие в любой момент.';
 const digest = (token: string) =>
   createHash('sha256').update(token).digest('hex');
+
+export function reviewModerationSnapshot(state: {
+  status: string;
+  publishedAt: Date | null;
+  consentAt: Date | null;
+  revokedAt: Date | null;
+  consentTokenHash: string | null;
+  userId: number | null;
+}) {
+  const {
+    status,
+    publishedAt,
+    consentAt,
+    revokedAt,
+    consentTokenHash,
+    userId,
+  } = state;
+  return digest(
+    JSON.stringify([
+      status,
+      publishedAt,
+      consentAt,
+      revokedAt,
+      consentTokenHash,
+      userId,
+    ])
+  );
+}
 
 export const publicReview = and(
   eq(reviewsTable.status, 'accepted'),
@@ -73,7 +101,8 @@ export async function publishedReviewRows(
 export async function manageReview(
   token: string | undefined,
   id: string,
-  operation: 'accept' | 'reject' | 'publish' | 'unpublish' | 'consentLink'
+  operation: 'accept' | 'reject' | 'publish' | 'unpublish' | 'consentLink',
+  expectedState?: string
 ) {
   const actor = await requireRole(
     token,
@@ -88,6 +117,19 @@ export async function manageReview(
       .where(eq(reviewsTable.id, id))
       .for('update');
     if (!review) throw new OfficeError('Отзыв не найден.');
+    if (
+      (expectedState || operation === 'consentLink') &&
+      expectedState !==
+        reviewModerationSnapshot({
+          ...review,
+          consentAt: review.publicationConsentAt,
+          revokedAt: review.publicationRevokedAt,
+        })
+    )
+      throw new OfficeError(
+        'Отзыв или ссылка изменились. Загрузите актуальные данные перед повторным действием.',
+        true
+      );
     if (operation === 'consentLink') {
       if (review.userId)
         throw new OfficeError(
@@ -154,14 +196,16 @@ export async function revokeReviewInvite(
 ) {
   const actor = await requireRole(token, staffRoles);
   return db.transaction(async (tx) => {
+    const now = new Date();
     const [invite] = await tx
       .update(reviewInvitesTable)
-      .set({ revokedAt: new Date() })
+      .set({ revokedAt: now })
       .where(
         and(
           eq(reviewInvitesTable.id, inviteId),
           isNull(reviewInvitesTable.consumedAt),
-          isNull(reviewInvitesTable.revokedAt)
+          isNull(reviewInvitesTable.revokedAt),
+          gt(reviewInvitesTable.expiresAt, now)
         )
       )
       .returning({ id: reviewInvitesTable.id });
@@ -169,6 +213,11 @@ export async function revokeReviewInvite(
       await officeAudit(tx, actor.id, 'revokeReviewInvite', inviteId, {
         to: 'revoked',
       });
+    else
+      throw new OfficeError(
+        'Приглашение уже не действует. Загрузите актуальные данные.',
+        true
+      );
   });
 }
 

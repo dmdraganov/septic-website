@@ -19,9 +19,29 @@ import {
   type RequestCommandContext,
 } from './office-request-state';
 
+async function moveVisitNoticeVersion(
+  tx: RequestCommandContext['tx'],
+  visitId: number,
+  previous: number,
+  version: number
+) {
+  await tx.execute(
+    sql`update reminders set visit_version = ${version}, lease_until = null where visit_id = ${visitId} and visit_version = ${previous} and (cancelled_at is null or cancel_reason = 'Канал недоступен')`
+  );
+  await tx
+    .update(manualContactsTable)
+    .set({ visitVersion: version })
+    .where(
+      and(
+        eq(manualContactsTable.visitId, visitId),
+        eq(manualContactsTable.visitVersion, previous)
+      )
+    );
+}
+
 export async function processRequestVisitCommand(
   context: RequestCommandContext,
-  command: OfficeCommand<'scheduleVisit' | 'visitStatus'>
+  command: OfficeCommand<'scheduleVisit' | 'editVisitDetails' | 'visitStatus'>
 ): Promise<OfficeCommandResult> {
   const { tx, actorId, now, request } = context;
   const requestId = request.id;
@@ -43,6 +63,14 @@ export async function processRequestVisitCommand(
         throw new OfficeError('Укажите причину переноса.', false, 'reason');
       const startsAt = moscowTime(command.startsAt);
       const endsAt = moscowTime(command.endsAt);
+      if (
+        visit?.crewId === command.crewId &&
+        visit.startsAt.getTime() === startsAt.getTime() &&
+        visit.endsAt?.getTime() === endsAt.getTime()
+      )
+        throw new OfficeError(
+          'Дата, время и бригада не изменились. Для правки адреса или контакта выберите «Уточнить адрес и контакт».'
+        );
       if (startsAt <= now)
         throw new OfficeError(
           'Укажите время начала в будущем.',
@@ -144,6 +172,50 @@ export async function processRequestVisitCommand(
       });
       return result;
     }
+    case 'editVisitDetails': {
+      if (
+        !visit ||
+        visit.id !== command.visitId ||
+        visit.version !== command.version
+      )
+        throw new OfficeError(
+          'Выезд уже изменён. Загрузите актуальные данные.',
+          true
+        );
+      if (
+        visit.address === command.address &&
+        visit.contact === command.contact
+      )
+        return result;
+      const [updated] = await tx
+        .update(visitsTable)
+        .set({
+          address: command.address,
+          contact: command.contact,
+          version: visit.version + 1,
+          updatedAt: now,
+        })
+        .where(eq(visitsTable.id, visit.id))
+        .returning();
+      await moveVisitNoticeVersion(
+        tx,
+        visit.id,
+        visit.version,
+        updated.version
+      );
+      await event(
+        tx,
+        actorId,
+        requestId,
+        'visit',
+        'Уточнены адрес и контакт выезда'
+      );
+      await officeAudit(tx, actorId, command.operation, visit.id, {
+        from: visit,
+        to: updated,
+      });
+      return result;
+    }
     case 'visitStatus': {
       if (
         !visit ||
@@ -176,18 +248,12 @@ export async function processRequestVisitCommand(
         command.reason || visit.reason
       );
       if (updated.status === 'confirmed') {
-        await tx.execute(
-          sql`update reminders set visit_version = ${updated.version}, lease_until = null where visit_id = ${updated.id} and visit_version = ${visit.version} and (cancelled_at is null or cancel_reason = 'Канал недоступен')`
+        await moveVisitNoticeVersion(
+          tx,
+          visit.id,
+          visit.version,
+          updated.version
         );
-        await tx
-          .update(manualContactsTable)
-          .set({ visitVersion: updated.version })
-          .where(
-            and(
-              eq(manualContactsTable.visitId, visit.id),
-              eq(manualContactsTable.visitVersion, visit.version)
-            )
-          );
       } else {
         await updateRequest(tx, request, actorId, {
           status: 'in_progress',

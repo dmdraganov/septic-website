@@ -100,7 +100,7 @@ export async function officeDashboard(
       .where(cohort)
       .groupBy(sql`1`, requestsTable.source)
       .orderBy(sql`1`),
-    visitRows(today, seven),
+    visitRows(today, seven, undefined, 'workload'),
     db
       .select({ day: equipmentTable.nextServiceOn, total: count() })
       .from(equipmentTable)

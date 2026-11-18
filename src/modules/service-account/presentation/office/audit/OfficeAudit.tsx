@@ -1,7 +1,11 @@
-import { OfficeFilterForm } from '../OfficeFilterForm';
+import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
 import Link from 'next/link';
 import { auditRows } from '../../../infra/office/audit.queries';
-import { type Search } from '@/modules/service-account/domain/office-search';
+import {
+  integer,
+  type Search,
+} from '@/modules/service-account/domain/office-search';
+import { auditEntities, auditOperations } from '../../../domain/office-audit';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import {
   officeDateRangeError,
@@ -19,48 +23,6 @@ import {
   when,
 } from '../office-ui';
 
-const auditLabels: Record<string, string> = {
-  manualRequest: 'Создана заявка',
-  assign: 'Назначен ответственный',
-  scheduleVisit: 'Назначен или перенесён выезд',
-  visitStatus: 'Изменён статус выезда',
-  finish: 'Завершена заявка',
-  close: 'Заявка закрыта без результата',
-  correct: 'Исправлен итог',
-  setService: 'Изменена дата обслуживания',
-  linkEquipment: 'Привязана установка',
-  linkAccount: 'Заявка привязана к аккаунту',
-  issueClaim: 'Выдан код привязки',
-  confirmClaim: 'Аккаунт привязан',
-  unlink: 'Аккаунт отвязан',
-  role: 'Изменена роль',
-  crew: 'Изменена бригада',
-  publishProduct: 'Опубликована модель',
-  archiveProduct: 'Изменён статус модели',
-  productDraft: 'Изменён черновик модели',
-  deleteProductDraft: 'Удалён черновик модели',
-  productGallery: 'Изменена галерея',
-  documentDraft: 'Изменён черновик документа',
-  editEquipment: 'Изменена установка',
-  resolveServiceContact: 'Связались по обслуживанию',
-  changeObject: 'Уточнён объект заявки',
-  unlinkDuplicate: 'Снята связь заявок',
-  reopen: 'Заявка возвращена в работу',
-  publishDocument: 'Опубликован документ',
-  restoreDocument: 'Восстановлена редакция',
-  grantReviewConsent: 'Получено согласие автора',
-  revokeReviewConsent: 'Автор отозвал согласие',
-  issueReviewInvite: 'Выдано приглашение',
-  revokeReviewInvite: 'Приглашение отозвано',
-  publish: 'Отзыв опубликован',
-  unpublish: 'Отзыв скрыт',
-  accept: 'Отзыв одобрен',
-  reject: 'Отзыв отклонён',
-  duplicate: 'Заявки связаны',
-  estimate: 'Обновлена смета',
-  consentLink: 'Выдана ссылка автору отзыва',
-};
-
 export async function OfficeAudit({ search }: { search: Search }) {
   const dateError = officeDateRangeError(
     search.from,
@@ -70,15 +32,29 @@ export async function OfficeAudit({ search }: { search: Search }) {
   );
   const list = dateError ? null : await auditRows(search);
   const rows = list?.rows ?? [];
-  const filtered = search.q || search.operation || search.from || search.to;
+  const filtered =
+    search.q ||
+    search.operation ||
+    search.auditEntity ||
+    search.from ||
+    search.to;
+  const listHref = officeHref('/admin/audit', {
+    ...search,
+    page: list && list.page > 1 ? String(list.page) : undefined,
+  });
   return (
     <>
       <Heading title="Журнал" description="Служебные изменения и их авторы." />
-      <OfficeFilterForm className="office-filters" action="/admin/audit">
+      <OfficeFilterForm
+        key={JSON.stringify(search)}
+        className="office-filters"
+        action="/admin/audit"
+      >
         <Field
           name="q"
           type="search"
-          label="Сотрудник или ID объекта"
+          label="Автор или номер объекта"
+          placeholder="Имя, почта или номер…"
           initial={search.q}
           maxLength={100}
         />
@@ -95,18 +71,30 @@ export async function OfficeAudit({ search }: { search: Search }) {
           error={dateError?.field === 'to' ? dateError.message : undefined}
         />
         <Field
-          name="operation"
-          label="Действие"
-          initial={search.operation}
+          name="auditEntity"
+          label="Тип объекта"
+          initial={search.auditEntity}
           options={[
-            { value: '', label: 'Все действия' },
-            ...Object.entries(auditLabels).map(([value, label]) => ({
+            { value: '', label: 'Все объекты' },
+            ...Object.entries(auditEntities).map(([value, label]) => ({
               value,
               label,
             })),
           ]}
         />
-        <button className="action-button action-secondary">Найти</button>
+        <Field
+          name="operation"
+          label="Действие"
+          initial={search.operation}
+          options={[
+            { value: '', label: 'Все действия' },
+            ...Object.entries(auditOperations).map(([value, { label }]) => ({
+              value,
+              label,
+            })),
+          ]}
+        />
+        <OfficeFilterSubmit pendingLabel="Ищем…">Найти</OfficeFilterSubmit>
         {filtered && (
           <Link className="office-text-link" href="/admin/audit">
             Сбросить
@@ -117,22 +105,30 @@ export async function OfficeAudit({ search }: { search: Search }) {
         <Panel title="Изменения" count={list.total}>
           {rows.length ? (
             <DataTable
-              columns={[
-                'Действие',
-                'Сотрудник',
-                'Время',
-                'Объект',
-                'Подробности',
-              ]}
+              columns={['Действие', 'Автор', 'Время', 'Объект', 'Подробности']}
               rows={rows.map(({ entry, actor }) => ({
                 key: entry.id,
+                id: 'audit-' + entry.id,
                 cells: [
-                  auditLabels[entry.operation] ?? entry.operation,
-                  actor ?? 'Клиент или система',
+                  auditOperations[entry.operation]?.label ?? 'Другое изменение',
+                  actor ? (
+                    <div key="actor">
+                      {actor.name ?? actor.email}
+                      <small>
+                        {actor.name && actor.email ? actor.email + ' · ' : ''}№
+                        {actor.id}
+                      </small>
+                    </div>
+                  ) : entry.operation === 'grantReviewConsent' ||
+                    entry.operation === 'revokeReviewConsent' ? (
+                    'Автор отзыва'
+                  ) : (
+                    'Автор не указан'
+                  ),
                   <time key="time" dateTime={entry.createdAt.toISOString()}>
                     {when.format(entry.createdAt)}
                   </time>,
-                  auditTarget(entry),
+                  auditTarget(entry, listHref + '#audit-' + entry.id),
                   <OfficeAuditDetails
                     key="details"
                     change={entry.change}
@@ -160,76 +156,49 @@ export async function OfficeAudit({ search }: { search: Search }) {
 }
 
 function auditTarget(
-  entry: Awaited<ReturnType<typeof auditRows>>['rows'][number]['entry']
+  entry: Awaited<ReturnType<typeof auditRows>>['rows'][number]['entry'],
+  back: string
 ) {
-  const { operation, targetId } = entry;
-  const change = entry.change as Record<string, unknown>;
+  const { operation, targetId, change } = entry;
+  const entity = auditOperations[operation]?.entity;
+  const label = (entity ? auditEntities[entity] : 'Объект') + ' №' + targetId;
+  const numericId = integer(targetId);
   let href: string | undefined;
-  if (
-    [
-      'productDraft',
-      'deleteProductDraft',
-      'productGallery',
-      'publishProduct',
-      'archiveProduct',
-    ].includes(operation) &&
-    change.removedProduct !== true
-  )
-    href = '/admin/catalog/' + targetId;
-  else if (
-    ['setService', 'editEquipment', 'resolveServiceContact'].includes(operation)
-  )
-    href = '/admin/equipment/' + targetId;
-  else if (
-    ['documentDraft', 'publishDocument', 'restoreDocument'].includes(
-      operation
-    ) &&
+  if (entity === 'product' && numericId && change.removedProduct !== true) {
+    href = officeHref('/admin/catalog/' + numericId, { back });
+  } else if (entity === 'equipment' && numericId) {
+    href = officeHref('/admin/equipment/' + numericId, { back });
+  } else if (
+    entity === 'document' &&
+    numericId &&
     (change.kind === 'consent' || change.kind === 'privacy')
-  )
-    href = '/admin/documents/' + change.kind + '/' + targetId;
-  else if (operation === 'role') href = '/admin/clients/' + targetId;
-  else if (
-    [
-      'publish',
-      'unpublish',
-      'accept',
-      'reject',
-      'consentLink',
-      'grantReviewConsent',
-      'revokeReviewConsent',
-    ].includes(operation)
-  )
+  ) {
+    href = officeHref('/admin/documents/' + change.kind + '/' + numericId, {
+      back,
+    });
+  } else if (entity === 'account' && numericId) {
+    href = officeHref('/admin/access/' + numericId, { back }) + '#access-role';
+  } else if (entity === 'review') {
     href =
-      officeHref('/admin/reviews', { review: targetId }) +
+      officeHref('/admin/reviews', { review: targetId, back }) +
       '#review-' +
-      targetId;
-  else if (
-    ['scheduleVisit', 'visitStatus'].includes(operation) &&
-    change.to &&
-    typeof change.to === 'object' &&
-    'requestId' in change.to
-  )
-    href = '/admin/requests/' + String(change.to.requestId) + '#visits';
-  else if (
-    [
-      'manualRequest',
-      'assign',
-      'finish',
-      'close',
-      'correct',
-      'linkEquipment',
-      'linkAccount',
-      'issueClaim',
-      'confirmClaim',
-      'unlink',
-      'duplicate',
-      'estimate',
-      'issueReviewInvite',
-      'changeObject',
-      'unlinkDuplicate',
-      'reopen',
-    ].includes(operation)
-  )
-    href = '/admin/requests/' + targetId;
-  return href ? <Link href={href}>{targetId}</Link> : targetId;
+      encodeURIComponent(targetId);
+  } else if (entity === 'visit' && numericId) {
+    const value = change.to;
+    const requestId =
+      value && typeof value === 'object' && 'requestId' in value
+        ? integer(String(value.requestId))
+        : undefined;
+    if (requestId)
+      href =
+        officeHref('/admin/requests/' + requestId, { back }) +
+        '#visit-' +
+        numericId;
+  } else if (entity === 'request' && numericId) {
+    href = officeHref('/admin/requests/' + numericId, { back });
+    if (operation === 'issueReviewInvite') href += '#review-invitation';
+  } else if (entity === 'crew' && numericId) {
+    href = '/admin/visits#crew-' + numericId;
+  }
+  return href ? <Link href={href}>{label}</Link> : label;
 }

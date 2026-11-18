@@ -1,6 +1,6 @@
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { db, type DbClient } from '@/shared/infra/db/db';
 import {
   requestsTable,
@@ -9,6 +9,7 @@ import {
 } from '@/shared/infra/db/schema';
 import { isReviewable } from '@/modules/service-account/domain/service-account';
 import type { ReviewSubmissionSource } from '../../domain/review';
+import { OfficeError } from '@/shared/domain/office-operation';
 
 function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
@@ -78,28 +79,45 @@ class ReviewRepository {
     return Boolean(review);
   }
 
-  async createForCompletedRequest(client: DbClient, requestId: number) {
-    const [request] = await requestForReview(client, requestId).for('share', {
+  async createForCompletedRequest(
+    client: DbClient,
+    requestId: number,
+    expectedActiveInviteId: number
+  ) {
+    const [request] = await requestForReview(client, requestId).for('update', {
       of: requestsTable,
     });
     if (!request || !isReviewable(request.status) || request.reviewId)
       return null;
+    const now = new Date();
+    const active = and(
+      eq(reviewInvitesTable.requestId, requestId),
+      isNull(reviewInvitesTable.consumedAt),
+      isNull(reviewInvitesTable.revokedAt),
+      gt(reviewInvitesTable.expiresAt, now)
+    );
+    const [current] = await client
+      .select({ id: reviewInvitesTable.id })
+      .from(reviewInvitesTable)
+      .where(active)
+      .orderBy(desc(reviewInvitesTable.id))
+      .limit(1)
+      .for('update');
+    if ((current?.id ?? 0) !== expectedActiveInviteId)
+      throw new OfficeError(
+        'Состояние приглашения изменилось. Обновите данные перед выдачей ссылки.',
+        true
+      );
     await client
       .update(reviewInvitesTable)
-      .set({ revokedAt: new Date() })
-      .where(
-        and(
-          eq(reviewInvitesTable.requestId, requestId),
-          isNull(reviewInvitesTable.consumedAt),
-          isNull(reviewInvitesTable.revokedAt)
-        )
-      );
+      .set({ revokedAt: now })
+      .where(active);
     const token = randomBytes(32).toString('base64url');
     const [invite] = await client
       .insert(reviewInvitesTable)
       .values({ tokenHash: hashToken(token), requestId })
       .returning({ id: reviewInvitesTable.id });
-    return { ...invite, token };
+    return { ...invite, token, replaced: current?.id };
   }
 
   async findInvite(token: string) {

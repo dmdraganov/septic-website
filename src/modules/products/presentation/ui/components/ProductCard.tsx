@@ -1,6 +1,7 @@
 'use client';
 
 import { type Product } from '@/modules/products/infra/models/product';
+import { mediaFilename } from '@/shared/domain/media/image';
 import {
   formatPrice,
   formatSpec,
@@ -11,12 +12,24 @@ import { ArrowRight, Droplets } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
-export function ProductCard({ product }: { product: Product }) {
-  const href = `/products/${product.slug}`;
+export function ProductCard({
+  product,
+  previewHref,
+  previewImageSrc,
+}: {
+  product: Omit<Product, 'images'> & {
+    images: Pick<Product['images'][number], 'path'>[];
+  };
+  previewHref?: string;
+  previewImageSrc?: string;
+}) {
+  const href = previewHref ?? `/products/${product.slug}`;
   const users = formatProductUsers(product);
   const capacity = formatSpec(product.performanceM3PerDay, 'м³/сутки');
   const drainage = formatProductDischarge(product);
-  const image = product.images[0];
+  const imageSrc =
+    previewImageSrc ??
+    product.images.find(({ path }) => mediaFilename('products', path))?.path;
   return (
     <article className="product-card">
       <Link
@@ -25,11 +38,11 @@ export function ProductCard({ product }: { product: Product }) {
         tabIndex={-1}
         aria-hidden="true"
       >
-        {image ? (
+        {imageSrc ? (
           <Image
             sizes="(max-width: 767px) 100vw, 50vw"
-            src={image.path}
-            unoptimized={!image.path.startsWith('/images/')}
+            src={imageSrc}
+            unoptimized
             alt=""
             loading="lazy"
             width={1200}

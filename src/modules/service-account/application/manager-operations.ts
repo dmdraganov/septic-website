@@ -1,10 +1,8 @@
 import z from 'zod';
-import { eq } from 'drizzle-orm';
 import { requireRole } from '@/modules/auth/application/require-role';
 import { manageReview } from '@/modules/reviews/application/review-publication';
 import { reviewRepository } from '@/modules/reviews/infra/repositories/review.repo';
 import { db } from '@/shared/infra/db/db';
-import { requestsTable } from '@/shared/infra/db/schema';
 import { executeOfficeCommand } from './office-commands';
 import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
 import {
@@ -48,30 +46,31 @@ export async function executeManagerServiceCommand(
   }
   if (operation === 'issueReviewInvite') {
     const actor = await requireRole(token, staffRoles);
-    const { requestId, key } = z
-      .object({ requestId: serviceId, key: z.uuid().optional() })
+    const { requestId, key, expectedActiveInviteId } = z
+      .object({
+        requestId: serviceId,
+        key: z.uuid().optional(),
+        expectedActiveInviteId: z.coerce.number().int().min(0).max(2147483647),
+      })
       .parse(input);
     return db.transaction(async (tx) =>
       runOfficeCommandOnce(
         tx,
         actor.id,
         key,
-        { operation, requestId },
+        { operation, requestId, expectedActiveInviteId },
         async () => {
-          await tx
-            .select({ id: requestsTable.id })
-            .from(requestsTable)
-            .where(eq(requestsTable.id, requestId))
-            .for('update');
           const invite = await reviewRepository.createForCompletedRequest(
             tx,
-            requestId
+            requestId,
+            expectedActiveInviteId
           );
           if (!invite)
             throw new OfficeError(
               'Приглашение доступно для завершённой заявки без отзыва.'
             );
           await officeAudit(tx, actor.id, operation, requestId, {
+            from: invite.replaced ?? null,
             to: invite.id,
           });
           return { id: requestId, path: '/reviews/invite/' + invite.token };

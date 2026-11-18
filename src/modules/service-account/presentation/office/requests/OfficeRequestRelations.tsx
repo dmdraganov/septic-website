@@ -1,4 +1,4 @@
-import { OfficeFilterForm } from '../OfficeFilterForm';
+import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import {
@@ -25,8 +25,9 @@ function inviteStatus(
   hasReview = false
 ) {
   if (invite.consumedAt) return 'Использовано';
-  if (invite.revokedAt || hasReview) return 'Отозвано';
-  return invite.expiresAt > new Date() ? 'Действует' : 'Просрочено';
+  if (invite.revokedAt) return 'Отозвано';
+  if (invite.expiresAt <= new Date()) return 'Просрочено';
+  return hasReview ? 'Отозвано' : 'Действует';
 }
 
 export function RequestAccountPanel({
@@ -94,6 +95,7 @@ export function RequestAccountPanel({
           ) : (
             <>
               <OfficeFilterForm
+                key={accountQuery}
                 className="office-filters"
                 action={
                   '/admin/requests/' + snapshot.requestId + '#request-account'
@@ -109,9 +111,9 @@ export function RequestAccountPanel({
                   placeholder="Телефон, имя или email"
                   maxLength={100}
                 />
-                <button className="action-button action-secondary">
+                <OfficeFilterSubmit pendingLabel="Ищем…">
                   Найти
-                </button>
+                </OfficeFilterSubmit>
               </OfficeFilterForm>
               {candidates.length ? (
                 <>
@@ -230,19 +232,24 @@ export function RelatedRequestsPanel({
 export function ReviewInvitationPanel({
   request,
   data,
+  back,
 }: {
   request: RequestDetailData['request'];
   data: Pick<RequestDetailData, 'invites' | 'review'>;
+  back?: string;
 }) {
+  const activeInvite = data.invites.find(
+    (item) => inviteStatus(item) === 'Действует'
+  );
   return (
     <>
       {request.status === 'completed' && (
-        <Panel title="Приглашение оставить отзыв">
+        <Panel title="Приглашение оставить отзыв" id="review-invitation">
           {data.review ? (
             <Link
               className="office-text-link"
               href={
-                officeHref('/admin/reviews', { review: data.review.id }) +
+                officeHref('/admin/reviews', { review: data.review.id, back }) +
                 '#review-' +
                 data.review.id
               }
@@ -252,14 +259,10 @@ export function ReviewInvitationPanel({
           ) : (
             <OfficeForm
               action={officeAction}
-              submit={
-                data.invites.some((item) => inviteStatus(item) === 'Действует')
-                  ? 'Перевыпустить ссылку'
-                  : 'Создать ссылку'
-              }
+              submit={activeInvite ? 'Перевыпустить ссылку' : 'Создать ссылку'}
               pendingLabel="Готовим ссылку…"
               confirmation={
-                data.invites.some((item) => inviteStatus(item) === 'Действует')
+                activeInvite
                   ? 'Прежняя ссылка перестанет работать. Передайте клиенту новую ссылку.'
                   : undefined
               }
@@ -268,6 +271,7 @@ export function ReviewInvitationPanel({
                 fields={{
                   operation: 'issueReviewInvite',
                   requestId: request.id,
+                  expectedActiveInviteId: activeInvite?.id ?? 0,
                   key: randomUUID(),
                 }}
               />

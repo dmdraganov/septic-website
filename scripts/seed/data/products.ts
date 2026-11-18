@@ -1,9 +1,8 @@
 import type { CreateProductDto } from '@/modules/products/infra/models/product';
 import { PRODUCT_DISCHARGE_TYPES } from '@/modules/products/domain/discharge-type';
-import type { CreateProductImageDto } from '@/modules/products/infra/models/image';
 
 type CreateProductWithImages = CreateProductDto & {
-  images: Omit<CreateProductImageDto, 'productId'>[];
+  images: { file: string; alt: string; legacyFile?: string }[];
 };
 
 export const PRODUCTS: CreateProductWithImages[] = [
@@ -27,15 +26,15 @@ export const PRODUCTS: CreateProductWithImages[] = [
     depthInflowCm: 60,
     images: [
       {
-        path: '/images/septic-product.webp',
+        file: 'septic-product.webp',
         alt: 'Септик ТАНОС 3',
       },
       {
-        path: '/images/production-team.webp',
+        file: 'production-team.webp',
         alt: 'Работа с моделью ТАНОС 3 в мастерской',
       },
       {
-        path: '/images/installation-hero.webp',
+        file: 'installation-hero.webp',
         alt: 'Пример монтажа модели ТАНОС 3 на участке',
       },
     ],
@@ -60,7 +59,8 @@ export const PRODUCTS: CreateProductWithImages[] = [
     depthInflowCm: 60,
     images: [
       {
-        path: '/images/septic-product-2.webp',
+        file: 'septic-product.webp',
+        legacyFile: 'septic-product-2.webp',
         alt: 'Септик ТАНОС 5',
       },
     ],
@@ -85,7 +85,8 @@ export const PRODUCTS: CreateProductWithImages[] = [
     depthInflowCm: 60,
     images: [
       {
-        path: '/images/septic-product-3.webp',
+        file: 'septic-product.webp',
+        legacyFile: 'septic-product-3.webp',
         alt: 'Септик ТАНОС 8',
       },
     ],

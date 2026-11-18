@@ -53,6 +53,7 @@ export function officeProducts({
     .select({
       product: productsTable,
       draft: productDraftsTable.productId,
+      draftName: sql<string | null>`${productDraftsTable.data}->>'name'`,
       total: sql<number>`count(*) over ()::int`,
     })
     .from(productsTable)
@@ -159,6 +160,12 @@ export async function changeOfficeGallery(
     | { append: { path: string; alt: string | null } }
     | { index: number; operation: 'up' | 'down' | 'remove'; version: number }
     | { index: number; operation: 'move'; to: number; version: number }
+    | {
+        index: number;
+        operation: 'editPhotoAlt';
+        alt: string | null;
+        version: number;
+      }
 ) {
   const result = await db.transaction(async (tx) => {
     await tx
@@ -185,6 +192,9 @@ export async function changeOfficeGallery(
       index = change.index;
       if (change.operation === 'remove') {
         removed = images.splice(index, 1)[0].path;
+      } else if (change.operation === 'editPhotoAlt') {
+        if (images[index].alt === change.alt) return { index };
+        images[index] = { ...images[index], alt: change.alt };
       } else {
         const destination =
           change.operation === 'move'

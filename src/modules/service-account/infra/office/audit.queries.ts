@@ -1,23 +1,43 @@
-import { and, desc, eq, gte, ilike, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, ilike, inArray, lt, or, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import { serviceAuditTable, usersTable } from '@/shared/infra/db/schema';
 import { type Search } from '@/modules/service-account/domain/office-search';
 import { totalRows, paginateOffice, rowTotal } from './pagination';
 import { escapeSearch } from './search-sql';
 import { addDays, dayStart, parseOfficeDate } from '../../domain/office-date';
+import { auditOperations } from '../../domain/office-audit';
 
 export function auditRows(search: Search) {
   const query = search.q?.trim().slice(0, 100);
   const operation = search.operation?.slice(0, 60);
+  const entityOperations = Object.entries(auditOperations)
+    .filter(([, item]) => item.entity === search.auditEntity)
+    .map(([value]) => value);
   const from = parseOfficeDate(search.from);
   const to = parseOfficeDate(search.to);
   const load = (limit: number, offset: number) =>
     db
       .select({
-        entry: serviceAuditTable,
-        actor: sql<
-          string | null
-        >`coalesce(${usersTable.name}, ${usersTable.email})`,
+        entry: {
+          id: serviceAuditTable.id,
+          operation: serviceAuditTable.operation,
+          targetId: serviceAuditTable.targetId,
+          createdAt: serviceAuditTable.createdAt,
+          change: sql<Record<string, unknown>>`case
+            when ${serviceAuditTable.operation} = 'documentDraft' then
+              jsonb_build_object(
+                'kind', ${serviceAuditTable.change}->'kind',
+                'fromLength', char_length(${serviceAuditTable.change}->>'from'),
+                'toLength', char_length(${serviceAuditTable.change}->>'to')
+              )
+            else ${serviceAuditTable.change}
+          end`,
+        },
+        actor: {
+          id: usersTable.id,
+          name: usersTable.name,
+          email: usersTable.email,
+        },
         total: totalRows,
       })
       .from(serviceAuditTable)
@@ -25,6 +45,9 @@ export function auditRows(search: Search) {
       .where(
         and(
           operation ? eq(serviceAuditTable.operation, operation) : undefined,
+          search.auditEntity
+            ? inArray(serviceAuditTable.operation, entityOperations)
+            : undefined,
           from ? gte(serviceAuditTable.createdAt, dayStart(from)) : undefined,
           to
             ? lt(serviceAuditTable.createdAt, dayStart(addDays(to, 1)))

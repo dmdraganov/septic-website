@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -37,16 +38,22 @@ export function OfficeChart({
   series,
   line = false,
   unit,
+  rowHeading = 'Период',
 }: {
   title: string;
   rows: ChartRow[];
   series: Series[];
   line?: boolean;
   unit?: string;
+  rowHeading?: string;
 }) {
   const router = useRouter();
+  const [selectedPeriod, setSelectedPeriod] = useState<string | null>(null);
   if (!series.length || !rows.length)
     return <p className="office-empty">Пока нет данных для расчёта.</p>;
+  const selectedRow = selectedPeriod
+    ? rows.find(({ label }) => label === selectedPeriod)
+    : undefined;
   const data = rows.map(({ label, points }) => ({ label, ...points }));
   const parts = (
     <>
@@ -86,9 +93,15 @@ export function OfficeChart({
                   stroke={colors[index % colors.length]}
                   strokeWidth={2}
                   strokeDasharray={linePatterns[index % linePatterns.length]}
-                  dot={false}
+                  dot={rows.length === 1 ? { r: 4 } : false}
                   activeDot={({ cx, cy, index, fill }) => (
-                    <g cursor="pointer" onClick={() => follow(item.key, index)}>
+                    <g
+                      cursor="pointer"
+                      onClick={() => {
+                        if (series.length === 1) follow(item.key, index);
+                        else setSelectedPeriod(rows[index]?.label ?? null);
+                      }}
+                    >
                       <circle cx={cx} cy={cy} r={22} fill="transparent" />
                       <circle
                         cx={cx}
@@ -123,6 +136,22 @@ export function OfficeChart({
           )}
         </ResponsiveContainer>
       </div>
+      {selectedRow && (
+        <div className="office-meta">
+          <strong role="status">{selectedRow.label}</strong>
+          {series.map(({ key, label }) =>
+            selectedRow.links[key] ? (
+              <Link href={selectedRow.links[key]} key={key}>
+                {label}: {selectedRow.points[key] ?? 0}
+              </Link>
+            ) : (
+              <span key={key}>
+                {label}: {selectedRow.points[key] ?? 0}
+              </span>
+            )
+          )}
+        </div>
+      )}
       <details className="office-chart-data">
         <summary aria-label={`Таблица данных: ${title}`}>
           Таблица данных
@@ -131,7 +160,7 @@ export function OfficeChart({
           <thead role="rowgroup">
             <tr role="row">
               <th scope="col" role="columnheader">
-                Период
+                {rowHeading}
               </th>
               {series.map(({ key, label }) => (
                 <th scope="col" role="columnheader" data-numeric key={key}>
