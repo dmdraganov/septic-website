@@ -1,3 +1,6 @@
+import { OfficeMarkdownSkeleton } from '../OfficeMarkdownSkeleton';
+import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { TableSkeleton } from '../office-ui';
 import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
 import { createHash, randomUUID } from 'node:crypto';
 import Link from 'next/link';
@@ -35,7 +38,7 @@ const kinds = {
   privacy: 'Политика конфиденциальности',
 } as const;
 
-export async function OfficeLegalDocuments({
+async function DocumentDetails({
   kind,
   version,
   preview = false,
@@ -224,17 +227,56 @@ export async function OfficeLegalDocuments({
       </>
     );
   }
-  const from = current.find(
-    ({ document }) => document.id === integer(search.from)
-  );
-  const to = current.find(({ document }) => document.id === integer(search.to));
-  const sameRevision = Boolean(
-    from && to && from.document.id === to.document.id
-  );
-  const comparison =
-    from && to && !sameRevision
-      ? compareMarkdown(from.document.text, to.document.text)
-      : [];
+  notFound();
+}
+
+export function OfficeLegalDocuments(
+  props: Parameters<typeof DocumentDetails>[0]
+) {
+  const { kind, version, search } = props;
+  if (kind && version === 'new') {
+    const path = '/admin/documents/' + kind;
+    const auditBack = officeReturnHref(search.back, ['/admin/audit']);
+    return (
+      <>
+        <Heading
+          title="Новый черновик"
+          description={kinds[kind]}
+          back={{
+            href: auditBack ?? path,
+            label: auditBack ? 'К журналу' : 'К редакциям',
+          }}
+        />
+        <Panel title="Редактор">
+          <AsyncRegion
+            value={officeDocumentRows(kind)}
+            label="Загружаем текст действующей редакции…"
+            fallback={<OfficeMarkdownSkeleton />}
+          >
+            {(rows) => (
+              <OfficeForm
+                key="new"
+                action={saveDocumentEdit.bind(null, kind, undefined, undefined)}
+                submit="Сохранить черновик"
+                document
+              >
+                <Hidden fields={{ key: randomUUID() }} />
+                <OfficeMarkdown
+                  initial={
+                    rows.find(({ document }) => document.publishedAt)?.document
+                      .text ?? ''
+                  }
+                />
+              </OfficeForm>
+            )}
+          </AsyncRegion>
+        </Panel>
+      </>
+    );
+  }
+  if (!kind || version) return <DocumentDetails {...props} />;
+  const path = '/admin/documents/' + kind;
+  const rowsPromise = officeDocumentRows(kind);
   return (
     <>
       <Heading
@@ -248,6 +290,58 @@ export async function OfficeLegalDocuments({
         }
       />
       <Panel title="Редакции">
+        <AsyncRegion
+          value={rowsPromise}
+          resetKey={JSON.stringify([kind, search])}
+          fallback={
+            <TableSkeleton
+              columns={[
+                'Редакция',
+                'Статус',
+                'Автор публикации',
+                'Дата публикации',
+              ]}
+            />
+          }
+        >
+          {(rows) => documentListSlots({ kind, search, rows }).versions}
+        </AsyncRegion>
+      </Panel>
+      <AsyncRegion
+        value={rowsPromise}
+        resetKey={JSON.stringify([kind, search])}
+        fallback={null}
+      >
+        {(rows) => documentListSlots({ kind, search, rows }).comparison}
+      </AsyncRegion>
+    </>
+  );
+}
+function documentListSlots({
+  kind,
+  search,
+  rows,
+}: {
+  kind: LegalDocumentKind;
+  search: Search;
+  rows: Awaited<ReturnType<typeof officeDocumentRows>>;
+}) {
+  const path = '/admin/documents/' + kind;
+  const current = rows.filter(({ document }) => document.publishedAt);
+  const from = current.find(
+    ({ document }) => document.id === integer(search.from)
+  );
+  const to = current.find(({ document }) => document.id === integer(search.to));
+  const sameRevision = Boolean(
+    from && to && from.document.id === to.document.id
+  );
+  const comparison =
+    from && to && !sameRevision
+      ? compareMarkdown(from.document.text, to.document.text)
+      : [];
+  return {
+    versions: (
+      <>
         {rows.length ? (
           <DataTable
             columns={[
@@ -288,91 +382,103 @@ export async function OfficeLegalDocuments({
         ) : (
           <Empty>Создайте черновик, чтобы начать работу над документом.</Empty>
         )}
-      </Panel>
-      {current.length > 1 && (
-        <Panel title="Сравнить редакции">
-          <OfficeFilterForm
-            key={JSON.stringify(search)}
-            action={path}
-            className="office-filters"
-          >
-            {(
-              [
-                ['from', 'Было', from?.document.id ?? current[1]?.document.id],
-                ['to', 'Стало', to?.document.id ?? current[0]?.document.id],
-              ] as const
-            ).map(([name, label, initial]) => (
-              <Field
-                key={name}
-                name={name}
-                label={label}
-                initial={initial}
-                options={current.map(({ document }) => ({
-                  value: document.id,
-                  label: [
-                    'Редакция №' + document.id,
-                    document.publishedAt && when.format(document.publishedAt),
-                    document.id === current[0]?.document.id && 'действует',
-                  ]
-                    .filter(Boolean)
-                    .join(' · '),
-                }))}
-                required
-              />
-            ))}
-            <OfficeFilterSubmit pendingLabel="Сравниваем…">
-              Сравнить
-            </OfficeFilterSubmit>
-          </OfficeFilterForm>
-          {comparison.some(({ precise }) => !precise) && (
-            <p className="office-muted">
-              Для крупных правок некоторые строки сгруппированы. Сверьте эти
-              участки в редакциях.
-            </p>
-          )}
-          {comparison.length ? (
-            <ol
-              className="office-stack office-document-diff"
-              aria-label="Изменённые участки"
+      </>
+    ),
+    comparison: (
+      <>
+        {current.length > 1 && (
+          <Panel title="Сравнить редакции">
+            <OfficeFilterForm
+              key={JSON.stringify(search)}
+              action={path}
+              className="office-filters"
             >
-              {comparison.map(
-                ({ beforeLine, afterLine, removed, added }, index) => (
-                  <li
-                    key={beforeLine + ':' + afterLine + ':' + index}
-                    className="office-grid office-grid-two office-compare"
-                  >
-                    <div data-change="removed">
-                      <h3>
-                        {removed === null
-                          ? 'Удалений нет'
-                          : 'Удалено или заменено'}
-                      </h3>
-                      {removed !== null && <small>Строка {beforeLine}</small>}
-                      {removed !== null && (
-                        <pre>{removed || 'Пустая строка'}</pre>
-                      )}
-                    </div>
-                    <div data-change="added">
-                      <h3>{added === null ? 'Добавлений нет' : 'Добавлено'}</h3>
-                      {added !== null && <small>Строка {afterLine}</small>}
-                      {added !== null && <pre>{added || 'Пустая строка'}</pre>}
-                    </div>
-                  </li>
-                )
-              )}
-            </ol>
-          ) : (
-            from &&
-            to && (
-              <Empty>
-                {sameRevision
-                  ? 'Выберите две разные редакции.'
-                  : 'Тексты совпадают.'}
-              </Empty>
-            )
-          )}
-        </Panel>
-      )}
-    </>
-  );
+              {(
+                [
+                  [
+                    'from',
+                    'Было',
+                    from?.document.id ?? current[1]?.document.id,
+                  ],
+                  ['to', 'Стало', to?.document.id ?? current[0]?.document.id],
+                ] as const
+              ).map(([name, label, initial]) => (
+                <Field
+                  key={name}
+                  name={name}
+                  label={label}
+                  initial={initial}
+                  options={current.map(({ document }) => ({
+                    value: document.id,
+                    label: [
+                      'Редакция №' + document.id,
+                      document.publishedAt && when.format(document.publishedAt),
+                      document.id === current[0]?.document.id && 'действует',
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+                  }))}
+                  required
+                />
+              ))}
+              <OfficeFilterSubmit pendingLabel="Сравниваем…">
+                Сравнить
+              </OfficeFilterSubmit>
+            </OfficeFilterForm>
+            {comparison.some(({ precise }) => !precise) && (
+              <p className="office-muted">
+                Для крупных правок некоторые строки сгруппированы. Сверьте эти
+                участки в редакциях.
+              </p>
+            )}
+            {comparison.length ? (
+              <ol
+                className="office-stack office-document-diff"
+                aria-label="Изменённые участки"
+              >
+                {comparison.map(
+                  ({ beforeLine, afterLine, removed, added }, index) => (
+                    <li
+                      key={beforeLine + ':' + afterLine + ':' + index}
+                      className="office-grid office-grid-two office-compare"
+                    >
+                      <div data-change="removed">
+                        <h3>
+                          {removed === null
+                            ? 'Удалений нет'
+                            : 'Удалено или заменено'}
+                        </h3>
+                        {removed !== null && <small>Строка {beforeLine}</small>}
+                        {removed !== null && (
+                          <pre>{removed || 'Пустая строка'}</pre>
+                        )}
+                      </div>
+                      <div data-change="added">
+                        <h3>
+                          {added === null ? 'Добавлений нет' : 'Добавлено'}
+                        </h3>
+                        {added !== null && <small>Строка {afterLine}</small>}
+                        {added !== null && (
+                          <pre>{added || 'Пустая строка'}</pre>
+                        )}
+                      </div>
+                    </li>
+                  )
+                )}
+              </ol>
+            ) : (
+              from &&
+              to && (
+                <Empty>
+                  {sameRevision
+                    ? 'Выберите две разные редакции.'
+                    : 'Тексты совпадают.'}
+                </Empty>
+              )
+            )}
+          </Panel>
+        )}
+      </>
+    ),
+  };
 }

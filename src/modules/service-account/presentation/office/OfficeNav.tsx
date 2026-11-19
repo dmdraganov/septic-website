@@ -27,9 +27,9 @@ import {
   ShieldCheck,
   Users,
   Wrench,
-  X,
 } from 'lucide-react';
 import { LogoutForm } from '@/modules/auth/presentation/components/LogoutForm';
+import { Modal } from '@/shared/presentation/components/Modal';
 
 const operations = [
   { href: '/admin', label: 'Сегодня', Icon: House },
@@ -56,6 +56,68 @@ const defaultWidth = 15;
 
 function resizeSidebar(width: number) {
   return Math.min(maxWidth, Math.max(minWidth, width));
+}
+
+function OfficeNavigationContent({
+  name,
+  admin,
+  pathname,
+  onSelect,
+}: {
+  name: string;
+  admin: boolean;
+  pathname: string;
+  onSelect?: (href: string) => void;
+}) {
+  function links(items: typeof operations) {
+    return items.map(({ href, label, Icon }) => {
+      const active =
+        href === '/admin'
+          ? pathname === href
+          : pathname === href || pathname.startsWith(href + '/');
+      return (
+        <Link
+          key={href}
+          href={href}
+          aria-current={active ? 'page' : undefined}
+          aria-label={label}
+          title={label}
+          onNavigate={() => onSelect?.(href)}
+        >
+          <Icon size={20} aria-hidden />
+          <span className="office-nav-label">{label}</span>
+        </Link>
+      );
+    });
+  }
+
+  return (
+    <>
+      <nav className="office-nav" aria-label="Разделы панели">
+        {links(operations)}
+        {admin && (
+          <div className="office-nav-group">
+            <p>Управление</p>
+            {links(management)}
+          </div>
+        )}
+      </nav>
+      <div className="office-profile">
+        <strong>{name}</strong>
+        <span>{admin ? 'Администратор' : 'Менеджер'}</span>
+        <Link
+          href="/account"
+          aria-label="Личный кабинет"
+          title="Личный кабинет"
+          onNavigate={() => onSelect?.('/account')}
+        >
+          <CircleUserRound size={20} aria-hidden />
+          <span className="office-nav-label">Личный кабинет</span>
+        </Link>
+        <LogoutForm buttonClassName="office-logout" />
+      </div>
+    </>
+  );
 }
 
 export function OfficeNav({
@@ -103,10 +165,19 @@ export function OfficeNav({
     }
   }, [menuPage, pathname]);
 
+  useEffect(() => {
+    if (!menu) return;
+    const desktop = window.matchMedia('(min-width: 48rem)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMenuPage(null);
+    };
+    closeOnDesktop();
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [menu]);
+
   function selectSection(href: string) {
-    if (!menu || !menuToggle.current?.offsetWidth) return;
-    if (href === pathname) main.current?.focus({ preventScroll: true });
-    else focusDestination.current = href;
+    focusDestination.current = href;
     setMenuPage(null);
   }
 
@@ -186,27 +257,6 @@ export function OfficeNav({
     }
     event.preventDefault();
   }
-  function links(items: typeof operations) {
-    return items.map(({ href, label, Icon }) => {
-      const active =
-        href === '/admin'
-          ? pathname === href
-          : pathname === href || pathname.startsWith(href + '/');
-      return (
-        <Link
-          key={href}
-          href={href}
-          aria-current={active ? 'page' : undefined}
-          aria-label={label}
-          title={label}
-          onNavigate={() => selectSection(href)}
-        >
-          <Icon size={20} aria-hidden />
-          <span className="office-nav-label">{label}</span>
-        </Link>
-      );
-    });
-  }
   return (
     <div
       className="office"
@@ -221,16 +271,6 @@ export function OfficeNav({
         id="office-sidebar"
         className="office-sidebar"
         data-collapsed={sidebarCollapsed}
-        onKeyDown={(event) => {
-          if (
-            event.key === 'Escape' &&
-            menu &&
-            menuToggle.current?.offsetWidth
-          ) {
-            setMenuPage(null);
-            menuToggle.current.focus();
-          }
-        }}
       >
         <div className="office-sidebar-scroll">
           <div className="office-brand">
@@ -238,7 +278,6 @@ export function OfficeNav({
               href="/admin"
               aria-label="Септима — рабочая панель"
               title="Рабочая панель"
-              onNavigate={() => selectSection('/admin')}
             >
               <span className="office-brand-mark" aria-hidden>
                 <Wrench size={21} />
@@ -268,45 +307,23 @@ export function OfficeNav({
               className="office-menu"
               type="button"
               aria-expanded={menu}
-              aria-controls="office-navigation"
-              aria-label={menu ? 'Закрыть меню' : 'Открыть меню'}
-              onClick={() => setMenuPage(menu ? null : pathname)}
+              aria-haspopup="dialog"
+              aria-controls="office-mobile-menu"
+              aria-label="Открыть меню"
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                setMenuPage(pathname);
+              }}
             >
-              {menu ? (
-                <X size={23} aria-hidden />
-              ) : (
-                <Menu size={23} aria-hidden />
-              )}
+              <Menu size={23} aria-hidden />
             </button>
           </div>
-          <div
-            className="office-sidebar-content"
-            data-open={menu}
-            id="office-navigation"
-          >
-            <nav className="office-nav" aria-label="Разделы панели">
-              {links(operations)}
-              {admin && (
-                <div className="office-nav-group">
-                  <p>Управление</p>
-                  {links(management)}
-                </div>
-              )}
-            </nav>
-            <div className="office-profile">
-              <strong>{name}</strong>
-              <span>{admin ? 'Администратор' : 'Менеджер'}</span>
-              <Link
-                href="/account"
-                aria-label="Личный кабинет"
-                title="Личный кабинет"
-                onNavigate={() => selectSection('/account')}
-              >
-                <CircleUserRound size={20} aria-hidden />
-                <span className="office-nav-label">Личный кабинет</span>
-              </Link>
-              <LogoutForm buttonClassName="office-logout" />
-            </div>
+          <div className="office-sidebar-content" id="office-navigation">
+            <OfficeNavigationContent
+              name={name}
+              admin={admin}
+              pathname={pathname}
+            />
           </div>
         </div>
         <div
@@ -336,6 +353,23 @@ export function OfficeNav({
       <main ref={main} id="office-main" tabIndex={-1} className="office-main">
         <div className="office-content">{children}</div>
       </main>
+      <Modal
+        id="office-mobile-menu"
+        open={menu}
+        onClose={() => setMenuPage(null)}
+        title="Меню рабочей панели"
+        className="office-menu-dialog"
+      >
+        <p className="office-menu-title">Рабочая панель</p>
+        <div className="office-sidebar-content">
+          <OfficeNavigationContent
+            name={name}
+            admin={admin}
+            pathname={pathname}
+            onSelect={selectSection}
+          />
+        </div>
+      </Modal>
     </div>
   );
 }

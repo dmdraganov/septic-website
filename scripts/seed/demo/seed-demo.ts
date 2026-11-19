@@ -14,7 +14,12 @@ import { seedProducts } from '../tasks/seed-products';
 import { seedRequestTopics } from '../tasks/seed-request-topics';
 import { seedRoles } from '../tasks/seed-roles';
 import type { WriteSeedImage } from '../seed-images';
-import { seedDemoCatalog, seedDemoDocuments, seedDemoReviews } from './content';
+import {
+  seedDemoCatalog,
+  seedDemoDocuments,
+  seedDemoReviews,
+  seedPublishedReviewExamples,
+} from './content';
 import { seedDemoRequests, demoSubmissionId } from './requests';
 
 export const demoAccounts = [
@@ -57,8 +62,23 @@ export async function seedDemo(
     .from(requestsTable)
     .where(eq(requestsTable.publicSubmissionId, demoSubmissionId));
   await seedProducts(tx, writeImage);
-  if (seeded) return;
+  const invitation = seeded
+    ? undefined
+    : await seedInitialDemo(tx, password, writeImage);
+  const [admin, manager] = demoAccounts;
+  const addedReviews = await seedPublishedReviewExamples(
+    tx,
+    { adminEmail: admin.email, managerEmail: manager.email },
+    writeImage
+  );
+  return { invitation, addedReviews };
+}
 
+async function seedInitialDemo(
+  tx: DbClient,
+  password: string,
+  writeImage: WriteSeedImage
+) {
   await seedRoles(tx);
   await seedRequestTopics(tx, { updateNames: false });
   await seedLegalDocuments(tx);

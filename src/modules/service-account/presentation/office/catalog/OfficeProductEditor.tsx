@@ -6,7 +6,6 @@ import { ProductCard } from '@/modules/products/presentation/ui/components/Produ
 import { randomUUID } from 'node:crypto';
 import { mediaFilename } from '@/shared/domain/media/image';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
 import { officeReturnHref } from '../../../domain/office-search';
 import {
   officeProduct,
@@ -23,7 +22,13 @@ import { OfficeProductGallery } from './OfficeProductGallery';
 import { OfficeProductPublication } from './OfficeProductPublication';
 import { productAction } from './product-actions';
 import { publishProductDraft } from './publish-product-draft';
-import { Disclosure, Heading, officeHref, Panel } from '../office-ui';
+import {
+  Disclosure,
+  Heading,
+  officeHref,
+  OfficeViewNav,
+  Panel,
+} from '../office-ui';
 
 const saveFormId = 'office-product-save';
 
@@ -121,23 +126,24 @@ export async function OfficeProductEditor({
           }
           back={{ href: editorHref, label: 'К редактированию' }}
         />
-        <nav className="office-tabs" aria-label="Вид предпросмотра модели">
-          <Link
-            href={officeHref(path + '/preview', {
-              back,
-              catalogPreview: 'card',
-            })}
-            aria-current={previewCard ? 'page' : undefined}
-          >
-            Карточка в каталоге
-          </Link>
-          <Link
-            href={previewHref}
-            aria-current={previewCard ? undefined : 'page'}
-          >
-            Страница модели
-          </Link>
-        </nav>
+        <OfficeViewNav
+          label="Вид предпросмотра модели"
+          items={[
+            {
+              href: officeHref(path + '/preview', {
+                back,
+                catalogPreview: 'card',
+              }),
+              label: 'Карточка в каталоге',
+              current: previewCard,
+            },
+            {
+              href: previewHref,
+              label: 'Страница модели',
+              current: !previewCard,
+            },
+          ]}
+        />
         {previewCard ? (
           <div className="office-product-card-preview">
             <ProductCard

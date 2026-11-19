@@ -1,4 +1,4 @@
-import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
+import type { ReactNode } from 'react';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import {
@@ -13,7 +13,6 @@ import { RequestAccountForm, RequestAccountRegion } from './RequestAccountForm';
 import type {
   RequestDetailData,
   RequestSnapshot,
-  Accounts,
 } from './office-request-detail-types';
 
 function inviteStatus(
@@ -35,19 +34,14 @@ export function RequestAccountPanel({
   account,
   admin,
   snapshot,
-  backValue,
   accountQuery,
-  candidates,
 }: {
   request: RequestDetailData['request'];
   account: RequestDetailData['account'];
   admin: boolean;
   snapshot: RequestSnapshot;
-  backValue: string | undefined;
   accountQuery: string;
-  candidates: Accounts;
 }) {
-  const total = candidates[0]?.total ?? 0;
   return (
     <RequestAccountRegion linked={Boolean(account)}>
       <Panel
@@ -93,60 +87,12 @@ export function RequestAccountPanel({
               )}
             </>
           ) : (
-            <>
-              <OfficeFilterForm
-                key={accountQuery}
-                className="office-filters"
-                action={
-                  '/admin/requests/' + snapshot.requestId + '#request-account'
-                }
-                data-confirm-navigation
-              >
-                <Hidden fields={{ back: backValue }} />
-                <Field
-                  name="account"
-                  label="Поиск аккаунта"
-                  type="search"
-                  initial={accountQuery}
-                  placeholder="Телефон, имя или email"
-                  maxLength={100}
-                />
-                <OfficeFilterSubmit pendingLabel="Ищем…">
-                  Найти
-                </OfficeFilterSubmit>
-              </OfficeFilterForm>
-              {candidates.length ? (
-                <>
-                  {total > candidates.length && (
-                    <p className="office-muted">
-                      Показаны {candidates.length} из {total}. Уточните поиск по
-                      номеру телефона или email.
-                    </p>
-                  )}
-                  <RequestAccountForm
-                    key={accountQuery}
-                    snapshot={snapshot}
-                    commandKey={randomUUID()}
-                    requestContact={{
-                      name: request.name,
-                      phone: request.phone,
-                    }}
-                    accounts={candidates.map(({ id, name, email, phone }) => ({
-                      id,
-                      name,
-                      email,
-                      phone,
-                    }))}
-                  />
-                </>
-              ) : (
-                <p className="office-muted">
-                  {accountQuery
-                    ? 'Аккаунт не найден. Попробуйте другое имя, телефон или email.'
-                    : 'Введите телефон, имя или email клиента.'}
-                </p>
-              )}
-            </>
+            <RequestAccountForm
+              snapshot={snapshot}
+              commandKey={randomUUID()}
+              requestContact={{ name: request.name, phone: request.phone }}
+              initialQuery={accountQuery}
+            />
           )}
         </div>
       </Panel>
@@ -154,7 +100,23 @@ export function RequestAccountPanel({
   );
 }
 
-export function RelatedRequestsPanel({
+export function RelatedRequestsPanel(
+  props: Parameters<typeof RelatedRequestsPanelBody>[0]
+) {
+  return (
+    <RelatedRequestsPanelFrame>
+      <RelatedRequestsPanelBody {...props} />
+    </RelatedRequestsPanelFrame>
+  );
+}
+export function RelatedRequestsPanelFrame({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return <Panel title="Связанные заявки">{children}</Panel>;
+}
+export function RelatedRequestsPanelBody({
   linkedIds,
   admin,
   snapshot,
@@ -166,7 +128,7 @@ export function RelatedRequestsPanel({
   duplicates: RequestDetailData['candidates'];
 }) {
   return (
-    <Panel title="Связанные заявки">
+    <>
       {linkedIds.length > 0 && (
         <ul className="office-link-list">
           {linkedIds.map((id) => (
@@ -225,7 +187,7 @@ export function RelatedRequestsPanel({
           />
         </OfficeForm>
       </Disclosure>
-    </Panel>
+    </>
   );
 }
 

@@ -1,4 +1,17 @@
-import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
+import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import { TableSkeleton } from '../office-ui';
+import {
+  OfficeFilterBar,
+  OfficeFilterOption,
+  officeFilterPeriod,
+} from '../OfficeFilterBar';
+import { OfficeSearchField } from '../OfficeSearchField';
+import {
+  officeDateRangeError,
+  parseOfficeDate,
+} from '../../../domain/office-date';
 import { getCurrentConsentDocument } from '@/modules/legal-documents/application/read-legal-documents';
 import { OfficeDateField } from '../OfficeDateField';
 import { randomUUID } from 'node:crypto';
@@ -25,7 +38,6 @@ import { officeAction } from '../office-actions';
 import { OfficeRequestSource } from './OfficeRequestSource';
 import {
   DataTable,
-  Disclosure,
   Empty,
   Heading,
   officeHref,
@@ -33,6 +45,7 @@ import {
   Status,
   when,
   OfficePagination,
+  OfficeViewNav,
 } from '../office-ui';
 import { blank, sourceLabel, ContactDeadline } from './office-request-ui';
 
@@ -41,19 +54,25 @@ const allSources = Object.entries(sources).map(([value, label]) => ({
   label,
 }));
 
-export async function OfficeRequestList({
+export function OfficeRequestList({
   search: input,
   actorId,
 }: {
   search: Search;
   actorId: number;
 }) {
+  const requestColumns = [
+    'Заявка',
+    'Поступила',
+    'Статус',
+    'Ответственный',
+    'Следующий контакт',
+  ];
+
   const search = normalizeRequestQueueFilters(input);
-  const [list, staff, topics] = await Promise.all([
-    requestList(search, actorId),
-    staffDirectory(),
-    requestTopics(),
-  ]);
+  const listPromise = requestList(search, actorId);
+  const staffPromise = staffDirectory();
+  const topicsPromise = requestTopics();
   const view = search.view ?? '';
   const openQueue = isOpenRequestQueue(view);
   const tabs = [
@@ -69,20 +88,26 @@ export async function OfficeRequestList({
       !['uncontacted', 'contacted', 'confirmed-purchase'].includes(key) ||
       view === key
   );
-  const advancedCount = [
-    search.topic,
-    search.source,
+  const path = '/admin/requests';
+  const href = officeHref(path, search);
+  const hasFilters = Boolean(
+    search.q ||
+    search.status ||
+    search.assignee ||
+    search.topic ||
+    search.source ||
+    search.from ||
+    search.to ||
+    search.closedFrom ||
+    search.closedTo ||
+    search.reason
+  );
+  const dateError = officeDateRangeError(
     search.from,
     search.to,
-  ].filter(Boolean).length;
-  const hasClosedFilters = Boolean(
-    search.closedFrom || search.closedTo || search.reason
+    parseOfficeDate(search.from),
+    parseOfficeDate(search.to)
   );
-  const hasFilters =
-    advancedCount > 0 ||
-    hasClosedFilters ||
-    Boolean(search.q || search.status || search.assignee);
-  const href = officeHref('/admin/requests', search);
   return (
     <>
       <Heading
@@ -94,102 +119,114 @@ export async function OfficeRequestList({
           </Link>
         }
       />
-      <nav
-        className="office-tabs office-request-tabs"
-        aria-label="Очереди заявок"
-      >
-        {tabs.map(([key, label]) => (
-          <Link
-            key={key}
-            aria-current={view === key ? 'page' : undefined}
-            href={officeHref(
-              '/admin/requests',
-              normalizeRequestQueueFilters({
-                ...search,
-                view: key,
-                page: undefined,
-              })
-            )}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-      <OfficeFilterForm
-        className="office-panel office-request-filters"
-        action="/admin/requests"
-        key={href}
-        aria-label="Фильтры заявок"
-      >
-        <Hidden
-          fields={{
-            view,
-            reason: search.reason,
-            closedFrom: search.closedFrom,
-            closedTo: search.closedTo,
-          }}
-        />
-        <div className="office-filters">
-          <Field
-            name="q"
-            label="Поиск"
-            type="search"
-            placeholder="Номер, телефон или адрес…"
-            initial={search.q}
-            maxLength={100}
+      <OfficeViewNav
+        label="Очереди заявок"
+        items={tabs.map(([key, label]) => ({
+          href: officeHref(
+            path,
+            normalizeRequestQueueFilters({
+              ...search,
+              view: key,
+              page: undefined,
+            })
+          ),
+          label,
+          current: view === key,
+        }))}
+      />
+      <OfficeFilterBar
+        action={path}
+        label="Поиск и фильтры заявок"
+        search={search}
+        reset={{ view }}
+        hidden={
+          <Hidden
+            fields={{
+              view,
+              reason: search.reason,
+              closedFrom: search.closedFrom,
+              closedTo: search.closedTo,
+            }}
           />
-          <Field
-            name="status"
-            label="Статус"
-            initial={search.status}
-            options={[
-              {
-                value: '',
-                label: openQueue ? 'Все открытые статусы' : 'Все статусы',
-              },
-              ...(openQueue ? [] : [{ value: 'open', label: 'Открытые' }]),
-              ...Object.entries(requestLabels)
-                .filter(
-                  ([key]) =>
-                    key !== 'scheduled' &&
-                    (!openQueue || (key !== 'completed' && key !== 'cancelled'))
-                )
-                .map(([value, label]) => ({ value, label })),
-            ]}
-          />
-          {view !== 'mine' && view !== 'unassigned' && (
-            <Field
-              name="assignee"
-              label="Ответственный"
-              initial={search.assignee}
-              options={[
-                { value: '', label: 'Все сотрудники' },
-                ...staff.map((item) => ({
-                  value: item.id,
-                  label: item.name ?? item.email,
-                })),
-              ]}
-            />
-          )}
-        </div>
-        <Disclosure
-          title={
-            advancedCount
-              ? `Дополнительные фильтры (${advancedCount})`
-              : 'Дополнительные фильтры'
-          }
-          open={advancedCount > 0}
-        >
-          <div className="office-filters">
-            <Field
-              name="topic"
-              label="Тема"
-              initial={search.topic}
-              options={[
-                { value: '', label: 'Все темы' },
-                ...topics.map((item) => ({ value: item.id, label: item.name })),
-              ]}
-            />
+        }
+        filters={[
+          { name: 'q', label: 'Поиск' },
+          {
+            name: 'status',
+            label: 'Статус',
+            value:
+              search.status === 'open'
+                ? 'Открытые'
+                : requestLabels[search.status as keyof typeof requestLabels],
+          },
+          {
+            name: 'assignee',
+            label: 'Ответственный',
+            value: search.assignee && (
+              <OfficeFilterOption id={search.assignee} options={staffPromise} />
+            ),
+          },
+          {
+            name: 'topic',
+            label: 'Тема',
+            advanced: true,
+            value: search.topic && (
+              <OfficeFilterOption id={search.topic} options={topicsPromise} />
+            ),
+          },
+          {
+            name: 'source',
+            label: 'Источник',
+            advanced: true,
+            value: allSources.find(({ value }) => value === search.source)
+              ?.label,
+          },
+          {
+            name: 'from',
+            related: ['to'],
+            label: 'Период поступления',
+            advanced: true,
+            value: officeFilterPeriod(search.from, search.to),
+          },
+          {
+            name: 'closedFrom',
+            related: ['closedTo'],
+            label: 'Период закрытия',
+            value: officeFilterPeriod(search.closedFrom, search.closedTo),
+          },
+          {
+            name: 'reason',
+            label: 'Причина закрытия',
+            value: closeReasons[search.reason as keyof typeof closeReasons],
+          },
+        ]}
+        openAdvanced={Boolean(dateError)}
+        advanced={
+          <>
+            <AsyncRegion
+              value={topicsPromise}
+              resetKey={JSON.stringify(search)}
+              fallback={
+                <FieldSkeleton label="Тема" name="topic" value={search.topic} />
+              }
+            >
+              {(topics) => (
+                <>
+                  <Field
+                    name="topic"
+                    label="Тема"
+                    initial={search.topic}
+                    options={[
+                      { value: '', label: 'Все темы' },
+                      ...topics.map((item) => ({
+                        value: item.id,
+                        label: item.name,
+                      })),
+                    ]}
+                  />
+                </>
+              )}
+            </AsyncRegion>
             <Field
               name="source"
               label="Источник"
@@ -200,123 +237,174 @@ export async function OfficeRequestList({
               name="from"
               label="Поступила с"
               initial={search.from}
+              error={
+                dateError?.field === 'from' ? dateError.message : undefined
+              }
             />
-            <OfficeDateField name="to" label="По" initial={search.to} />
-          </div>
-        </Disclosure>
-        <div className="action-row">
-          <OfficeFilterSubmit pendingLabel="Ищем…">
-            Найти заявки
-          </OfficeFilterSubmit>
-          {hasFilters && (
-            <Link
-              className="office-text-link"
-              href={officeHref('/admin/requests', { view })}
-            >
-              Сбросить фильтры
-            </Link>
-          )}
-        </div>
-      </OfficeFilterForm>
-      {(search.closedFrom || search.closedTo || search.reason) && (
-        <div className="office-meta office-muted">
-          {(search.closedFrom || search.closedTo) && (
-            <span>
-              Период закрытия: {search.closedFrom || 'с начала'} —{' '}
-              {search.closedTo || 'по сегодня'}
-            </span>
-          )}
-          {search.reason && (
-            <span>
-              Причина закрытия:{' '}
-              {closeReasons[search.reason as keyof typeof closeReasons] ??
-                search.reason}
-            </span>
-          )}
-        </div>
-      )}
-      <Panel title="Заявки" count={list.total}>
-        {list.rows.length ? (
-          <DataTable
-            columns={[
-              'Заявка',
-              'Поступила',
-              'Статус',
-              'Ответственный',
-              'Следующий контакт',
-            ]}
-            rows={list.rows.map(
-              ({ request, topic, assignee, assigneeEmail }) => ({
-                key: request.id,
-                cells: [
-                  <>
-                    <Link
-                      className="office-record-link"
-                      href={officeHref('/admin/requests/' + request.id, {
-                        back: href,
-                      })}
-                    >
-                      {topic} №{request.id}
-                    </Link>
-                    <small>{request.name}</small>
-                    {request.locality && <small>{request.locality}</small>}
-                  </>,
-                  <>
-                    <time dateTime={request.createdAt.toISOString()}>
-                      {when.format(request.createdAt)}
-                    </time>
-                    <small>{sourceLabel(request.source)}</small>
-                  </>,
-                  <Status
-                    key="status"
-                    tone={
-                      request.status === 'new'
-                        ? 'attention'
-                        : request.status === 'completed'
-                          ? 'good'
-                          : 'neutral'
-                    }
-                  >
-                    {requestLabels[request.status]}
-                  </Status>,
-                  assignee ?? assigneeEmail ?? 'Не назначен',
-                  <ContactDeadline
-                    key="contact"
-                    date={request.nextContactAt}
-                    now={list.now}
-                    active={
-                      request.status !== 'completed' &&
-                      request.status !== 'cancelled'
-                    }
-                  />,
-                ],
-              })
-            )}
-          />
-        ) : (
-          <Empty>
-            {hasFilters
-              ? 'По этим фильтрам ничего не найдено. Измените условия поиска.'
-              : view
-                ? 'В этой очереди пока нет заявок.'
-                : 'Заявок пока нет. Добавьте обращение, полученное по телефону или в мессенджере.'}
-          </Empty>
-        )}
-        <OfficePagination
-          path="/admin/requests"
-          search={search}
-          pagination={list}
+            <OfficeDateField
+              name="to"
+              label="Поступила по"
+              initial={search.to}
+              error={dateError?.field === 'to' ? dateError.message : undefined}
+            />
+          </>
+        }
+      >
+        <OfficeSearchField
+          name="q"
+          label="Поиск заявки"
+          placeholder="Номер, телефон или адрес"
+          initial={search.q}
         />
+        <Field
+          name="status"
+          label="Статус"
+          initial={search.status}
+          options={[
+            {
+              value: '',
+              label: openQueue ? 'Все открытые статусы' : 'Все статусы',
+            },
+            ...(openQueue ? [] : [{ value: 'open', label: 'Открытые' }]),
+            ...Object.entries(requestLabels)
+              .filter(
+                ([key]) =>
+                  key !== 'scheduled' &&
+                  (!openQueue || (key !== 'completed' && key !== 'cancelled'))
+              )
+              .map(([value, label]) => ({ value, label })),
+          ]}
+        />
+        {view !== 'mine' && view !== 'unassigned' && (
+          <AsyncRegion
+            value={staffPromise}
+            resetKey={JSON.stringify(search)}
+            fallback={
+              <FieldSkeleton
+                label="Ответственный"
+                name="assignee"
+                value={search.assignee}
+              />
+            }
+          >
+            {(staff) => (
+              <>
+                <Field
+                  name="assignee"
+                  label="Ответственный"
+                  initial={search.assignee}
+                  options={[
+                    { value: '', label: 'Все сотрудники' },
+                    ...staff.map((item) => ({
+                      value: item.id,
+                      label: item.name ?? item.email,
+                    })),
+                  ]}
+                />
+              </>
+            )}
+          </AsyncRegion>
+        )}
+      </OfficeFilterBar>
+      <Panel
+        title="Заявки"
+        count={
+          <AsyncRegion
+            value={listPromise}
+            resetKey={JSON.stringify(search)}
+            fallback={<Skeleton className="h-4 w-8" />}
+            errorFallback={<span aria-label="Данные недоступны">—</span>}
+            label={null}
+          >
+            {(list) => <>{list.total}</>}
+          </AsyncRegion>
+        }
+      >
+        <AsyncRegion
+          value={listPromise}
+          resetKey={JSON.stringify(search)}
+          fallback={<TableSkeleton columns={requestColumns} />}
+        >
+          {(list) => (
+            <>
+              {list.rows.length ? (
+                <DataTable
+                  columns={requestColumns}
+                  rows={list.rows.map(
+                    ({ request, topic, assignee, assigneeEmail }) => ({
+                      key: request.id,
+                      cells: [
+                        <>
+                          <Link
+                            className="office-record-link"
+                            href={officeHref('/admin/requests/' + request.id, {
+                              back: href,
+                            })}
+                          >
+                            {topic} №{request.id}
+                          </Link>
+                          <small>{request.name}</small>
+                          {request.locality && (
+                            <small>{request.locality}</small>
+                          )}
+                        </>,
+                        <>
+                          <time dateTime={request.createdAt.toISOString()}>
+                            {when.format(request.createdAt)}
+                          </time>
+                          <small>{sourceLabel(request.source)}</small>
+                        </>,
+                        <Status
+                          key="status"
+                          tone={
+                            request.status === 'new'
+                              ? 'attention'
+                              : request.status === 'completed'
+                                ? 'good'
+                                : 'neutral'
+                          }
+                        >
+                          {requestLabels[request.status]}
+                        </Status>,
+                        assignee ?? assigneeEmail ?? 'Не назначен',
+                        <ContactDeadline
+                          key="contact"
+                          date={request.nextContactAt}
+                          now={list.now}
+                          active={
+                            request.status !== 'completed' &&
+                            request.status !== 'cancelled'
+                          }
+                        />,
+                      ],
+                    })
+                  )}
+                />
+              ) : (
+                <Empty>
+                  {hasFilters
+                    ? 'По этим фильтрам ничего не найдено. Измените условия поиска.'
+                    : view
+                      ? 'В этой очереди пока нет заявок.'
+                      : 'Заявок пока нет. Добавьте обращение, полученное по телефону или в мессенджере.'}
+                </Empty>
+              )}
+              <OfficePagination
+                path="/admin/requests"
+                search={search}
+                pagination={list}
+              />
+            </>
+          )}
+        </AsyncRegion>
       </Panel>
     </>
   );
 }
 
-export async function OfficeNewRequest() {
-  const [topics, consent] = await Promise.all([
-    requestTopics(),
-    getCurrentConsentDocument(),
-  ]);
+export function OfficeNewRequest() {
+  const topicsPromise = requestTopics();
+  const consentPromise = getCurrentConsentDocument();
   return (
     <>
       <Heading
@@ -325,86 +413,123 @@ export async function OfficeNewRequest() {
         description="Зарегистрируйте обращение, которое получили по телефону или в мессенджере."
       />
       <Panel title="Обращение клиента" className="office-form-panel">
-        {!consent && (
-          <p role="alert" className="action-alert">
-            Создание заявки станет доступно после публикации согласия.
-          </p>
-        )}
-        <OfficeForm
-          action={officeAction}
-          submit="Создать заявку"
-          pendingLabel="Создаём заявку…"
-          protectChanges
-          submitDisabled={!consent}
+        <AsyncRegion
+          value={consentPromise}
+          fallback={
+            <div className="office-grid office-grid-two">
+              {[
+                'Имя клиента',
+                'Телефон',
+                'Источник обращения',
+                'Тема',
+                'Населённый пункт',
+                'Адрес объекта',
+                'Комментарий клиента',
+                'Когда клиент подтвердил согласие, МСК',
+                'Как клиент подтвердил согласие',
+              ].map((label) => (
+                <FieldSkeleton key={label} label={label} />
+              ))}
+            </div>
+          }
         >
-          <Hidden
-            fields={{
-              operation: 'manualRequest',
-              key: randomUUID(),
-              consentVersionId: consent?.id,
-            }}
-          />
-          <div className="office-grid office-grid-two">
-            <Field name="name" label="Имя клиента" required maxLength={100} />
-            <Field
-              name="phone"
-              label="Телефон"
-              type="tel"
-              required
-              maxLength={30}
-            />
-            <OfficeRequestSource />
-            <Field
-              name="topicId"
-              label="Тема"
-              options={[
-                blank,
-                ...topics.map((topic) => ({
-                  value: topic.id,
-                  label: topic.name,
-                })),
-              ]}
-              required
-            />
-            <Field
-              name="locality"
-              label="Населённый пункт"
-              required
-              maxLength={50}
-            />
-            <Field name="address" label="Адрес объекта" maxLength={255} />
-          </div>
-          <Field
-            name="text"
-            label="Комментарий клиента"
-            type="textarea"
-            maxLength={255}
-            hint="До 255 символов."
-          />
-          <OfficeDateField
-            name="consentAt"
-            label="Когда клиент подтвердил согласие, МСК"
-            withTime
-            required
-          />
-          <Field
-            name="evidence"
-            label="Как клиент подтвердил согласие"
-            type="textarea"
-            required
-            maxLength={500}
-            hint="Зафиксируйте ответ клиента в исходном канале. До 500 символов."
-          />
-          <Link
-            href="/consent"
-            target="_blank"
-            rel="noreferrer"
-            className="office-text-link"
-          >
-            Действующее согласие {consent ? `№${consent.id}` : 'недоступно'}{' '}
-            (новая вкладка)
-          </Link>
-        </OfficeForm>
+          {(consent) => (
+            <>
+              {!consent && (
+                <p role="alert" className="action-alert">
+                  Создание заявки станет доступно после публикации согласия.
+                </p>
+              )}
+              <OfficeForm
+                action={officeAction}
+                submit="Создать заявку"
+                pendingLabel="Создаём заявку…"
+                protectChanges
+                submitDisabled={!consent}
+              >
+                <Hidden
+                  fields={{
+                    operation: 'manualRequest',
+                    key: randomUUID(),
+                    consentVersionId: consent?.id,
+                  }}
+                />
+                <div className="office-grid office-grid-two">
+                  <Field
+                    name="name"
+                    label="Имя клиента"
+                    required
+                    maxLength={100}
+                  />
+                  <Field
+                    name="phone"
+                    label="Телефон"
+                    type="tel"
+                    required
+                    maxLength={30}
+                  />
+                  <OfficeRequestSource />
+                  <AsyncRegion
+                    value={topicsPromise}
+                    fallback={<FieldSkeleton label="Тема" name="topicId" />}
+                  >
+                    {(topics) => (
+                      <Field
+                        name="topicId"
+                        label="Тема"
+                        options={[
+                          blank,
+                          ...topics.map((topic) => ({
+                            value: topic.id,
+                            label: topic.name,
+                          })),
+                        ]}
+                        required
+                      />
+                    )}
+                  </AsyncRegion>
+                  <Field
+                    name="locality"
+                    label="Населённый пункт"
+                    required
+                    maxLength={50}
+                  />
+                  <Field name="address" label="Адрес объекта" maxLength={255} />
+                </div>
+                <Field
+                  name="text"
+                  label="Комментарий клиента"
+                  type="textarea"
+                  maxLength={255}
+                  hint="До 255 символов."
+                />
+                <OfficeDateField
+                  name="consentAt"
+                  label="Когда клиент подтвердил согласие, МСК"
+                  withTime
+                  required
+                />
+                <Field
+                  name="evidence"
+                  label="Как клиент подтвердил согласие"
+                  type="textarea"
+                  required
+                  maxLength={500}
+                  hint="Зафиксируйте ответ клиента в исходном канале. До 500 символов."
+                />
+                <Link
+                  href="/consent"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="office-text-link"
+                >
+                  Действующее согласие{' '}
+                  {consent ? `№${consent.id}` : 'недоступно'} (новая вкладка)
+                </Link>
+              </OfficeForm>
+            </>
+          )}
+        </AsyncRegion>
       </Panel>
     </>
   );

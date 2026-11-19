@@ -15,6 +15,7 @@
 @import '../../../modules/legal-documents/presentation/styles/consent-field.css';
 @import './modal.css';
 @import './utility.css';
+@import './data-skeleton.css';
 @import '../../../modules/legal-documents/presentation/styles/document.css';
 @import './motion.css';
 

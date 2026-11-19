@@ -1,3 +1,6 @@
+import { Suspense } from 'react';
+import { SkeletonStatus } from '@/shared/presentation/components/Skeleton';
+import { AccountListSkeleton } from './AccountListSkeleton';
 import Link from 'next/link';
 import { ChevronDown, MapPin, Wrench } from 'lucide-react';
 import {
@@ -15,14 +18,30 @@ export function localDate(value: string) {
   return date.format(new Date(`${value}T12:00:00+03:00`));
 }
 
-export async function AccountEquipment({ userId }: { userId: number }) {
+export function AccountEquipment({ userId }: { userId: number }) {
+  return (
+    <div className={styles.panel}>
+      <Suspense
+        fallback={
+          <>
+            <SkeletonStatus>Загружаем данные…</SkeletonStatus>
+            <AccountListSkeleton />
+          </>
+        }
+      >
+        <AccountEquipmentData userId={userId} />
+      </Suspense>
+    </div>
+  );
+}
+async function AccountEquipmentData({ userId }: { userId: number }) {
   const [equipment, records] = await Promise.all([
     getClientEquipment(userId),
     getClientServiceRecords(userId),
   ]);
   const recordsByEquipment = Map.groupBy(records, (item) => item.equipmentId);
   return (
-    <div className={styles.panel}>
+    <>
       {equipment.length ? (
         <ul className={styles.list}>
           {equipment.map((item, index) => {
@@ -109,6 +128,6 @@ export async function AccountEquipment({ userId }: { userId: number }) {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

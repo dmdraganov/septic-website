@@ -1,10 +1,25 @@
-import { OfficeFilterForm, OfficeFilterSubmit } from './OfficeFilterForm';
+import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import type { ReactNode } from 'react';
+import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import {
+  LinesSkeleton,
+  ChartSkeleton,
+  FieldSkeleton,
+} from '@/shared/presentation/components/DataSkeleton';
+import {
+  OfficeFilterBar,
+  OfficeFilterOption,
+  officeFilterPeriod,
+} from './OfficeFilterBar';
 import Link from 'next/link';
 import { CalendarDays, ChevronRight, ClipboardPlus, Phone } from 'lucide-react';
 import { addDays, dayStart } from '../../domain/office-date';
 import { moscowDate } from '../../domain/service-account';
 import { crewRows } from '../../infra/office/visits.queries';
-import { officeDashboard } from '../../infra/office/dashboard.queries';
+import {
+  officeDashboard,
+  officeDashboardResources,
+} from '../../infra/office/dashboard.queries';
 import {
   requestTopics,
   staffDirectory,
@@ -18,7 +33,6 @@ import { OfficeChart, type ChartRow } from './OfficeChart';
 import {
   calendarDate,
   compactDay,
-  Disclosure,
   Empty,
   fullDay,
   Heading,
@@ -29,6 +43,28 @@ import {
   Status,
 } from './office-ui';
 
+export function OfficeDashboard({
+  search,
+  actorId,
+}: {
+  search: Search;
+  actorId: number;
+}) {
+  return (
+    <DashboardContent
+      search={search}
+      resources={loadDashboardResources(search, actorId)}
+    />
+  );
+}
+function loadDashboardResources(search: Search, actorId: number) {
+  return {
+    ...officeDashboardResources(search, actorId),
+    staff: staffDirectory().catch(() => null),
+    topics: requestTopics().catch(() => null),
+    crewDirectory: crewRows().catch(() => null),
+  };
+}
 const weekdays = 7;
 const dayMs = 86400000;
 const sourceOptions = Object.entries(sources).map(([value, label]) => ({
@@ -75,81 +111,301 @@ function firstDayOfWeek(day: string) {
   return addDays(day, -((weekday + 6) % 7));
 }
 
-export async function OfficeDashboard({
+export function DashboardContent({
   search,
-  actorId,
+  resources,
 }: {
   search: Search;
-  actorId: number;
+  resources: ReturnType<typeof loadDashboardResources>;
 }) {
-  const [data, staff, topics, crewDirectory] = await Promise.all([
-    officeDashboard(search, actorId),
-    staffDirectory().catch(() => null),
-    requestTopics().catch(() => null),
-    crewRows().catch(() => null),
-  ]);
-  const { today, from, until, counts, visits, grouped, dateError } = data;
-  const nextVisitDay = data.nextVisit && moscowDate(data.nextVisit);
-  const work = counts
-    ? [
-        {
-          title: 'Просрочен контакт',
-          count: counts.overdue,
-          href: '/admin/requests?view=overdue',
-        },
-        {
-          title: 'Без ответственного',
-          count: counts.unassigned,
-          href: '/admin/requests?view=unassigned',
-        },
-        {
-          title: 'Ждут подтверждения сегодня',
-          count: counts.unconfirmed,
-          href: officeHref('/admin/visits', {
-            from: today,
-            to: today,
-            view: 'pending',
-          }),
-        },
-        {
-          title: 'Просрочено обслуживание',
-          count: counts.service,
-          href: '/admin/equipment?view=overdue',
-        },
-        {
-          title: 'Отзывы на модерации',
-          count: counts.reviews,
-          href: '/admin/reviews?view=new',
-        },
-        {
-          title: 'Требуется связаться с клиентом',
-          count: counts.failed,
-          href: '/admin/notifications?view=failed',
-        },
-        {
-          title: 'Уточнить выезд',
-          count: counts.clarify,
-          href: '/admin/visits?view=clarify&scope=all',
-        },
-      ]
-    : null;
-  const activeWork = work?.filter(({ count }) => count > 0);
-  const quietWork = work?.filter(({ count }) => count === 0);
-  const queueRows = (items: NonNullable<typeof work>) => (
-    <ul className="office-task-list">
-      {items.map(({ count, href, title }) => (
-        <li key={href}>
-          <Link href={href}>
-            <span>{title}</span>
-            <span className="office-task-count" data-active={count > 0}>
-              {count}
-            </span>
-            <ChevronRight size={16} aria-hidden />
+  const { today, from, until, dateError, grouped } = resources;
+  const cohorts = {
+    topic: search.topic,
+    assignee: search.assignee,
+    source: search.source,
+  };
+  const empty: DashboardData = {
+    today,
+    from,
+    until,
+    dateError,
+    grouped,
+    counts: null,
+    visits: null,
+    arrivals: null,
+    loadVisits: null,
+    services: null,
+    contacts: null,
+    purchases: null,
+    reasons: null,
+    nextVisit: null,
+  };
+  function slot(
+    name: keyof ReturnType<typeof dashboardSlots>,
+    keys: ResourceKey[],
+    fallback: ReactNode
+  ) {
+    const promise = Promise.all(
+      keys.map(async (key) => [key, await resources[key]] as const)
+    ).then((entries) => Object.fromEntries(entries) as ResolvedResources);
+    return (
+      <AsyncRegion
+        value={promise}
+        resetKey={JSON.stringify(
+          keys.some((key) =>
+            ['arrivals', 'contacts', 'purchases', 'reasons'].includes(key)
+          )
+            ? search
+            : {}
+        )}
+        fallback={fallback}
+      >
+        {(values) =>
+          dashboardSlots({
+            search,
+            data: { ...empty, ...values },
+            staff: values.staff ?? null,
+            topics: values.topics ?? null,
+            crewDirectory: values.crewDirectory ?? null,
+          })[name]
+        }
+      </AsyncRegion>
+    );
+  }
+  return (
+    <>
+      <Heading
+        title="Сегодня"
+        description={fullDay.format(dayStart(today)) + ' (МСК)'}
+        action={
+          <Link className="action-button" href="/admin/requests/new">
+            <ClipboardPlus size={19} aria-hidden />
+            Новая заявка
           </Link>
-        </li>
-      ))}
-    </ul>
+        }
+      />
+      <div className="office-daily">
+        <Panel title="Требуют внимания" className="office-attention">
+          <ul className="office-task-list">
+            {workQueues(today).map(({ key, title, href }) => (
+              <li key={key}>
+                <Link href={href}>
+                  <span>{title}</span>
+                  <AsyncRegion
+                    value={resources.counts}
+                    fallback={<Skeleton className="h-5 w-8" />}
+                    errorFallback={
+                      <span aria-label="Данные недоступны">—</span>
+                    }
+                    label={null}
+                  >
+                    {(counts) =>
+                      counts ? (
+                        <span
+                          className="office-task-count"
+                          data-active={counts[key] > 0}
+                        >
+                          {counts[key]}
+                        </span>
+                      ) : (
+                        <span aria-label="Счётчик недоступен">—</span>
+                      )
+                    }
+                  </AsyncRegion>
+                  <ChevronRight size={16} aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        <Panel
+          title="Выезды сегодня"
+          className="office-visits-today"
+          action={
+            <Link
+              className="office-text-link"
+              href={officeHref('/admin/visits', { from: today, to: today })}
+            >
+              <CalendarDays size={18} aria-hidden />
+              Календарь на сегодня
+            </Link>
+          }
+        >
+          {slot('visits', ['visits', 'nextVisit'], <LinesSkeleton lines={5} />)}
+        </Panel>
+      </div>
+      <section className="office-analytics" aria-labelledby="analytics-heading">
+        <div className="office-analytics-heading">
+          <h2 id="analytics-heading">Поток заявок</h2>
+          <p>Поступление и обработка за выбранный период</p>
+        </div>
+        <OfficeFilterBar
+          action="/admin"
+          label="Фильтры аналитики"
+          search={search}
+          filters={[
+            {
+              name: 'from',
+              related: ['to'],
+              label: 'Период',
+              value: officeFilterPeriod(
+                dateError ? search.from : from,
+                dateError ? search.to : until
+              ),
+            },
+            {
+              name: 'source',
+              label: 'Источник',
+              advanced: true,
+              value: sourceOptions.find(({ value }) => value === search.source)
+                ?.label,
+            },
+            {
+              name: 'topic',
+              label: 'Тема',
+              advanced: true,
+              value: search.topic && (
+                <OfficeFilterOption
+                  id={search.topic}
+                  options={resources.topics}
+                />
+              ),
+            },
+            {
+              name: 'assignee',
+              label: 'Ответственный',
+              advanced: true,
+              value: search.assignee && (
+                <OfficeFilterOption
+                  id={search.assignee}
+                  options={resources.staff}
+                />
+              ),
+            },
+          ]}
+          advanced={
+            <>
+              <Field
+                name="source"
+                label="Источник"
+                initial={cohorts.source}
+                options={[
+                  { value: '', label: 'Все источники' },
+                  ...sourceOptions,
+                ]}
+              />
+              {slot(
+                'topics',
+                ['topics'],
+                <FieldSkeleton name="topic" label="Тема" value={search.topic} />
+              )}
+              {slot(
+                'staff',
+                ['staff'],
+                <FieldSkeleton
+                  name="assignee"
+                  label="Ответственный"
+                  value={search.assignee}
+                />
+              )}
+            </>
+          }
+        >
+          <OfficeDateField
+            name="from"
+            label="Начало периода"
+            initial={search.from || from}
+            error={dateError?.field === 'from' ? dateError.message : undefined}
+          />
+          <OfficeDateField
+            name="to"
+            label="Конец периода"
+            initial={search.to || until}
+            error={dateError?.field === 'to' ? dateError.message : undefined}
+          />
+        </OfficeFilterBar>
+        {!dateError && (
+          <>
+            <Panel title="Поступление заявок">
+              {slot('arrivals', ['arrivals'], <ChartSkeleton />)}
+            </Panel>
+            <div className="office-indicators">
+              <div>
+                <h3>
+                  <Phone size={20} aria-hidden />
+                  До первой попытки контакта
+                </h3>
+                {slot('contacts', ['contacts'], <LinesSkeleton lines={3} />)}
+              </div>
+              <div>
+                <h3>
+                  <ClipboardPlus size={20} aria-hidden />
+                  Доля подтверждённых покупок
+                </h3>
+                {slot(
+                  'purchases',
+                  ['purchases', 'topics'],
+                  <LinesSkeleton lines={3} />
+                )}
+              </div>
+            </div>
+            <Panel title="Причины закрытия">
+              {slot('reasons', ['reasons'], <ChartSkeleton />)}
+            </Panel>
+          </>
+        )}
+      </section>
+      <section className="office-analytics" aria-labelledby="planning-heading">
+        <div className="office-analytics-heading">
+          <h2 id="planning-heading">Планирование работ</h2>
+        </div>
+        <div className="office-grid office-grid-two">
+          <Panel title="Загрузка бригад на 7 дней">
+            {slot('load', ['loadVisits', 'crewDirectory'], <ChartSkeleton />)}
+          </Panel>
+          <Panel title="Обслуживание на 4 недели">
+            {slot('services', ['services'], <ChartSkeleton />)}
+          </Panel>
+        </div>
+      </section>
+    </>
   );
+}
+type DashboardData = Awaited<ReturnType<typeof officeDashboard>>;
+type ResourceKey =
+  | 'counts'
+  | 'visits'
+  | 'nextVisit'
+  | 'arrivals'
+  | 'contacts'
+  | 'purchases'
+  | 'reasons'
+  | 'loadVisits'
+  | 'services'
+  | 'staff'
+  | 'topics'
+  | 'crewDirectory';
+type ResolvedResources = Partial<DashboardData> & {
+  staff?: Awaited<ReturnType<typeof staffDirectory>> | null;
+  topics?: Awaited<ReturnType<typeof requestTopics>> | null;
+  crewDirectory?: Awaited<ReturnType<typeof crewRows>> | null;
+};
+function dashboardSlots({
+  search,
+  data,
+  staff,
+  topics,
+  crewDirectory,
+}: {
+  search: Search;
+  data: DashboardData;
+  staff: ResolvedResources['staff'];
+  topics: ResolvedResources['topics'];
+  crewDirectory: ResolvedResources['crewDirectory'];
+}) {
+  const { today, from, until, visits, grouped, dateError } = data;
+  const nextVisitDay = data.nextVisit && moscowDate(data.nextVisit);
+
   const days: string[] = [];
   for (
     let day = grouped ? firstDayOfWeek(from) : from;
@@ -304,341 +560,307 @@ export async function OfficeDashboard({
     to: until,
     topic: purchaseTopic ? String(purchaseTopic.id) : undefined,
   });
-  return (
-    <>
-      <Heading
-        title="Сегодня"
-        description={fullDay.format(dayStart(today)) + ' (МСК)'}
-        action={
-          <Link className="action-button" href="/admin/requests/new">
-            <ClipboardPlus size={19} aria-hidden />
-            Новая заявка
-          </Link>
-        }
-      />
-      <div className="office-daily">
-        <Panel title="Требуют внимания" className="office-attention">
-          {activeWork ? (
-            <>
-              {activeWork.length ? (
-                queueRows(activeWork)
-              ) : (
-                <Empty>Срочных задач нет.</Empty>
-              )}
-              {!!quietWork?.length && (
-                <Disclosure title="Очереди без задач">
-                  {queueRows(quietWork)}
-                </Disclosure>
-              )}
-            </>
-          ) : (
-            <p className="action-alert" role="alert">
-              Не удалось загрузить рабочие счётчики. Обновите страницу.
-            </p>
-          )}
-        </Panel>
-        <Panel
-          title="Выезды сегодня"
-          className="office-visits-today"
-          action={
+
+  return {
+    visits: (
+      <>
+        {visits === null ? (
+          <p className="action-alert" role="alert">
+            Не удалось загрузить выезды.
+          </p>
+        ) : visits.length ? (
+          <ol className="office-timeline">
+            {visits.map(({ visit, crew, topic, customer }) => {
+              const status = officeVisitStatus(visit);
+              const anchor = 'today-visit-' + visit.id;
+              return (
+                <li key={visit.id} id={anchor}>
+                  <Link
+                    href={
+                      officeHref('/admin/requests/' + visit.requestId, {
+                        back: officeHref('/admin', search) + '#' + anchor,
+                      }) +
+                      '#visit-' +
+                      visit.id
+                    }
+                  >
+                    <span className="office-timeline-time">
+                      <OfficeVisitTime
+                        day={today}
+                        start={visit.startsAt}
+                        end={visit.endsAt}
+                      />
+                    </span>
+                    <span className="office-timeline-body">
+                      <strong>
+                        {topic} №{visit.requestId}
+                      </strong>
+                      <span>{visit.address || customer}</span>
+                      <span>{crew ?? 'Бригада не указана'}</span>
+                    </span>
+                    <Status tone={status.tone}>{status.label}</Status>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <Empty>На сегодня выездов нет.</Empty>
+        )}
+        {nextVisitDay && (
+          <div className="office-next-visit">
+            <span>Следующий день с выездами</span>
             <Link
               className="office-text-link"
-              href={officeHref('/admin/visits', { from: today, to: today })}
-            >
-              <CalendarDays size={18} aria-hidden />
-              Календарь на сегодня
-            </Link>
-          }
-        >
-          {visits === null ? (
-            <p className="action-alert" role="alert">
-              Не удалось загрузить выезды.
-            </p>
-          ) : visits.length ? (
-            <ol className="office-timeline">
-              {visits.map(({ visit, crew, topic, customer }) => {
-                const status = officeVisitStatus(visit);
-                const anchor = 'today-visit-' + visit.id;
-                return (
-                  <li key={visit.id} id={anchor}>
-                    <Link
-                      href={
-                        officeHref('/admin/requests/' + visit.requestId, {
-                          back: officeHref('/admin', search) + '#' + anchor,
-                        }) +
-                        '#visit-' +
-                        visit.id
-                      }
-                    >
-                      <span className="office-timeline-time">
-                        <OfficeVisitTime
-                          day={today}
-                          start={visit.startsAt}
-                          end={visit.endsAt}
-                        />
-                      </span>
-                      <span className="office-timeline-body">
-                        <strong>
-                          {topic} №{visit.requestId}
-                        </strong>
-                        <span>{visit.address || customer}</span>
-                        <span>{crew ?? 'Бригада не указана'}</span>
-                      </span>
-                      <Status tone={status.tone}>{status.label}</Status>
-                    </Link>
-                  </li>
-                );
+              href={officeHref('/admin/visits', {
+                from: nextVisitDay,
+                to: nextVisitDay,
               })}
-            </ol>
+            >
+              <time dateTime={nextVisitDay}>
+                {fullDay.format(dayStart(nextVisitDay))}
+              </time>
+              <ChevronRight size={16} aria-hidden />
+            </Link>
+          </div>
+        )}
+      </>
+    ),
+    arrivals: (
+      <>
+        {data.arrivals === null ? (
+          <p className="action-alert" role="alert">
+            Не удалось загрузить поступление заявок.
+          </p>
+        ) : (
+          <OfficeChart
+            title="Поступление заявок"
+            rows={arrivals}
+            series={chartSources.map(({ value, label }) => ({
+              key: value,
+              label,
+            }))}
+            line
+          />
+        )}
+      </>
+    ),
+    reasons: (
+      <>
+        {data.reasons === null ? (
+          <p className="action-alert" role="alert">
+            Не удалось загрузить причины закрытия.
+          </p>
+        ) : reasons.length ? (
+          <OfficeChart
+            title="Причины закрытия"
+            rows={reasons}
+            series={[{ key: 'total', label: 'Заявки' }]}
+            rowHeading="Причина"
+          />
+        ) : (
+          <Empty>
+            За этот период нет заявок с зафиксированной причиной закрытия.
+          </Empty>
+        )}
+      </>
+    ),
+    load: (
+      <>
+        {data.loadVisits === null || crewDirectory === null ? (
+          <p className="action-alert" role="alert">
+            Не удалось получить расписание бригад.
+          </p>
+        ) : (
+          <OfficeChart
+            title="Загрузка бригад"
+            rows={load}
+            series={crews.map(([key, label]) => ({ key, label }))}
+            unit="ч"
+          />
+        )}
+      </>
+    ),
+    services: (
+      <>
+        {data.services === null ? (
+          <p className="action-alert" role="alert">
+            Не удалось загрузить обслуживание.
+          </p>
+        ) : (
+          <OfficeChart
+            title="Предстоящее обслуживание"
+            rows={services}
+            series={[{ key: 'total', label: 'Установки' }]}
+          />
+        )}
+      </>
+    ),
+    contacts: (
+      <>
+        <div className="office-indicator-result">
+          {data.contacts === null ? (
+            <p role="alert">Не удалось загрузить данные.</p>
+          ) : data.contacts.median == null ? (
+            <p>Нет зарегистрированных попыток</p>
           ) : (
-            <Empty>На сегодня выездов нет.</Empty>
+            <>
+              <strong>{duration(data.contacts.median)}</strong>
+              <p>Медиана по заявкам с попыткой контакта</p>
+            </>
           )}
-          {nextVisitDay && (
-            <div className="office-next-visit">
-              <span>Следующий день с выездами</span>
+        </div>
+        {data.contacts && (
+          <div className="office-indicator-links">
+            {data.contacts.median != null && (
               <Link
-                className="office-text-link"
-                href={officeHref('/admin/visits', {
-                  from: nextVisitDay,
-                  to: nextVisitDay,
+                href={officeHref('/admin/requests', {
+                  ...cohorts,
+                  from,
+                  to: until,
+                  view: 'contacted',
                 })}
               >
-                <time dateTime={nextVisitDay}>
-                  {fullDay.format(dayStart(nextVisitDay))}
-                </time>
-                <ChevronRight size={16} aria-hidden />
+                С попыткой контакта
               </Link>
-            </div>
-          )}
-        </Panel>
-      </div>
-      <section className="office-analytics" aria-labelledby="analytics-heading">
-        <div className="office-analytics-heading">
-          <h2 id="analytics-heading">Поток заявок</h2>
-          <p>Поступление и обработка за выбранный период</p>
-        </div>
-        <OfficeFilterForm
-          key={JSON.stringify(search)}
-          className="office-filters"
-          action="/admin"
-        >
-          <OfficeDateField
-            name="from"
-            label="Начало периода"
-            initial={search.from || from}
-            error={dateError?.field === 'from' ? dateError.message : undefined}
-          />
-          <OfficeDateField
-            name="to"
-            label="Конец периода"
-            initial={search.to || until}
-            error={dateError?.field === 'to' ? dateError.message : undefined}
-          />
-          <Field
-            name="source"
-            label="Источник"
-            initial={cohorts.source}
-            options={[{ value: '', label: 'Все источники' }, ...sourceOptions]}
-          />
-          <Field
-            name="topic"
-            label="Тема"
-            initial={cohorts.topic}
-            hint={topics === null ? 'Не удалось загрузить темы.' : undefined}
-            options={appliedOptions(
-              cohorts.topic,
-              'Все темы',
-              'Тема',
-              topicOptions
             )}
-          />
-          <Field
-            name="assignee"
-            label="Ответственный"
-            initial={cohorts.assignee}
-            hint={
-              staff === null ? 'Не удалось загрузить сотрудников.' : undefined
-            }
-            options={appliedOptions(
-              cohorts.assignee,
-              'Все сотрудники',
-              'Сотрудник',
-              assigneeOptions
-            )}
-          />
-          <OfficeFilterSubmit>Применить</OfficeFilterSubmit>
-        </OfficeFilterForm>
-        {!dateError && (
-          <>
-            <Panel title="Поступление заявок">
-              {data.arrivals === null ? (
-                <p className="action-alert" role="alert">
-                  Не удалось загрузить поступление заявок.
-                </p>
-              ) : (
-                <OfficeChart
-                  title="Поступление заявок"
-                  rows={arrivals}
-                  series={chartSources.map(({ value, label }) => ({
-                    key: value,
-                    label,
-                  }))}
-                  line
-                />
-              )}
-            </Panel>
-            <div className="office-indicators">
-              <div>
-                <h3>
-                  <Phone size={20} aria-hidden />
-                  До первой попытки контакта
-                </h3>
-                <div className="office-indicator-result">
-                  {data.contacts === null ? (
-                    <p role="alert">Не удалось загрузить данные.</p>
-                  ) : data.contacts.median == null ? (
-                    <p>Нет зарегистрированных попыток</p>
-                  ) : (
-                    <>
-                      <strong>{duration(data.contacts.median)}</strong>
-                      <p>Медиана по заявкам с попыткой контакта</p>
-                    </>
-                  )}
-                </div>
-                {data.contacts && (
-                  <div className="office-indicator-links">
-                    {data.contacts.median != null && (
-                      <Link
-                        href={officeHref('/admin/requests', {
-                          ...cohorts,
-                          from,
-                          to: until,
-                          view: 'contacted',
-                        })}
-                      >
-                        С попыткой контакта
-                      </Link>
-                    )}
-                    <Link
-                      href={officeHref('/admin/requests', {
-                        ...cohorts,
-                        from,
-                        to: until,
-                        view: 'uncontacted',
-                      })}
-                    >
-                      Без попытки контакта ({data.contacts.uncontacted})
-                    </Link>
-                  </div>
-                )}
-              </div>
-              <div>
-                <h3>
-                  <ClipboardPlus size={20} aria-hidden />
-                  Доля подтверждённых покупок
-                </h3>
-                <div className="office-indicator-result">
-                  {data.purchases === null ? (
-                    <p role="alert">Не удалось загрузить данные.</p>
-                  ) : purchaseTotal ? (
-                    <>
-                      <strong>
-                        {Math.round((purchases / purchaseTotal) * 100)}%
-                      </strong>
-                      <p>
-                        Подтверждено {purchases} из {purchaseTotal} заявок на
-                        покупку
-                      </p>
-                    </>
-                  ) : (
-                    <p>За этот период нет заявок на покупку</p>
-                  )}
-                </div>
-                {purchaseTotal > 0 && purchaseTopic && (
-                  <div className="office-indicator-links">
-                    <Link href={purchaseHref}>Все заявки на покупку</Link>
-                    <Link
-                      href={officeHref('/admin/requests', {
-                        ...cohorts,
-                        from,
-                        to: until,
-                        topic: String(purchaseTopic.id),
-                        status: 'completed',
-                        view: 'confirmed-purchase',
-                      })}
-                    >
-                      Подтверждённые ({purchases})
-                    </Link>
-                    <Link
-                      href={officeHref('/admin/requests', {
-                        ...cohorts,
-                        from,
-                        to: until,
-                        topic: String(purchaseTopic.id),
-                        status: 'open',
-                      })}
-                    >
-                      Открытые ({purchasing})
-                    </Link>
-                  </div>
-                )}
-              </div>
-            </div>
-            <Panel title="Причины закрытия">
-              {data.reasons === null ? (
-                <p className="action-alert" role="alert">
-                  Не удалось загрузить причины закрытия.
-                </p>
-              ) : reasons.length ? (
-                <OfficeChart
-                  title="Причины закрытия"
-                  rows={reasons}
-                  series={[{ key: 'total', label: 'Заявки' }]}
-                  rowHeading="Причина"
-                />
-              ) : (
-                <Empty>
-                  За этот период нет заявок с зафиксированной причиной закрытия.
-                </Empty>
-              )}
-            </Panel>
-          </>
+            <Link
+              href={officeHref('/admin/requests', {
+                ...cohorts,
+                from,
+                to: until,
+                view: 'uncontacted',
+              })}
+            >
+              Без попытки контакта ({data.contacts.uncontacted})
+            </Link>
+          </div>
         )}
-      </section>
-      <section className="office-analytics" aria-labelledby="planning-heading">
-        <div className="office-analytics-heading">
-          <h2 id="planning-heading">Планирование работ</h2>
-        </div>
-        <div className="office-grid office-grid-two">
-          <Panel title="Загрузка бригад на 7 дней">
-            {data.loadVisits === null || crewDirectory === null ? (
-              <p className="action-alert" role="alert">
-                Не удалось получить расписание бригад.
+      </>
+    ),
+    purchases: (
+      <>
+        <div className="office-indicator-result">
+          {data.purchases === null ? (
+            <p role="alert">Не удалось загрузить данные.</p>
+          ) : purchaseTotal ? (
+            <>
+              <strong>{Math.round((purchases / purchaseTotal) * 100)}%</strong>
+              <p>
+                Подтверждено {purchases} из {purchaseTotal} заявок на покупку
               </p>
-            ) : (
-              <OfficeChart
-                title="Загрузка бригад"
-                rows={load}
-                series={crews.map(([key, label]) => ({ key, label }))}
-                unit="ч"
-              />
-            )}
-          </Panel>
-          <Panel title="Обслуживание на 4 недели">
-            {data.services === null ? (
-              <p className="action-alert" role="alert">
-                Не удалось загрузить обслуживание.
-              </p>
-            ) : (
-              <OfficeChart
-                title="Предстоящее обслуживание"
-                rows={services}
-                series={[{ key: 'total', label: 'Установки' }]}
-              />
-            )}
-          </Panel>
+            </>
+          ) : (
+            <p>За этот период нет заявок на покупку</p>
+          )}
         </div>
-      </section>
-    </>
-  );
+        {purchaseTotal > 0 && purchaseTopic && (
+          <div className="office-indicator-links">
+            <Link href={purchaseHref}>Все заявки на покупку</Link>
+            <Link
+              href={officeHref('/admin/requests', {
+                ...cohorts,
+                from,
+                to: until,
+                topic: String(purchaseTopic.id),
+                status: 'completed',
+                view: 'confirmed-purchase',
+              })}
+            >
+              Подтверждённые ({purchases})
+            </Link>
+            <Link
+              href={officeHref('/admin/requests', {
+                ...cohorts,
+                from,
+                to: until,
+                topic: String(purchaseTopic.id),
+                status: 'open',
+              })}
+            >
+              Открытые ({purchasing})
+            </Link>
+          </div>
+        )}
+      </>
+    ),
+    topics: (
+      <>
+        <Field
+          name="topic"
+          label="Тема"
+          initial={cohorts.topic}
+          hint={topics === null ? 'Не удалось загрузить темы.' : undefined}
+          options={appliedOptions(
+            cohorts.topic,
+            'Все темы',
+            'Тема',
+            topicOptions
+          )}
+        />
+      </>
+    ),
+    staff: (
+      <>
+        <Field
+          name="assignee"
+          label="Ответственный"
+          initial={cohorts.assignee}
+          hint={
+            staff === null ? 'Не удалось загрузить сотрудников.' : undefined
+          }
+          options={appliedOptions(
+            cohorts.assignee,
+            'Все сотрудники',
+            'Сотрудник',
+            assigneeOptions
+          )}
+        />
+      </>
+    ),
+  };
+}
+
+function workQueues(today: string) {
+  return [
+    {
+      title: 'Просрочен контакт',
+      key: 'overdue',
+      href: '/admin/requests?view=overdue',
+    },
+    {
+      title: 'Без ответственного',
+      key: 'unassigned',
+      href: '/admin/requests?view=unassigned',
+    },
+    {
+      title: 'Ждут подтверждения сегодня',
+      key: 'unconfirmed',
+      href: officeHref('/admin/visits', {
+        from: today,
+        to: today,
+        view: 'pending',
+      }),
+    },
+    {
+      title: 'Просрочено обслуживание',
+      key: 'service',
+      href: '/admin/equipment?view=overdue',
+    },
+    {
+      title: 'Отзывы на модерации',
+      key: 'reviews',
+      href: '/admin/reviews?view=new',
+    },
+    {
+      title: 'Требуется связаться с клиентом',
+      key: 'failed',
+      href: '/admin/notifications?view=failed',
+    },
+    {
+      title: 'Уточнить выезд',
+      key: 'clarify',
+      href: '/admin/visits?view=clarify&scope=all',
+    },
+  ] as const;
 }

@@ -5,6 +5,32 @@ import { officeProductFormSchema } from '@/modules/products/domain/office-produc
 import { officeImageFormSchema } from '@/modules/products/domain/office-image-form';
 import { officeFilterSchema, parseOfficeSearch } from './search-params';
 import { officeClientPath, officeReturnHref } from '../../domain/office-search';
+import {
+  officeAccountSearchSchema,
+  requestAccountSearchSchema,
+} from './office-form-schemas';
+
+test('request account lookup accepts short names and exact account numbers', () => {
+  for (const query of ['Ли', '№2', '#2']) {
+    assert.equal(
+      requestAccountSearchSchema.parse({ query: ` ${query} ` }).query,
+      query
+    );
+    assert.equal(officeAccountSearchSchema.safeParse({ query }).success, false);
+  }
+  for (const schema of [
+    requestAccountSearchSchema,
+    officeAccountSearchSchema,
+  ]) {
+    assert.equal(schema.safeParse({ query: ' ' }).success, false);
+    assert.equal(schema.safeParse({ query: 'а'.repeat(101) }).success, false);
+    assert.equal(
+      schema.safeParse({ query: 'клиент@example.test' }).success,
+      true
+    );
+  }
+  assert.deepEqual(parseOfficeSearch({ account: '№2' }), { account: '№2' });
+});
 
 test('office return links retain the list context and stay on allowed routes', () => {
   const allowed = ['/admin/visits', officeClientPath];

@@ -19,11 +19,13 @@ export function ReviewForm({
   name,
   avatarPath = null,
   loginHref,
+  showHeading = true,
 }: {
   source: ReviewSource;
   name: string;
   avatarPath?: string | null;
   loginHref?: string;
+  showHeading?: boolean;
 }) {
   const {
     register,
@@ -66,10 +68,16 @@ export function ReviewForm({
     </FormResult>
   ) : (
     <>
-      <h1>{accountReview ? 'Оставить отзыв' : 'Поделитесь впечатлениями'}</h1>
-      <p className="muted">
-        Расскажите о выборе септика, монтаже или обслуживании.
-      </p>
+      {showHeading && (
+        <>
+          <h1>
+            {accountReview ? 'Оставить отзыв' : 'Поделитесь впечатлениями'}
+          </h1>
+          <p className="muted">
+            Расскажите о выборе септика, монтаже или обслуживании.
+          </p>
+        </>
+      )}
       {loginHref && (
         <p>
           <Link

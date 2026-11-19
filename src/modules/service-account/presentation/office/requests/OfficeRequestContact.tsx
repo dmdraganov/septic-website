@@ -1,3 +1,6 @@
+import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import type { ReactNode } from 'react';
 import { randomUUID } from 'node:crypto';
 import { OfficeDateField } from '../OfficeDateField';
 import Link from 'next/link';
@@ -29,7 +32,23 @@ import type {
   LastContact,
 } from './office-request-detail-types';
 
-export function RequestContactPanel({
+export function RequestContactPanel(
+  props: Parameters<typeof RequestContactPanelBody>[0]
+) {
+  return (
+    <RequestContactPanelFrame>
+      <RequestContactPanelBody {...props} />
+    </RequestContactPanelFrame>
+  );
+}
+export function RequestContactPanelFrame({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return <Panel title="Клиент и связь">{children}</Panel>;
+}
+export function RequestContactPanelBody({
   request,
   requestId,
   lastContact,
@@ -39,6 +58,7 @@ export function RequestContactPanel({
   staff,
   overdue,
   sourceContact,
+  contactDetails,
   back,
 }: {
   request: RequestDetailData['request'];
@@ -47,13 +67,14 @@ export function RequestContactPanel({
   snapshot: RequestSnapshot;
   active: boolean;
   actorId: number;
-  staff: Staff;
+  staff: Staff | Promise<Staff>;
   overdue: boolean;
   sourceContact?: string;
+  contactDetails?: ReactNode;
   back: string;
 }) {
   return (
-    <Panel title="Клиент и связь">
+    <>
       <dl className="office-definition">
         <div>
           <dt>Клиент</dt>
@@ -76,12 +97,7 @@ export function RequestContactPanel({
             </a>
           </dd>
         </div>
-        {sourceContact && (
-          <div>
-            <dt>Контакт в мессенджере</dt>
-            <dd>{sourceContact}</dd>
-          </div>
-        )}
+
         <div>
           <dt>Объект</dt>
           <dd>
@@ -106,15 +122,25 @@ export function RequestContactPanel({
             <dd>{request.text}</dd>
           </div>
         )}
-        {lastContact && (
-          <div>
-            <dt>Последний контакт</dt>
-            <dd>
-              {when.format(lastContact.at)}
-              <br />
-              {lastContact.entry.text}
-            </dd>
-          </div>
+        {contactDetails ?? (
+          <>
+            {sourceContact && (
+              <div>
+                <dt>Контакт в мессенджере</dt>
+                <dd>{sourceContact}</dd>
+              </div>
+            )}
+            {lastContact && (
+              <div>
+                <dt>Последний контакт</dt>
+                <dd>
+                  {when.format(lastContact.at)}
+                  <br />
+                  {lastContact.entry.text}
+                </dd>
+              </div>
+            )}
+          </>
         )}
       </dl>
       <Disclosure title="Уточнить объект заявки">
@@ -155,16 +181,29 @@ export function RequestContactPanel({
           >
             <Hidden fields={{ ...snapshot, operation: 'assign' }} />
             <div className="office-grid office-grid-two">
-              <Field
-                name="assigneeId"
-                label="Ответственный"
-                initial={request.assigneeId ?? actorId}
-                options={staff.map((item) => ({
-                  value: item.id,
-                  label: item.name ?? item.email,
-                }))}
-                required
-              />
+              <AsyncRegion
+                value={Promise.resolve(staff)}
+                fallback={
+                  <FieldSkeleton
+                    label="Ответственный"
+                    name="assigneeId"
+                    value={request.assigneeId ?? actorId}
+                  />
+                }
+              >
+                {(staff) => (
+                  <Field
+                    name="assigneeId"
+                    label="Ответственный"
+                    initial={request.assigneeId ?? actorId}
+                    options={staff.map((item) => ({
+                      value: item.id,
+                      label: item.name ?? item.email,
+                    }))}
+                    required
+                  />
+                )}
+              </AsyncRegion>
               <OfficeDateField
                 name="nextContactAt"
                 label="Следующий контакт, МСК"
@@ -214,11 +253,27 @@ export function RequestContactPanel({
           )}
         </OfficeForm>
       </Disclosure>
-    </Panel>
+    </>
   );
 }
 
-export function RequestNotificationsPanel({
+export function RequestNotificationsPanel(
+  props: Parameters<typeof RequestNotificationsPanelBody>[0]
+) {
+  return (
+    <RequestNotificationsPanelFrame>
+      <RequestNotificationsPanelBody {...props} />
+    </RequestNotificationsPanelFrame>
+  );
+}
+export function RequestNotificationsPanelFrame({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return <Panel title="Уведомления">{children}</Panel>;
+}
+export function RequestNotificationsPanelBody({
   data,
   task,
   snapshot,
@@ -234,7 +289,7 @@ export function RequestNotificationsPanel({
   request: RequestDetailData['request'];
 }) {
   return (
-    <Panel title="Уведомления">
+    <>
       {data.manual
         .filter(({ visitId }) => visitId !== null)
         .map((item) => (
@@ -350,6 +405,6 @@ export function RequestNotificationsPanel({
       ) : (
         <Empty>Автоматических уведомлений пока нет.</Empty>
       )}
-    </Panel>
+    </>
   );
 }

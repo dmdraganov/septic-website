@@ -7,20 +7,15 @@ import { ReviewsSection } from '@/modules/reviews/presentation/widgets/ReviewsSe
 import { ServicesSection } from '@/modules/services/presentation/widgets/ServicesSection';
 import { FaqSection } from '@/app/(site)/_home/FaqSection';
 import { StepsSection } from '@/shared/presentation/widgets/StepsSection';
-import { Suspense } from 'react';
 
 export default function Home() {
   return (
     <>
       <HomeHero />
-      <Suspense>
-        <ProductsSection />
-      </Suspense>
+      <ProductsSection />
       <ServicesSection />
       <StepsSection />
-      <Suspense>
-        <ReviewsSection />
-      </Suspense>
+      <ReviewsSection />
       <FaqSection />
       <FinalCta />
     </>

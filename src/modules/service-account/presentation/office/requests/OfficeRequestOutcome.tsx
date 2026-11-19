@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { randomUUID } from 'node:crypto';
 import { OfficeDateField } from '../OfficeDateField';
 import Link from 'next/link';
@@ -17,7 +18,27 @@ import type {
   ActiveVisit,
 } from './office-request-detail-types';
 
-export function RequestOutcomePanel({
+export function RequestOutcomePanel(
+  props: Parameters<typeof RequestOutcomePanelBody>[0]
+) {
+  return (
+    <RequestOutcomePanelFrame>
+      <RequestOutcomePanelBody {...props} />
+    </RequestOutcomePanelFrame>
+  );
+}
+export function RequestOutcomePanelFrame({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <Panel id="request-outcome" title="Результат обращения">
+      {children}
+    </Panel>
+  );
+}
+export function RequestOutcomePanelBody({
   request,
   active,
   works,
@@ -47,7 +68,7 @@ export function RequestOutcomePanel({
   returnHref: string;
 }) {
   return (
-    <Panel id="request-outcome" title="Результат обращения">
+    <>
       {request.outcome && <p>{request.outcome}</p>}
       {request.equipmentId && (
         <Link
@@ -296,7 +317,7 @@ export function RequestOutcomePanel({
           </OfficeForm>
         </Disclosure>
       )}
-    </Panel>
+    </>
   );
 }
 

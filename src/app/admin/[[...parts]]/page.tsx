@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { getRequestConsentDocument } from '@/modules/legal-documents/application/read-legal-documents';
 import { LegalDocumentContent } from '@/modules/legal-documents/presentation/widgets/LegalDocumentContent';
 import {
@@ -66,10 +67,28 @@ export default async function OfficePage({
       )
     );
   const search = parseOfficeSearch(rawSearch);
+  const [section, , , , extra] = parts;
   const admin = user.role.name === 'admin';
-  if (!admin && user.role.name !== 'manager') notFound();
-  const [section, item, third, fourth, extra] = parts;
-  if (extra || (!admin && adminSections.has(section))) notFound();
+  if (
+    (!admin && user.role.name !== 'manager') ||
+    extra ||
+    (!admin && adminSections.has(section))
+  )
+    notFound();
+  return <OfficeContent parts={parts} search={search} user={user} />;
+}
+
+async function OfficeContent({
+  parts,
+  search,
+  user,
+}: {
+  parts: string[];
+  search: ReturnType<typeof parseOfficeSearch>;
+  user: NonNullable<Awaited<ReturnType<typeof getSessionUser>>>;
+}) {
+  const admin = user.role.name === 'admin';
+  const [section, item, third, fourth] = parts;
   const id = integer(item);
   let content;
   if (!section)
@@ -190,5 +209,5 @@ export default async function OfficePage({
     if (section === 'audit') content = <OfficeAudit search={search} />;
   }
   if (!content) notFound();
-  return content;
+  return <Fragment key={parts.join('/')}>{content}</Fragment>;
 }

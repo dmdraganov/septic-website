@@ -30,7 +30,8 @@ CREATE TABLE "auth_email_challenges" (
 	"code_hash" varchar(64) NOT NULL,
 	"payload" jsonb NOT NULL,
 	"attempts" integer DEFAULT 0 NOT NULL,
-	"expires_at" timestamp with time zone NOT NULL
+	"expires_at" timestamp with time zone NOT NULL,
+	"replaced_by" uuid
 );
 --> statement-breakpoint
 CREATE TABLE "roles" (
@@ -59,7 +60,21 @@ CREATE TABLE "products" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone,
 	"deleted_at" timestamp with time zone,
-	"published_at" timestamp with time zone DEFAULT now()
+	"office_revision" integer DEFAULT 0 NOT NULL,
+	"published_at" timestamp with time zone,
+	CONSTRAINT "products_positive_price" CHECK ("price" > 0 and "price" <> 'NaN'::numeric),
+	CONSTRAINT "products_positive_dimensions" CHECK ("height_mm" > 0 and "width_mm" > 0 and "length_mm" > 0
+        and "weight_kg" > 0 and "peak_flow_l" > 0 and "depth_inflow_cm" > 0),
+	CONSTRAINT "products_users_range" CHECK ("users_min" > 0 and "users_max" >= "users_min"),
+	CONSTRAINT "products_finite_performance" CHECK ("performance_m_3_per_day" > 0 and "performance_m_3_per_day" < 'Infinity'::real),
+	CONSTRAINT "products_finite_energy_consumption" CHECK ("energy_consumption_kwt_per_day" >= 0 and "energy_consumption_kwt_per_day" < 'Infinity'::real)
+);
+--> statement-breakpoint
+CREATE TABLE "product_drafts" (
+	"product_id" integer PRIMARY KEY,
+	"data" jsonb NOT NULL,
+	"images" jsonb NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "product_images" (
@@ -83,10 +98,10 @@ CREATE TABLE "reviews" (
 	"publication_revoked_at" timestamp with time zone,
 	"published_at" timestamp with time zone,
 	"consent_token_hash" varchar(64) UNIQUE,
-	"product_id" integer,
 	"invite_id" integer UNIQUE,
 	"request_id" integer NOT NULL UNIQUE,
 	"consent_document_id" integer,
+	"submission_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -114,6 +129,8 @@ CREATE TABLE "requests" (
 	"topic_id" integer NOT NULL,
 	"locality" varchar(50) NOT NULL,
 	"submission_id" uuid,
+	"public_submission_id" uuid,
+	"public_submission_hash" varchar(64),
 	"address" varchar(255),
 	"equipment_id" integer,
 	"scheduled_at" timestamp with time zone,
@@ -131,7 +148,8 @@ CREATE TABLE "requests" (
 	"product_id" integer,
 	"consent_document_id" integer NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone
+	"updated_at" timestamp with time zone,
+	"revision" integer DEFAULT 0 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "request_status_history" (
@@ -146,8 +164,12 @@ CREATE TABLE "request_status_history" (
 CREATE TABLE "equipment" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "equipment_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"user_id" integer,
-	"product_id" integer NOT NULL,
-	"purchase_request_id" integer NOT NULL UNIQUE,
+	"product_id" integer,
+	"purchase_request_id" integer UNIQUE,
+	"external_model" varchar(100),
+	"customer_name" varchar(100),
+	"contact_phone" varchar(30),
+	"revision" integer DEFAULT 0 NOT NULL,
 	"locality" varchar(50) NOT NULL,
 	"address" varchar(255) NOT NULL,
 	"serial_number" varchar(100),
@@ -198,7 +220,9 @@ CREATE TABLE "reminders" (
 	"visit_version" integer,
 	"lease_until" timestamp with time zone,
 	"attempts" integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "reminders_one_source" CHECK (num_nonnulls("request_id", "equipment_id") = 1)
+	CONSTRAINT "reminders_one_source" CHECK (num_nonnulls("request_id", "equipment_id") = 1),
+	CONSTRAINT "reminders_visit_source" CHECK (("visit_id" is null and "visit_version" is null)
+        or ("visit_id" is not null and "visit_version" is not null and "request_id" is not null))
 );
 --> statement-breakpoint
 CREATE TABLE "consent_documents" (
@@ -231,7 +255,7 @@ CREATE TABLE "knowledge_documents" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "knowledge_documents_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"title" varchar(65) NOT NULL,
 	"path" varchar(200) NOT NULL UNIQUE,
-	"content_hash" varchar(64) NOT NULL UNIQUE,
+	"content_hash" varchar(64) NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone
 );
@@ -244,13 +268,19 @@ CREATE TABLE "service_crews" (
 --> statement-breakpoint
 CREATE TABLE "service_manual_contacts" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "service_manual_contacts_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
-	"request_id" integer NOT NULL,
-	"visit_id" integer NOT NULL,
-	"visit_version" integer NOT NULL,
+	"request_id" integer,
+	"visit_id" integer,
+	"visit_version" integer,
+	"equipment_id" integer,
+	"service_on" date,
 	"reason" text NOT NULL,
 	"resolved_at" timestamp with time zone,
 	"resolution" text,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "service_manual_contact_source" CHECK (
+      ("visit_id" is not null and "visit_version" is not null and "request_id" is not null and "equipment_id" is null and "service_on" is null)
+      or ("visit_id" is null and "visit_version" is null and "equipment_id" is not null and "service_on" is not null)
+    )
 );
 --> statement-breakpoint
 CREATE TABLE "office_commands" (
@@ -259,22 +289,6 @@ CREATE TABLE "office_commands" (
 	"fingerprint" text NOT NULL,
 	"result" jsonb NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "product_drafts" (
-	"product_id" integer PRIMARY KEY,
-	"data" jsonb NOT NULL,
-	"images" jsonb NOT NULL,
-	"version" integer DEFAULT 1 NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "request_account_claims" (
-	"request_id" integer PRIMARY KEY,
-	"user_id" integer NOT NULL,
-	"actor_id" integer NOT NULL,
-	"hash" text NOT NULL,
-	"expires_at" timestamp with time zone NOT NULL,
-	"attempts" integer DEFAULT 0 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "request_office_events" (
@@ -312,15 +326,18 @@ CREATE TABLE "service_visits" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone,
 	"deleted_at" timestamp with time zone,
+	CONSTRAINT "service_visits_id_request_key" UNIQUE("id","request_id"),
 	CONSTRAINT "service_visits_interval" CHECK ("ends_at" is null or "ends_at" > "starts_at")
 );
 --> statement-breakpoint
 CREATE INDEX "users_role_id_idx" ON "users" ("role_id");--> statement-breakpoint
 CREATE INDEX "users_consent_document_id_idx" ON "users" ("consent_document_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "users_email_lower_idx" ON "users" (lower("email"));--> statement-breakpoint
-CREATE UNIQUE INDEX "auth_email_challenges_email_purpose_idx" ON "auth_email_challenges" ("email","purpose");--> statement-breakpoint
+CREATE UNIQUE INDEX "auth_email_challenges_active_email_purpose_idx" ON "auth_email_challenges" ("email","purpose") WHERE ("replaced_by" is null);--> statement-breakpoint
+CREATE INDEX "auth_email_challenges_replaced_by_idx" ON "auth_email_challenges" ("replaced_by") WHERE ("replaced_by" is not null);--> statement-breakpoint
 CREATE INDEX "auth_email_challenges_expires_at_idx" ON "auth_email_challenges" ("expires_at");--> statement-breakpoint
 CREATE INDEX "product_name_tgrm_idx" ON "products" USING gin ("name" gin_trgm_ops);--> statement-breakpoint
+CREATE INDEX "product_images_gallery_idx" ON "product_images" ("product_id","sort_order","id");--> statement-breakpoint
 CREATE INDEX "reviews_user_id_idx" ON "reviews" ("user_id");--> statement-breakpoint
 CREATE INDEX "reviews_consent_document_id_idx" ON "reviews" ("consent_document_id");--> statement-breakpoint
 CREATE INDEX "review_invites_request_id_idx" ON "review_invites" ("request_id");--> statement-breakpoint
@@ -330,6 +347,7 @@ CREATE INDEX "requests_next_contact_idx" ON "requests" ("next_contact_at");--> s
 CREATE INDEX "requests_created_idx" ON "requests" ("created_at");--> statement-breakpoint
 CREATE INDEX "requests_equipment_id_idx" ON "requests" ("equipment_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "requests_user_submission_idx" ON "requests" ("user_id","submission_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "requests_public_submission_idx" ON "requests" ("public_submission_id");--> statement-breakpoint
 CREATE INDEX "request_status_history_request_id_id_idx" ON "request_status_history" ("request_id","id");--> statement-breakpoint
 CREATE INDEX "request_status_history_changed_by_idx" ON "request_status_history" ("changed_by");--> statement-breakpoint
 CREATE INDEX "equipment_user_id_idx" ON "equipment" ("user_id");--> statement-breakpoint
@@ -337,28 +355,30 @@ CREATE INDEX "equipment_product_id_idx" ON "equipment" ("product_id");--> statem
 CREATE INDEX "equipment_next_service_idx" ON "equipment" ("next_service_on");--> statement-breakpoint
 CREATE INDEX "service_records_equipment_id_idx" ON "service_records" ("equipment_id");--> statement-breakpoint
 CREATE INDEX "service_audit_actor_id_idx" ON "service_audit" ("actor_id");--> statement-breakpoint
-CREATE INDEX "reminders_pending_idx" ON "reminders" ("available_at") WHERE "sent_at" is null and "cancelled_at" is null;--> statement-breakpoint
+CREATE INDEX "reminders_pending_idx" ON "reminders" ("available_at","id") WHERE "sent_at" is null and "cancelled_at" is null and "failed_at" is null;--> statement-breakpoint
 CREATE INDEX "reminders_user_id_idx" ON "reminders" ("user_id");--> statement-breakpoint
 CREATE INDEX "reminders_request_id_idx" ON "reminders" ("request_id");--> statement-breakpoint
 CREATE INDEX "reminders_equipment_id_idx" ON "reminders" ("equipment_id");--> statement-breakpoint
+CREATE INDEX "reminders_visit_request_idx" ON "reminders" ("visit_id","request_id");--> statement-breakpoint
 CREATE INDEX "consent_documents_publication_idx" ON "consent_documents" ("published_at","id");--> statement-breakpoint
 CREATE INDEX "privacy_documents_publication_idx" ON "privacy_documents" ("published_at","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "knowledge_chunk_position_idx" ON "knowledge_chunks" ("document_id","chunk_index");--> statement-breakpoint
 CREATE INDEX "knowledge_embedding_idx" ON "knowledge_chunks" USING hnsw ("embedding" vector_cosine_ops);--> statement-breakpoint
 CREATE UNIQUE INDEX "service_manual_contact_event_idx" ON "service_manual_contacts" ("visit_id","visit_version");--> statement-breakpoint
+CREATE UNIQUE INDEX "service_manual_contact_service_idx" ON "service_manual_contacts" ("equipment_id","service_on");--> statement-breakpoint
 CREATE INDEX "service_manual_contact_request_idx" ON "service_manual_contacts" ("request_id");--> statement-breakpoint
-CREATE INDEX "request_account_claims_user_idx" ON "request_account_claims" ("user_id");--> statement-breakpoint
 CREATE INDEX "request_office_events_request_idx" ON "request_office_events" ("request_id","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "request_office_links_pair_idx" ON "request_office_links" ("request_id","related_id");--> statement-breakpoint
 CREATE INDEX "request_office_links_related_idx" ON "request_office_links" ("related_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "service_visits_open_request_idx" ON "service_visits" ("request_id") WHERE "status" in ('scheduled', 'confirmed');--> statement-breakpoint
 CREATE INDEX "service_visits_crew_start_idx" ON "service_visits" ("crew_id","starts_at");--> statement-breakpoint
 CREATE INDEX "service_visits_start_idx" ON "service_visits" ("starts_at");--> statement-breakpoint
+CREATE INDEX "service_visits_request_history_idx" ON "service_visits" ("request_id","starts_at" DESC);--> statement-breakpoint
 ALTER TABLE "users" ADD CONSTRAINT "users_role_id_roles_id_fkey" FOREIGN KEY ("role_id") REFERENCES "roles"("id");--> statement-breakpoint
 ALTER TABLE "users" ADD CONSTRAINT "users_consent_document_id_consent_documents_id_fkey" FOREIGN KEY ("consent_document_id") REFERENCES "consent_documents"("id");--> statement-breakpoint
+ALTER TABLE "product_drafts" ADD CONSTRAINT "product_drafts_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id");--> statement-breakpoint
 ALTER TABLE "product_images" ADD CONSTRAINT "product_images_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "reviews" ADD CONSTRAINT "reviews_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE SET NULL;--> statement-breakpoint
-ALTER TABLE "reviews" ADD CONSTRAINT "reviews_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id");--> statement-breakpoint
 ALTER TABLE "reviews" ADD CONSTRAINT "reviews_invite_id_review_invites_id_fkey" FOREIGN KEY ("invite_id") REFERENCES "review_invites"("id");--> statement-breakpoint
 ALTER TABLE "reviews" ADD CONSTRAINT "reviews_request_id_requests_id_fkey" FOREIGN KEY ("request_id") REFERENCES "requests"("id");--> statement-breakpoint
 ALTER TABLE "reviews" ADD CONSTRAINT "reviews_consent_document_id_consent_documents_id_fkey" FOREIGN KEY ("consent_document_id") REFERENCES "consent_documents"("id");--> statement-breakpoint
@@ -381,17 +401,14 @@ ALTER TABLE "reminder_preferences" ADD CONSTRAINT "reminder_preferences_user_id_
 ALTER TABLE "reminders" ADD CONSTRAINT "reminders_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "reminders" ADD CONSTRAINT "reminders_request_id_requests_id_fkey" FOREIGN KEY ("request_id") REFERENCES "requests"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "reminders" ADD CONSTRAINT "reminders_equipment_id_equipment_id_fkey" FOREIGN KEY ("equipment_id") REFERENCES "equipment"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "reminders" ADD CONSTRAINT "reminders_visit_id_service_visits_id_fkey" FOREIGN KEY ("visit_id") REFERENCES "service_visits"("id");--> statement-breakpoint
+ALTER TABLE "reminders" ADD CONSTRAINT "reminders_visit_request_fk" FOREIGN KEY ("visit_id","request_id") REFERENCES "service_visits"("id","request_id");--> statement-breakpoint
 ALTER TABLE "consent_documents" ADD CONSTRAINT "consent_documents_publisher_id_users_id_fkey" FOREIGN KEY ("publisher_id") REFERENCES "users"("id");--> statement-breakpoint
 ALTER TABLE "privacy_documents" ADD CONSTRAINT "privacy_documents_publisher_id_users_id_fkey" FOREIGN KEY ("publisher_id") REFERENCES "users"("id");--> statement-breakpoint
 ALTER TABLE "knowledge_chunks" ADD CONSTRAINT "knowledge_chunks_document_id_knowledge_documents_id_fkey" FOREIGN KEY ("document_id") REFERENCES "knowledge_documents"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "service_manual_contacts" ADD CONSTRAINT "service_manual_contacts_request_id_requests_id_fkey" FOREIGN KEY ("request_id") REFERENCES "requests"("id");--> statement-breakpoint
-ALTER TABLE "service_manual_contacts" ADD CONSTRAINT "service_manual_contacts_visit_id_service_visits_id_fkey" FOREIGN KEY ("visit_id") REFERENCES "service_visits"("id");--> statement-breakpoint
+ALTER TABLE "service_manual_contacts" ADD CONSTRAINT "service_manual_contacts_equipment_id_equipment_id_fkey" FOREIGN KEY ("equipment_id") REFERENCES "equipment"("id");--> statement-breakpoint
+ALTER TABLE "service_manual_contacts" ADD CONSTRAINT "service_manual_contacts_visit_request_fk" FOREIGN KEY ("visit_id","request_id") REFERENCES "service_visits"("id","request_id");--> statement-breakpoint
 ALTER TABLE "office_commands" ADD CONSTRAINT "office_commands_actor_id_users_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "users"("id");--> statement-breakpoint
-ALTER TABLE "product_drafts" ADD CONSTRAINT "product_drafts_product_id_products_id_fkey" FOREIGN KEY ("product_id") REFERENCES "products"("id");--> statement-breakpoint
-ALTER TABLE "request_account_claims" ADD CONSTRAINT "request_account_claims_request_id_requests_id_fkey" FOREIGN KEY ("request_id") REFERENCES "requests"("id");--> statement-breakpoint
-ALTER TABLE "request_account_claims" ADD CONSTRAINT "request_account_claims_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id");--> statement-breakpoint
-ALTER TABLE "request_account_claims" ADD CONSTRAINT "request_account_claims_actor_id_users_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "users"("id");--> statement-breakpoint
 ALTER TABLE "request_office_events" ADD CONSTRAINT "request_office_events_request_id_requests_id_fkey" FOREIGN KEY ("request_id") REFERENCES "requests"("id");--> statement-breakpoint
 ALTER TABLE "request_office_events" ADD CONSTRAINT "request_office_events_actor_id_users_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "users"("id") ON DELETE SET NULL;--> statement-breakpoint
 ALTER TABLE "request_office_links" ADD CONSTRAINT "request_office_links_request_id_requests_id_fkey" FOREIGN KEY ("request_id") REFERENCES "requests"("id");--> statement-breakpoint

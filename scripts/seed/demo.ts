@@ -17,8 +17,9 @@ async function main() {
   try {
     const { seedDemo, demoAccounts } = await import('./demo/seed-demo');
     const { seedWithImages } = await import('./seed-images');
-    const invitation = await seedWithImages(db, (tx, writeImage) =>
-      seedDemo(tx, password.data, writeImage)
+    const { invitation, addedReviews } = await seedWithImages(
+      db,
+      (tx, writeImage) => seedDemo(tx, password.data, writeImage)
     );
 
     if (invitation) {
@@ -27,6 +28,8 @@ async function main() {
       for (const { email, role } of demoAccounts) {
         console.log(`  ${email} (${role})`);
       }
+    } else if (addedReviews) {
+      console.log(`Добавлено опубликованных демоотзывов: ${addedReviews}.`);
     } else {
       console.log('Демоданные уже загружены.');
     }

@@ -18,12 +18,16 @@ import { token, positiveId, failure } from './office-action-support';
 import { officeRoleLabels } from './labels';
 import {
   officeAccountSearchSchema,
+  requestAccountSearchSchema,
   reviewOfficeFormSchema,
 } from './office-form-schemas';
 
-export async function findOfficeAccounts(query: string) {
+export async function findOfficeAccounts(query: string, requestSearch = false) {
   await requireRole(await token(), ['manager', 'admin']);
-  const { query: q } = officeAccountSearchSchema.parse({ query });
+  const schema = requestSearch
+    ? requestAccountSearchSchema
+    : officeAccountSearchSchema;
+  const { query: q } = schema.parse({ query });
   const rows = await clientList({ q }, 12);
   return {
     accounts: rows.map(({ id, name, email, phone }) => ({

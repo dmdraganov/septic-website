@@ -20,7 +20,7 @@ export function HomeHero() {
             Производство, монтаж и обслуживание в Москве и Московской области
           </p>
           <div className="hero-actions">
-            <RequestButton />
+            <RequestButton arrow={false} />
             <Link className="button secondary" href="/#products">
               Смотреть модели
             </Link>

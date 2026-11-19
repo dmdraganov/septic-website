@@ -21,14 +21,10 @@
   margin-bottom: 32px;
 }
 .hero-actions {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  flex-wrap: wrap;
-}
-.hero-actions .button {
-  padding-inline: 20px;
-  font-size: 1rem;
+  max-width: 26rem;
 }
 .hero-photo {
   aspect-ratio: 4/3;
@@ -78,10 +74,12 @@
   margin: 0;
   max-width: 290px;
 }
-@media (max-width: 1199px) {
+@media (768px <= width < 1200px) {
   .hero-actions .button {
-    padding-inline: 16px;
+    padding-inline: 8px;
   }
+}
+@media (max-width: 1199px) {
   .hero h1 {
     font-size: 3rem;
   }
@@ -103,15 +101,6 @@
   }
   .hero .intro {
     font-size: 1.125rem;
-  }
-  .hero-actions {
-    gap: 12px;
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .hero-actions .button {
-    align-self: flex-start;
-    min-width: 200px;
   }
   .benefits {
     gap: 16px;
@@ -147,11 +136,8 @@
     max-width: 430px;
   }
   .hero-actions {
-    gap: 12px;
-  }
-  .hero-actions .button {
-    width: 100%;
-    font-size: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: none;
   }
   .hero-photo {
     width: 100%;

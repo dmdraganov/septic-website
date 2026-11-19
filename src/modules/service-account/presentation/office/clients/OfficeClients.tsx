@@ -1,8 +1,14 @@
-import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
+import type { ReactNode } from 'react';
+import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { TableSkeleton } from '../office-ui';
+import { OfficeFilterBar } from '../OfficeFilterBar';
+import { OfficeSearchField } from '../OfficeSearchField';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
   clientDetail,
+  clientDetailResources,
   hasAnotherAdmin,
   pagedClientList,
 } from '../../../infra/office/clients.queries';
@@ -26,16 +32,24 @@ import {
   when,
 } from '../office-ui';
 
-export async function OfficeClients({
+export function OfficeClients({
   search,
   access = false,
 }: {
   search: Search;
   access?: boolean;
 }) {
-  const list = await pagedClientList(search, access);
-  const clients = list.rows;
+  const clientColumns = ['Имя', '№ аккаунта', 'Электронная почта', 'Телефон'];
+  if (access) clientColumns.push('Роль');
+
+  const listPromise = pagedClientList(search, access);
+
   const path = access ? '/admin/access' : '/admin/clients';
+  const roleOptions = [
+    { value: '', label: 'Все аккаунты' },
+    { value: 'staff', label: 'Все сотрудники' },
+    ...Object.entries(roleLabels).map(([value, label]) => ({ value, label })),
+  ];
   return (
     <>
       <Heading
@@ -46,82 +60,98 @@ export async function OfficeClients({
             : 'Найдите аккаунт, связанные заявки и историю обслуживания.'
         }
       />
-      <OfficeFilterForm
-        key={JSON.stringify(search)}
-        className="office-filters"
+      <OfficeFilterBar
         action={path}
+        label={access ? 'Поиск и фильтры доступа' : 'Поиск клиентов'}
+        search={search}
+        searchOnly={!access}
+        filters={[
+          { name: 'q', label: 'Поиск' },
+          ...(access
+            ? [
+                {
+                  name: 'accessRole',
+                  label: 'Роль',
+                  value: roleOptions.find(
+                    ({ value }) => value === search.accessRole
+                  )?.label,
+                },
+              ]
+            : []),
+        ]}
       >
-        <Field
+        <OfficeSearchField
           name="q"
           label="Поиск аккаунта"
-          type="search"
           initial={search.q}
-          placeholder="№123, имя, телефон или почта…"
-          maxLength={100}
+          placeholder="№123, имя, телефон или почта"
         />
         {access && (
           <Field
             name="accessRole"
             label="Роль"
             initial={search.accessRole}
-            options={[
-              { value: '', label: 'Все аккаунты' },
-              { value: 'staff', label: 'Все сотрудники' },
-              ...Object.entries(roleLabels).map(([value, label]) => ({
-                value,
-                label,
-              })),
-            ]}
+            options={roleOptions}
           />
         )}
-        <OfficeFilterSubmit pendingLabel="Ищем…">Найти</OfficeFilterSubmit>
-        {(search.q || (access && search.accessRole)) && (
-          <Link className="office-text-link" href={path}>
-            Сбросить фильтры
-          </Link>
-        )}
-      </OfficeFilterForm>
+      </OfficeFilterBar>
       <Panel title={access ? 'Аккаунты и роли' : 'Аккаунты клиентов'}>
-        {clients.length ? (
-          <DataTable
-            columns={
-              access ? ['Аккаунт', 'Телефон', 'Роль'] : ['Аккаунт', 'Телефон']
-            }
-            rows={clients.map((client) => ({
-              key: client.id,
-              cells: [
-                <>
-                  <Link
-                    className="office-record-link"
-                    href={officeHref(path + '/' + client.id, {
-                      back: officeHref(path, search),
-                    })}
-                  >
-                    {client.name ?? client.email}
-                  </Link>
-                  <small>№{client.id}</small>
-                  {client.name && <small>{client.email}</small>}
-                </>,
-                client.phone ? (
-                  <a href={'tel:' + client.phone}>{client.phone}</a>
+        <AsyncRegion
+          value={listPromise}
+          resetKey={JSON.stringify(search)}
+          fallback={<TableSkeleton columns={clientColumns} />}
+        >
+          {(list) => {
+            const clients = list.rows;
+            return (
+              <>
+                {clients.length ? (
+                  <DataTable
+                    columns={clientColumns}
+                    rows={clients.map((client) => ({
+                      key: client.id,
+                      cells: [
+                        <Link
+                          key="name"
+                          className="office-record-link"
+                          href={officeHref(path + '/' + client.id, {
+                            back: officeHref(path, search),
+                          })}
+                        >
+                          {client.name?.trim() || 'Без имени'}
+                        </Link>,
+                        client.id,
+                        client.email,
+                        client.phone ? (
+                          <a href={'tel:' + client.phone}>{client.phone}</a>
+                        ) : (
+                          'Не указан'
+                        ),
+                        ...(access
+                          ? [roleLabels[client.role] ?? client.role]
+                          : []),
+                      ],
+                    }))}
+                  />
                 ) : (
-                  'Не указан'
-                ),
-                ...(access ? [roleLabels[client.role] ?? client.role] : []),
-              ],
-            }))}
-          />
-        ) : (
-          <Empty>
-            {search.q || (access && search.accessRole)
-              ? 'Аккаунты не найдены. Измените или сбросьте фильтры.'
-              : access
-                ? 'Аккаунтов пока нет.'
-                : 'Клиенты появятся здесь после регистрации.'}
-          </Empty>
-        )}
+                  <Empty>
+                    {search.q || (access && search.accessRole)
+                      ? 'Аккаунты не найдены. Измените или сбросьте фильтры.'
+                      : access
+                        ? 'Аккаунтов пока нет.'
+                        : 'Клиенты появятся здесь после регистрации.'}
+                  </Empty>
+                )}
+                <OfficePagination
+                  path={path}
+                  search={search}
+                  pagination={list}
+                />
+              </>
+            );
+          }}
+        </AsyncRegion>
       </Panel>
-      <OfficePagination path={path} search={search} pagination={list} />
     </>
   );
 }
@@ -139,11 +169,127 @@ export async function OfficeClient({
   actorId: number;
   access?: boolean;
 }) {
-  const data = await clientDetail(id);
-  if (!data) notFound();
+  const r = await clientDetailResources(id);
+  if (!r) notFound();
+  const resources = r;
+  const { user } = resources;
+  const path = access ? '/admin/access' : '/admin/clients';
+  const back = officeReturnHref(search.back, [path, '/admin/audit']) ?? path;
+  const lastAdminPromise =
+    admin && user.role === 'admin'
+      ? hasAnotherAdmin(user.id).then((value) => !value)
+      : Promise.resolve(false);
+  const base = { user, requests: [], equipment: [], records: [] };
+  function slot(
+    name: keyof ReturnType<typeof clientSlots>,
+    key: 'requests' | 'equipment' | 'records' | 'lastAdmin',
+    fallback: ReactNode
+  ) {
+    const value: Promise<
+      Partial<NonNullable<Awaited<ReturnType<typeof clientDetail>>>> & {
+        lastAdmin?: boolean;
+      }
+    > =
+      key === 'lastAdmin'
+        ? lastAdminPromise.then((lastAdmin) => ({ lastAdmin }))
+        : resources[key].then((value) => ({ [key]: value }));
+    return (
+      <AsyncRegion
+        value={value}
+        resetKey={JSON.stringify([id, search])}
+        fallback={fallback}
+      >
+        {(part) =>
+          clientSlots({
+            id,
+            search,
+            admin,
+            actorId,
+            access,
+            data: { ...base, ...part },
+            lastAdmin: 'lastAdmin' in part ? Boolean(part.lastAdmin) : false,
+          })[name]
+        }
+      </AsyncRegion>
+    );
+  }
+  return (
+    <>
+      <Heading
+        title={user.name ?? user.email}
+        description={`Аккаунт №${user.id}. ${roleLabels[user.role] ?? user.role}`}
+        back={{
+          href: back,
+          label: back.startsWith('/admin/audit')
+            ? 'К журналу'
+            : access
+              ? 'К ролям'
+              : 'К клиентам',
+        }}
+      />
+      {access && admin && (
+        <Panel id="access-role" title="Роль и права">
+          {slot('roleInline', 'lastAdmin', <LinesSkeleton />)}
+        </Panel>
+      )}
+      <div className="office-grid office-grid-two">
+        <Panel title="Контакты">
+          <dl className="office-definition">
+            <div>
+              <dt>Электронная почта</dt>
+              <dd>
+                <a href={'mailto:' + user.email}>{user.email}</a>
+              </dd>
+            </div>
+            <div>
+              <dt>Телефон</dt>
+              <dd>
+                {user.phone ? (
+                  <a href={'tel:' + user.phone}>{user.phone}</a>
+                ) : (
+                  'Не указан'
+                )}
+              </dd>
+            </div>
+          </dl>
+          {!access && admin && (
+            <Disclosure title="Изменить роль">
+              {slot('role', 'lastAdmin', <LinesSkeleton />)}
+            </Disclosure>
+          )}
+        </Panel>
+        <Panel id="client-requests" title="Открытые заявки">
+          {slot('requests', 'requests', <LinesSkeleton lines={4} />)}
+        </Panel>
+        <Panel id="client-installations" title="Установки">
+          {slot('equipment', 'equipment', <LinesSkeleton lines={4} />)}
+        </Panel>
+        <Panel id="client-work" title="Работы">
+          {slot('records', 'records', <LinesSkeleton lines={4} />)}
+        </Panel>
+      </div>
+      {slot('archive', 'requests', null)}
+    </>
+  );
+}
+function clientSlots({
+  id,
+  search,
+
+  actorId,
+  access,
+  data,
+  lastAdmin,
+}: {
+  id: number;
+  search: Search;
+  admin: boolean;
+  actorId: number;
+  access: boolean;
+  data: NonNullable<Awaited<ReturnType<typeof clientDetail>>>;
+  lastAdmin: boolean;
+}) {
   const { user, requests, equipment, records } = data;
-  const lastAdmin =
-    admin && user.role === 'admin' && !(await hasAnotherAdmin(user.id));
   const path = access ? '/admin/access' : '/admin/clients';
   const back = officeReturnHref(search.back, [path, '/admin/audit']) ?? path;
   const detailHref = officeHref(path + '/' + id, { back });
@@ -183,126 +329,100 @@ export async function OfficeClient({
       ))}
     </ul>
   );
-  return (
-    <>
-      <Heading
-        title={user.name ?? user.email}
-        description={`Аккаунт №${user.id}. ${roleLabels[user.role] ?? user.role}`}
-        back={{
-          href: back,
-          label: back.startsWith('/admin/audit')
-            ? 'К журналу'
-            : access
-              ? 'К ролям'
-              : 'К клиентам',
-        }}
-      />
-      {access && admin && (
-        <Panel id="access-role" title="Роль и права">
-          <OfficeRoleForm
-            key={user.id}
-            user={user}
-            ownAccount={actorId === user.id}
-            lastAdmin={lastAdmin}
-          />
-        </Panel>
-      )}
-      <div className="office-grid office-grid-two">
-        <Panel title="Контакты">
-          <dl className="office-definition">
-            <div>
-              <dt>Электронная почта</dt>
-              <dd>
-                <a href={'mailto:' + user.email}>{user.email}</a>
-              </dd>
-            </div>
-            <div>
-              <dt>Телефон</dt>
-              <dd>
-                {user.phone ? (
-                  <a href={'tel:' + user.phone}>{user.phone}</a>
-                ) : (
-                  'Не указан'
-                )}
-              </dd>
-            </div>
-          </dl>
-          {!access && admin && (
-            <Disclosure title="Изменить роль">
-              <OfficeRoleForm
-                key={user.id}
-                user={user}
-                ownAccount={actorId === user.id}
-                lastAdmin={lastAdmin}
-              />
+  return {
+    requests: (
+      <>
+        {activeRequests.length ? (
+          requestItems(activeRequests, 'client-requests')
+        ) : (
+          <Empty>У клиента нет открытых заявок.</Empty>
+        )}
+      </>
+    ),
+    equipment: (
+      <>
+        {equipment.length ? (
+          <ul className="office-detail-list">
+            {equipment.map(({ equipment, product }) => (
+              <li key={equipment.id}>
+                <div>
+                  <Link
+                    href={equipmentLink(equipment.id, 'client-installations')}
+                  >
+                    {product} №{equipment.id}
+                  </Link>
+                  <small>{equipment.address}</small>
+                  <small>
+                    Следующее обслуживание:{' '}
+                    {equipment.nextServiceOn ? (
+                      <OfficeDate day={equipment.nextServiceOn} />
+                    ) : (
+                      'не назначено'
+                    )}
+                  </small>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Empty>У аккаунта пока нет установок.</Empty>
+        )}
+      </>
+    ),
+    records: (
+      <>
+        {records.length ? (
+          <ul className="office-detail-list">
+            {records.map(({ item, product, address }) => (
+              <li key={item.id}>
+                <div>
+                  <strong>
+                    <OfficeDate day={item.performedOn} />
+                  </strong>
+                  <Link href={equipmentLink(item.equipmentId, 'client-work')}>
+                    {product} №{item.equipmentId}
+                  </Link>
+                  <small>{address}</small>
+                  <p>{item.summary}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Empty>Работы пока не зафиксированы.</Empty>
+        )}
+      </>
+    ),
+    role: (
+      <>
+        <OfficeRoleForm
+          key={user.id}
+          user={user}
+          ownAccount={actorId === user.id}
+          lastAdmin={lastAdmin}
+        />
+      </>
+    ),
+    roleInline: (
+      <>
+        <OfficeRoleForm
+          key={user.id}
+          user={user}
+          ownAccount={actorId === user.id}
+          lastAdmin={lastAdmin}
+        />
+      </>
+    ),
+    archive: (
+      <>
+        {!!archivedRequests.length && (
+          <Panel id="client-request-history" title="История заявок">
+            <Disclosure title={`Закрытые заявки (${archivedRequests.length})`}>
+              {requestItems(archivedRequests, 'client-request-history')}
             </Disclosure>
-          )}
-        </Panel>
-        <Panel id="client-requests" title="Открытые заявки">
-          {activeRequests.length ? (
-            requestItems(activeRequests, 'client-requests')
-          ) : (
-            <Empty>У клиента нет открытых заявок.</Empty>
-          )}
-        </Panel>
-        <Panel id="client-installations" title="Установки">
-          {equipment.length ? (
-            <ul className="office-detail-list">
-              {equipment.map(({ equipment, product }) => (
-                <li key={equipment.id}>
-                  <div>
-                    <Link
-                      href={equipmentLink(equipment.id, 'client-installations')}
-                    >
-                      {product} №{equipment.id}
-                    </Link>
-                    <small>{equipment.address}</small>
-                    <small>
-                      Следующее обслуживание:{' '}
-                      {equipment.nextServiceOn ? (
-                        <OfficeDate day={equipment.nextServiceOn} />
-                      ) : (
-                        'не назначено'
-                      )}
-                    </small>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty>У аккаунта пока нет установок.</Empty>
-          )}
-        </Panel>
-        <Panel id="client-work" title="Работы">
-          {records.length ? (
-            <ul className="office-detail-list">
-              {records.map(({ item, product, address }) => (
-                <li key={item.id}>
-                  <div>
-                    <strong>
-                      <OfficeDate day={item.performedOn} />
-                    </strong>
-                    <Link href={equipmentLink(item.equipmentId, 'client-work')}>
-                      {product} №{item.equipmentId}
-                    </Link>
-                    <small>{address}</small>
-                    <p>{item.summary}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty>Работы пока не зафиксированы.</Empty>
-          )}
-        </Panel>
-      </div>
-      {!!archivedRequests.length && (
-        <Panel id="client-request-history" title="История заявок">
-          <Disclosure title={`Закрытые заявки (${archivedRequests.length})`}>
-            {requestItems(archivedRequests, 'client-request-history')}
-          </Disclosure>
-        </Panel>
-      )}
-    </>
-  );
+          </Panel>
+        )}
+      </>
+    ),
+  };
 }

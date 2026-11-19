@@ -1,17 +1,17 @@
 @container office-content (width < 72rem) {
-  .office-calendar[data-week='true'] {
+  .office-calendar[data-single='false'] {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 @container office-content (width < 45rem) {
-  .office-calendar[data-week='true'] {
+  .office-calendar[data-single='false'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @container office-content (width < 24rem) {
-  .office-calendar[data-week='true'] {
+  .office-calendar[data-single='false'] {
     grid-template-columns: minmax(0, 1fr);
   }
   .office-calendar-week {
@@ -79,11 +79,8 @@
   .office-menu {
     display: grid;
   }
-  .office-sidebar-content[data-open='false'] {
+  .office-sidebar .office-sidebar-content {
     display: none;
-  }
-  .office-sidebar-content {
-    padding-top: 0.75rem;
   }
   .office-content {
     gap: 1rem;
@@ -159,12 +156,6 @@
 }
 
 @media (max-width: 27.9375rem) {
-  .office-request-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 0.25rem 0.5rem;
-  }
   .office-request-overview {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -178,7 +169,7 @@
   .office-timeline a > .office-status {
     grid-column: auto;
   }
-  .office-filters .action-field {
+  .office-filters:not(.office-filter-bar *) .action-field {
     flex-basis: 100%;
     max-width: 100%;
   }

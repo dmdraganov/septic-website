@@ -4,12 +4,20 @@ import { officeProductFormSchema } from '@/modules/products/domain/office-produc
 
 const id = z.coerce.number().int().positive().max(2147483647);
 
+const accountQuery = z
+  .string()
+  .trim()
+  .max(100, 'Сократите запрос до 100 символов.');
+
+export const requestAccountSearchSchema = z.object({
+  query: accountQuery.min(1, 'Введите имя, телефон, почту или номер аккаунта.'),
+});
+
 export const officeAccountSearchSchema = z.object({
-  query: z
-    .string()
-    .trim()
-    .min(3, 'Введите хотя бы 3 символа имени, телефона или почты.')
-    .max(100, 'Сократите запрос до 100 символов.'),
+  query: accountQuery.min(
+    3,
+    'Введите хотя бы 3 символа имени, телефона или почты.'
+  ),
 });
 
 export const reviewOfficeFormSchema = z.discriminatedUnion('operation', [

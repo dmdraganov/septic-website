@@ -9,7 +9,7 @@ import {
   type ComponentProps,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import { LoaderCircle } from 'lucide-react';
+import { OfficeSearchSubmit } from './OfficeSearchSubmit';
 import {
   actionFieldErrors,
   focusInvalidActionField,
@@ -20,36 +20,34 @@ import { officeFilterSchema } from './search-params';
 type FilterFormProps = Omit<
   ComponentProps<'form'>,
   'action' | 'method' | 'onSubmit'
-> & { action: string };
+> & { action: string; preserveScroll?: boolean };
 
 const filterPending = createContext(false);
 
 export function OfficeFilterSubmit({
   children,
   pendingLabel = 'Применяем…',
+  search = false,
 }: {
   children: string;
   pendingLabel?: string;
+  search?: boolean;
 }) {
   const pending = useContext(filterPending);
   return (
-    <button
-      type="submit"
-      className="action-button action-secondary"
-      aria-disabled={pending}
-      data-pending={pending || undefined}
-    >
-      {pending && (
-        <LoaderCircle size={16} className="loading-spinner" aria-hidden />
-      )}
-      {pending ? pendingLabel : children}
-    </button>
+    <OfficeSearchSubmit
+      pending={pending}
+      label={children}
+      pendingLabel={pendingLabel}
+      search={search}
+    />
   );
 }
 
 export function OfficeFilterForm({
   action,
   children,
+  preserveScroll,
   ...props
 }: FilterFormProps) {
   const router = useRouter();
@@ -92,7 +90,9 @@ export function OfficeFilterForm({
               ])
             ).toString();
             start(() =>
-              router.push(address.pathname + address.search + address.hash)
+              router.push(address.pathname + address.search + address.hash, {
+                scroll: preserveScroll ? false : undefined,
+              })
             );
           },
           (fields) => {

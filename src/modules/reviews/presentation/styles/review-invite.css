@@ -9,6 +9,9 @@
   border-radius: var(--radius-panel);
   padding: 32px;
 }
+.review-form-frame:has(.form-result) > .review-static-heading {
+  display: none;
+}
 .review-panel h1 {
   font-size: 2rem;
   line-height: 1.25;

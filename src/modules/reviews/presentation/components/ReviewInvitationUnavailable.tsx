@@ -16,7 +16,7 @@ export function ReviewInvitationUnavailable({
           : 'Ссылка для отзыва недействительна';
   return (
     <>
-      <h1>{stateText}</h1>
+      <h2>{stateText}</h2>
       <p className="muted">
         Свяжитесь с нами, чтобы уточнить возможность оставить отзыв.
       </p>

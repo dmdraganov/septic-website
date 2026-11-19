@@ -1,3 +1,4 @@
+import { startResource } from '@/shared/infra/start-resource';
 import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import {
@@ -88,7 +89,7 @@ export async function hasAnotherAdmin(accountId: number) {
   return Boolean(other);
 }
 
-export async function clientDetail(id: number) {
+export async function clientDetailResources(id: number) {
   const [user] = await db
     .select({
       id: usersTable.id,
@@ -101,39 +102,53 @@ export async function clientDetail(id: number) {
     .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
     .where(eq(usersTable.id, id));
   if (!user) return null;
+  return {
+    user,
+    requests: startResource(
+      db
+        .select({
+          id: requestsTable.id,
+          status: requestsTable.status,
+          topic: requestTopicsTable.name,
+          nextContactAt: requestsTable.nextContactAt,
+        })
+        .from(requestsTable)
+        .innerJoin(
+          requestTopicsTable,
+          eq(requestTopicsTable.id, requestsTable.topicId)
+        )
+        .where(eq(requestsTable.userId, id))
+        .orderBy(
+          sql`${requestsTable.nextContactAt} asc nulls last`,
+          desc(requestsTable.id)
+        )
+    ),
+    equipment: startResource(equipmentRows({ customer: String(id) })),
+    records: startResource(
+      db
+        .select({
+          item: serviceRecordsTable,
+          address: equipmentTable.address,
+          product: equipmentModel,
+        })
+        .from(serviceRecordsTable)
+        .innerJoin(
+          equipmentTable,
+          eq(equipmentTable.id, serviceRecordsTable.equipmentId)
+        )
+        .leftJoin(productsTable, eq(productsTable.id, equipmentTable.productId))
+        .where(eq(equipmentTable.userId, id))
+        .orderBy(desc(serviceRecordsTable.performedOn))
+    ),
+  };
+}
+export async function clientDetail(id: number) {
+  const r = await clientDetailResources(id);
+  if (!r) return null;
   const [requests, equipment, records] = await Promise.all([
-    db
-      .select({
-        id: requestsTable.id,
-        status: requestsTable.status,
-        topic: requestTopicsTable.name,
-        nextContactAt: requestsTable.nextContactAt,
-      })
-      .from(requestsTable)
-      .innerJoin(
-        requestTopicsTable,
-        eq(requestTopicsTable.id, requestsTable.topicId)
-      )
-      .where(eq(requestsTable.userId, id))
-      .orderBy(
-        sql`${requestsTable.nextContactAt} asc nulls last`,
-        desc(requestsTable.id)
-      ),
-    equipmentRows({ customer: String(id) }),
-    db
-      .select({
-        item: serviceRecordsTable,
-        address: equipmentTable.address,
-        product: equipmentModel,
-      })
-      .from(serviceRecordsTable)
-      .innerJoin(
-        equipmentTable,
-        eq(equipmentTable.id, serviceRecordsTable.equipmentId)
-      )
-      .leftJoin(productsTable, eq(productsTable.id, equipmentTable.productId))
-      .where(eq(equipmentTable.userId, id))
-      .orderBy(desc(serviceRecordsTable.performedOn)),
+    r.requests,
+    r.equipment,
+    r.records,
   ]);
-  return { user, requests, equipment, records };
+  return { user: r.user, requests, equipment, records };
 }

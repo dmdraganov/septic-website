@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { isValidElement, type ReactNode, type ReactElement } from 'react';
+import { loadEnvConfig } from '@next/env';
+
+loadEnvConfig(process.cwd());
+
+type NodeProps = {
+  children?: ReactNode;
+  title?: string;
+  fallback?: ReactNode;
+  value?: Promise<unknown>;
+  className?: string;
+};
+
+function descendants(node: ReactNode): ReactElement<NodeProps>[] {
+  if (Array.isArray(node)) return node.flatMap(descendants);
+  if (!isValidElement<NodeProps>(node)) return [];
+  return [node, ...descendants(node.props.children)];
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+test('dashboard exposes real headings and queue labels before any data resolves', async () => {
+  const { DashboardContent } = await import('./OfficeDashboard');
+  const never = new Promise<never>(() => {});
+  const resources: Parameters<typeof DashboardContent>[0]['resources'] = {
+    today: '2026-11-19',
+    from: '2026-10-21',
+    until: '2026-11-19',
+    grouped: false,
+    dateError: undefined,
+    counts: never,
+    visits: never,
+    nextVisit: never,
+    arrivals: never,
+    contacts: never,
+    purchases: never,
+    reasons: never,
+    loadVisits: never,
+    services: never,
+    staff: never,
+    topics: never,
+    crewDirectory: never,
+  };
+  const elements = descendants(DashboardContent({ search: {}, resources }));
+  const titles = elements.map((node) => node.props.title).filter(Boolean);
+  for (const title of [
+    'Сегодня',
+    'Требуют внимания',
+    'Выезды сегодня',
+    'Поступление заявок',
+    'Причины закрытия',
+    'Обслуживание на 4 недели',
+  ]) {
+    assert.ok(titles.includes(title), title);
+  }
+  const labels = elements
+    .filter((node) => node.type === 'span')
+    .map((node) => node.props.children);
+  assert.ok(labels.includes('Просрочен контакт'));
+  assert.ok(labels.includes('Без ответственного'));
+  assert.ok(elements.some((node) => node.type === 'h3'));
+});
+
+test('an analytics region resolves while the visits region is still pending', async () => {
+  const { DashboardContent } = await import('./OfficeDashboard');
+  const never = new Promise<never>(() => {});
+  const arrivals = deferred<[]>();
+  const resources: Parameters<typeof DashboardContent>[0]['resources'] = {
+    today: '2026-11-19',
+    from: '2026-10-21',
+    until: '2026-11-19',
+    grouped: false,
+    dateError: undefined,
+    counts: never,
+    visits: never,
+    nextVisit: never,
+    arrivals: arrivals.promise,
+    contacts: never,
+    purchases: never,
+    reasons: never,
+    loadVisits: never,
+    services: never,
+    staff: never,
+    topics: never,
+    crewDirectory: never,
+  };
+  const elements = descendants(DashboardContent({ search: {}, resources }));
+  const chart = elements.find(
+    (node) => node.props.title === 'Поступление заявок'
+  );
+  const visits = elements.find((node) => node.props.title === 'Выезды сегодня');
+  const chartRegion = descendants(chart?.props.children).find(
+    (node) => node.props.value
+  );
+  const visitRegion = descendants(visits?.props.children).find(
+    (node) => node.props.value
+  );
+  assert.ok(chartRegion?.props.value);
+  assert.ok(visitRegion?.props.value);
+  let visitsResolved = false;
+  void visitRegion.props.value.then(() => {
+    visitsResolved = true;
+  });
+  arrivals.resolve([]);
+  const value = await chartRegion.props.value;
+  assert.deepEqual(value, { arrivals: [] });
+  assert.equal(visitsResolved, false);
+});

@@ -1,3 +1,4 @@
+import { startResource } from '@/shared/infra/start-resource';
 import { normalizePhone } from '@/shared/domain/phone';
 import { and, asc, desc, eq, gte, ilike, lt, or, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
@@ -89,7 +90,7 @@ export function equipmentList(search: Search) {
   );
 }
 
-export async function equipmentDetail(id: number) {
+export async function equipmentDetailResources(id: number) {
   const [row] = await db
     .select({
       equipment: equipmentTable,
@@ -112,59 +113,78 @@ export async function equipmentDetail(id: number) {
     !row.equipment.purchaseRequestId && contact
       ? normalizePhone(contact)
       : null;
-  const [records, tasks, history, candidates] = await Promise.all([
-    db
-      .select()
-      .from(serviceRecordsTable)
-      .where(eq(serviceRecordsTable.equipmentId, id))
-      .orderBy(desc(serviceRecordsTable.performedOn)),
-    db
-      .select()
-      .from(manualContactsTable)
-      .where(eq(manualContactsTable.equipmentId, id))
-      .orderBy(desc(manualContactsTable.id)),
-    db
-      .select({
-        id: serviceAuditTable.id,
-        createdAt: serviceAuditTable.createdAt,
-        actor: sql<
-          string | null
-        >`coalesce(${usersTable.name}, ${usersTable.email})`,
-        summary: sql<string | null>`${serviceAuditTable.change}->>'to'`,
-        manualAction: sql<
-          string | null
-        >`${serviceAuditTable.change}->>'manualAction'`,
-      })
-      .from(serviceAuditTable)
-      .leftJoin(usersTable, eq(usersTable.id, serviceAuditTable.actorId))
-      .where(
-        and(
-          eq(serviceAuditTable.targetId, String(id)),
-          eq(serviceAuditTable.operation, 'resolveServiceContact')
-        )
-      )
-      .orderBy(desc(serviceAuditTable.createdAt), desc(serviceAuditTable.id)),
-    phone
-      ? db
-          .select({
-            id: usersTable.id,
-            name: usersTable.name,
-            email: usersTable.email,
-            phone: usersTable.phone,
-          })
-          .from(usersTable)
-          .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
-          .where(
-            and(
-              eq(rolesTable.name, 'user'),
-              eq(phoneDigits(sql`${usersTable.phone}`), phone.slice(-10)),
-              row.equipment.userId
-                ? sql`${usersTable.id} <> ${row.equipment.userId}`
-                : undefined
-            )
+  return {
+    ...row,
+    records: startResource(
+      db
+        .select()
+        .from(serviceRecordsTable)
+        .where(eq(serviceRecordsTable.equipmentId, id))
+        .orderBy(desc(serviceRecordsTable.performedOn))
+    ),
+    tasks: startResource(
+      db
+        .select()
+        .from(manualContactsTable)
+        .where(eq(manualContactsTable.equipmentId, id))
+        .orderBy(desc(manualContactsTable.id))
+    ),
+    history: startResource(
+      db
+        .select({
+          id: serviceAuditTable.id,
+          createdAt: serviceAuditTable.createdAt,
+          actor: sql<
+            string | null
+          >`coalesce(${usersTable.name}, ${usersTable.email})`,
+          summary: sql<string | null>`${serviceAuditTable.change}->>'to'`,
+          manualAction: sql<
+            string | null
+          >`${serviceAuditTable.change}->>'manualAction'`,
+        })
+        .from(serviceAuditTable)
+        .leftJoin(usersTable, eq(usersTable.id, serviceAuditTable.actorId))
+        .where(
+          and(
+            eq(serviceAuditTable.targetId, String(id)),
+            eq(serviceAuditTable.operation, 'resolveServiceContact')
           )
-          .orderBy(asc(usersTable.id))
-      : [],
+        )
+        .orderBy(desc(serviceAuditTable.createdAt), desc(serviceAuditTable.id))
+    ),
+    candidates: startResource(
+      phone
+        ? db
+            .select({
+              id: usersTable.id,
+              name: usersTable.name,
+              email: usersTable.email,
+              phone: usersTable.phone,
+            })
+            .from(usersTable)
+            .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
+            .where(
+              and(
+                eq(rolesTable.name, 'user'),
+                eq(phoneDigits(sql`${usersTable.phone}`), phone.slice(-10)),
+                row.equipment.userId
+                  ? sql`${usersTable.id} <> ${row.equipment.userId}`
+                  : undefined
+              )
+            )
+            .orderBy(asc(usersTable.id))
+        : []
+    ),
+  };
+}
+export async function equipmentDetail(id: number) {
+  const r = await equipmentDetailResources(id);
+  if (!r) return null;
+  const [records, tasks, history, candidates] = await Promise.all([
+    r.records,
+    r.tasks,
+    r.history,
+    r.candidates,
   ]);
-  return { ...row, records, tasks, history, candidates };
+  return { ...r, records, tasks, history, candidates };
 }

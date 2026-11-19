@@ -8,7 +8,7 @@ import { ProductNavigation } from '@/modules/products/presentation/ui/widgets/Pr
 import { ProductOverview } from '@/modules/products/presentation/ui/widgets/ProductOverview';
 import { FinalCta } from '@/modules/requests/presentation/ui/widgets/FinalCta';
 import { ReviewsSection } from '@/modules/reviews/presentation/widgets/ReviewsSection';
-import { cache, Fragment, Suspense } from 'react';
+import { cache, Fragment } from 'react';
 import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.controller';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -47,9 +47,7 @@ export default async function Product({ params }: Props) {
         <ProductCharacteristics product={product} />
         <ProductDescription description={product.description} />
       </div>
-      <Suspense>
-        <ReviewsSection productSlug={product.slug} />
-      </Suspense>
+      <ReviewsSection productSlug={product.slug} productName={product.name} />
       <FinalCta />
     </Fragment>
   );

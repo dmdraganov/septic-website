@@ -4,6 +4,19 @@
   align-items: center;
   gap: 24px;
 }
+.reviews-content {
+  position: relative;
+}
+.reviews-content:has(.reviews-navigation) > h2 {
+  padding-inline-end: 16rem;
+}
+.reviews-controls:has(.reviews-navigation) {
+  position: absolute;
+  inset: 0 0 auto auto;
+}
+.reviews-section:has(.reviews-empty-result) {
+  display: none;
+}
 .reviews-heading h2 {
   margin-bottom: 0;
 }
@@ -45,6 +58,11 @@
 }
 .reviews-track::-webkit-scrollbar {
   display: none;
+}
+.reviews-track-skeleton {
+  /* Keep the shapes visible on the tinted card surface. */
+  --skeleton-fill: color-mix(in srgb, var(--surface-muted), var(--border) 45%);
+  overflow: clip;
 }
 .review-slide {
   min-width: 0;
@@ -158,8 +176,18 @@
   .reviews-track {
     grid-auto-columns: min(384px, calc((100% - 24px) / 2));
   }
+  .reviews-track-skeleton > :nth-child(3) {
+    display: none;
+  }
 }
 @media (max-width: 767px) {
+  .reviews-content:has(.reviews-navigation) > h2 {
+    padding-inline-end: 0;
+  }
+  .reviews-controls:has(.reviews-navigation) {
+    position: static;
+    margin-block-start: 16px;
+  }
   .reviews-heading {
     align-items: flex-start;
     flex-direction: column;
@@ -175,6 +203,9 @@
     grid-auto-columns: min(384px, 100%);
     gap: 16px;
     margin-top: 20px;
+  }
+  .reviews-track-skeleton > :nth-child(2) {
+    display: none;
   }
   .review-card {
     padding: 16px;

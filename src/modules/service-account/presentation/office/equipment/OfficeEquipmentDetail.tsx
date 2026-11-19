@@ -1,10 +1,19 @@
+import { startResource } from '@/shared/infra/start-resource';
+import type { ReactNode } from 'react';
+import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import { formatPhoneInput } from '@/shared/presentation/lib/phone-input';
 import { randomUUID } from 'node:crypto';
 import { OfficeDateField } from '../OfficeDateField';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { moscowDate } from '../../../domain/service-account';
 import { addDays } from '../../../domain/office-date';
-import { equipmentDetail } from '../../../infra/office/equipment.queries';
+import {
+  equipmentDetail,
+  equipmentDetailResources,
+} from '../../../infra/office/equipment.queries';
 import { productOptions } from '../../../infra/office/lookups.queries';
 import {
   officeClientPath,
@@ -31,6 +40,7 @@ import {
 import { RequestContactTask as ContactTask } from '../requests/RequestContactTask';
 import {
   EquipmentAccountField,
+  EquipmentAccountForm,
   EquipmentModelFields,
 } from './OfficeEquipmentFields';
 
@@ -41,20 +51,41 @@ export async function OfficeEquipmentDetail({
   id: number;
   search: Search;
 }) {
-  const data = await equipmentDetail(id);
-  if (!data) notFound();
+  const loaded = await equipmentDetailResources(id);
+  if (!loaded) notFound();
+  const resources = loaded;
+  const data: NonNullable<Awaited<ReturnType<typeof equipmentDetail>>> = {
+    ...resources,
+    records: [],
+    tasks: [],
+    history: [],
+    candidates: [],
+  };
   const {
     equipment,
     product,
     customer,
-    records,
+
     phone,
-    tasks,
+
     account,
-    candidates,
-    history,
   } = data;
-  const products = await productOptions();
+  const products = startResource(productOptions());
+
+  function slot(
+    name: keyof ReturnType<typeof equipmentSlots>,
+    fallback: ReactNode
+  ) {
+    return (
+      <AsyncRegion
+        value={resources[name].then((value) => ({ ...data, [name]: value }))}
+        resetKey={JSON.stringify([id, search])}
+        fallback={fallback}
+      >
+        {(data) => equipmentSlots({ id, search, data, products })[name]}
+      </AsyncRegion>
+    );
+  }
   const back =
     officeReturnHref(search.back, [
       '/admin/equipment',
@@ -76,12 +107,7 @@ export async function OfficeEquipmentDetail({
   const today = moscowDate();
   const tomorrow = addDays(today, 1);
   const overdue = serviceDay !== null && serviceDay < today;
-  const shownTasks = tasks.filter(
-    (task) =>
-      !task.resolvedAt ||
-      task.serviceOn === serviceDay ||
-      String(task.id) === search.task
-  );
+
   return (
     <>
       <Heading
@@ -161,73 +187,7 @@ export async function OfficeEquipmentDetail({
           </OfficeForm>
         )}
       </Panel>
-      {shownTasks.length > 0 && (
-        <Panel title="Связаться с клиентом">
-          {shownTasks.map((task) => (
-            <ContactTask
-              key={task.id}
-              id={'manual-contact-' + task.id}
-              resolved={Boolean(task.resolvedAt)}
-            >
-              {task.resolvedAt ? (
-                <p>{task.resolution}</p>
-              ) : (
-                <Disclosure
-                  open={search.task === String(task.id) || undefined}
-                  title={
-                    task.serviceOn ? (
-                      <>
-                        Связаться по обслуживанию{' '}
-                        <OfficeDate day={task.serviceOn} />
-                      </>
-                    ) : (
-                      'Записать попытку связи'
-                    )
-                  }
-                >
-                  <p>{task.reason}</p>
-                  <OfficeForm
-                    action={officeAction}
-                    submit="Записать результат"
-                    protectChanges
-                    resetOnSuccess
-                  >
-                    <Hidden
-                      fields={{
-                        operation: 'resolveServiceContact',
-                        equipmentId: id,
-                        manualId: task.id,
-                        key: randomUUID(),
-                      }}
-                    />
-                    <Field
-                      name="summary"
-                      label="Результат контакта"
-                      type="textarea"
-                      required
-                      maxLength={2000}
-                      hint="До 2 000 символов."
-                    />
-                    <Field
-                      name="manualAction"
-                      label="Что сделать с задачей"
-                      required
-                      options={[
-                        { value: '', label: 'Выберите действие' },
-                        {
-                          value: 'retry',
-                          label: 'Оставить открытой для повторной связи',
-                        },
-                        { value: 'resolve', label: 'Закрыть задачу' },
-                      ]}
-                    />
-                  </OfficeForm>
-                </Disclosure>
-              )}
-            </ContactTask>
-          ))}
-        </Panel>
-      )}
+      {slot('tasks', null)}
       <Panel title="Установка">
         <dl className="office-definition">
           <div>
@@ -285,46 +245,9 @@ export async function OfficeEquipmentDetail({
               account ? 'Сменить личный кабинет' : 'Привязать личный кабинет'
             }
           >
-            {candidates.length ? (
-              <OfficeForm
-                action={officeAction}
-                submit={account ? 'Сменить кабинет' : 'Привязать кабинет'}
-                confirmation={
-                  account
-                    ? 'Прежний кабинет потеряет доступ к установке. Новые напоминания о её обслуживании получит выбранный аккаунт. Перед подтверждением сверьте имя и почту клиента.'
-                    : 'Установка и напоминания о её обслуживании станут доступны в выбранном кабинете. Перед подтверждением сверьте имя и почту клиента.'
-                }
-                protectChanges
-              >
-                <Hidden
-                  fields={{
-                    operation: 'linkEquipmentAccount',
-                    equipmentId: id,
-                    revision: equipment.revision,
-                  }}
-                />
-                <Field
-                  name="userId"
-                  label="Личный кабинет клиента"
-                  required
-                  hint="Здесь только аккаунты с телефоном из карточки установки."
-                  options={[
-                    { value: '', label: 'Выберите кабинет' },
-                    ...candidates.map((candidate) => ({
-                      value: candidate.id,
-                      label: `${candidate.name} (${candidate.email}), №${candidate.id}`,
-                    })),
-                  ]}
-                />
-              </OfficeForm>
-            ) : (
-              <Empty>
-                {account
-                  ? 'Других кабинетов с этим телефоном нет.'
-                  : 'Кабинет с этим телефоном не найден.'}{' '}
-                Сверьте телефон в карточке установки с телефоном в кабинете
-                клиента.
-              </Empty>
+            {slot(
+              'candidates',
+              <FieldSkeleton label="Личный кабинет клиента" />
             )}
           </Disclosure>
         )}
@@ -332,32 +255,153 @@ export async function OfficeEquipmentDetail({
           <EquipmentForm equipment={equipment} products={products} />
         </Disclosure>
       </Panel>
-      {history.length > 0 && (
-        <Panel title="История связи по обслуживанию">
-          <ul className="office-detail-list">
-            {history.map((item) => (
-              <li key={item.id}>
-                <div>
-                  <strong>
-                    {item.manualAction === 'retry'
-                      ? 'Записана попытка, задача открыта'
-                      : 'Задача связи закрыта'}
-                  </strong>
-                  {item.summary && <p>{item.summary}</p>}
-                  <small>
-                    <time dateTime={item.createdAt.toISOString()}>
-                      {when.format(item.createdAt)}
-                    </time>
-                    {' МСК. '}
-                    {item.actor ?? 'Сотрудник не указан'}
-                  </small>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
+      {slot('history', null)}
       <Panel id="service-history" title="История работ">
+        {slot('records', <LinesSkeleton lines={4} />)}
+      </Panel>
+    </>
+  );
+}
+function equipmentSlots({
+  id,
+  search,
+  data,
+}: {
+  id: number;
+  search: Search;
+  data: NonNullable<Awaited<ReturnType<typeof equipmentDetail>>>;
+  products: Promise<Awaited<ReturnType<typeof productOptions>>>;
+}) {
+  const {
+    equipment,
+
+    records,
+
+    tasks,
+    account,
+    candidates,
+    history,
+  } = data;
+  const back =
+    officeReturnHref(search.back, [
+      '/admin/equipment',
+      '/admin/notifications',
+      '/admin/audit',
+      officeClientPath,
+      /^\/admin\/requests\/[1-9]\d*$/u,
+    ]) ?? '/admin/equipment';
+
+  const serviceDay = equipment.nextServiceOn;
+
+  const shownTasks = tasks.filter(
+    (task) =>
+      !task.resolvedAt ||
+      task.serviceOn === serviceDay ||
+      String(task.id) === search.task
+  );
+  return {
+    tasks: (
+      <>
+        {shownTasks.length > 0 && (
+          <Panel title="Связаться с клиентом">
+            {shownTasks.map((task) => (
+              <ContactTask
+                key={task.id}
+                id={'manual-contact-' + task.id}
+                resolved={Boolean(task.resolvedAt)}
+              >
+                {task.resolvedAt ? (
+                  <p>{task.resolution}</p>
+                ) : (
+                  <Disclosure
+                    open={search.task === String(task.id) || undefined}
+                    title={
+                      task.serviceOn ? (
+                        <>
+                          Связаться по обслуживанию{' '}
+                          <OfficeDate day={task.serviceOn} />
+                        </>
+                      ) : (
+                        'Записать попытку связи'
+                      )
+                    }
+                  >
+                    <p>{task.reason}</p>
+                    <OfficeForm
+                      action={officeAction}
+                      submit="Записать результат"
+                      protectChanges
+                      resetOnSuccess
+                    >
+                      <Hidden
+                        fields={{
+                          operation: 'resolveServiceContact',
+                          equipmentId: id,
+                          manualId: task.id,
+                          key: randomUUID(),
+                        }}
+                      />
+                      <Field
+                        name="summary"
+                        label="Результат контакта"
+                        type="textarea"
+                        required
+                        maxLength={2000}
+                        hint="До 2 000 символов."
+                      />
+                      <Field
+                        name="manualAction"
+                        label="Что сделать с задачей"
+                        required
+                        options={[
+                          { value: '', label: 'Выберите действие' },
+                          {
+                            value: 'retry',
+                            label: 'Оставить открытой для повторной связи',
+                          },
+                          { value: 'resolve', label: 'Закрыть задачу' },
+                        ]}
+                      />
+                    </OfficeForm>
+                  </Disclosure>
+                )}
+              </ContactTask>
+            ))}
+          </Panel>
+        )}
+      </>
+    ),
+    history: (
+      <>
+        {history.length > 0 && (
+          <Panel title="История связи по обслуживанию">
+            <ul className="office-detail-list">
+              {history.map((item) => (
+                <li key={item.id}>
+                  <div>
+                    <strong>
+                      {item.manualAction === 'retry'
+                        ? 'Записана попытка, задача открыта'
+                        : 'Задача связи закрыта'}
+                    </strong>
+                    {item.summary && <p>{item.summary}</p>}
+                    <small>
+                      <time dateTime={item.createdAt.toISOString()}>
+                        {when.format(item.createdAt)}
+                      </time>
+                      {' МСК. '}
+                      {item.actor ?? 'Сотрудник не указан'}
+                    </small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
+      </>
+    ),
+    records: (
+      <>
         {records.length ? (
           <ul className="office-detail-list">
             {records.map((item) => (
@@ -383,13 +427,32 @@ export async function OfficeEquipmentDetail({
         ) : (
           <Empty>По этой установке ещё нет записей о работах.</Empty>
         )}
-      </Panel>
-    </>
-  );
+      </>
+    ),
+    candidates: (
+      <>
+        {candidates.length ? (
+          <EquipmentAccountForm
+            key={equipment.revision}
+            equipment={equipment}
+            candidates={candidates}
+            linked={Boolean(account)}
+          />
+        ) : (
+          <Empty>
+            {account
+              ? 'Других кабинетов с этим телефоном нет.'
+              : 'Кабинет с этим телефоном не найден.'}{' '}
+            Сверьте телефон в карточке установки с телефоном в кабинете клиента.
+          </Empty>
+        )}
+      </>
+    ),
+  };
 }
 
-export async function OfficeNewEquipment() {
-  const products = await productOptions();
+export function OfficeNewEquipment() {
+  const products = startResource(productOptions());
   return (
     <>
       <Heading
@@ -410,7 +473,7 @@ function EquipmentForm({
   equipment?: NonNullable<
     Awaited<ReturnType<typeof equipmentDetail>>
   >['equipment'];
-  products: Awaited<ReturnType<typeof productOptions>>;
+  products: Promise<Awaited<ReturnType<typeof productOptions>>>;
 }) {
   const linked = Boolean(equipment?.purchaseRequestId);
   return (
@@ -443,16 +506,31 @@ function EquipmentForm({
             name="contactPhone"
             label="Телефон клиента"
             type="tel"
-            initial={equipment?.contactPhone}
+            initial={
+              formatPhoneInput(equipment?.contactPhone ?? null) ||
+              equipment?.contactPhone
+            }
             required
             maxLength={30}
           />
           {!equipment && <EquipmentAccountField />}
-          <EquipmentModelFields
-            products={products}
-            initial={equipment?.productId}
-            externalModel={equipment?.externalModel}
-          />
+          <AsyncRegion
+            value={products}
+            fallback={
+              <>
+                <FieldSkeleton label="Модель каталога" />
+                <FieldSkeleton label="Название модели вне каталога" />
+              </>
+            }
+          >
+            {(products) => (
+              <EquipmentModelFields
+                products={products}
+                initial={equipment?.productId}
+                externalModel={equipment?.externalModel}
+              />
+            )}
+          </AsyncRegion>
         </>
       )}
       <Field

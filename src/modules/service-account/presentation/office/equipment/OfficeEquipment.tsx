@@ -1,29 +1,49 @@
-import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
+import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import { TableSkeleton } from '../office-ui';
+import { OfficeFilterBar, officeFilterPeriod } from '../OfficeFilterBar';
+import { OfficeSearchField } from '../OfficeSearchField';
 import Link from 'next/link';
 import { OfficeDateField } from '../OfficeDateField';
+import {
+  officeDateRangeError,
+  parseOfficeDate,
+} from '../../../domain/office-date';
 import { moscowDate } from '../../../domain/service-account';
 import { equipmentList } from '../../../infra/office/equipment.queries';
 import { type Search } from '@/modules/service-account/domain/office-search';
-import {
-  ActionField as Field,
-  HiddenFields as Hidden,
-} from '@/shared/presentation/components/forms/ActionForm';
+import { HiddenFields as Hidden } from '@/shared/presentation/components/forms/ActionForm';
 import {
   DataTable,
   Empty,
   Heading,
   OfficePagination,
+  OfficeViewNav,
   OfficeDate,
   officeHref,
   Panel,
   Status,
 } from '../office-ui';
 
-export async function OfficeEquipment({ search }: { search: Search }) {
-  const list = await equipmentList(search);
-  const equipment = list.rows;
+export function OfficeEquipment({ search }: { search: Search }) {
+  const equipmentColumns = [
+    'Установка',
+    'Клиент',
+    'Объект',
+    'Следующее обслуживание',
+  ];
+
+  const listPromise = equipmentList(search);
+
   const today = moscowDate();
-  const href = officeHref('/admin/equipment', search);
+  const path = '/admin/equipment';
+  const href = officeHref(path, search);
+  const dateError = officeDateRangeError(
+    search.from,
+    search.to,
+    parseOfficeDate(search.from),
+    parseOfficeDate(search.to)
+  );
   return (
     <>
       <Heading
@@ -35,98 +55,141 @@ export async function OfficeEquipment({ search }: { search: Search }) {
           </Link>
         }
       />
-      <nav className="office-tabs" aria-label="Списки оборудования">
-        <Link
-          href="/admin/equipment"
-          aria-current={search.view !== 'overdue' ? 'page' : undefined}
-        >
-          Все установки
-        </Link>
-        <Link
-          href="/admin/equipment?view=overdue"
-          aria-current={search.view === 'overdue' ? 'page' : undefined}
-        >
-          Просрочено обслуживание
-        </Link>
-      </nav>
-      <OfficeFilterForm
-        key={JSON.stringify(search)}
-        className="office-filters"
-        action="/admin/equipment"
+      <OfficeViewNav
+        label="Списки оборудования"
+        items={[
+          {
+            href: path,
+            label: 'Все установки',
+            current: search.view !== 'overdue',
+          },
+          {
+            href: path + '?view=overdue',
+            label: 'Просрочено обслуживание',
+            current: search.view === 'overdue',
+          },
+        ]}
+      />
+      <OfficeFilterBar
+        action={path}
+        label="Поиск и фильтры оборудования"
+        search={search}
+        reset={{ view: search.view }}
+        hidden={
+          <Hidden fields={{ view: search.view, customer: search.customer }} />
+        }
+        filters={[
+          { name: 'q', label: 'Поиск' },
+          {
+            name: 'customer',
+            label: 'Аккаунт клиента',
+            value: '№' + search.customer,
+          },
+          {
+            name: 'from',
+            related: ['to'],
+            label: 'Срок обслуживания',
+            value: officeFilterPeriod(search.from, search.to),
+            advanced: true,
+          },
+        ]}
+        openAdvanced={Boolean(dateError)}
+        advanced={
+          <>
+            <OfficeDateField
+              name="from"
+              label="Обслуживание с"
+              initial={search.from}
+              error={
+                dateError?.field === 'from' ? dateError.message : undefined
+              }
+            />
+            <OfficeDateField
+              name="to"
+              label="Обслуживание по"
+              initial={search.to}
+              error={dateError?.field === 'to' ? dateError.message : undefined}
+            />
+          </>
+        }
       >
-        <Hidden fields={{ view: search.view, customer: search.customer }} />
-        <Field
+        <OfficeSearchField
           name="q"
-          type="search"
           label="Поиск установки"
           initial={search.q}
-          maxLength={100}
-          placeholder="Адрес, телефон или серийный номер…"
+          placeholder="Адрес, телефон или серийный номер"
         />
-        <OfficeDateField
-          name="from"
-          label="Обслуживание с"
-          initial={search.from}
-        />
-        <OfficeDateField name="to" label="По" initial={search.to} />
-        <OfficeFilterSubmit>Показать</OfficeFilterSubmit>
-        {(search.q ||
-          search.from ||
-          search.to ||
-          search.customer ||
-          search.view) && (
-          <Link className="office-text-link" href="/admin/equipment">
-            Сбросить
-          </Link>
-        )}
-      </OfficeFilterForm>
-      <Panel title="Установки" count={list.total}>
-        {equipment.length ? (
-          <DataTable
-            columns={[
-              'Установка',
-              'Клиент',
-              'Объект',
-              'Следующее обслуживание',
-            ]}
-            rows={equipment.map(({ equipment, product, customer }) => ({
-              key: equipment.id,
-              cells: [
-                <Link
-                  key="equipment"
-                  className="office-record-link"
-                  href={officeHref('/admin/equipment/' + equipment.id, {
-                    back: href,
-                  })}
-                >
-                  {product} №{equipment.id}
-                </Link>,
-                customer,
-                equipment.locality + ', ' + equipment.address,
-                equipment.nextServiceOn ? (
-                  <Status
-                    tone={
-                      equipment.nextServiceOn < today ? 'attention' : 'neutral'
-                    }
-                  >
-                    {equipment.nextServiceOn < today && 'Просрочено: '}
-                    <OfficeDate day={equipment.nextServiceOn} />
-                  </Status>
+      </OfficeFilterBar>
+      <Panel
+        title="Установки"
+        count={
+          <AsyncRegion
+            value={listPromise}
+            resetKey={JSON.stringify(search)}
+            fallback={<Skeleton className="h-4 w-8" />}
+            errorFallback={<span aria-label="Данные недоступны">—</span>}
+            label={null}
+          >
+            {(list) => list.total}
+          </AsyncRegion>
+        }
+      >
+        <AsyncRegion
+          value={listPromise}
+          resetKey={JSON.stringify(search)}
+          fallback={<TableSkeleton columns={equipmentColumns} />}
+        >
+          {(list) => {
+            const equipment = list.rows;
+            return (
+              <>
+                {equipment.length ? (
+                  <DataTable
+                    columns={equipmentColumns}
+                    rows={equipment.map(({ equipment, product, customer }) => ({
+                      key: equipment.id,
+                      cells: [
+                        <Link
+                          key="equipment"
+                          className="office-record-link"
+                          href={officeHref('/admin/equipment/' + equipment.id, {
+                            back: href,
+                          })}
+                        >
+                          {product} №{equipment.id}
+                        </Link>,
+                        customer,
+                        equipment.locality + ', ' + equipment.address,
+                        equipment.nextServiceOn ? (
+                          <Status
+                            tone={
+                              equipment.nextServiceOn < today
+                                ? 'attention'
+                                : 'neutral'
+                            }
+                          >
+                            {equipment.nextServiceOn < today && 'Просрочено: '}
+                            <OfficeDate day={equipment.nextServiceOn} />
+                          </Status>
+                        ) : (
+                          'Не назначено'
+                        ),
+                      ],
+                    }))}
+                  />
                 ) : (
-                  'Не назначено'
-                ),
-              ],
-            }))}
-          />
-        ) : (
-          <Empty>Установок с такими условиями нет.</Empty>
-        )}
+                  <Empty>Установок с такими условиями нет.</Empty>
+                )}
+                <OfficePagination
+                  path="/admin/equipment"
+                  search={search}
+                  pagination={list}
+                />
+              </>
+            );
+          }}
+        </AsyncRegion>
       </Panel>
-      <OfficePagination
-        path="/admin/equipment"
-        search={search}
-        pagination={list}
-      />
     </>
   );
 }

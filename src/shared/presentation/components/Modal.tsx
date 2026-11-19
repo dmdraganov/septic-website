@@ -8,6 +8,7 @@ let originalOverflow = '';
 let originalPaddingRight = '';
 
 export function Modal({
+  id,
   open,
   onClose,
   title,
@@ -15,6 +16,7 @@ export function Modal({
   children,
   className = '',
 }: {
+  id?: string;
   open: boolean;
   onClose: () => void;
   title: string;
@@ -55,6 +57,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
+      id={id}
       className={`modal ${className}`}
       aria-labelledby={titleId}
       aria-describedby={open ? descriptionId : undefined}

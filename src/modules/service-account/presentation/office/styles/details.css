@@ -57,27 +57,110 @@
   gap: 0.25rem;
   overflow-wrap: anywhere;
 }
-.office-account-comparison {
+.office-account-choice,
+.office-account-contact,
+.office-account-results {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 0.75rem;
-  margin: 0;
+  gap: 0.5rem;
+  min-width: 0;
 }
-.office-account-comparison > div {
+.office-account-selection,
+.office-account-contact {
   min-width: 0;
   padding: 0.75rem;
-  border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--surface-muted);
+  background: var(--primary-subtle);
+  overflow-wrap: anywhere;
 }
-.office-account-comparison dt {
-  margin-bottom: 0.25rem;
+.office-account-contact {
+  background: var(--surface-muted);
+  gap: 0.125rem;
+}
+.office-account-contact > :first-child,
+.office-account-number {
   color: var(--muted);
   font-size: 0.875rem;
-  font-weight: 650;
 }
-.office-account-comparison dd {
+.office-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.office-account-actions > .office-text-link {
+  border: 0;
+  background: none;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.office-account-dialog[open] {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+.office-account-dialog h2 {
+  margin-bottom: 0;
+}
+.office-account-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+}
+.office-account-search > button {
+  margin-top: 1.6875rem;
+}
+.office-account-options {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
   margin: 0;
+  list-style: none;
+}
+.office-account-options button {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+.office-account-options button:is(:hover, [data-selected]) {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+}
+.office-account-options button > svg {
+  flex: none;
+  color: var(--primary);
+}
+.office-account-options .office-account-identity,
+.office-account-selection {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.office-account-identity > :not(:first-child, .office-account-number) {
+  grid-column: 1 / -1;
+}
+.office-account-options .office-account-identity {
+  flex: 1;
+}
+.office-account-results > p:empty {
+  margin: 0;
+}
+@media (width < 26rem) {
+  .office-account-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-account-search > button {
+    margin-top: 0;
+    justify-self: start;
+  }
 }
 .office-disclosure {
   border-top: 1px solid var(--border);
@@ -181,7 +264,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
-.office-calendar[data-week='true'] {
+.office-calendar[data-single='false'] {
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .office-calendar-agenda {

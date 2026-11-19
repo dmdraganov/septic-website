@@ -1,3 +1,6 @@
+import { Suspense } from 'react';
+import { SkeletonStatus } from '@/shared/presentation/components/Skeleton';
+import { AccountListSkeleton } from './AccountListSkeleton';
 import Link from 'next/link';
 import { MessageSquare } from 'lucide-react';
 import { accountSections } from '@/shared/presentation/data/account-sections';
@@ -11,10 +14,26 @@ const reviewStatus = {
   rejected: 'Отклонён',
 } as const;
 
-export async function AccountReviews({ userId }: { userId: number }) {
-  const reviews = await getClientReviews(userId);
+export function AccountReviews({ userId }: { userId: number }) {
   return (
     <div className={styles.panel}>
+      <Suspense
+        fallback={
+          <>
+            <SkeletonStatus>Загружаем данные…</SkeletonStatus>
+            <AccountListSkeleton />
+          </>
+        }
+      >
+        <AccountReviewsData userId={userId} />
+      </Suspense>
+    </div>
+  );
+}
+async function AccountReviewsData({ userId }: { userId: number }) {
+  const reviews = await getClientReviews(userId);
+  return (
+    <>
       {reviews.length ? (
         <ul className={styles.list}>
           {reviews.map((review) => (
@@ -52,6 +71,6 @@ export async function AccountReviews({ userId }: { userId: number }) {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

@@ -1,106 +1,64 @@
 'use client';
 
-import { useId, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
-import { OfficeAccountChoice } from '../clients/OfficeAccountChoice';
-import { findOfficeAccounts } from '../office-actions';
-import { officeAccountSearchSchema } from '../office-form-schemas';
+import { useState } from 'react';
+import {
+  ActionField as Field,
+  HiddenFields as Hidden,
+} from '@/shared/presentation/components/forms/ActionForm';
+import {
+  OfficeAccountChoice,
+  type OfficeAccount,
+} from '../clients/OfficeAccountChoice';
+import { OfficeForm } from '../OfficeForm';
+import { officeAction } from '../office-actions';
 
 export function EquipmentAccountField() {
-  const id = useId();
-  const {
-    register,
-    handleSubmit,
-    setError,
-    formState: { errors, isSubmitting: pending },
-  } = useForm({
-    resolver: zodResolver(officeAccountSearchSchema),
-    mode: 'onTouched',
-  });
-  const [result, setResult] =
-    useState<Awaited<ReturnType<typeof findOfficeAccounts>>>();
-  const error = errors.query?.message;
-  const [selectedId, setSelectedId] = useState('');
-  const [resultVersion, setResultVersion] = useState(0);
-  const selected = result?.accounts.find(
-    (account) => String(account.id) === selectedId
-  );
+  return <OfficeAccountChoice lookup={{ kind: 'equipment' }} optional />;
+}
 
-  function search() {
-    if (pending) return;
-    void handleSubmit(async ({ query }) => {
-      try {
-        setResult(await findOfficeAccounts(query));
-        setSelectedId('');
-        setResultVersion((value) => value + 1);
-      } catch {
-        setError('query', {
-          type: 'server',
-          message: 'Не удалось найти аккаунты. Повторите поиск.',
-        });
-      }
-    })();
-  }
-
+export function EquipmentAccountForm({
+  equipment,
+  candidates,
+  linked,
+}: {
+  equipment: {
+    id: number;
+    revision: number;
+    customerName: string | null;
+    contactPhone: string | null;
+  };
+  candidates: OfficeAccount[];
+  linked: boolean;
+}) {
+  const [selected, setSelected] = useState<OfficeAccount>();
   return (
-    <details className="office-disclosure">
-      <summary>Привязать аккаунт клиента</summary>
-      <div>
-        <div className="action-field">
-          <label htmlFor={id}>Имя, телефон или почта</label>
-          <input
-            {...register('query')}
-            data-action-ignore
-            id={id}
-            type="search"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={100}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? id + '-error' : undefined}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                search();
-              }
-            }}
-          />
-          {error && (
-            <p id={id + '-error'} role="alert" className="action-alert">
-              {error}
-            </p>
-          )}
-        </div>
-        <div className="action-row">
-          <button
-            className="action-button action-secondary"
-            type="button"
-            onClick={search}
-            disabled={pending}
-            data-pending={pending || undefined}
-          >
-            {pending ? 'Ищем аккаунты…' : 'Найти аккаунт'}
-          </button>
-        </div>
-        {result && (
-          <p role="status" className="office-muted">
-            {result.total
-              ? `Показано ${result.accounts.length} из ${result.total}. Сверьте телефон аккаунта с телефоном установки.`
-              : 'Аккаунты не найдены. Уточните запрос.'}
-          </p>
-        )}
-        {!!result?.accounts.length && (
-          <OfficeAccountChoice
-            key={resultVersion}
-            accounts={result.accounts}
-            selected={selected}
-            onSelect={setSelectedId}
-          />
-        )}
-      </div>
-    </details>
+    <OfficeForm
+      action={officeAction}
+      submit={linked ? 'Сменить кабинет' : 'Привязать кабинет'}
+      submitDisabled={!selected}
+      confirmation={
+        selected &&
+        (linked
+          ? `Прежний кабинет потеряет доступ к установке. Установка и напоминания будут доступны в кабинете ${selected.email} (аккаунт №${selected.id}).`
+          : `Установка и напоминания будут доступны в кабинете ${selected.email} (аккаунт №${selected.id}).`)
+      }
+    >
+      <Hidden
+        fields={{
+          operation: 'linkEquipmentAccount',
+          equipmentId: equipment.id,
+          revision: equipment.revision,
+        }}
+      />
+      <OfficeAccountChoice
+        lookup={{ kind: 'candidates', accounts: candidates }}
+        contact={{
+          name: equipment.customerName,
+          phone: equipment.contactPhone,
+        }}
+        onSelect={setSelected}
+      />
+    </OfficeForm>
   );
 }
 

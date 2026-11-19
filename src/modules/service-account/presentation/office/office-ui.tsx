@@ -6,6 +6,7 @@ import { type Search } from '@/modules/service-account/domain/office-search';
 import { dayStart } from '../../domain/office-date';
 import { moscowDate } from '../../domain/service-account';
 import { visitLabels } from './labels';
+import { Skeleton } from '@/shared/presentation/components/Skeleton';
 
 export function officeVisitStatus(visit: {
   status: keyof typeof visitLabels;
@@ -103,6 +104,28 @@ export function officeHref(path: string, search: Search) {
   return query.size ? path + '?' + query : path;
 }
 
+export function OfficeViewNav({
+  label,
+  items,
+}: {
+  label: string;
+  items: readonly { href: string; label: ReactNode; current?: boolean }[];
+}) {
+  return (
+    <nav className="office-tabs" aria-label={label}>
+      {items.map(({ href, label, current }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={current ? 'page' : undefined}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export function Heading({
   title,
   description,
@@ -143,7 +166,7 @@ export function Panel({
 }: {
   id?: string;
   title: string;
-  count?: number;
+  count?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -255,6 +278,20 @@ export function DataTable({
         ))}
       </tbody>
     </table>
+  );
+}
+
+export function TableSkeleton({ columns }: { columns: string[] }) {
+  return (
+    <DataTable
+      columns={columns}
+      rows={[0, 1, 2].map((key) => ({
+        key,
+        cells: columns.map((column) => (
+          <Skeleton key={column} className="my-2 h-4 w-3/4" />
+        )),
+      }))}
+    />
   );
 }
 

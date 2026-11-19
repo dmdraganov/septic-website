@@ -175,6 +175,43 @@
   padding-top: 1rem;
   gap: 1rem;
 }
+.modal.office-menu-dialog {
+  inset: 0 0 0 auto;
+  width: min(22rem, calc(100% - 1.5rem));
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+  box-shadow: var(--shadow-dialog);
+}
+.office-menu-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.office-menu-dialog > .modal-close {
+  top: calc(0.625rem + env(safe-area-inset-top));
+  right: calc(1rem + env(safe-area-inset-right));
+}
+.office-menu-dialog .office-menu-title {
+  display: flex;
+  align-items: center;
+  min-height: calc(4rem + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) calc(4.5rem + env(safe-area-inset-right)) 0
+    calc(1rem + env(safe-area-inset-left));
+  border-bottom: 1px solid var(--border);
+  font-weight: 750;
+}
+.office-menu-dialog .office-sidebar-content {
+  min-height: 0;
+  padding: 0.75rem calc(1rem + env(safe-area-inset-right))
+    calc(1rem + env(safe-area-inset-bottom))
+    calc(1rem + env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .office-nav,
 .office-nav-group {
   display: grid;

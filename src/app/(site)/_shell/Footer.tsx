@@ -22,10 +22,14 @@ export function Footer() {
             <NavigationLinks />
           </nav>
           <div className="footer-contact">
-            <a href={phone.href}>{phone.label}</a>
-            <p>С 9:00 до 19:00</p>
-            <p>Москва и Московская область</p>
-            <MessengerLinks compact />
+            <div className="footer-contact-group">
+              <a href={phone.href}>{phone.label}</a>
+              <p>Москва и Московская область</p>
+            </div>
+            <div className="footer-contact-group">
+              <p>С 9:00 до 19:00</p>
+              <MessengerLinks compact />
+            </div>
           </div>
         </div>
         <div className="footer-bottom">

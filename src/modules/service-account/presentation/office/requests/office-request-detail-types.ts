@@ -1,4 +1,3 @@
-import type { clientList } from '../../../infra/office/clients.queries';
 import type { crewRows } from '../../../infra/office/visits.queries';
 import type {
   productOptions,
@@ -13,7 +12,6 @@ export type RequestSnapshot = { requestId: number; revision: number };
 export type Staff = Awaited<ReturnType<typeof staffDirectory>>;
 export type Crews = Awaited<ReturnType<typeof crewRows>>;
 export type Products = Awaited<ReturnType<typeof productOptions>>;
-export type Accounts = Awaited<ReturnType<typeof clientList>>;
 export type ActiveVisit = RequestDetailData['visits'][number]['visit'];
 export type LastContact = {
   entry: RequestDetailData['events'][number]['entry'];

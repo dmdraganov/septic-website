@@ -39,19 +39,15 @@ type RequestValues = typeof requestsTable.$inferInsert;
 type Request = typeof requestsTable.$inferSelect;
 type Crew = typeof crewsTable.$inferSelect;
 
-export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
-  const { now, topics, consentId, productId, managerId, client, client2 } =
-    demo;
-  const today = moscowDate(now);
-  const day = (offset: number) => addDays(today, offset);
-  const at = (offset: number, time = '12:00') =>
-    new Date(`${day(offset)}T${time}:00+03:00`);
-  const locality = 'Истра';
-  const address = 'Демонстрационная улица, 10';
-  const address2 = 'Демонстрационная улица, 12';
-  const guest = { name: 'Вера', phone: client.phone };
-
-  async function request(
+export function createDemoRequestWriter(
+  tx: DbClient,
+  {
+    topics,
+    consentId,
+    managerId,
+  }: Pick<DemoRequests, 'topics' | 'consentId' | 'managerId'>
+) {
+  return async function request(
     code: RequestTopicCode,
     contact: Contact,
     text: string,
@@ -66,7 +62,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
       name: contact.name,
       phone: contact.phone,
       consentDocumentId: consentId,
-      locality,
+      locality: values.locality ?? 'Истра',
       address: values.address,
       text: `Демо · ${text}`,
     };
@@ -97,7 +93,20 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
       });
     }
     return row;
-  }
+  };
+}
+
+export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
+  const { now, productId, managerId, client, client2 } = demo;
+  const today = moscowDate(now);
+  const day = (offset: number) => addDays(today, offset);
+  const at = (offset: number, time = '12:00') =>
+    new Date(`${day(offset)}T${time}:00+03:00`);
+  const locality = 'Истра';
+  const address = 'Демонстрационная улица, 10';
+  const address2 = 'Демонстрационная улица, 12';
+  const guest = { name: 'Вера', phone: client.phone };
+  const request = createDemoRequestWriter(tx, demo);
 
   const crewNames = ['Демо · Север', 'Демо · Юг'];
   const crews = await tx

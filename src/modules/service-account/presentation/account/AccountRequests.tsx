@@ -1,3 +1,6 @@
+import { Suspense } from 'react';
+import { SkeletonStatus } from '@/shared/presentation/components/Skeleton';
+import { AccountListSkeleton } from './AccountListSkeleton';
 import Link from 'next/link';
 import { CalendarClock, ChevronDown, ClipboardList } from 'lucide-react';
 import { RequestButton } from '@/modules/requests/presentation/ui/components/RequestButton';
@@ -14,14 +17,30 @@ import {
 import styles from './service-dashboard.module.css';
 import { date, localDate } from './AccountEquipment';
 
-export async function AccountRequests({ userId }: { userId: number }) {
+export function AccountRequests({ userId }: { userId: number }) {
+  return (
+    <div className={styles.panel}>
+      <Suspense
+        fallback={
+          <>
+            <SkeletonStatus>Загружаем данные…</SkeletonStatus>
+            <AccountListSkeleton />
+          </>
+        }
+      >
+        <AccountRequestsData userId={userId} />
+      </Suspense>
+    </div>
+  );
+}
+async function AccountRequestsData({ userId }: { userId: number }) {
   const [requests, history] = await Promise.all([
     getClientRequests(userId),
     getClientRequestHistory(userId),
   ]);
   const historyByRequest = Map.groupBy(history, (item) => item.requestId);
   return (
-    <div className={styles.panel}>
+    <>
       {requests.length ? (
         <ul className={styles.list}>
           {requests.map((item) => {
@@ -130,6 +149,6 @@ export async function AccountRequests({ userId }: { userId: number }) {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

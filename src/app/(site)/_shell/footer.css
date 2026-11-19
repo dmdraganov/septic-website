@@ -19,10 +19,12 @@
   gap: 48px;
   padding-bottom: 48px;
 }
-.footer-main > div > p {
+.footer-main p {
   font-size: 0.875rem;
   color: var(--inverse-muted);
   line-height: 1.571;
+}
+.footer-main > div > p {
   margin: 16px 0 0;
 }
 .footer-main nav {
@@ -42,12 +44,28 @@
 .site-footer .brand {
   font-size: 1.75rem;
 }
-.footer-contact > a {
+.footer-contact,
+.footer-contact-group {
+  display: grid;
+}
+.footer-contact {
+  gap: 16px;
+}
+.footer-contact-group {
+  justify-items: start;
+  gap: 8px;
+}
+.footer-contact-group > a {
   font-size: 1.125rem;
   font-weight: 600;
 }
-.footer-contact > p {
-  margin-top: 8px;
+.footer-contact-group > p {
+  margin: 0;
+}
+.footer-contact .messengers {
+  margin-top: 0;
+  /* Align the 24px icon with the text inside its 44px touch target. */
+  margin-inline-start: -10px;
 }
 .footer-bottom {
   display: flex;
@@ -69,15 +87,10 @@
     gap: 32px;
   }
   .footer-contact {
-    grid-column: 1/-1;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .footer-contact > p {
-    margin: 0;
-  }
-  .footer-contact .messengers {
-    margin: 0;
+    grid-column: 1 / -1;
+    grid-template-columns: inherit;
+    column-gap: inherit;
+    align-items: baseline;
   }
 }
 @media (max-width: 767px) {
@@ -104,17 +117,8 @@
   .footer-main > div > p {
     margin-top: 12px;
   }
-  .footer-contact {
-    display: block;
-  }
-  .footer-contact > a {
+  .footer-contact-group > a {
     font-size: 1.25rem;
-  }
-  .footer-contact > p {
-    margin-top: 8px;
-  }
-  .footer-contact .messengers {
-    margin-top: 16px;
   }
   .footer-bottom {
     flex-direction: column;

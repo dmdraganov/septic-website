@@ -16,9 +16,6 @@
 .office-filters .action-field:has(input[type='search']) {
   flex-basis: 14rem;
 }
-.office-visit-filters .action-field:has(select[name='view']) {
-  flex-basis: min(100%, 14rem);
-}
 .office-filters .office-date-field {
   flex: 1 1 9.5rem;
   max-width: 11rem;
@@ -62,9 +59,77 @@
   margin-block-start: 1.6875rem;
 }
 
-.office-request-filters .office-filters .action-field {
-  max-width: none;
+.office-filter-bar > .office-disclosure > div {
+  padding-block: 0.5rem 0;
 }
-.office-request-filters > .office-disclosure > div {
-  padding-bottom: 0;
+.office-filter-bar > .office-disclosure > summary {
+  justify-content: start;
+  font-size: 0.875rem;
+}
+.office-filter-bar .office-filters .action-field {
+  min-width: 0;
+  max-width: 22rem;
+}
+.office-filter-bar .office-filters .action-field:has(input[type='search']) {
+  max-width: 30rem;
+}
+.office-filter-actions {
+  align-items: center;
+}
+.office .office-applied-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 0 0;
+  margin: 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+.office-applied-filters li {
+  min-width: 0;
+  max-width: 100%;
+}
+.office-applied-filters a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.office-applied-filters a:hover {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+}
+.office-applied-filters svg {
+  flex: none;
+  color: var(--primary);
+}
+
+@container office-content (width >= 44rem) {
+  .office-filter-bar:not(:has(> details)) {
+    grid-template-columns: minmax(0, 32rem) auto;
+    justify-content: start;
+  }
+  .office-filter-bar:not(:has(> details)) > .office-filter-actions {
+    margin-top: 1.6875rem;
+    align-self: start;
+  }
+  .office-filter-bar > :is(.office-applied-filters, .action-alert) {
+    grid-column: 1 / -1;
+  }
+}
+
+@container office-content (width < 30rem) {
+  .office-filter-bar .office-filters .action-field {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
 }

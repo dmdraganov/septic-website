@@ -7,13 +7,13 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 
 export function ReviewsCarousel({
   reviews,
-  productName,
+  titleId,
 }: {
   reviews: Review[];
-  productName?: string;
+  titleId: string;
 }) {
   const trackId = useId();
-  const titleId = useId();
+
   const hintId = useId();
   const trackRef = useRef<HTMLDivElement>(null);
   const targetIndex = useRef(0);
@@ -89,107 +89,97 @@ export function ReviewsCarousel({
   };
 
   return (
-    <section
-      className="section white-section reviews-section"
-      id="reviews"
-      aria-labelledby={titleId}
-    >
-      <div className="container">
-        <div className="reviews-heading">
-          <h2 id={titleId}>
-            {productName ? `Отзывы о модели ${productName}` : 'Отзывы клиентов'}
-          </h2>
-          {canScroll ? (
-            <div
-              className="reviews-navigation"
-              role="group"
-              aria-label="Навигация по отзывам"
+    <>
+      <div className="reviews-controls">
+        {canScroll ? (
+          <div
+            className="reviews-navigation"
+            role="group"
+            aria-label="Навигация по отзывам"
+          >
+            <span
+              className="reviews-counter"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
             >
-              <span
-                className="reviews-counter"
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-              >
-                <span className="sr-only">Отзывы </span>
-                {range.count === 1
-                  ? last
-                  : `${range.first + 1}–${last}`} из {reviews.length}
-              </span>
-              <button
-                className="icon-button reviews-arrow"
-                aria-label="Предыдущие отзывы"
-                aria-controls={trackId}
-                aria-disabled={range.first === 0}
-                onClick={() => {
-                  if (range.first > 0)
-                    scrollToReview(targetIndex.current - range.count);
-                }}
-              >
-                <ChevronLeft aria-hidden="true" />
-              </button>
-              <button
-                className="icon-button reviews-arrow"
-                aria-label="Следующие отзывы"
-                aria-controls={trackId}
-                aria-disabled={last === reviews.length}
-                onClick={() => {
-                  if (last < reviews.length)
-                    scrollToReview(targetIndex.current + range.count);
-                }}
-              >
-                <ChevronRight aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
-        </div>
-        <p id={hintId} className="sr-only">
-          Листайте отзывы стрелками влево и вправо. Home — первый отзыв, End —
-          последний.
-        </p>
-        <div
-          ref={trackRef}
-          id={trackId}
-          className="reviews-track"
-          role="group"
-          aria-roledescription={canScroll ? 'слайдер' : undefined}
-          aria-labelledby={titleId}
-          aria-describedby={canScroll ? hintId : undefined}
-          tabIndex={canScroll ? 0 : undefined}
-          onKeyDown={(event) => {
-            if (event.target !== event.currentTarget) return;
-            switch (event.key) {
-              case 'ArrowLeft':
-                scrollToReview(targetIndex.current - 1);
-                break;
-              case 'ArrowRight':
-                scrollToReview(targetIndex.current + 1);
-                break;
-              case 'Home':
-                scrollToReview(0);
-                break;
-              case 'End':
-                scrollToReview(reviews.length);
-                break;
-              default:
-                return;
-            }
-            event.preventDefault();
-          }}
-        >
-          {reviews.map((review, index) => (
-            <div
-              key={review.id}
-              className="review-slide"
-              role="group"
-              aria-label={`Отзыв ${index + 1} из ${reviews.length}`}
-              inert={index < range.first || index >= last}
+              <span className="sr-only">Отзывы </span>
+              {range.count === 1 ? last : `${range.first + 1}–${last}`} из{' '}
+              {reviews.length}
+            </span>
+            <button
+              className="icon-button reviews-arrow"
+              aria-label="Предыдущие отзывы"
+              aria-controls={trackId}
+              aria-disabled={range.first === 0}
+              onClick={() => {
+                if (range.first > 0)
+                  scrollToReview(targetIndex.current - range.count);
+              }}
             >
-              <ReviewCard review={review} />
-            </div>
-          ))}
-        </div>
+              <ChevronLeft aria-hidden="true" />
+            </button>
+            <button
+              className="icon-button reviews-arrow"
+              aria-label="Следующие отзывы"
+              aria-controls={trackId}
+              aria-disabled={last === reviews.length}
+              onClick={() => {
+                if (last < reviews.length)
+                  scrollToReview(targetIndex.current + range.count);
+              }}
+            >
+              <ChevronRight aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
       </div>
-    </section>
+      <p id={hintId} className="sr-only">
+        Листайте отзывы стрелками влево и вправо. Home — первый отзыв, End —
+        последний.
+      </p>
+      <div
+        ref={trackRef}
+        id={trackId}
+        className="reviews-track"
+        role="group"
+        aria-roledescription={canScroll ? 'слайдер' : undefined}
+        aria-labelledby={titleId}
+        aria-describedby={canScroll ? hintId : undefined}
+        tabIndex={canScroll ? 0 : undefined}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          switch (event.key) {
+            case 'ArrowLeft':
+              scrollToReview(targetIndex.current - 1);
+              break;
+            case 'ArrowRight':
+              scrollToReview(targetIndex.current + 1);
+              break;
+            case 'Home':
+              scrollToReview(0);
+              break;
+            case 'End':
+              scrollToReview(reviews.length);
+              break;
+            default:
+              return;
+          }
+          event.preventDefault();
+        }}
+      >
+        {reviews.map((review, index) => (
+          <div
+            key={review.id}
+            className="review-slide"
+            role="group"
+            aria-label={`Отзыв ${index + 1} из ${reviews.length}`}
+            inert={index < range.first || index >= last}
+          >
+            <ReviewCard review={review} />
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

@@ -1,4 +1,8 @@
-import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
+import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import { TableSkeleton } from '../office-ui';
+import { OfficeFilterBar } from '../OfficeFilterBar';
+import { OfficeSearchField } from '../OfficeSearchField';
 import Link from 'next/link';
 import { PackagePlus } from 'lucide-react';
 import { officeProducts } from '@/modules/products/application/management/office-catalog';
@@ -16,18 +20,32 @@ import {
   Status,
 } from '../office-ui';
 
-export async function OfficeCatalog({
+export function OfficeCatalog({
   search: { draftDeleted, ...search },
 }: {
   search: Search;
 }) {
+  const catalogColumns = [
+    'Модель',
+    'Последняя опубликованная цена',
+    'Публикация',
+    'Черновик',
+  ];
+
   const path = '/admin/catalog';
-  const list = await paginateOffice(
+  const listPromise = paginateOffice(
     search,
     (limit, offset) => officeProducts(search).limit(limit).offset(offset),
     rowTotal
   );
   const filtered = search.q || search.publication;
+  const publicationOptions = [
+    { value: '', label: 'Все модели' },
+    { value: 'published', label: 'Опубликованы' },
+    { value: 'draft', label: 'Есть черновик' },
+    { value: 'unpublished', label: 'Не опубликованы' },
+    { value: 'archived', label: 'В архиве' },
+  ];
   return (
     <>
       <Heading
@@ -48,95 +66,115 @@ export async function OfficeCatalog({
           Черновик удалён.
         </p>
       )}
-      <OfficeFilterForm
-        key={JSON.stringify(search)}
-        className="office-filters"
+      <OfficeFilterBar
         action={path}
+        label="Поиск и фильтры каталога"
+        search={search}
+        filters={[
+          { name: 'q', label: 'Поиск' },
+          {
+            name: 'publication',
+            label: 'Публикация',
+            value: publicationOptions.find(
+              ({ value }) => value === search.publication
+            )?.label,
+          },
+        ]}
       >
-        <Field
+        <OfficeSearchField
           name="q"
-          type="search"
           label="Поиск модели"
           initial={search.q}
-          maxLength={100}
-          placeholder="ТАНОС 5…"
+          placeholder="ТАНОС 5"
         />
         <Field
           name="publication"
-          label="Состояние"
+          label="Публикация"
           initial={search.publication}
-          options={[
-            { value: '', label: 'Все модели' },
-            { value: 'published', label: 'Опубликованы' },
-            { value: 'draft', label: 'Есть черновик' },
-            { value: 'unpublished', label: 'Не опубликованы' },
-            { value: 'archived', label: 'В архиве' },
-          ]}
+          options={publicationOptions}
         />
-        <OfficeFilterSubmit pendingLabel="Ищем…">Найти</OfficeFilterSubmit>
-        {filtered && (
-          <Link className="office-text-link" href={path}>
-            Сбросить
-          </Link>
-        )}
-      </OfficeFilterForm>
-      <Panel title="Модели" count={list.total}>
-        {list.rows.length ? (
-          <DataTable
-            columns={[
-              'Модель',
-              'Последняя опубликованная цена',
-              'Публикация',
-              'Черновик',
-            ]}
-            numericColumns={[1]}
-            rows={list.rows.map(({ product, draft, draftName }) => ({
-              key: product.id,
-              cells: [
-                <div key="name">
-                  <Link
-                    key="name"
-                    className="office-record-link"
-                    href={officeHref(path + '/' + product.id, {
-                      back: officeHref(path, search),
-                    })}
-                  >
-                    {product.name}
-                  </Link>
-                  {draftName && draftName !== product.name && (
-                    <small>Черновик: {draftName}</small>
-                  )}
-                </div>,
-                product.publishedAt
-                  ? money.format(Number(product.price))
-                  : 'Пока нет',
-                <Status
-                  key="status"
-                  tone={
-                    product.publishedAt && !product.deletedAt
-                      ? 'good'
-                      : 'neutral'
-                  }
-                >
-                  {product.deletedAt
-                    ? 'Архив'
-                    : product.publishedAt
-                      ? 'Опубликована'
-                      : 'Не опубликована'}
-                </Status>,
-                draft ? 'Есть изменения' : 'Нет',
-              ],
-            }))}
-          />
-        ) : (
-          <Empty>
-            {filtered
-              ? 'Модели с такими условиями не найдены. Измените фильтры или сбросьте их.'
-              : 'Добавьте первую модель, чтобы подготовить карточку для сайта.'}
-          </Empty>
-        )}
+      </OfficeFilterBar>
+      <Panel
+        title="Модели"
+        count={
+          <AsyncRegion
+            value={listPromise}
+            resetKey={JSON.stringify(search)}
+            fallback={<Skeleton className="h-4 w-8" />}
+            errorFallback={<span aria-label="Данные недоступны">—</span>}
+            label={null}
+          >
+            {(list) => list.total}
+          </AsyncRegion>
+        }
+      >
+        <AsyncRegion
+          value={listPromise}
+          resetKey={JSON.stringify(search)}
+          fallback={<TableSkeleton columns={catalogColumns} />}
+        >
+          {(list) => {
+            return (
+              <>
+                {list.rows.length ? (
+                  <DataTable
+                    columns={catalogColumns}
+                    numericColumns={[1]}
+                    rows={list.rows.map(({ product, draft, draftName }) => ({
+                      key: product.id,
+                      cells: [
+                        <div key="name">
+                          <Link
+                            key="name"
+                            className="office-record-link"
+                            href={officeHref(path + '/' + product.id, {
+                              back: officeHref(path, search),
+                            })}
+                          >
+                            {product.name}
+                          </Link>
+                          {draftName && draftName !== product.name && (
+                            <small>Черновик: {draftName}</small>
+                          )}
+                        </div>,
+                        product.publishedAt
+                          ? money.format(Number(product.price))
+                          : 'Пока нет',
+                        <Status
+                          key="status"
+                          tone={
+                            product.publishedAt && !product.deletedAt
+                              ? 'good'
+                              : 'neutral'
+                          }
+                        >
+                          {product.deletedAt
+                            ? 'Архив'
+                            : product.publishedAt
+                              ? 'Опубликована'
+                              : 'Не опубликована'}
+                        </Status>,
+                        draft ? 'Есть изменения' : 'Нет',
+                      ],
+                    }))}
+                  />
+                ) : (
+                  <Empty>
+                    {filtered
+                      ? 'Модели с такими условиями не найдены. Измените фильтры или сбросьте их.'
+                      : 'Добавьте первую модель, чтобы подготовить карточку для сайта.'}
+                  </Empty>
+                )}
+                <OfficePagination
+                  path={path}
+                  search={search}
+                  pagination={list}
+                />
+              </>
+            );
+          }}
+        </AsyncRegion>
       </Panel>
-      <OfficePagination path={path} search={search} pagination={list} />
     </>
   );
 }

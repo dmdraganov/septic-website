@@ -1,16 +1,25 @@
+import type { ReactNode } from 'react';
+import type {
+  RequestDetailData,
+  Staff,
+  Crews,
+  Products,
+} from './office-request-detail-types';
+import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { randomUUID } from 'node:crypto';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Phone } from 'lucide-react';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import { moscowDate } from '../../../domain/service-account';
-import { clientList } from '../../../infra/office/clients.queries';
 import { crewRows } from '../../../infra/office/visits.queries';
 import {
   productOptions,
   staffDirectory,
 } from '../../../infra/office/lookups.queries';
-import { requestDetail } from '../../../infra/office/requests.queries';
+import { requestDetailResources } from '../../../infra/office/requests.queries';
 import { requestLabels } from '../labels';
 import {
   officeClientPath,
@@ -34,18 +43,25 @@ import {
 } from '../office-ui';
 import { sourceLabel, ContactDeadline } from './office-request-ui';
 import {
-  RequestContactPanel,
-  RequestNotificationsPanel,
+  RequestContactPanelBody,
+  RequestContactPanelFrame,
+  RequestNotificationsPanelBody,
+  RequestNotificationsPanelFrame,
 } from './OfficeRequestContact';
-import { RequestVisitsPanel } from './OfficeRequestVisits';
 import {
-  RequestOutcomePanel,
+  RequestVisitsPanelBody,
+  RequestVisitsPanelFrame,
+} from './OfficeRequestVisits';
+import {
+  RequestOutcomePanelBody,
+  RequestOutcomePanelFrame,
   ReopenRequestPanel,
   RequestEstimatePanel,
 } from './OfficeRequestOutcome';
 import {
   RequestAccountPanel,
-  RelatedRequestsPanel,
+  RelatedRequestsPanelBody,
+  RelatedRequestsPanelFrame,
   ReviewInvitationPanel,
 } from './OfficeRequestRelations';
 
@@ -101,16 +117,90 @@ export async function OfficeRequestDetail({
   actorId: number;
   admin: boolean;
 }) {
-  const data = await requestDetail(id);
-  if (!data) notFound();
-  const { request, topic, topicCode } = data;
-  const accountQuery = (search.account ?? request.phone).trim();
-  const [staff, crews, products, candidates] = await Promise.all([
-    staffDirectory(),
-    crewRows(),
-    productOptions(),
-    !request.userId && accountQuery ? clientList({ q: accountQuery }, 12) : [],
-  ]);
+  const r = await requestDetailResources(id);
+  if (!r) notFound();
+  const { request, topic, topicCode } = r;
+  const data: RequestDetailData = {
+    request,
+    topic,
+    topicCode,
+    account: r.account,
+    visits: [],
+    events: [],
+    history: [],
+    links: [],
+    candidates: [],
+    equipment: [],
+    notices: [],
+    manual: [],
+    invites: [],
+    review: undefined,
+  };
+
+  const resources = {
+    visits: r.visits,
+    events: r.events,
+    history: r.history,
+    links: r.links,
+    duplicates: r.candidates,
+    equipment: r.equipment,
+    notices: r.notices,
+    manual: r.manual,
+    invites: r.invites,
+    review: r.review,
+    staff: staffDirectory(),
+    crews: crewRows(),
+    products: productOptions(),
+  };
+  const dependencies = {
+    contact: ['events'],
+    notifications: ['notices', 'manual'],
+    relations: ['links', 'duplicates'],
+    outcome: ['visits', 'equipment', 'products'],
+    visits: ['visits', 'crews'],
+    history: ['history', 'events'],
+    assignee: ['staff'],
+    visitLink: ['visits'],
+    workflow: ['crews', 'visits'],
+    invitation: ['invites', 'review'],
+  } as const;
+  type Loaded = {
+    [K in keyof typeof resources]?: Awaited<(typeof resources)[K]>;
+  };
+  function slot(
+    name: keyof ReturnType<typeof requestSlots>,
+    fallback: ReactNode
+  ) {
+    const promise = Promise.all(
+      dependencies[name].map(
+        async (key) => [key, await resources[key]] as const
+      )
+    ).then((entries) => Object.fromEntries(entries) as Loaded);
+    return (
+      <AsyncRegion
+        value={promise}
+        resetKey={JSON.stringify([id, search])}
+        fallback={fallback}
+        errorFallback={
+          name === 'assignee' ? <span>Недоступно</span> : undefined
+        }
+      >
+        {(value) =>
+          requestSlots({
+            id,
+            search,
+            admin,
+            actorId,
+            data: { ...data, ...value, candidates: value.duplicates ?? [] },
+            staff: value.staff ?? [],
+            crews: value.crews ?? [],
+            products: value.products ?? [],
+          })[name]
+        }
+      </AsyncRegion>
+    );
+  }
+
   const backValue = officeReturnHref(search.back, [
     '/admin',
     '/admin/requests',
@@ -133,6 +223,185 @@ export async function OfficeRequestDetail({
     equipment: 'К установке',
     requests: 'К заявкам',
   };
+  const active =
+    request.status !== 'completed' && request.status !== 'cancelled';
+  const now = new Date();
+
+  const requestId = request.id;
+  const snapshot = { requestId, revision: request.revision };
+
+  return (
+    <>
+      <Heading
+        title={topic + ' №' + requestId}
+        description={
+          <span className="office-meta">
+            <span>{sourceLabel(request.source)}</span>
+            <time dateTime={request.createdAt.toISOString()}>
+              {when.format(request.createdAt)}
+            </time>
+          </span>
+        }
+        back={{
+          href: back,
+          label: backSection ? backLabels[backSection] : 'К сводке за сегодня',
+        }}
+      />
+      <section
+        className="office-request-overview"
+        aria-label="Состояние заявки"
+      >
+        <div className="office-request-overview-item">
+          <small>Статус</small>
+          <Status
+            tone={
+              request.status === 'new'
+                ? 'attention'
+                : request.status === 'completed'
+                  ? 'good'
+                  : 'neutral'
+            }
+          >
+            {requestLabels[request.status]}
+          </Status>
+        </div>
+        <div className="office-request-overview-item">
+          <small>Ответственный</small>
+          <strong>{slot('assignee', <Skeleton className="h-4 w-28" />)}</strong>
+        </div>
+        <div className="office-request-overview-item">
+          <small>Следующий контакт, МСК</small>
+          <ContactDeadline
+            date={request.nextContactAt}
+            now={now}
+            active={active}
+          />
+          {slot('visitLink', null)}
+        </div>
+        {slot('workflow', <Skeleton className="h-12 w-40" />)}
+      </section>
+      <div className="office-grid office-detail-grid">
+        <div className="office-stack">
+          <RequestContactPanelFrame>
+            <RequestContactPanelBody
+              request={request}
+              requestId={requestId}
+              snapshot={snapshot}
+              active={active}
+              actorId={actorId}
+              staff={resources.staff}
+              overdue={
+                active &&
+                request.nextContactAt !== null &&
+                request.nextContactAt < now
+              }
+              back={back}
+              lastContact={undefined}
+              contactDetails={slot(
+                'contact',
+                <div>
+                  <dt>Последний контакт</dt>
+                  <dd>
+                    <Skeleton className="h-4 w-40" />
+                  </dd>
+                </div>
+              )}
+            />
+          </RequestContactPanelFrame>
+          <RequestVisitsPanelFrame>
+            {slot('visits', <LinesSkeleton lines={4} />)}
+          </RequestVisitsPanelFrame>
+          <RequestOutcomePanelFrame>
+            {slot('outcome', <LinesSkeleton lines={4} />)}
+          </RequestOutcomePanelFrame>
+          <ReopenRequestPanel
+            admin={admin}
+            request={request}
+            snapshot={snapshot}
+          />
+        </div>
+        <div className="office-stack">
+          <RequestAccountPanel
+            key={request.id}
+            request={request}
+            account={data.account}
+            admin={admin}
+            snapshot={snapshot}
+            accountQuery={(search.account ?? request.phone).trim()}
+          />
+          <RelatedRequestsPanelFrame>
+            {slot('relations', <LinesSkeleton lines={4} />)}
+          </RelatedRequestsPanelFrame>
+          <RequestEstimatePanel request={request} snapshot={snapshot} />
+          <RequestNotificationsPanelFrame>
+            {slot('notifications', <LinesSkeleton lines={4} />)}
+          </RequestNotificationsPanelFrame>
+          {request.status === 'completed' &&
+            slot(
+              'invitation',
+              <Panel title="Приглашение оставить отзыв">
+                <LinesSkeleton />
+              </Panel>
+            )}
+        </div>
+      </div>
+      <Panel title="История">
+        <Disclosure title="Добавить внутреннюю заметку">
+          <OfficeForm
+            action={officeAction}
+            submit="Добавить заметку"
+            pendingLabel="Добавляем заметку…"
+            successLabel="Заметка добавлена."
+            resetOnSuccess
+          >
+            <Hidden
+              fields={{ ...snapshot, operation: 'note', key: randomUUID() }}
+            />
+            <Field
+              name="summary"
+              label="Заметка для сотрудников"
+              type="textarea"
+              required
+              maxLength={2000}
+            />
+          </OfficeForm>
+        </Disclosure>
+        {slot('history', <LinesSkeleton lines={5} />)}
+      </Panel>
+    </>
+  );
+}
+function requestSlots({
+  search,
+  admin,
+  data,
+  staff,
+  crews,
+  products,
+}: {
+  id: number;
+  search: Search;
+  actorId: number;
+  admin: boolean;
+  data: RequestDetailData;
+  staff: Staff;
+  crews: Crews;
+  products: Products;
+}) {
+  const { request, topicCode } = data;
+  const backValue = officeReturnHref(search.back, [
+    '/admin',
+    '/admin/requests',
+    '/admin/visits',
+    '/admin/notifications',
+    '/admin/reviews',
+    '/admin/audit',
+    officeClientPath,
+    /^\/admin\/equipment\/[1-9]\d*$/u,
+  ]);
+  const back = backValue ?? '/admin/requests';
+  const backSection = back.split(/[?#]/u, 1)[0].split('/')[2];
+
   const active =
     request.status !== 'completed' && request.status !== 'cancelled';
   const now = new Date();
@@ -187,58 +456,119 @@ export async function OfficeRequestDetail({
       text: formatRequestEvent(entry.text, entry.details),
     })),
   ].sort((left, right) => right.at.getTime() - left.at.getTime());
-  return (
-    <>
-      <Heading
-        title={topic + ' №' + requestId}
-        description={
-          <span className="office-meta">
-            <span>{sourceLabel(request.source)}</span>
-            <time dateTime={request.createdAt.toISOString()}>
-              {when.format(request.createdAt)}
-            </time>
-          </span>
-        }
-        back={{
-          href: back,
-          label: backSection ? backLabels[backSection] : 'К сводке за сегодня',
-        }}
+  return {
+    contact: (
+      <>
+        {typeof sourceContact === 'string' && (
+          <div>
+            <dt>Контакт в мессенджере</dt>
+            <dd>{sourceContact}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Последний контакт</dt>
+          <dd>
+            {lastContact ? (
+              <>
+                {when.format(lastContact.at)}
+                <br />
+                {lastContact.entry.text}
+              </>
+            ) : (
+              'Попыток контакта пока нет.'
+            )}
+          </dd>
+        </div>
+      </>
+    ),
+    notifications: (
+      <RequestNotificationsPanelBody
+        task={search.task}
+        data={data}
+        snapshot={snapshot}
+        active={active}
+        overdue={overdue}
+        request={request}
       />
-      <section
-        className="office-request-overview"
-        aria-label="Состояние заявки"
-      >
-        <div className="office-request-overview-item">
-          <small>Статус</small>
-          <Status
-            tone={
-              request.status === 'new'
-                ? 'attention'
-                : request.status === 'completed'
-                  ? 'good'
-                  : 'neutral'
-            }
-          >
-            {requestLabels[request.status]}
-          </Status>
-        </div>
-        <div className="office-request-overview-item">
-          <small>Ответственный</small>
-          <strong>{assigneeLabel}</strong>
-        </div>
-        <div className="office-request-overview-item">
-          <small>Следующий контакт, МСК</small>
-          <ContactDeadline
-            date={request.nextContactAt}
-            now={now}
-            active={active}
-          />
-          {visit && (
-            <Link className="office-text-link" href={'#visit-' + visit.id}>
-              Выезд: {when.format(visit.startsAt)}
-            </Link>
-          )}
-        </div>
+    ),
+    relations: (
+      <RelatedRequestsPanelBody
+        linkedIds={linkedIds}
+        admin={admin}
+        snapshot={snapshot}
+        duplicates={duplicates}
+      />
+    ),
+    outcome: (
+      <RequestOutcomePanelBody
+        request={request}
+        active={active}
+        works={works}
+        data={data}
+        snapshot={snapshot}
+        purchase={purchase}
+        visit={visit}
+        visitCrew={activeVisit?.crew}
+        now={now}
+        today={today}
+        products={products}
+        admin={admin}
+        returnHref={officeHref('/admin/requests/' + requestId, {
+          back: backValue,
+        })}
+      />
+    ),
+    visits: (
+      <RequestVisitsPanelBody
+        data={data}
+        active={active}
+        activeCrews={activeCrews}
+        visit={visit}
+        snapshot={snapshot}
+        request={request}
+        admin={admin}
+        now={now}
+      />
+    ),
+    invitation: (
+      <ReviewInvitationPanel
+        request={request}
+        data={data}
+        back={
+          officeHref('/admin/requests/' + requestId, {
+            back: backSection === 'reviews' ? undefined : backValue,
+          }) + '#review-invitation'
+        }
+      />
+    ),
+    history: (
+      <ol className="office-history">
+        {history.map(({ id, at, actor, title, text }) => (
+          <li key={id}>
+            <strong>{title}</strong>
+            {text.map((line, index) => (
+              <p key={index}>{line}</p>
+            ))}
+            <small className="office-meta">
+              <time dateTime={at.toISOString()}>{when.format(at)}</time>
+              {actor && <span>{actor}</span>}
+            </small>
+          </li>
+        ))}
+      </ol>
+    ),
+    assignee: assigneeLabel,
+    visitLink: (
+      <>
+        {visit && (
+          <Link className="office-text-link" href={'#visit-' + visit.id}>
+            Выезд: {when.format(visit.startsAt)}
+          </Link>
+        )}
+      </>
+    ),
+    workflow: (
+      <>
         {active && (
           <div className="action-row">
             {overdue ? (
@@ -270,128 +600,7 @@ export async function OfficeRequestDetail({
             )}
           </div>
         )}
-      </section>
-      <div className="office-grid office-detail-grid">
-        <div className="office-stack">
-          <RequestContactPanel
-            request={request}
-            requestId={requestId}
-            lastContact={lastContact}
-            snapshot={snapshot}
-            active={active}
-            actorId={actorId}
-            staff={staff}
-            overdue={overdue}
-            sourceContact={
-              typeof sourceContact === 'string' ? sourceContact : undefined
-            }
-            back={back}
-          />
-          <RequestVisitsPanel
-            data={data}
-            active={active}
-            activeCrews={activeCrews}
-            visit={visit}
-            snapshot={snapshot}
-            request={request}
-            admin={admin}
-            now={now}
-          />
-          <RequestOutcomePanel
-            request={request}
-            active={active}
-            works={works}
-            data={data}
-            snapshot={snapshot}
-            purchase={purchase}
-            visit={visit}
-            visitCrew={activeVisit?.crew}
-            now={now}
-            today={today}
-            products={products}
-            admin={admin}
-            returnHref={officeHref('/admin/requests/' + requestId, {
-              back: backValue,
-            })}
-          />
-          <ReopenRequestPanel
-            admin={admin}
-            request={request}
-            snapshot={snapshot}
-          />
-        </div>
-        <div className="office-stack">
-          <RequestAccountPanel
-            request={request}
-            account={data.account}
-            admin={admin}
-            snapshot={snapshot}
-            backValue={backValue}
-            accountQuery={accountQuery}
-            candidates={candidates}
-          />
-          <RelatedRequestsPanel
-            linkedIds={linkedIds}
-            admin={admin}
-            snapshot={snapshot}
-            duplicates={duplicates}
-          />
-          <RequestEstimatePanel request={request} snapshot={snapshot} />
-          <RequestNotificationsPanel
-            task={search.task}
-            data={data}
-            snapshot={snapshot}
-            active={active}
-            overdue={overdue}
-            request={request}
-          />
-          <ReviewInvitationPanel
-            request={request}
-            data={data}
-            back={
-              officeHref('/admin/requests/' + requestId, {
-                back: backSection === 'reviews' ? undefined : backValue,
-              }) + '#review-invitation'
-            }
-          />
-        </div>
-      </div>
-      <Panel title="История">
-        <Disclosure title="Добавить внутреннюю заметку">
-          <OfficeForm
-            action={officeAction}
-            submit="Добавить заметку"
-            pendingLabel="Добавляем заметку…"
-            successLabel="Заметка добавлена."
-            resetOnSuccess
-          >
-            <Hidden
-              fields={{ ...snapshot, operation: 'note', key: randomUUID() }}
-            />
-            <Field
-              name="summary"
-              label="Заметка для сотрудников"
-              type="textarea"
-              required
-              maxLength={2000}
-            />
-          </OfficeForm>
-        </Disclosure>
-        <ol className="office-history">
-          {history.map(({ id, at, actor, title, text }) => (
-            <li key={id}>
-              <strong>{title}</strong>
-              {text.map((line, index) => (
-                <p key={index}>{line}</p>
-              ))}
-              <small className="office-meta">
-                <time dateTime={at.toISOString()}>{when.format(at)}</time>
-                {actor && <span>{actor}</span>}
-              </small>
-            </li>
-          ))}
-        </ol>
-      </Panel>
-    </>
-  );
+      </>
+    ),
+  };
 }

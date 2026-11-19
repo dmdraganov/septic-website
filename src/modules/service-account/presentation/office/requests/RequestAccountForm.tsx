@@ -4,8 +4,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HiddenFields } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
 import { officeAction } from '../office-actions';
-import type { Accounts, RequestSnapshot } from './office-request-detail-types';
-import { OfficeAccountChoice } from '../clients/OfficeAccountChoice';
+import type { RequestSnapshot } from './office-request-detail-types';
+import {
+  OfficeAccountChoice,
+  type OfficeAccount,
+} from '../clients/OfficeAccountChoice';
 
 export function RequestAccountRegion({
   linked,
@@ -38,15 +41,14 @@ export function RequestAccountForm({
   snapshot,
   commandKey,
   requestContact,
-  accounts,
+  initialQuery,
 }: {
   snapshot: RequestSnapshot;
   commandKey: string;
   requestContact: { name: string; phone: string };
-  accounts: Pick<Accounts[number], 'id' | 'name' | 'email' | 'phone'>[];
+  initialQuery: string;
 }) {
-  const [selectedId, setSelectedId] = useState('');
-  const selected = accounts.find(({ id }) => String(id) === selectedId);
+  const [selected, setSelected] = useState<OfficeAccount>();
 
   return (
     <OfficeForm
@@ -63,11 +65,9 @@ export function RequestAccountForm({
         fields={{ ...snapshot, operation: 'linkAccount', key: commandKey }}
       />
       <OfficeAccountChoice
-        accounts={accounts}
-        selected={selected}
-        onSelect={setSelectedId}
+        lookup={{ kind: 'request', initial: initialQuery }}
+        onSelect={setSelected}
         contact={requestContact}
-        required
       />
       {selected && (
         <p className="office-muted">
