@@ -1,3 +1,4 @@
+import { isClosedRequest } from '@/modules/requests/domain/request-status';
 import type { Search } from './office-search';
 
 export const closeReasons = {
@@ -19,9 +20,7 @@ export function normalizeRequestQueueFilters(search: Search): Search {
     ...search,
     ...(search.view !== 'overdue' ? { assignee: undefined } : {}),
     status:
-      search.status === 'open' ||
-      search.status === 'completed' ||
-      search.status === 'cancelled'
+      search.status === 'open' || isClosedRequest(search.status)
         ? undefined
         : search.status,
     closedFrom: undefined,

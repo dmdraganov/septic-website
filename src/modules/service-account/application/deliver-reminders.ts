@@ -19,33 +19,41 @@ import {
   visitsTable,
   serviceWorkerTable,
 } from '@/shared/infra/db/schema';
-import { postResendEmail } from '@/shared/infra/email/resend';
-import { REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
-import {
-  defaultReminderPreferences,
-  moscowDate,
-} from '../domain/service-account';
+import { sendEmail } from '@/shared/infra/email/smtp';
+import { defaultReminderPreferences } from '../domain/service-account';
+import { reminderSourceIsCurrent } from '../infra/reminder-source';
+import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
 import {
   queueManualContact,
   queueServiceContact,
   serviceJobIsCurrent,
 } from '../infra/reminder-queue';
-import { reminderMessage } from '../domain/reminder-message';
+import { reminderEmail } from '../infra/reminder-email';
 
 type Job = typeof remindersTable.$inferSelect;
 const leaseMs = 60_000;
 const maxAttempts = 8;
 
-function pending(job: Job) {
+function sameLease(job: Job) {
   return and(
     eq(remindersTable.id, job.id),
     eq(remindersTable.attempts, job.attempts),
+    sql`${remindersTable.leaseUntil} is not distinct from ${job.leaseUntil?.toISOString() ?? null}::timestamptz`
+  );
+}
+
+function pending(job: Job) {
+  return and(
+    sameLease(job),
     sql`${remindersTable.visitVersion} is not distinct from ${job.visitVersion}::int`,
-    sql`${remindersTable.leaseUntil} is not distinct from ${job.leaseUntil?.toISOString() ?? null}::timestamptz`,
     isNull(remindersTable.sentAt),
     isNull(remindersTable.failedAt),
     isNull(remindersTable.cancelledAt)
   );
+}
+
+function currentPending(job: Job) {
+  return and(pending(job), reminderSourceIsCurrent(remindersTable));
 }
 
 async function claim(now: Date, limit: number) {
@@ -89,14 +97,7 @@ async function destination(job: Job, client: DbClient = db) {
       verifiedAt: usersTable.emailVerifiedAt,
       account: reminderPreferencesTable.account,
       emailEnabled: reminderPreferencesTable.email,
-      requestOwner: requestsTable.userId,
-      visitStatus: visitsTable.status,
-      visitVersion: visitsTable.version,
       endsAt: visitsTable.endsAt,
-      requestStatus: requestsTable.status,
-      scheduledAt: requestsTable.scheduledAt,
-      equipmentOwner: equipmentTable.userId,
-      nextServiceOn: equipmentTable.nextServiceOn,
     })
     .from(remindersTable)
     .innerJoin(usersTable, eq(usersTable.id, remindersTable.userId))
@@ -104,34 +105,9 @@ async function destination(job: Job, client: DbClient = db) {
       reminderPreferencesTable,
       eq(reminderPreferencesTable.userId, remindersTable.userId)
     )
-    .leftJoin(requestsTable, eq(requestsTable.id, remindersTable.requestId))
-    .leftJoin(equipmentTable, eq(equipmentTable.id, remindersTable.equipmentId))
     .leftJoin(visitsTable, eq(visitsTable.id, remindersTable.visitId))
-    .where(pending(job));
+    .where(currentPending(job));
   if (!row) return null;
-  if (job.requestId !== null) {
-    if (row.requestOwner !== job.userId) return null;
-    if (job.visitId !== null) {
-      if (row.visitVersion !== job.visitVersion) return null;
-      if (job.kind === 'visit_cancelled') {
-        if (row.visitStatus !== 'cancelled' && row.visitStatus !== 'missed')
-          return null;
-      } else if (
-        row.visitStatus !== 'scheduled' &&
-        row.visitStatus !== 'confirmed'
-      )
-        return null;
-    } else if (
-      row.requestStatus !== REQUEST_STATUSES.scheduled ||
-      row.scheduledAt?.getTime() !== job.eventAt.getTime()
-    )
-      return null;
-  } else if (
-    row.equipmentOwner !== job.userId ||
-    row.nextServiceOn !== moscowDate(job.eventAt)
-  ) {
-    return null;
-  }
   return {
     ...row,
     canSend:
@@ -226,12 +202,12 @@ async function sendCurrentEmail(
   job: Job,
   now: Date,
   accountUrl: string,
-  send: typeof postResendEmail,
+  send: typeof sendEmail,
   liveClock: boolean
 ) {
-  return db.transaction(async (tx) => {
-    // Hold the same source row used by rescheduling and ownership changes
-    // until the provider has accepted the message and the result is recorded.
+  // A committed preflight authorizes this attempt. Office changes can commit
+  // immediately afterwards, including while SMTP is processing the message.
+  const prepared = await db.transaction(async (tx) => {
     await tx
       .select({ id: usersTable.id })
       .from(usersTable)
@@ -258,51 +234,74 @@ async function sendCurrentEmail(
     if (!leased) return { stale: true } as const;
     const row = await destination(job, tx);
     if (!row?.canSend) return { stale: true } as const;
-    if (
-      job.kind !== 'visit_cancelled' &&
-      job.eventAt <= (liveClock ? new Date() : now)
-    )
+    const checkedAt = liveClock ? new Date() : now;
+    if (job.kind !== 'visit_cancelled' && job.eventAt <= checkedAt)
       return { expired: true } as const;
-    try {
-      const response = await send({
-        to: row.email,
-        subject:
-          job.kind === 'service_due'
-            ? 'Обслуживание септика — Септима'
-            : 'Визит специалиста — Септима',
-        text: `${reminderMessage(job.kind, job.eventAt, row.endsAt)}\n\nЛичный кабинет: ${accountUrl}`,
-        key: `reminder/${job.id}`,
-        tags: [{ name: 'reminder_id', value: String(job.id) }],
-      });
-      if (!response.ok)
-        return {
-          permanent:
-            response.status < 500 &&
-            ![408, 409, 425, 429].includes(response.status),
-        };
-    } catch {
-      return { permanent: false };
-    }
-    await tx
+    if (!job.leaseUntil || job.leaseUntil <= checkedAt)
+      return { stale: true } as const;
+    const leaseUntil = new Date(checkedAt.getTime() + leaseMs);
+    await tx.update(remindersTable).set({ leaseUntil }).where(pending(job));
+    return {
+      ready: true,
+      job: { ...job, leaseUntil },
+      email: row.email,
+      endsAt: row.endsAt,
+    } as const;
+  });
+  if (!prepared.ready) return prepared;
+
+  try {
+    await send({
+      to: prepared.email,
+      ...reminderEmail({
+        kind: job.kind,
+        date: job.eventAt,
+        end: prepared.endsAt,
+        accountUrl,
+      }),
+      messageKey: `reminder-${job.id}`,
+    });
+  } catch (error) {
+    return {
+      job: prepared.job,
+      permanent:
+        error instanceof Error &&
+        'permanent' in error &&
+        error.permanent === true,
+    };
+  }
+
+  try {
+    // Keep an acceptance record if the source was cancelled in flight.
+    const [accepted] = await db
       .update(remindersTable)
       .set({
         sentAt: liveClock ? new Date() : now,
         attempts: job.attempts + 1,
         leaseUntil: null,
       })
-      .where(pending(job));
-    return { sent: true } as const;
-  });
+      .where(and(sameLease(prepared.job), isNull(remindersTable.sentAt)))
+      .returning({ id: remindersTable.id });
+    if (!accepted)
+      logUnexpectedError(
+        'reminders.record_acceptance',
+        new Error('Reminder lease changed')
+      );
+  } catch (error) {
+    logUnexpectedError('reminders.record_acceptance', error);
+    throw error;
+  }
+  return { sent: true } as const;
 }
 
 export async function deliverReminders({
   now: requestedTime,
-  send = postResendEmail,
+  send = sendEmail,
   limit = 50,
   accountUrl,
 }: {
   now?: Date;
-  send?: typeof postResendEmail;
+  send?: typeof sendEmail;
   limit?: number;
   accountUrl: string;
 }) {
@@ -365,7 +364,7 @@ export async function deliverReminders({
         if (
           await updateDelivery(
             job,
-            pending(job),
+            currentPending(job),
             {
               failedAt: now,
               failureReason: 'Истёк срок отправки',
@@ -390,8 +389,8 @@ export async function deliverReminders({
         attempts < maxAttempts &&
         (job.kind === 'visit_cancelled' || availableAt < job.eventAt);
       const failed = await updateDelivery(
-        job,
-        pending(job),
+        delivery.job,
+        currentPending(delivery.job),
         {
           attempts,
           availableAt,
@@ -441,42 +440,4 @@ export async function deliverReminders({
       },
     });
   return result;
-}
-
-export async function recordReminderReceipt(
-  id: number,
-  type:
-    'email.delivered' | 'email.failed' | 'email.bounced' | 'email.suppressed',
-  at: Date
-) {
-  const reason =
-    type === 'email.bounced'
-      ? 'Почтовый сервер получателя отклонил письмо'
-      : type === 'email.suppressed'
-        ? 'Почтовый сервис заблокировал отправку на этот адрес'
-        : 'Почтовый сервис не доставил письмо';
-  const condition = and(
-    eq(remindersTable.id, id),
-    eq(remindersTable.channel, 'email'),
-    isNull(remindersTable.cancelledAt),
-    isNull(remindersTable.deliveredAt),
-    isNull(remindersTable.failedAt)
-  );
-  const [job] = await db.select().from(remindersTable).where(condition);
-  if (!job) return;
-  if (type === 'email.delivered') {
-    await updateDelivery(job, condition, {
-      deliveredAt: at,
-      sentAt: sql`coalesce(${remindersTable.sentAt}, ${at.toISOString()}::timestamptz)`,
-      attempts: sql`greatest(${remindersTable.attempts}, 1)`,
-      leaseUntil: null,
-    });
-  } else {
-    await updateDelivery(
-      job,
-      condition,
-      { failedAt: at, failureReason: reason, leaseUntil: null },
-      reason
-    );
-  }
 }

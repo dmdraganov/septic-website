@@ -211,7 +211,7 @@ export function ReviewInvitationPanel({
             <Link
               className="office-text-link"
               href={
-                officeHref('/admin/reviews', { review: data.review.id, back }) +
+                officeHref('/admin/reviews/' + data.review.id, { back }) +
                 '#review-' +
                 data.review.id
               }

@@ -1,32 +1,58 @@
 import { createHash } from 'node:crypto';
-import { runRedisCommand } from '@/shared/infra/redis/redis';
+import { rateLimitRetryAfter } from '@/shared/infra/redis/rate-limit';
 import { AuthError } from '../domain/auth-error';
 import { emailCodeResendDelayMs } from '../domain/email-challenge';
 
-const incrementScript = `
-local count = redis.call('INCR', KEYS[1])
-if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[2]) end
-return count <= tonumber(ARGV[1]) and 1 or 0
-`;
+const minute = 60_000;
+const hour = 60 * minute;
 
-async function limit(key: string, max: number, lifetimeMs: number) {
-  const allowed = await runRedisCommand((redis) =>
-    redis.eval(incrementScript, {
-      keys: [`auth:email-limit:${key}`],
-      arguments: [String(max), String(lifetimeMs)],
-    })
-  );
-  if (allowed !== 1) throw new AuthError('rate_limited');
+function emailKey(email: string) {
+  return createHash('sha256').update(email).digest('hex');
 }
 
-export async function limitEmailDelivery(email: string) {
-  const digest = createHash('sha256').update(email).digest('hex');
-  await limit(`cooldown:${digest}`, 1, emailCodeResendDelayMs);
-  await limit(`hour:${digest}`, 5, 60 * 60_000);
-  await limit('global-hour', 100, 60 * 60_000);
+async function enforce(limits: Parameters<typeof rateLimitRetryAfter>[0]) {
+  if (await rateLimitRetryAfter(limits)) throw new AuthError('rate_limited');
 }
 
-export async function limitLoginAttempts(email: string) {
-  const digest = createHash('sha256').update(email).digest('hex');
-  await limit(`login:${digest}`, 15, 15 * 60_000);
+export function limitEmailRequests(
+  purpose: 'registration' | 'password-reset',
+  source?: string
+) {
+  const key = `auth:email-requests:${purpose}`;
+  const limits = [{ key: `${key}:global`, max: 60, windowMs: minute }];
+  if (source)
+    limits.push({ key: `${key}:ip:${source}`, max: 10, windowMs: minute });
+  return enforce(limits);
+}
+
+export function limitEmailDelivery(email: string, willSend = true) {
+  const digest = emailKey(email);
+  return enforce([
+    {
+      key: `auth:email-limit:cooldown:${digest}`,
+      max: 1,
+      windowMs: emailCodeResendDelayMs,
+    },
+    { key: `auth:email-limit:hour:${digest}`, max: 5, windowMs: hour },
+    {
+      key: 'auth:email-limit:global-hour',
+      max: 100,
+      windowMs: hour,
+      checkOnly: !willSend,
+    },
+  ]);
+}
+
+export function limitLoginAttempts(email: string, source?: string) {
+  const limits = [
+    { key: 'auth:login:global', max: 120, windowMs: minute },
+    {
+      key: `auth:login:${source ?? 'unknown'}:email:${emailKey(email)}`,
+      max: 15,
+      windowMs: 15 * minute,
+    },
+  ];
+  if (source)
+    limits.push({ key: `auth:login:ip:${source}`, max: 30, windowMs: minute });
+  return enforce(limits);
 }

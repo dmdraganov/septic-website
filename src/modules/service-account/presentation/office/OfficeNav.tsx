@@ -29,6 +29,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { LogoutForm } from '@/modules/auth/presentation/components/LogoutForm';
+import { BrandMark, brandName } from '@/shared/presentation/components/Brand';
 import { Modal } from '@/shared/presentation/components/Modal';
 
 const operations = [
@@ -276,14 +277,14 @@ export function OfficeNav({
           <div className="office-brand">
             <Link
               href="/admin"
-              aria-label="Септима — рабочая панель"
+              aria-label={brandName + ' — рабочая панель'}
               title="Рабочая панель"
             >
               <span className="office-brand-mark" aria-hidden>
-                <Wrench size={21} />
+                <BrandMark size={21} />
               </span>
               <span className="office-brand-label">
-                <strong>Септима</strong>
+                <strong translate="no">{brandName}</strong>
                 <small>Рабочая панель</small>
               </span>
             </Link>

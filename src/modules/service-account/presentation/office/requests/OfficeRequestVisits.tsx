@@ -173,7 +173,7 @@ export function RequestVisitsPanelBody({
         ) : (
           <p className="office-muted">
             {admin ? (
-              <Link className="office-text-link" href="/admin/visits#crews">
+              <Link className="office-text-link" href="/admin/visits/crews">
                 Добавьте действующую бригаду в календаре, чтобы назначить выезд.
               </Link>
             ) : (

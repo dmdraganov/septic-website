@@ -7,10 +7,20 @@ import { ReviewsSection } from '@/modules/reviews/presentation/widgets/ReviewsSe
 import { ServicesSection } from '@/modules/services/presentation/widgets/ServicesSection';
 import { FaqSection } from '@/app/(site)/_home/FaqSection';
 import { StepsSection } from '@/shared/presentation/widgets/StepsSection';
+import { publicPageMetadata } from '@/shared/config/public-page-metadata';
+import { getSiteOrigin } from '@/shared/config/site-origin';
+import { JsonLd } from '@/shared/presentation/structured-data/JsonLd';
+import { siteStructuredData } from '@/shared/presentation/structured-data/site';
+
+export const metadata = publicPageMetadata('/');
+export const revalidate = 3600;
 
 export default function Home() {
+  const origin = getSiteOrigin();
+
   return (
     <>
+      {origin && <JsonLd nodes={siteStructuredData(origin)} />}
       <HomeHero />
       <ProductsSection />
       <ServicesSection />

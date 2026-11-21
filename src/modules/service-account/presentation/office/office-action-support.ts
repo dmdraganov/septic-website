@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import z from 'zod';
 import { sessionCookieName } from '@/modules/auth/presentation/http-session';
-import { ConsentRevisionChanged } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
+import { ConsentRevisionChanged } from '@/modules/legal-documents/domain/consent-revision';
 import {
   AuthError,
   isSessionStoreUnavailable,

@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { invalidatePublicReviews } from '@/modules/reviews/presentation/public-reviews-cache';
 import z from 'zod';
 import { requireRole } from '@/modules/auth/application/require-role';
 import { executeOfficeCommand } from '../../application/office-commands';
@@ -102,27 +102,21 @@ export async function officeAction(data: FormData): Promise<FormActionResult> {
         await revokeReviewInvite(session, review.inviteId);
         return { message: 'Приглашение отозвано.' };
       }
-      const link = await manageReview(
+      await manageReview(
         session,
         review.reviewId,
         review.action,
         review.expectedState
       );
-      revalidatePath('/', 'layout');
-      return link
-        ? {
-            message: 'Передайте ссылку автору по исходному контакту.',
-            copy: link,
-          }
-        : {
-            message: {
-              accept: 'Отзыв одобрен.',
-              reject: 'Отзыв отклонён и скрыт с сайта.',
-              publish: 'Отзыв опубликован на сайте.',
-              unpublish: 'Отзыв снят с публикации.',
-              consentLink: 'Ссылка подготовлена.',
-            }[review.action],
-          };
+      invalidatePublicReviews();
+      return {
+        message: {
+          accept: 'Отзыв одобрен.',
+          reject: 'Отзыв отклонён и скрыт с сайта.',
+          publish: 'Отзыв опубликован на сайте.',
+          unpublish: 'Отзыв снят с публикации.',
+        }[review.action],
+      };
     }
     const result = await executeOfficeCommand(session, input);
     if (operation === 'role') {

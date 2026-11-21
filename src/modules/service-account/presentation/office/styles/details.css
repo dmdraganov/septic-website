@@ -276,7 +276,7 @@
   padding: 0.625rem 0.5rem;
   background: var(--background);
 }
-.office-calendar-day:is([data-today='true'], [data-next='true']) {
+.office-calendar-day:is([data-today='true'], :has(> [data-next])) {
   border-color: var(--primary);
 }
 .office-calendar-day > small {
@@ -440,6 +440,10 @@
 .office-markdown-field [aria-invalid='true'] {
   border: 1px solid var(--danger);
 }
+.office-legal-document {
+  min-width: 0;
+  margin-inline: calc(-1 * var(--office-content-gutter));
+}
 .office-document-preview {
   width: 100%;
   min-width: 0;
@@ -470,4 +474,17 @@
 [id^='calendar-visit-'],
 [id^='today-visit-'] {
   scroll-margin-block: 1.5rem;
+}
+
+.office-review-summary {
+  min-width: 0;
+}
+
+.office-review-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  color: var(--muted);
 }

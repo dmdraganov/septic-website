@@ -1,3 +1,4 @@
+import { isClosedRequest } from '@/modules/requests/domain/request-status';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import type { ReactNode } from 'react';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
@@ -551,7 +552,7 @@ function dashboardSlots({
     data.purchases?.find(({ status }) => status === 'completed')?.confirmed ??
     0;
   const purchasing = (data.purchases ?? [])
-    .filter(({ status }) => status !== 'completed' && status !== 'cancelled')
+    .filter(({ status }) => !isClosedRequest(status))
     .reduce((total, row) => total + row.total, 0);
   const purchaseTopic = topics?.find(({ code }) => code === 'purchase');
   const purchaseHref = officeHref('/admin/requests', {
@@ -850,7 +851,7 @@ function workQueues(today: string) {
     {
       title: 'Отзывы на модерации',
       key: 'reviews',
-      href: '/admin/reviews?view=new',
+      href: '/admin/reviews?moderation=new',
     },
     {
       title: 'Требуется связаться с клиентом',

@@ -6,12 +6,12 @@ import { verifyPassword } from '../infra/password';
 import { limitLoginAttempts } from '../infra/rate-limit';
 import { createSession } from './session';
 
-export async function login(input: unknown) {
+export async function login(input: unknown, source?: string) {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) throw new AuthError('invalid_credentials');
 
   const { email, password } = parsed.data;
-  await limitLoginAttempts(email);
+  await limitLoginAttempts(email, source);
   const credentials = await getUserCredentialsByEmail(email);
   const passwordMatches = await verifyPassword(
     password,

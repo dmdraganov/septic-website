@@ -1,12 +1,13 @@
 import { OfficeMarkdownSkeleton } from '../OfficeMarkdownSkeleton';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { TableSkeleton } from '../office-ui';
 import { OfficeFilterForm, OfficeFilterSubmit } from '../OfficeFilterForm';
 import { createHash, randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { FilePlus2 } from 'lucide-react';
-import { LegalDocumentContent } from '@/modules/legal-documents/presentation/widgets/LegalDocumentContent';
+import { ArrowLeft, FilePlus2 } from 'lucide-react';
+import { LegalDocumentPage } from '@/modules/legal-documents/presentation/widgets/LegalDocumentPage';
 import { officeDocumentRows } from '@/modules/legal-documents/application/office-documents';
 import { compareMarkdown } from '@/modules/legal-documents/domain/compare-markdown';
 import type { LegalDocumentKind } from '@/modules/legal-documents/domain/legal-document-kind';
@@ -20,9 +21,10 @@ import {
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
+import { OfficePublicationBar } from '../OfficePublicationBar';
 import { OfficeMarkdown } from '../OfficeMarkdown';
 import { saveDocumentEdit } from './document-actions';
-import { publishDocumentPreview } from './publish-document-preview';
+import { publishDocument } from './publish-document';
 import {
   DataTable,
   Empty,
@@ -38,203 +40,168 @@ const kinds = {
   privacy: 'Политика конфиденциальности',
 } as const;
 
-async function DocumentDetails({
-  kind,
-  version,
-  preview = false,
-  search,
-}: {
+type DocumentProps = {
   kind?: LegalDocumentKind;
   version?: string;
   preview?: boolean;
   search: Search;
+};
+
+function DocumentOverview() {
+  return (
+    <>
+      <Heading
+        title="Юридические документы"
+        description="Подготовка черновиков, публикация и история редакций."
+      />
+      <div className="office-grid office-grid-two">
+        {Object.entries(kinds).map(([key, label]) => (
+          <Panel title={label} key={key}>
+            <Link className="office-text-link" href={'/admin/documents/' + key}>
+              {key === 'consent' ? 'Редакции согласия' : 'Редакции политики'}
+            </Link>
+          </Panel>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function DocumentDetails({
+  kind,
+  version,
+  preview = false,
+  search,
+  rows,
+}: Omit<DocumentProps, 'kind' | 'version'> & {
+  kind: LegalDocumentKind;
+  version: number;
+  rows: Awaited<ReturnType<typeof officeDocumentRows>>;
 }) {
-  if (!kind)
-    return (
-      <>
-        <Heading
-          title="Юридические документы"
-          description="Подготовка черновиков, публикация и история редакций."
-        />
-        <div className="office-grid office-grid-two">
-          {Object.entries(kinds).map(([key, label]) => (
-            <Panel title={label} key={key}>
-              <Link
-                className="office-text-link"
-                href={'/admin/documents/' + key}
-              >
-                {key === 'consent' ? 'Редакции согласия' : 'Редакции политики'}
-              </Link>
-            </Panel>
-          ))}
-        </div>
-      </>
-    );
-  const rows = await officeDocumentRows(kind);
   const path = '/admin/documents/' + kind;
   const auditBack = officeReturnHref(search.back, ['/admin/audit']);
   const current = rows.filter(({ document }) => document.publishedAt);
-  const relatedKind = kind === 'consent' ? 'privacy' : 'consent';
-  const selected = rows.find(
-    ({ document }) => document.id === integer(version)
+  const doc = rows.find(({ document }) => document.id === version)?.document;
+  if (!doc) notFound();
+
+  const { id, text, publishedAt } = doc;
+  const editorHref = officeHref(path + '/' + id, { back: auditBack });
+  const listHref = auditBack ?? path;
+  const listLabel = auditBack ? 'К журналу' : 'К редакциям';
+  const restore = Boolean(publishedAt);
+  const active = current[0]?.document.id === id;
+  const commandKey = randomUUID();
+  const status = (
+    <Status tone={active ? 'good' : restore ? 'neutral' : 'attention'}>
+      {active ? 'Действует' : restore ? 'В архиве' : 'Черновик'}
+    </Status>
   );
-  if (version && version !== 'new' && !selected) notFound();
-  if (selected || version === 'new') {
-    const doc = selected?.document;
-    if (doc && (preview || doc.publishedAt)) {
-      const text = doc.text;
-      const restore = Boolean(doc.publishedAt);
-      const active = current[0]?.document.id === doc.id;
-      const id = doc.id;
-      const restoredFrom = current.find(
-        ({ document }) =>
-          document.id === integer(search.from) && document.id !== id
-      );
-      const commandKey = randomUUID();
-      async function publish() {
-        'use server';
-        return publishDocumentPreview(kind!, id, text, restore, commandKey);
-      }
-      return (
-        <>
-          <Heading
-            title={
-              preview && !doc.publishedAt
-                ? 'Предпросмотр документа'
-                : 'Редакция №' + doc.id
-            }
-            description={kinds[kind]}
-            back={{
-              href:
-                preview && !doc.publishedAt
-                  ? officeHref(path + '/' + doc.id, { back: auditBack })
-                  : (auditBack ?? path),
-              label:
-                preview && !doc.publishedAt
-                  ? 'К черновику'
-                  : auditBack
-                    ? 'К журналу'
-                    : 'К редакциям',
-            }}
-          />
-          {active && search.documentResult === 'published' && (
-            <p className="action-message" role="status">
-              Редакция №{id} опубликована.
-            </p>
-          )}
-          {active && search.documentResult === 'restored' && restoredFrom && (
-            <p className="action-message" role="status">
-              Редакция №{restoredFrom.document.id} восстановлена как редакция №
-              {id}.
-            </p>
-          )}
-          <Panel
-            title={kinds[kind]}
-            action={
-              <Status
-                tone={
-                  active ? 'good' : doc.publishedAt ? 'neutral' : 'attention'
-                }
-              >
-                {active
-                  ? 'Действует'
-                  : doc.publishedAt
-                    ? 'В архиве'
-                    : 'Черновик'}
-              </Status>
-            }
-          >
-            {doc.publishedAt && (
-              <p className="office-meta office-muted">
-                <span>{active ? 'Действует с' : 'Опубликована'}</span>
-                <time dateTime={doc.publishedAt.toISOString()}>
-                  {when.format(doc.publishedAt)}
-                </time>
-              </p>
-            )}
-            <article className="document-page office-document-preview">
-              <LegalDocumentContent
-                markdown={doc.text}
-                relatedHref={'/' + relatedKind}
-                relatedTitle={kinds[relatedKind]}
-              />
-            </article>
-            {!active && (
-              <OfficeForm
-                action={publish}
-                pendingLabel={
-                  restore ? 'Восстанавливаем редакцию…' : 'Публикуем редакцию…'
-                }
-                submit={
-                  restore
-                    ? 'Восстановить эту редакцию'
-                    : 'Опубликовать редакцию'
-                }
-                confirmation={
-                  restore
-                    ? 'Текст этой редакции станет новой публикацией с текущей датой.'
-                    : 'На сайте начнёт действовать просмотренный текст.'
-                }
-              />
-            )}
-          </Panel>
-        </>
-      );
-    }
-    const save = saveDocumentEdit.bind(null, kind, doc?.id, doc?.text);
-    const initial = doc?.text ?? current[0]?.document.text ?? '';
-    const editorKey = doc
-      ? doc.id + ':' + createHash('sha256').update(initial).digest('base64url')
-      : 'new';
+
+  async function publish() {
+    'use server';
+    return publishDocument(kind, id, text, restore, commandKey, auditBack);
+  }
+
+  const publication = {
+    action: publish,
+    submit: restore ? 'Восстановить редакцию' : 'Опубликовать',
+    pendingLabel: restore ? 'Восстанавливаем…' : 'Публикуем…',
+    confirmation: restore
+      ? 'Текст этой редакции станет новой публикацией с текущей датой.'
+      : 'Сохранённый текст черновика начнёт действовать на сайте.',
+  };
+
+  if (preview || publishedAt) {
+    const restoredFrom = current.find(
+      ({ document }) =>
+        document.id === integer(search.from) && document.id !== id
+    );
     return (
       <>
-        <Heading
-          title={doc ? 'Черновик №' + doc.id : 'Новый черновик'}
-          description={kinds[kind]}
-          back={{
-            href: auditBack ?? path,
-            label: auditBack ? 'К журналу' : 'К редакциям',
-          }}
-          action={
-            doc && (
-              <Link
-                className="action-button action-secondary"
-                href={officeHref(path + '/' + doc.id + '/preview', {
-                  back: auditBack,
-                })}
-              >
-                Предпросмотр
-              </Link>
-            )
-          }
-        />
-        {doc && search.documentResult === 'saved' && (
+        <div className="office-meta">
+          <Link className="office-back" href={restore ? listHref : editorHref}>
+            <ArrowLeft size={18} aria-hidden />
+            {restore ? listLabel : 'К редактированию'}
+          </Link>
+          {active && status}
+          <span>
+            {restore ? 'Редакция №' + id : 'Предпросмотр черновика №' + id}
+          </span>
+          {publishedAt && (
+            <time dateTime={publishedAt.toISOString()}>
+              {when.format(publishedAt)} МСК
+            </time>
+          )}
+        </div>
+        {active && search.documentResult === 'published' && (
           <p className="action-message" role="status">
-            Черновик №{doc.id} сохранён.
+            Редакция №{id} опубликована.
           </p>
         )}
-        <Panel title="Редактор">
-          <OfficeForm
-            key={editorKey}
-            action={save}
-            submit="Сохранить черновик"
-            document
-          >
-            {!doc && <Hidden fields={{ key: randomUUID() }} />}
-            <OfficeMarkdown initial={initial} />
-          </OfficeForm>
-        </Panel>
+        {active && search.documentResult === 'restored' && restoredFrom && (
+          <p className="action-message" role="status">
+            Редакция №{restoredFrom.document.id} восстановлена как редакция №
+            {id}.
+          </p>
+        )}
+        <div className="office-legal-document">
+          <LegalDocumentPage kind={kind} previewText={text} />
+        </div>
+        {!active && (
+          <OfficePublicationBar
+            label={restore ? 'Восстановление редакции' : 'Публикация документа'}
+            status={status}
+            canPublish
+            publish={publication}
+          />
+        )}
       </>
     );
   }
-  notFound();
+
+  const saveFormId = 'office-publication-save-document';
+  const editorKey =
+    id + ':' + createHash('sha256').update(text).digest('base64url');
+  return (
+    <>
+      <Heading
+        title={'Черновик №' + id}
+        description={kinds[kind]}
+        back={{ href: listHref, label: listLabel }}
+      />
+      <Panel title="Редактор">
+        <OfficeForm
+          id={saveFormId}
+          key={editorKey}
+          action={saveDocumentEdit.bind(null, kind, id, text, auditBack)}
+          submit="Сохранить черновик"
+          externalSubmit
+          document
+        >
+          <OfficeMarkdown initial={text} />
+        </OfficeForm>
+      </Panel>
+      <OfficePublicationBar
+        label="Публикация документа"
+        status={status}
+        canPublish
+        saveFormId={saveFormId}
+        previewHref={officeHref(path + '/' + id + '/preview', {
+          back: auditBack,
+        })}
+        publish={publication}
+        notice={
+          search.documentResult === 'saved' ? 'Черновик сохранён.' : undefined
+        }
+      />
+    </>
+  );
 }
 
-export function OfficeLegalDocuments(
-  props: Parameters<typeof DocumentDetails>[0]
-) {
+export function OfficeLegalDocuments(props: DocumentProps) {
   const { kind, version, search } = props;
-  if (kind && version === 'new') {
+  if (!kind) return <DocumentOverview />;
+  if (version === 'new') {
     const path = '/admin/documents/' + kind;
     const auditBack = officeReturnHref(search.back, ['/admin/audit']);
     return (
@@ -256,7 +223,13 @@ export function OfficeLegalDocuments(
             {(rows) => (
               <OfficeForm
                 key="new"
-                action={saveDocumentEdit.bind(null, kind, undefined, undefined)}
+                action={saveDocumentEdit.bind(
+                  null,
+                  kind,
+                  undefined,
+                  undefined,
+                  auditBack
+                )}
                 submit="Сохранить черновик"
                 document
               >
@@ -274,8 +247,34 @@ export function OfficeLegalDocuments(
       </>
     );
   }
-  if (!kind || version) return <DocumentDetails {...props} />;
   const path = '/admin/documents/' + kind;
+  if (version) {
+    const id = integer(version);
+    if (!id) notFound();
+    const auditBack = officeReturnHref(search.back, ['/admin/audit']);
+    return (
+      <AsyncRegion
+        value={officeDocumentRows(kind)}
+        fallback={
+          <>
+            <Heading
+              title={kinds[kind]}
+              description={'Редакция №' + id}
+              back={{
+                href: auditBack ?? path,
+                label: auditBack ? 'К журналу' : 'К редакциям',
+              }}
+            />
+            <LinesSkeleton lines={6} />
+          </>
+        }
+      >
+        {(rows) => (
+          <DocumentDetails {...props} kind={kind} version={id} rows={rows} />
+        )}
+      </AsyncRegion>
+    );
+  }
   const rowsPromise = officeDocumentRows(kind);
   return (
     <>

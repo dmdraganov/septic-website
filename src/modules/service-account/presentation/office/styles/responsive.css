@@ -1,4 +1,4 @@
-@container office-content (width < 72rem) {
+@container office-content (width < 64rem) {
   .office-calendar[data-single='false'] {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -19,10 +19,6 @@
   }
   .office-calendar-agenda {
     display: inline;
-  }
-  .office-calendar[data-single='false']
-    .office-calendar-day[data-empty='true']:not([data-today='true']) {
-    display: none;
   }
   .office-calendar-day {
     padding-inline: 0.75rem;
@@ -83,8 +79,9 @@
     display: none;
   }
   .office-content {
+    --office-content-gutter: 1rem;
     gap: 1rem;
-    padding: 1.5rem 1rem 3rem;
+    padding: 1.5rem var(--office-content-gutter) 3rem;
   }
   .office-heading-row {
     align-items: start;
@@ -174,7 +171,7 @@
     max-width: 100%;
   }
   .office-content {
-    padding-inline: 0.875rem;
+    --office-content-gutter: 0.875rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

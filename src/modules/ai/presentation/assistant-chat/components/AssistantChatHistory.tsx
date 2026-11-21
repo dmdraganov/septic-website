@@ -57,6 +57,12 @@ export function AssistantChatHistory() {
   const lastMessageId = messages.at(-1)?.id;
   const errorStatus =
     error && 'statusCode' in error ? error.statusCode : undefined;
+  const errorMessage =
+    errorStatus === 413
+      ? 'Диалог слишком длинный. Начните новый диалог.'
+      : errorStatus === 429 || errorStatus === 503
+        ? 'ИИ-консультант временно недоступен. Попробуйте позже или обратитесь к специалисту.'
+        : 'Не удалось получить ответ. Попробуйте ещё раз.';
 
   return (
     <div
@@ -85,11 +91,7 @@ export function AssistantChatHistory() {
       )}
       {error && (
         <div className="assistant-chat-error">
-          <p role="alert">
-            {errorStatus === 413
-              ? 'Диалог слишком длинный. Начните новый диалог.'
-              : 'Не удалось получить ответ. Попробуйте ещё раз.'}
-          </p>
+          <p role="alert">{errorMessage}</p>
           <button
             className="text-button"
             type="button"

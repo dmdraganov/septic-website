@@ -1,5 +1,5 @@
 import { startResource } from '@/shared/infra/start-resource';
-import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import {
   equipmentTable,
@@ -28,6 +28,10 @@ function clientRows(search: Search, includeStaff = true) {
     query && /^[+\d\s().-]+$/.test(query) && digits.length >= 3
       ? ilike(phoneDigits(sql`${usersTable.phone}`), `%${digits.slice(-10)}%`)
       : undefined;
+  const sort =
+    search.sort === 'name'
+      ? [asc(usersTable.name), asc(usersTable.id)]
+      : [search.sort === 'oldest' ? asc(usersTable.id) : desc(usersTable.id)];
   return db
     .select({
       id: usersTable.id,
@@ -61,7 +65,7 @@ function clientRows(search: Search, includeStaff = true) {
             : undefined
       )
     )
-    .orderBy(desc(usersTable.id));
+    .orderBy(...sort);
 }
 
 export function clientList(search: Search, limit = 100) {

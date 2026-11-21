@@ -15,7 +15,10 @@ import {
   requestEventsTable,
   requestsTable,
 } from '@/shared/infra/db/schema';
-import { requestStatusSchema } from '@/modules/requests/domain/request-status';
+import {
+  CLOSED_REQUEST_STATUSES,
+  requestStatusSchema,
+} from '@/modules/requests/domain/request-status';
 import { isoDay, dayStart, addDays } from '../../domain/office-date';
 import {
   normalizeRequestQueueFilters,
@@ -27,7 +30,7 @@ import {
 } from '@/modules/service-account/domain/office-search';
 import { phoneDigits, escapeSearch } from './search-sql';
 
-const open = notInArray(requestsTable.status, ['completed', 'cancelled']);
+const open = notInArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES]);
 
 export const unassigned = and(open, isNull(requestsTable.assigneeId));
 

@@ -14,6 +14,28 @@ export const getAiConfig = readConfig(
   z.object({ AI_API_KEY: z.string().trim().min(1), AI_API_URL: z.url() })
 );
 
+export const getClientIpConfig = readConfig(
+  z.object({
+    TRUSTED_CLIENT_IP_HEADER: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9-]*$/)
+      .default(''),
+  })
+);
+
+export const getAiLimitConfig = readConfig(
+  z.object({
+    AI_DAILY_TOKEN_LIMIT: z.coerce.number().int().positive().default(1_000_000),
+    AI_MONTHLY_TOKEN_LIMIT: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10_000_000),
+  })
+);
+
 export const getRedisConfig = readConfig(
   z.object({
     REDIS_HOST: z.string().trim().min(1),
@@ -41,16 +63,22 @@ export const getMediaConfig = readConfig(
   })
 );
 
-export const getMailConfig = readConfig(
-  z.object({
-    RESEND_API_KEY: z.string().trim().min(1).or(z.literal('')).optional(),
-    RESEND_WEBHOOK_SECRET: z
-      .string()
-      .regex(/^whsec_[A-Za-z0-9+/=]+$/)
-      .or(z.literal(''))
-      .optional(),
-    RESEND_FROM_EMAIL: z.string().trim().min(1).or(z.literal('')).optional(),
-  })
+export const getSmtpConfig = readConfig(
+  z
+    .object({
+      SMTP_HOST: z.string().trim().min(1),
+      SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+      SMTP_FROM_EMAIL: z.string().trim().pipe(z.email()),
+      SMTP_USER: z.string().trim().optional(),
+      SMTP_PASSWORD: z.string().optional(),
+    })
+    .refine(
+      ({ SMTP_USER, SMTP_PASSWORD }) =>
+        Boolean(SMTP_USER) === Boolean(SMTP_PASSWORD),
+      {
+        message: 'Set SMTP_USER and SMTP_PASSWORD together',
+      }
+    )
 );
 
 export const getAuthConfig = readConfig(

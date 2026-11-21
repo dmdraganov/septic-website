@@ -11,9 +11,14 @@ import {
 } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Grip, Trash2 } from 'lucide-react';
+import { Grip, Pencil, Trash2 } from 'lucide-react';
 import { moveGalleryImage } from '@/modules/products/domain/move-gallery-image';
 import { Modal } from '@/shared/presentation/components/Modal';
+import {
+  ActionField,
+  HiddenFields,
+} from '@/shared/presentation/components/forms/ActionForm';
+import { OfficeForm } from '../OfficeForm';
 import type {
   FormAction,
   FormActionResult,
@@ -57,9 +62,13 @@ export function OfficeProductGallery({
     index: number;
     version: number;
   } | null>(null);
+  const [editingPath, setEditingPath] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [ordered, setOrdered] = useOptimistic(images);
-  const [result, setResult] = useState<FormActionResult>({});
+  const [result, setResult] = useState<
+    FormActionResult & { photoPath?: string }
+  >({});
+  const locked = pending || ordered.some(({ path }) => path === editingPath);
   const multiple = ordered.length > 1;
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
@@ -118,7 +127,7 @@ export function OfficeProductGallery({
   }
 
   function changeGallery(index: number, expectedVersion: number, to?: number) {
-    if (pending || index === to) return;
+    if (locked || index === to) return;
     setResult({});
     start(async () => {
       if (to !== undefined) setOrdered(moveGalleryImage(images, index, to));
@@ -142,30 +151,17 @@ export function OfficeProductGallery({
     });
   }
 
-  function saveDescription(index: number, data: FormData) {
-    if (pending) return;
-    setResult({});
-    const alt = String(data.get('alt') ?? '').trim();
-    data.set('operation', 'editPhotoAlt');
-    data.set('id', String(id));
-    data.set('index', String(index));
-    data.set('version', String(version));
-    start(async () => {
-      setOrdered(
-        images.map((image, position) =>
-          position === index ? { ...image, alt: alt || null } : image
-        )
-      );
-      try {
-        setResult(await action(data));
-      } catch {
-        setResult({ error: 'Связь прервалась. Повторите попытку.' });
-      }
-    });
+  async function saveDescription(path: string, data: FormData) {
+    const response = await action(data);
+    if (!response.error) {
+      setResult({ ...response, photoPath: path });
+      setEditingPath(null);
+    }
+    return response;
   }
 
   function startDrag(event: PointerEvent<HTMLSpanElement>, index: number) {
-    if (pending || pointer.current || !event.isPrimary || event.button !== 0)
+    if (locked || pointer.current || !event.isPrimary || event.button !== 0)
       return;
     event.currentTarget.setPointerCapture(event.pointerId);
     pointer.current = {
@@ -247,7 +243,7 @@ export function OfficeProductGallery({
                     aria-hidden="true"
                     title="Перетащить фото"
                     className="office-gallery-grip"
-                    data-disabled={pending || undefined}
+                    data-disabled={locked || undefined}
                     onPointerDown={(event) => startDrag(event, index)}
                     onPointerMove={continueDrag}
                     onPointerUp={finishDrag}
@@ -262,9 +258,9 @@ export function OfficeProductGallery({
                 <div className="office-gallery-controls">
                   {multiple && (
                     <select
-                      aria-label={`Позиция фото ${index + 1}${image.alt ? ', ' + image.alt : ''}`}
+                      aria-label={`Позиция фото ${index + 1}`}
                       value={index}
-                      disabled={pending}
+                      disabled={locked}
                       onChange={(event) =>
                         changeGallery(
                           index,
@@ -287,41 +283,33 @@ export function OfficeProductGallery({
                     className="icon-button office-gallery-delete"
                     title="Удалить фото"
                     aria-label={`Удалить фото ${index + 1}`}
-                    disabled={pending}
+                    disabled={locked}
                     onClick={() => setRemoval({ index, version })}
                   >
                     <Trash2 size={20} aria-hidden />
                   </button>
                 </div>
-                {image.alt && <small>{image.alt}</small>}
-                <details className="office-gallery-description">
-                  <summary>Изменить описание</summary>
-                  <form
-                    className="action-form"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      saveDescription(index, new FormData(event.currentTarget));
-                    }}
-                  >
-                    <label>
-                      Описание фото {index + 1}
-                      <input
-                        name="alt"
-                        defaultValue={image.alt ?? ''}
-                        maxLength={250}
-                        autoComplete="off"
-                      />
-                    </label>
-                    <small>До 250 символов.</small>
-                    <button
-                      type="submit"
-                      className="action-button action-secondary"
-                      disabled={pending}
-                    >
-                      Сохранить описание
-                    </button>
-                  </form>
-                </details>
+                <PhotoDescription
+                  alt={image.alt}
+                  number={index + 1}
+                  locked={locked}
+                  notice={
+                    result.photoPath === image.path ? result.message : undefined
+                  }
+                  onEdit={() => {
+                    setResult({});
+                    setEditingPath(image.path);
+                  }}
+                  editor={
+                    editingPath === image.path
+                      ? {
+                          fields: { id, index, version },
+                          action: (data) => saveDescription(image.path, data),
+                          close: () => setEditingPath(null),
+                        }
+                      : undefined
+                  }
+                />
               </div>
             </li>
           ))}
@@ -332,7 +320,7 @@ export function OfficeProductGallery({
           Сохраняем галерею…
         </p>
       )}
-      {!pending && result.message && (
+      {!pending && !result.photoPath && result.message && (
         <p role="status" className="action-message">
           {result.message}
         </p>
@@ -390,5 +378,91 @@ export function OfficeProductGallery({
         </div>
       </Modal>
     </>
+  );
+}
+
+function PhotoDescription({
+  alt,
+  number,
+  locked,
+  notice,
+  onEdit,
+  editor,
+}: {
+  alt: string | null;
+  number: number;
+  locked: boolean;
+  notice?: string;
+  onEdit: () => void;
+  editor?: {
+    fields: { id: number; index: number; version: number };
+    action: FormAction;
+    close: () => void;
+  };
+}) {
+  const editorElement = useRef<HTMLDivElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  const editing = Boolean(editor);
+
+  useEffect(() => {
+    if (editing) {
+      wasEditing.current = true;
+      editorElement.current?.querySelector('textarea')?.focus();
+    } else if (wasEditing.current) {
+      editButton.current?.focus();
+      wasEditing.current = false;
+    }
+  }, [editing]);
+
+  if (editor)
+    return (
+      <div className="office-gallery-description-editor" ref={editorElement}>
+        <OfficeForm action={editor.action} submit="Сохранить" inline>
+          <HiddenFields
+            fields={{ operation: 'editPhotoAlt', ...editor.fields }}
+          />
+          <ActionField
+            name="alt"
+            type="textarea"
+            label={`Описание фото ${number}`}
+            initial={alt}
+            maxLength={250}
+            hint="До 250 символов."
+          />
+          <button
+            type="button"
+            className="action-button action-secondary"
+            onClick={editor.close}
+          >
+            Отмена
+          </button>
+        </OfficeForm>
+      </div>
+    );
+
+  const label = alt ? 'Изменить описание' : 'Добавить описание';
+  return (
+    <div className="office-gallery-description">
+      <p className={alt ? undefined : 'office-muted'}>
+        {alt || 'Без описания'}
+      </p>
+      <button
+        ref={editButton}
+        className="icon-button office-gallery-edit"
+        type="button"
+        title={label}
+        aria-label={`${label} фото ${number}`}
+        disabled={locked}
+        onClick={onEdit}
+      >
+        <Pencil size={20} aria-hidden />
+      </button>
+      {notice && (
+        <small className="office-gallery-description-notice" role="status">
+          {notice}
+        </small>
+      )}
+    </div>
   );
 }

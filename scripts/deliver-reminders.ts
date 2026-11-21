@@ -1,8 +1,8 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import {
-  getMailConfig,
   getSiteConfig,
+  getSmtpConfig,
   loadProjectEnv,
 } from '@/shared/config/env-config';
 
@@ -39,13 +39,17 @@ async function main() {
       return;
     }
     const { APP_BASE_URL } = getSiteConfig();
-    const { RESEND_API_KEY, RESEND_FROM_EMAIL } = getMailConfig();
     if (!APP_BASE_URL)
       throw new Error('APP_BASE_URL is required for reminders');
-    if (watch && (!RESEND_API_KEY || !RESEND_FROM_EMAIL))
-      throw new Error(
-        'Set RESEND_API_KEY and RESEND_FROM_EMAIL for the reminder worker'
-      );
+    if (watch) {
+      try {
+        getSmtpConfig();
+      } catch {
+        throw new Error(
+          'Set valid SMTP_HOST, SMTP_PORT and SMTP_FROM_EMAIL. Set SMTP_USER and SMTP_PASSWORD together when authentication is required.'
+        );
+      }
+    }
     const accountUrl = new URL('/account', APP_BASE_URL).href;
     const { deliverReminders } =
       await import('@/modules/service-account/application/deliver-reminders');

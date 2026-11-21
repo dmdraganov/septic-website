@@ -10,13 +10,15 @@ import { type ReactNode } from 'react';
 export function SiteLayout({
   children,
   signedIn,
-  sessionUnavailable,
+  sessionStatus,
+  retrySession,
   pathname,
   invitation,
 }: {
   children: ReactNode;
   signedIn: boolean;
-  sessionUnavailable: boolean;
+  sessionStatus: 'loading' | 'unavailable' | 'ready';
+  retrySession: () => void;
   pathname: string;
   invitation: boolean;
 }) {
@@ -41,10 +43,11 @@ export function SiteLayout({
         </header>
       ) : (
         <Header
-          key={`${pathname}:${signedIn}:${sessionUnavailable}`}
+          key={`${pathname}:${signedIn}:${sessionStatus}`}
           onRequest={() => openRequest()}
           signedIn={signedIn}
-          sessionUnavailable={sessionUnavailable}
+          sessionStatus={sessionStatus}
+          retrySession={retrySession}
         />
       )}
       <main id="main-content" tabIndex={-1}>

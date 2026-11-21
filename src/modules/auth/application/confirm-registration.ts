@@ -7,6 +7,7 @@ import {
 import { AuthError } from '../domain/auth-error';
 import { emailCodeSchema, registrationSchema } from '../domain/credentials';
 import { emailChallengeRepository } from '../infra/repositories/email-challenge.repo';
+import { registrationConsentError } from './registration-consent';
 import { createSession } from './session';
 import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
 
@@ -16,19 +17,14 @@ export async function confirmRegistration(input: unknown) {
     .withVerifiedCode(id, 'registration', code, async (tx, draft) => {
       if (
         draft.kind !== 'registration' ||
+        draft.existingAccount ||
         !registrationSchema.shape.name.safeParse(draft.name).success
       ) {
         throw new AuthError('invalid_code');
       }
-      const currentConsent = await new ConsentDocumentRepository(
-        tx
-      ).findCurrentWithPublicationLock();
-      if (!currentConsent) throw new AuthError('consent_unavailable');
-      if (currentConsent.id !== draft.consentVersionId) {
-        throw new AuthError('consent_changed', {
-          currentConsentVersionId: currentConsent.id,
-        });
-      }
+      const currentConsent = await new ConsentDocumentRepository(tx)
+        .assertCurrentRevision(draft.consentVersionId)
+        .catch(registrationConsentError);
       const role = await new RoleRepository(tx).findByName('user');
       if (!role) throw new Error('Registration role is missing.');
       const userRepository = new UserRepository(tx);

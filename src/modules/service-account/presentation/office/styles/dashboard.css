@@ -125,13 +125,14 @@
   height: 15rem;
   min-width: 0;
 }
-.office-chart-data summary {
-  min-height: 2.75rem;
-  align-content: center;
-  color: var(--primary);
-  cursor: pointer;
-  font-size: 0.875rem;
-  font-weight: 700;
+.office-chart-view:not([hidden]) {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.office-chart-view:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
 }
 .office-indicators {
   display: grid;

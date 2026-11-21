@@ -1,4 +1,5 @@
-import { ConsentRevisionChanged } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
+import { ConsentRevisionChanged } from '@/modules/legal-documents/domain/consent-revision';
+import { consentRevisionResponse } from '@/modules/legal-documents/presentation/consent-revision-response';
 import { getRequestUser } from '@/modules/auth/presentation/http-session';
 import { isSessionStoreUnavailable } from '@/modules/auth/domain/auth-error';
 import { sessionUnavailableResponse } from '@/modules/auth/presentation/session-failure';
@@ -26,20 +27,6 @@ function reviewResponse(result: ReviewSubmissionResult) {
       return Response.json(
         { error: 'Войдите в аккаунт, чтобы оставить отзыв.' },
         { status: 401 }
-      );
-    case 'consent-unavailable':
-      return Response.json(
-        { error: 'Согласие временно недоступно. Попробуйте позже.' },
-        { status: 503 }
-      );
-    case 'consent-changed':
-      return Response.json(
-        {
-          error:
-            'Согласие обновилось. Ознакомьтесь с новой редакцией и подтвердите его заново.',
-          currentConsentVersionId: result.currentConsentVersionId,
-        },
-        { status: 409 }
       );
     case 'avatar-changed':
       return Response.json(
@@ -104,17 +91,11 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (isSessionStoreUnavailable(error))
       return sessionUnavailableResponse('reviews.submit', error);
-    if (error instanceof ConsentRevisionChanged) {
-      return Response.json(
-        {
-          error: error.message,
-          currentConsentVersionId: error.currentConsentVersionId,
-        },
-        {
-          status: error.currentConsentVersionId ? 409 : 503,
-        }
+    if (error instanceof ConsentRevisionChanged)
+      return consentRevisionResponse(
+        error,
+        'Согласие временно недоступно. Попробуйте позже.'
       );
-    }
     return uploadErrorResponse(
       error,
       'Не удалось отправить отзыв. Попробуйте ещё раз.'

@@ -19,10 +19,11 @@ class EmbeddingService {
     return embeddings;
   }
 
-  async embedQuery(query: string): Promise<number[]> {
+  async embedQuery(query: string, signal?: AbortSignal): Promise<number[]> {
     const { embedding } = await embed({
       model: this.embeddingModel,
       value: `query: ${query}`,
+      abortSignal: signal,
     });
     return embedding;
   }

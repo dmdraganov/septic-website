@@ -3,6 +3,7 @@ import {
   isMediaKind,
   mediaPath,
 } from '@/shared/domain/media/image';
+import { hasPublicReviewAvatar } from '@/modules/reviews/infra/repositories/public-review.queries';
 import { localMedia } from '@/shared/infra/media/local-media';
 import { mediaBindings } from '@/shared/infra/media/media-bindings';
 import { uploadErrorResponse } from '@/shared/presentation/media/upload-request';
@@ -18,8 +19,11 @@ export async function GET(_request: Request, { params }: Context) {
 
   const path = mediaPath(kind, filename);
   try {
-    if (!(await mediaBindings.exists(kind, path, true)))
-      return new Response(null, { status: 404 });
+    const exists =
+      kind === 'reviews'
+        ? await hasPublicReviewAvatar(path)
+        : await mediaBindings.existsPublic(kind, path);
+    if (!exists) return new Response(null, { status: 404 });
     const bytes = await localMedia.read(kind, path);
     if (!bytes) return new Response(null, { status: 404 });
 

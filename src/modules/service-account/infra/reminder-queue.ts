@@ -10,6 +10,11 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { moscowDate } from '../domain/service-account';
+import {
+  isCancelledVisitStatus,
+  reminderSourceIsCurrent,
+  visitMatchesReminder,
+} from './reminder-source';
 import type { DbClient } from '@/shared/infra/db/db';
 import {
   manualContactsTable,
@@ -315,6 +320,15 @@ export async function reenableReminderChannels(
   userId: number,
   enabled: readonly ('account' | 'email')[]
 ) {
+  const current = reminderSourceIsCurrent({
+    userId: sql`r.user_id`,
+    requestId: sql`r.request_id`,
+    equipmentId: sql`r.equipment_id`,
+    visitId: sql`r.visit_id`,
+    visitVersion: sql`r.visit_version`,
+    kind: sql`r.kind`,
+    eventAt: sql`r.event_at`,
+  });
   for (const channel of enabled) {
     await tx.execute(sql`
       update reminders r
@@ -322,16 +336,7 @@ export async function reenableReminderChannels(
       where r.user_id = ${userId} and r.channel = ${channel}::reminder_channel
         and r.cancel_reason = 'Канал недоступен'
         and (r.event_at > now() or r.kind = 'visit_cancelled')
-        and (
-          exists (
-            select 1 from service_visits v join requests q on q.id = v.request_id
-            where v.id = r.visit_id and v.version = r.visit_version and q.user_id = r.user_id
-              and (v.status in ('scheduled', 'confirmed') or (r.kind = 'visit_cancelled' and v.status in ('cancelled','missed')))
-          ) or exists (
-            select 1 from equipment e where e.id = r.equipment_id and e.user_id = r.user_id
-              and e.next_service_on = (r.event_at at time zone 'Europe/Moscow')::date
-          )
-        )
+        and ${current}
     `);
     // Visits created before both channels were queued can lack a row entirely.
     await tx.execute(sql`
@@ -339,10 +344,8 @@ export async function reenableReminderChannels(
       select distinct on (r.visit_id, r.visit_version, r.kind)
         r.user_id, r.request_id, r.visit_id, r.visit_version, r.kind, ${channel}::reminder_channel, r.event_at, greatest(r.available_at, now())
       from reminders r
-      join service_visits v on v.id = r.visit_id and v.version = r.visit_version
-      join requests q on q.id = r.request_id and q.user_id = r.user_id
       where r.user_id = ${userId} and r.channel <> ${channel}::reminder_channel
-        and (v.status in ('scheduled', 'confirmed') or (r.kind = 'visit_cancelled' and v.status in ('cancelled','missed')))
+        and r.visit_id is not null and ${current}
         and (r.event_at > now() or r.kind = 'visit_cancelled')
         and not exists (
           select 1 from reminders existing where existing.user_id = r.user_id and existing.visit_id = r.visit_id
@@ -358,14 +361,14 @@ export async function reenableReminderChannels(
       join requests q on q.id = v.request_id
       join service_manual_contacts m on m.visit_id = v.id and m.visit_version = v.version
       cross join lateral (values
-        (case when v.status in ('cancelled','missed') then 'visit_cancelled'
+        (case when ${isCancelledVisitStatus(sql`v.status`)} then 'visit_cancelled'
           when v.reason is not null and v.version > 1 then 'visit_changed' else 'visit_scheduled' end, now()),
         ('visit_due', v.starts_at - interval '1 day')
       ) job(kind, available_at)
       where q.user_id = ${userId} and m.resolved_at is null
         and m.reason = 'У клиента нет доступного канала уведомлений.'
-        and ((v.status in ('scheduled','confirmed') and v.starts_at > now())
-          or (job.kind = 'visit_cancelled' and v.status in ('cancelled','missed')))
+        and ${visitMatchesReminder(sql`v.status`, sql`job.kind`)}
+        and (job.kind = 'visit_cancelled' or v.starts_at > now())
         and (job.kind <> 'visit_due' or job.available_at > now())
         and not exists (
           select 1 from reminders r

@@ -1,5 +1,5 @@
+import { OfficeListCount } from '../OfficeListCount';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { TableSkeleton } from '../office-ui';
 import { OfficeFilterBar, officeFilterPeriod } from '../OfficeFilterBar';
 import { OfficeSearchField } from '../OfficeSearchField';
@@ -59,12 +59,20 @@ export function OfficeEquipment({ search }: { search: Search }) {
         label="Списки оборудования"
         items={[
           {
-            href: path,
+            href: officeHref(path, {
+              ...search,
+              view: undefined,
+              page: undefined,
+            }),
             label: 'Все установки',
             current: search.view !== 'overdue',
           },
           {
-            href: path + '?view=overdue',
+            href: officeHref(path, {
+              ...search,
+              view: 'overdue',
+              page: undefined,
+            }),
             label: 'Просрочено обслуживание',
             current: search.view === 'overdue',
           },
@@ -74,6 +82,11 @@ export function OfficeEquipment({ search }: { search: Search }) {
         action={path}
         label="Поиск и фильтры оборудования"
         search={search}
+        sort={[
+          { value: '', label: 'По сроку обслуживания' },
+          { value: 'newest', label: 'Сначала добавленные установки' },
+          { value: 'name', label: 'По названию модели' },
+        ]}
         reset={{ view: search.view }}
         hidden={
           <Hidden fields={{ view: search.view, customer: search.customer }} />
@@ -123,15 +136,10 @@ export function OfficeEquipment({ search }: { search: Search }) {
       <Panel
         title="Установки"
         count={
-          <AsyncRegion
+          <OfficeListCount
             value={listPromise}
             resetKey={JSON.stringify(search)}
-            fallback={<Skeleton className="h-4 w-8" />}
-            errorFallback={<span aria-label="Данные недоступны">—</span>}
-            label={null}
-          >
-            {(list) => list.total}
-          </AsyncRegion>
+          />
         }
       >
         <AsyncRegion

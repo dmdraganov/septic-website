@@ -1,15 +1,18 @@
-import { getCurrentConsentDocument } from '@/modules/legal-documents/application/read-legal-documents';
+import { checkCurrentConsentRevision } from '@/modules/legal-documents/application/read-legal-documents';
 import { profileAvatarPath } from '@/shared/domain/media/image';
 import { encodeImage } from '@/shared/infra/media/encode-image';
 import { localMedia } from '@/shared/infra/media/local-media';
 import { storeBoundImage } from '@/shared/infra/media/media-bindings';
 import { reviewRepository } from '../infra/repositories/review.repo';
 import type { ReviewSubmissionSource } from '../domain/review';
+import type { reviewConsentVersion } from '../domain/review-consent';
+import { getReviewInviteState } from './get-review-invite-state';
 
 type ReviewSubmission = {
   name: string;
   text: string;
   consentVersionId: number;
+  publicationConsentVersion?: typeof reviewConsentVersion;
   expectedAvatarPath?: string;
   submissionId?: string;
 } & (
@@ -21,8 +24,6 @@ type ReviewAuthor = { id: number; avatarPath: string | null };
 export type ReviewSubmissionResult =
   | { kind: 'created' }
   | { kind: 'session-required' }
-  | { kind: 'consent-unavailable' }
-  | { kind: 'consent-changed'; currentConsentVersionId: number }
   | { kind: 'avatar-changed'; currentAvatarPath: string | null }
   | { kind: 'avatar-unavailable' }
   | { kind: 'invitation-unavailable' }
@@ -35,6 +36,7 @@ export async function submitReview(
     name,
     text,
     consentVersionId,
+    publicationConsentVersion,
     expectedAvatarPath,
     submissionId,
   }: ReviewSubmission,
@@ -54,13 +56,21 @@ export async function submitReview(
   if (!source) return { kind: 'session-required' };
   if (account && (await alreadySaved(account))) return { kind: 'created' };
 
-  const consentDocument = await getCurrentConsentDocument();
-  if (!consentDocument) return { kind: 'consent-unavailable' };
-  if (consentVersionId !== consentDocument.id)
-    return {
-      kind: 'consent-changed',
-      currentConsentVersionId: consentDocument.id,
-    };
+  const unavailable =
+    'token' in source ? 'invitation-unavailable' : 'request-unavailable';
+  const available =
+    'token' in source
+      ? await getReviewInviteState(source.token)
+      : await reviewRepository.canReview(source.requestId, source.userId);
+  if (available === 'error')
+    throw new Error('Could not check review invitation');
+  if (available !== true && available !== 'available') {
+    return (await alreadySaved(source))
+      ? { kind: 'created' }
+      : { kind: unavailable };
+  }
+
+  const consentDocument = await checkCurrentConsentRevision(consentVersionId);
 
   const currentAvatar = profileAvatarPath(user?.avatarPath);
   if (
@@ -89,6 +99,8 @@ export async function submitReview(
         avatarPath,
         userId: user?.id ?? null,
         consentDocumentId: consentDocument.id,
+        publicationConsentAt: publicationConsentVersion ? new Date() : null,
+        publicationConsentVersion,
         submissionId,
       };
       return 'token' in source
@@ -100,7 +112,5 @@ export async function submitReview(
     }
   );
   if (created || (await alreadySaved(source))) return { kind: 'created' };
-  return invitation
-    ? { kind: 'invitation-unavailable' }
-    : { kind: 'request-unavailable' };
+  return { kind: unavailable };
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { refreshSiteSession } from '../session-events';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormField } from '@/shared/presentation/components/forms/FormField';
 import { useRouter } from 'next/navigation';
@@ -42,7 +44,7 @@ export function EmailCodeForm({
   const [nextStep, setNextStep] = useState<'restart' | 'resend' | null>(null);
   const [notice, setNotice] = useState(
     purpose === 'registration'
-      ? `Отправили код на ${email}. Он действует 10 минут.`
+      ? `Проверьте почту ${email}. В письме будут дальнейшие шаги. Код действует 10 минут.`
       : `Если аккаунт ${email} существует, письмо с кодом придёт на эту почту. Код действует 10 минут.`
   );
   const schema = z.object({
@@ -83,6 +85,7 @@ export function EmailCodeForm({
       if (purpose === 'registration') {
         const result = await confirmRegistrationAction({ id, code });
         if (result.ok) {
+          if (!result.withoutSession) refreshSiteSession();
           onChallenge(null);
           router.replace(
             result.withoutSession
@@ -101,6 +104,7 @@ export function EmailCodeForm({
       } else {
         const result = await resetPasswordAction({ id, code, password });
         if (result.ok) {
+          refreshSiteSession();
           onChallenge(null);
           const params = new URLSearchParams({ reset: '1', returnTo });
           router.replace(`/login?${params}`);
@@ -131,7 +135,7 @@ export function EmailCodeForm({
         clearErrors('code');
         setNotice(
           purpose === 'registration'
-            ? `Новый код отправлен на ${email}. Он действует 10 минут.`
+            ? `Проверьте новое письмо на ${email}. В письме будут дальнейшие шаги.`
             : 'Если аккаунт существует, новый код отправлен на почту.'
         );
       } else if (result.code === 'invalid_code') {

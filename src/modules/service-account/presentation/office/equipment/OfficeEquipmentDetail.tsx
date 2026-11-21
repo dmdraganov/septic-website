@@ -1,6 +1,7 @@
 import { startResource } from '@/shared/infra/start-resource';
 import type { ReactNode } from 'react';
 import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { formatPhoneInput } from '@/shared/presentation/lib/phone-input';
@@ -44,14 +45,235 @@ import {
   EquipmentModelFields,
 } from './OfficeEquipmentFields';
 
-export async function OfficeEquipmentDetail({
-  id,
-  search,
-}: {
-  id: number;
-  search: Search;
-}) {
-  const loaded = await equipmentDetailResources(id);
+type EquipmentDetailProps = { id: number; search: Search };
+
+export function OfficeEquipmentDetail({ id, search }: EquipmentDetailProps) {
+  const back =
+    officeReturnHref(search.back, [
+      '/admin/equipment',
+      '/admin/notifications',
+      '/admin/notifications/deliveries',
+      '/admin/audit',
+      officeClientPath,
+      /^\/admin\/requests\/[1-9]\d*$/u,
+    ]) ?? '/admin/equipment';
+  const backSection = back.split('/')[2].split(/[?#]/u, 1)[0];
+  const backLabels: Record<string, string> = {
+    equipment: 'К установкам',
+    notifications: 'К уведомлениям',
+    audit: 'К журналу',
+    clients: 'К клиенту',
+    access: 'К аккаунту',
+    requests: 'К заявке',
+  };
+  const view = getEquipmentDetailView(equipmentDetailResources(id), {
+    id,
+    search,
+  });
+  function region(
+    render: (data: Awaited<typeof view>) => ReactNode,
+    fallback: ReactNode,
+    options?: { label: null; errorFallback: ReactNode }
+  ) {
+    return (
+      <AsyncRegion value={view} fallback={fallback} {...options}>
+        {render}
+      </AsyncRegion>
+    );
+  }
+
+  return (
+    <>
+      <Heading
+        title={region(
+          ({ product }) => product + ' №' + id,
+          <Skeleton className="h-8 w-56" />,
+          { label: null, errorFallback: 'Установка №' + id }
+        )}
+        description={region(
+          ({ equipment }) => equipment.locality + ', ' + equipment.address,
+          <Skeleton className="h-4 w-52" />,
+          { label: null, errorFallback: null }
+        )}
+        back={{
+          href: back,
+          label: backLabels[backSection],
+        }}
+      />
+      <Panel title="Следующее обслуживание" className="office-service-summary">
+        {region(
+          ({ equipment, serviceDay, overdue, tomorrow }) => (
+            <>
+              <dl className="office-definition">
+                <div>
+                  <dt>Статус</dt>
+                  <dd>
+                    <Status tone={overdue ? 'attention' : 'neutral'}>
+                      {overdue
+                        ? 'Просрочено'
+                        : serviceDay
+                          ? 'Запланировано'
+                          : 'Дата не назначена'}
+                    </Status>
+                  </dd>
+                </div>
+                {serviceDay && (
+                  <div>
+                    <dt>Дата обслуживания</dt>
+                    <dd>
+                      <OfficeDate day={serviceDay} />
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <Disclosure
+                title={
+                  serviceDay
+                    ? 'Изменить дату обслуживания'
+                    : 'Назначить обслуживание'
+                }
+              >
+                <OfficeForm
+                  action={officeAction}
+                  submit="Сохранить дату"
+                  protectChanges
+                >
+                  <Hidden
+                    fields={{
+                      operation: 'setService',
+                      equipmentId: id,
+                      revision: equipment.revision,
+                    }}
+                  />
+                  <OfficeDateField
+                    name="nextServiceOn"
+                    label="Дата обслуживания"
+                    initial={
+                      serviceDay && serviceDay >= tomorrow
+                        ? serviceDay
+                        : undefined
+                    }
+                    min={tomorrow}
+                    hint="Выберите дату начиная с завтрашнего дня по Москве."
+                    required
+                  />
+                </OfficeForm>
+              </Disclosure>
+              {serviceDay && (
+                <OfficeForm
+                  action={officeAction}
+                  submit="Снять дату обслуживания"
+                  secondary
+                  confirmation={`Дата ${calendarDate.format(new Date(serviceDay + 'T00:00:00+03:00'))} будет снята. Запланированные напоминания отменятся, а открытые задачи связи по этой дате закроются.`}
+                >
+                  <Hidden
+                    fields={{
+                      operation: 'clearService',
+                      equipmentId: id,
+                      revision: equipment.revision,
+                    }}
+                  />
+                </OfficeForm>
+              )}
+            </>
+          ),
+          <LinesSkeleton />
+        )}
+      </Panel>
+      {region(({ slot }) => slot('tasks', null), null)}
+      <Panel title="Установка">
+        {region(
+          ({ equipment, customer, phone, account, products, slot }) => (
+            <>
+              <dl className="office-definition">
+                <div>
+                  <dt>Клиент</dt>
+                  <dd>{customer}</dd>
+                </div>
+                <div>
+                  <dt>Личный кабинет</dt>
+                  <dd>
+                    {equipment.userId && account ? (
+                      <Link href={'/admin/clients/' + equipment.userId}>
+                        {account.name} ({account.email})
+                      </Link>
+                    ) : (
+                      'Не привязан'
+                    )}
+                  </dd>
+                </div>
+                {phone && (
+                  <div>
+                    <dt>Телефон</dt>
+                    <dd>
+                      <a href={'tel:' + phone}>{phone}</a>
+                    </dd>
+                  </div>
+                )}
+                {equipment.purchaseRequestId && (
+                  <div>
+                    <dt>Покупка</dt>
+                    <dd>
+                      <Link
+                        href={'/admin/requests/' + equipment.purchaseRequestId}
+                      >
+                        Заявка №{equipment.purchaseRequestId}
+                      </Link>
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Дата монтажа</dt>
+                  <dd>
+                    {equipment.installedOn ? (
+                      <OfficeDate day={equipment.installedOn} />
+                    ) : (
+                      'Не указана'
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Серийный номер</dt>
+                  <dd>{equipment.serialNumber ?? 'Не указан'}</dd>
+                </div>
+              </dl>
+              {!equipment.purchaseRequestId && (
+                <Disclosure
+                  title={
+                    account
+                      ? 'Сменить личный кабинет'
+                      : 'Привязать личный кабинет'
+                  }
+                >
+                  {slot(
+                    'candidates',
+                    <FieldSkeleton label="Личный кабинет клиента" />
+                  )}
+                </Disclosure>
+              )}
+              <Disclosure title="Исправить данные установки">
+                <EquipmentForm equipment={equipment} products={products} />
+              </Disclosure>
+            </>
+          ),
+          <LinesSkeleton lines={5} />
+        )}
+      </Panel>
+      {region(({ slot }) => slot('history', null), null)}
+      <Panel id="service-history" title="История работ">
+        {region(
+          ({ slot }) => slot('records', <LinesSkeleton lines={4} />),
+          <LinesSkeleton lines={4} />
+        )}
+      </Panel>
+    </>
+  );
+}
+async function getEquipmentDetailView(
+  value: ReturnType<typeof equipmentDetailResources>,
+  { id, search }: EquipmentDetailProps
+) {
+  const loaded = await value;
   if (!loaded) notFound();
   const resources = loaded;
   const data: NonNullable<Awaited<ReturnType<typeof equipmentDetail>>> = {
@@ -86,182 +308,25 @@ export async function OfficeEquipmentDetail({
       </AsyncRegion>
     );
   }
-  const back =
-    officeReturnHref(search.back, [
-      '/admin/equipment',
-      '/admin/notifications',
-      '/admin/audit',
-      officeClientPath,
-      /^\/admin\/requests\/[1-9]\d*$/u,
-    ]) ?? '/admin/equipment';
-  const backSection = back.split('/')[2].split(/[?#]/u, 1)[0];
-  const backLabels: Record<string, string> = {
-    equipment: 'К установкам',
-    notifications: 'К уведомлениям',
-    audit: 'К журналу',
-    clients: 'К клиенту',
-    access: 'К аккаунту',
-    requests: 'К заявке',
-  };
   const serviceDay = equipment.nextServiceOn;
   const today = moscowDate();
   const tomorrow = addDays(today, 1);
   const overdue = serviceDay !== null && serviceDay < today;
 
-  return (
-    <>
-      <Heading
-        title={product + ' №' + id}
-        description={equipment.locality + ', ' + equipment.address}
-        back={{
-          href: back,
-          label: backLabels[backSection],
-        }}
-      />
-      <Panel title="Следующее обслуживание" className="office-service-summary">
-        <dl className="office-definition">
-          <div>
-            <dt>Статус</dt>
-            <dd>
-              <Status tone={overdue ? 'attention' : 'neutral'}>
-                {overdue
-                  ? 'Просрочено'
-                  : serviceDay
-                    ? 'Запланировано'
-                    : 'Дата не назначена'}
-              </Status>
-            </dd>
-          </div>
-          {serviceDay && (
-            <div>
-              <dt>Дата обслуживания</dt>
-              <dd>
-                <OfficeDate day={serviceDay} />
-              </dd>
-            </div>
-          )}
-        </dl>
-        <Disclosure
-          title={
-            serviceDay ? 'Изменить дату обслуживания' : 'Назначить обслуживание'
-          }
-        >
-          <OfficeForm
-            action={officeAction}
-            submit="Сохранить дату"
-            protectChanges
-          >
-            <Hidden
-              fields={{
-                operation: 'setService',
-                equipmentId: id,
-                revision: equipment.revision,
-              }}
-            />
-            <OfficeDateField
-              name="nextServiceOn"
-              label="Дата обслуживания"
-              initial={
-                serviceDay && serviceDay >= tomorrow ? serviceDay : undefined
-              }
-              min={tomorrow}
-              hint="Выберите дату начиная с завтрашнего дня по Москве."
-              required
-            />
-          </OfficeForm>
-        </Disclosure>
-        {serviceDay && (
-          <OfficeForm
-            action={officeAction}
-            submit="Снять дату обслуживания"
-            secondary
-            confirmation={`Дата ${calendarDate.format(new Date(serviceDay + 'T00:00:00+03:00'))} будет снята. Запланированные напоминания отменятся, а открытые задачи связи по этой дате закроются.`}
-          >
-            <Hidden
-              fields={{
-                operation: 'clearService',
-                equipmentId: id,
-                revision: equipment.revision,
-              }}
-            />
-          </OfficeForm>
-        )}
-      </Panel>
-      {slot('tasks', null)}
-      <Panel title="Установка">
-        <dl className="office-definition">
-          <div>
-            <dt>Клиент</dt>
-            <dd>{customer}</dd>
-          </div>
-          <div>
-            <dt>Личный кабинет</dt>
-            <dd>
-              {equipment.userId && account ? (
-                <Link href={'/admin/clients/' + equipment.userId}>
-                  {account.name} ({account.email})
-                </Link>
-              ) : (
-                'Не привязан'
-              )}
-            </dd>
-          </div>
-          {phone && (
-            <div>
-              <dt>Телефон</dt>
-              <dd>
-                <a href={'tel:' + phone}>{phone}</a>
-              </dd>
-            </div>
-          )}
-          {equipment.purchaseRequestId && (
-            <div>
-              <dt>Покупка</dt>
-              <dd>
-                <Link href={'/admin/requests/' + equipment.purchaseRequestId}>
-                  Заявка №{equipment.purchaseRequestId}
-                </Link>
-              </dd>
-            </div>
-          )}
-          <div>
-            <dt>Дата монтажа</dt>
-            <dd>
-              {equipment.installedOn ? (
-                <OfficeDate day={equipment.installedOn} />
-              ) : (
-                'Не указана'
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>Серийный номер</dt>
-            <dd>{equipment.serialNumber ?? 'Не указан'}</dd>
-          </div>
-        </dl>
-        {!equipment.purchaseRequestId && (
-          <Disclosure
-            title={
-              account ? 'Сменить личный кабинет' : 'Привязать личный кабинет'
-            }
-          >
-            {slot(
-              'candidates',
-              <FieldSkeleton label="Личный кабинет клиента" />
-            )}
-          </Disclosure>
-        )}
-        <Disclosure title="Исправить данные установки">
-          <EquipmentForm equipment={equipment} products={products} />
-        </Disclosure>
-      </Panel>
-      {slot('history', null)}
-      <Panel id="service-history" title="История работ">
-        {slot('records', <LinesSkeleton lines={4} />)}
-      </Panel>
-    </>
-  );
+  return {
+    equipment,
+    product,
+    customer,
+    phone,
+    account,
+    products,
+    slot,
+    serviceDay,
+    tomorrow,
+    overdue,
+  };
 }
+
 function equipmentSlots({
   id,
   search,
@@ -286,6 +351,7 @@ function equipmentSlots({
     officeReturnHref(search.back, [
       '/admin/equipment',
       '/admin/notifications',
+      '/admin/notifications/deliveries',
       '/admin/audit',
       officeClientPath,
       /^\/admin\/requests\/[1-9]\d*$/u,

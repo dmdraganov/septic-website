@@ -6,7 +6,7 @@
 
 - Next.js (App Router), React, TypeScript, Tailwind CSS
 - PostgreSQL (pgvector), Drizzle ORM, Redis
-- Vercel AI SDK, Mastra RAG, Resend
+- Vercel AI SDK, Mastra RAG, Nodemailer (SMTP)
 - npm, Docker Compose
 
 ## Структура

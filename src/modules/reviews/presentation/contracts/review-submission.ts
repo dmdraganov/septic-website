@@ -1,4 +1,5 @@
 import z from 'zod';
+import { reviewConsentVersion } from '../../domain/review-consent';
 import { reviewInviteTokenPattern } from '../../domain/review-invite';
 import { reviewFieldsSchema } from './review-fields';
 
@@ -7,6 +8,11 @@ export const reviewSubmissionSchema = reviewFieldsSchema
   .extend({
     submissionId: z.uuid().optional(),
     consentVersionId: positiveId,
+    publicationConsentVersion: z
+      .literal(reviewConsentVersion, {
+        error: 'Разрешение на публикацию обновилось. Перезагрузите страницу.',
+      })
+      .optional(),
     expectedAvatarPath: z.string().max(200).optional(),
   })
   .and(

@@ -36,11 +36,12 @@ export { useActionFieldError } from './use-action-validation';
 const formGroup = createContext<((id: string, dirty: boolean) => void) | null>(
   null
 );
-const formGroupHasChanges = createContext(false);
+const formGroupChanges = createContext<ReadonlySet<string>>(new Set());
 const actionPending = createContext(false);
 
-export function useHasUnsavedActionChanges() {
-  return useContext(formGroupHasChanges);
+export function useHasUnsavedActionChanges(formId?: string) {
+  const dirtyForms = useContext(formGroupChanges);
+  return formId ? dirtyForms.has(formId) : dirtyForms.size > 0;
 }
 
 export function useActionPending() {
@@ -72,10 +73,10 @@ export function ActionFormGroup({
   }, []);
   return (
     <formGroup.Provider value={markDirty}>
-      <formGroupHasChanges.Provider value={dirtyForms.size > 0}>
+      <formGroupChanges.Provider value={dirtyForms}>
         {children}
         <LeaveFormDialog navigation={navigation} />
-      </formGroupHasChanges.Provider>
+      </formGroupChanges.Provider>
     </formGroup.Provider>
   );
 }
@@ -159,6 +160,7 @@ export function ActionForm({
   const router = useRouter();
   const group = useContext(formGroup);
   const formId = useId();
+  const groupId = id ?? formId;
   const [pending, start] = useTransition();
   const [result, setResult] = useState<FormActionResult>({});
   const [copied, setCopied] = useState(false);
@@ -181,11 +183,11 @@ export function ActionForm({
 
   function markDirty(value: boolean) {
     if (!protectChanges) return;
-    if (group) group(formId, value);
+    if (group) group(groupId, value);
     else setDirty(value);
   }
 
-  useEffect(() => () => group?.(formId, false), [group, formId]);
+  useEffect(() => () => group?.(groupId, false), [group, groupId]);
 
   useEffect(() => {
     if (externalSubmit && !pending && result.error && !result.fields)

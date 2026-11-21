@@ -8,6 +8,7 @@ import { ProfileSignInLink } from '../components/ProfileSignInLink';
 import { useAuthFormInteractions } from '../hooks/useAuthFormInteractions';
 import { profileSchema } from '../../domain/account';
 import { updateProfileAction } from '../actions/account';
+import { refreshSiteSession } from '../session-events';
 import { FormField } from '@/shared/presentation/components/forms/FormField';
 import styles from '../styles/account.module.css';
 
@@ -75,6 +76,7 @@ export function ProfileForm({
     try {
       const result = await updateProfileAction(input);
       if (result.ok) {
+        refreshSiteSession();
         reset(input);
         setSaved(true);
         setEditing(false);

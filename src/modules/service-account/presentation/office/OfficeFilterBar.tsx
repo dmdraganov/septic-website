@@ -1,11 +1,17 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
+import { ActionField } from '@/shared/presentation/components/forms/ActionForm';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import type { Search } from '../../domain/office-search';
 import { dayStart, parseOfficeDate } from '../../domain/office-date';
 import { OfficeFilterForm, OfficeFilterSubmit } from './OfficeFilterForm';
 import { calendarDate, Disclosure, officeHref } from './office-ui';
+
+export const recentFirstSort = [
+  { value: '', label: 'Сначала новые' },
+  { value: 'oldest', label: 'Сначала старые' },
+];
 
 export type OfficeAppliedFilter = {
   name: string;
@@ -58,7 +64,7 @@ export function OfficeFilterBar({
   search,
   filters,
   reset,
-  searchOnly = false,
+  sort,
   advanced,
   openAdvanced,
   hidden,
@@ -69,7 +75,7 @@ export function OfficeFilterBar({
   search: Search;
   filters: OfficeAppliedFilter[];
   reset?: Search;
-  searchOnly?: boolean;
+  sort?: { value: string; label: string }[];
   advanced?: ReactNode;
   openAdvanced?: boolean;
   hidden?: ReactNode;
@@ -88,7 +94,19 @@ export function OfficeFilterBar({
       preserveScroll
     >
       {hidden}
-      {children && <div className="office-filters">{children}</div>}
+      {(children || sort) && (
+        <div className="office-filters">
+          {children}
+          {sort && (
+            <ActionField
+              name="sort"
+              label="Сортировка"
+              initial={search.sort}
+              options={sort}
+            />
+          )}
+        </div>
+      )}
       {advanced && (
         <Disclosure
           title={
@@ -96,25 +114,23 @@ export function OfficeFilterBar({
               ? `Дополнительные фильтры (${advancedCount})`
               : 'Дополнительные фильтры'
           }
-          open={openAdvanced}
+          open={openAdvanced || advancedCount > 0}
         >
           <div className="office-filters">{advanced}</div>
         </Disclosure>
       )}
       <div className="action-row office-filter-actions">
-        <OfficeFilterSubmit
-          search={searchOnly}
-          pendingLabel={searchOnly ? 'Ищем…' : undefined}
-        >
-          {searchOnly ? 'Найти' : 'Применить'}
-        </OfficeFilterSubmit>
+        <OfficeFilterSubmit>Применить</OfficeFilterSubmit>
         {applied.length > 0 && (
           <Link
             className="office-text-link"
-            href={officeHref(action, reset ?? {})}
+            href={officeHref(action, {
+              ...(reset ?? {}),
+              sort: sort ? search.sort : undefined,
+            })}
             scroll={false}
           >
-            {searchOnly ? 'Очистить поиск' : 'Сбросить фильтры'}
+            Сбросить фильтры
           </Link>
         )}
       </div>

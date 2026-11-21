@@ -11,6 +11,7 @@ import { imageMimeTypes } from '@/shared/domain/media/image';
 import { ImagePlus } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { reviewConsentText } from '../../domain/review-consent';
 
 import type { ReviewSource } from '../../domain/review-source';
 
@@ -52,7 +53,7 @@ export function ReviewForm({
       headingRef={resultHeading}
       announce
     >
-      <p>Спасибо за отзыв. Мы проверим его перед публикацией.</p>
+      <p>Спасибо за отзыв. Мы передали его на модерацию.</p>
       <Link
         className="button wide"
         href={accountReview ? accountSections.reviews.href : '/'}
@@ -204,6 +205,16 @@ export function ReviewForm({
             disabled={consentVersionId === null}
             error={errors.consent?.message}
           />
+          <div className="consent-field">
+            <label className="consent-control">
+              <input type="checkbox" {...register('publicationConsent')} />
+              <span>{reviewConsentText}</span>
+            </label>
+            <p className="caption">
+              Для отзыва согласия свяжитесь с нами через раздел{' '}
+              <Link href="/contacts">«Контакты»</Link>.
+            </p>
+          </div>
           {consentFailed && (
             <div>
               <p className="field-error" role="alert">

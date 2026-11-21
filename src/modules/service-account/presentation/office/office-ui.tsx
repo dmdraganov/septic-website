@@ -132,7 +132,7 @@ export function Heading({
   action,
   back,
 }: {
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
   back?: { href: string; label: string };
@@ -305,6 +305,8 @@ export function notificationState(item: {
 }) {
   if (item.deliveredAt) return 'Доставлено';
   if (item.failedAt) return 'Ошибка отправки';
+  if (item.cancelledAt && item.sentAt && item.channel === 'email')
+    return 'Отменено, письмо принято почтовым сервисом';
   if (item.cancelledAt) return 'Отменено';
   if (item.sentAt)
     return item.channel === 'email'

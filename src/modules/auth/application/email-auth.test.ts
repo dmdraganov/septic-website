@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import nodemailer, { type SendMailOptions } from 'nodemailer';
 import { Client } from 'pg';
 
 // A separate database URL is required so the regular suite needs no services.
@@ -28,8 +29,11 @@ test(
     process.env.AUTH_CODE_SECRET =
       'test-only-secret-with-at-least-32-characters';
 
-    process.env.RESEND_API_KEY = 'test-only';
-    process.env.RESEND_FROM_EMAIL = 'test@example.test';
+    process.env.SMTP_HOST = 'smtp.example.test';
+    process.env.SMTP_PORT = '587';
+    process.env.SMTP_FROM_EMAIL = 'test@example.test';
+    process.env.SMTP_USER = '';
+    process.env.SMTP_PASSWORD = '';
     const redis = createRequire(import.meta.url)(
       'redis'
     ) as typeof import('redis');
@@ -43,14 +47,29 @@ test(
         _script: string,
         options: { keys: string[]; arguments: string[] }
       ) => {
-        const key = options.keys[0];
-        let entry = counters.get(key);
-        if (!entry || entry.expires <= clock) {
-          entry = { value: 0, expires: clock + Number(options.arguments[1]) };
-          counters.set(key, entry);
+        const limits = options.keys.map((key, index) => {
+          const [max, windowMs, charge] = options.arguments.slice(index * 3);
+          const existing = counters.get(key);
+          const entry =
+            existing && existing.expires > clock
+              ? existing
+              : { value: 0, expires: clock + Number(windowMs) };
+          return { key, entry, max: Number(max), charge };
+        });
+        const retry = Math.max(
+          0,
+          ...limits.map(({ entry, max }) =>
+            entry.value >= max ? entry.expires - clock : 0
+          )
+        );
+        if (retry) return retry;
+        for (const { key, entry, charge } of limits) {
+          if (charge === '1') {
+            entry.value++;
+            counters.set(key, entry);
+          }
         }
-        entry.value++;
-        return entry.value <= Number(options.arguments[0]) ? 1 : 0;
+        return 0;
       },
       set: async (
         key: string,
@@ -70,24 +89,23 @@ test(
       () => fakeRedis as unknown as ReturnType<typeof redis.createClient>
     );
     const messages = new Map<string, string>();
-    let mailStatus = 200;
+    let mailUnavailable = false;
     let checkPersistedCode: ((id: string) => Promise<void>) | undefined;
-    const send = t.mock.method(
-      globalThis,
-      'fetch',
-      async (_url: unknown, options?: RequestInit) => {
-        if (mailStatus !== 200)
-          return new Response('{}', { status: mailStatus });
-        const body = JSON.parse(String(options?.body));
-        const headers = options?.headers as Record<string, string>;
-        const id = headers['Idempotency-Key'].replace('auth/', '');
-        await checkPersistedCode?.(id);
-        const code = /Ваш код: (\d{6})/.exec(body.text)?.[1];
-        assert.ok(code);
-        messages.set(id, code);
-        return new Response(JSON.stringify({ id: randomUUID() }));
-      }
-    );
+    const send = t.mock.fn(async ({ to, messageId, text }: SendMailOptions) => {
+      if (mailUnavailable)
+        throw Object.assign(new Error('SMTP temporarily unavailable'), {
+          code: 'ECONNECTION',
+        });
+      const id = /^<auth-([^@]+)@example\.test>$/.exec(messageId ?? '')?.[1];
+      assert.ok(id);
+      await checkPersistedCode?.(id);
+      const code = /Ваш код: (\d{6})/.exec(String(text))?.[1];
+      assert.ok(to && typeof to === 'object' && 'address' in to);
+      if (code) messages.set(id, code);
+      else assert.match(String(text), /У вас уже есть аккаунт/);
+      return { accepted: [to.address] };
+    });
+    t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: send }));
     t.beforeEach(() => counters.clear());
     const { db } = await import('@/shared/infra/db/db');
     t.after(async () => {
@@ -194,10 +212,18 @@ test(
           errorCode('invalid_code')
         );
         clock += 61_000;
+        const existing = await register(input('PENDING@example.test'));
+        assert.deepEqual(Object.keys(existing), Object.keys(challenge));
+        assert.equal(existing.email, challenge.email);
+        assert.equal(messages.has(existing.id), false);
         await assert.rejects(
-          register(input('PENDING@example.test')),
-          errorCode('email_taken')
+          confirmRegistration({ id: existing.id, code: '000000' }),
+          errorCode('code_incorrect')
         );
+        clock += 61_000;
+        const resent = await resendRegistrationCode(existing.id);
+        assert.equal(resent.email, existing.email);
+        assert.equal(messages.has(resent.id), false);
       }
     );
 
@@ -240,6 +266,26 @@ test(
         );
       }
     );
+
+    await t.test('the sign-in throttle isolates trusted sources', async () => {
+      const account = input('pending@example.test');
+      const invalid = { email: account.email, password: 'incorrect' };
+      for (let attempt = 0; attempt < 15; attempt++) {
+        await assert.rejects(
+          login(invalid, 'source-a'),
+          errorCode('invalid_credentials')
+        );
+      }
+      await assert.rejects(
+        login(invalid, 'source-a'),
+        errorCode('rate_limited')
+      );
+      const signedIn = await login(
+        { email: account.email, password: account.password },
+        'source-b'
+      );
+      assert.equal(signedIn.user.email, account.email);
+    });
 
     await t.test(
       'wrong guesses persist, lock after five attempts, and resend invalidates the prior challenge',
@@ -333,7 +379,7 @@ test(
     );
 
     await t.test(
-      'a code is committed before Resend is called',
+      'a code is committed before the SMTP send starts',
       async (child) => {
         let checked = false;
         checkPersistedCode = async (id) => {
@@ -355,9 +401,9 @@ test(
     await t.test(
       'delivery failure leaves no account and can be retried',
       async (child) => {
-        mailStatus = 503;
+        mailUnavailable = true;
         child.after(() => {
-          mailStatus = 200;
+          mailUnavailable = false;
         });
         await assert.rejects(
           register(input('delivery@example.test')),
@@ -374,9 +420,9 @@ test(
       async (child) => {
         const challenge = await register(input('resend-failure@example.test'));
         clock += 61_000;
-        mailStatus = 503;
+        mailUnavailable = true;
         child.after(() => {
-          mailStatus = 200;
+          mailUnavailable = false;
         });
         await assert.rejects(
           resendRegistrationCode(challenge.id),
@@ -411,6 +457,7 @@ test(
         assert.equal(typeof result.id, 'string');
         assert.equal(send.mock.callCount(), count);
         assert.ok(counters.size > 0);
+        assert.equal(counters.has('auth:email-limit:global-hour'), false);
         for (let i = 1; i <= 5; i++) {
           await assert.rejects(
             resetPassword({
@@ -774,9 +821,9 @@ test(
           field: 'email',
           value: 'retry-target@example.test',
         });
-        mailStatus = 503;
+        mailUnavailable = true;
         child.after(() => {
-          mailStatus = 200;
+          mailUnavailable = false;
         });
         await assert.rejects(
           confirmAccountChange(token, codeInput(change.id)),
@@ -789,7 +836,7 @@ test(
         );
         assert.equal(rows.rowCount, 1);
         clock += 61_000;
-        mailStatus = 200;
+        mailUnavailable = false;
         const next = await confirmAccountChange(token, codeInput(change.id));
         assert.equal(next.status, 'new_email');
       }

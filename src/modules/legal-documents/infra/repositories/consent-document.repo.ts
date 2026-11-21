@@ -1,14 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { db, type DbClient } from '@/shared/infra/db/db';
 import { consentDocumentsTable } from '@/shared/infra/db/schema';
-
-export class ConsentRevisionChanged extends Error {
-  constructor(readonly currentConsentVersionId: number | null) {
-    super(
-      'Согласие обновилось. Ознакомьтесь с новой редакцией и подтвердите его заново.'
-    );
-  }
-}
+import { assertConsentRevision } from '../../domain/consent-revision';
 
 export class ConsentDocumentRepository {
   constructor(private readonly db: DbClient) {}
@@ -20,19 +13,12 @@ export class ConsentDocumentRepository {
     });
   }
 
-  async findCurrentWithPublicationLock() {
+  async assertCurrentRevision(id: number | null | undefined) {
     // A transaction can hold this lock alongside other readers, but not writers.
     await this.db.execute(
       sql`lock table ${consentDocumentsTable} in share mode`
     );
-    return this.findCurrent();
-  }
-
-  async assertCurrentRevision(id: number | null | undefined) {
-    const current = await this.findCurrentWithPublicationLock();
-    if (!current || current.id !== id)
-      throw new ConsentRevisionChanged(current?.id ?? null);
-    return current;
+    return assertConsentRevision(await this.findCurrent(), id);
   }
 
   async findByRequest(requestId: number) {

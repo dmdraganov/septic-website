@@ -1,5 +1,5 @@
+import { OfficeListCount } from '../OfficeListCount';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { TableSkeleton } from '../office-ui';
 import { OfficeFilterBar } from '../OfficeFilterBar';
 import { OfficeSearchField } from '../OfficeSearchField';
@@ -70,6 +70,11 @@ export function OfficeCatalog({
         action={path}
         label="Поиск и фильтры каталога"
         search={search}
+        sort={[
+          { value: '', label: 'По названию' },
+          { value: 'price-asc', label: 'Сначала дешевле' },
+          { value: 'price-desc', label: 'Сначала дороже' },
+        ]}
         filters={[
           { name: 'q', label: 'Поиск' },
           {
@@ -97,15 +102,10 @@ export function OfficeCatalog({
       <Panel
         title="Модели"
         count={
-          <AsyncRegion
+          <OfficeListCount
             value={listPromise}
             resetKey={JSON.stringify(search)}
-            fallback={<Skeleton className="h-4 w-8" />}
-            errorFallback={<span aria-label="Данные недоступны">—</span>}
-            label={null}
-          >
-            {(list) => list.total}
-          </AsyncRegion>
+          />
         }
       >
         <AsyncRegion

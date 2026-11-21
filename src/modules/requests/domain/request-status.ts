@@ -17,3 +17,12 @@ export const requestStatusSchema = z.enum([
 ]);
 
 export type RequestStatus = z.infer<typeof requestStatusSchema>;
+
+export const CLOSED_REQUEST_STATUSES = [
+  REQUEST_STATUSES.completed,
+  REQUEST_STATUSES.cancelled,
+] as const;
+
+export function isClosedRequest(status: string | undefined) {
+  return CLOSED_REQUEST_STATUSES.some((closed) => status === closed);
+}

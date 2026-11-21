@@ -1,57 +1,11 @@
-html:has(.office-product-publication) {
-  scroll-padding-block-end: calc(7rem + env(safe-area-inset-bottom));
-}
-.office-content:has(> .office-product-publication) {
-  --publication-inset: calc(0.75rem + env(safe-area-inset-bottom));
-  padding-block-end: var(--publication-inset);
-}
-.office-product-publication,
-.office-product-publication-status,
-.office-product-publication-actions,
-.office-product-sections {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-}
-.office-product-publication {
-  position: sticky;
-  inset-block-end: var(--publication-inset);
-  z-index: 5;
-  justify-content: space-between;
-  column-gap: 1rem;
-  min-width: 0;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-raised);
-}
-.office-product-publication-status {
-  column-gap: 0.5rem;
-}
-.office-product-publication-actions {
-  align-items: start;
-  margin-inline-start: auto;
-}
-.office-product-publication-actions .action-form {
-  min-width: 0;
-  max-width: 17rem;
-}
-.office-product-save .office-product-save-pending,
-.office-content:has(#office-product-save[aria-busy='true'])
-  .office-product-save-label {
-  display: none;
-}
-.office-content:has(#office-product-save[aria-busy='true'])
-  .office-product-save-pending {
-  display: inline-flex;
-}
 .office-product-card-preview {
   width: min(100%, 24rem);
 }
 .office-product-sections {
-  column-gap: 1.5rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
 }
 .office-product-sections a {
   font-size: 0.875rem;
@@ -140,7 +94,7 @@ html:has(.office-product-publication) {
 .office-gallery-grip[data-disabled] {
   background: var(--disabled-bg);
   color: var(--disabled-text);
-  cursor: wait;
+  cursor: not-allowed;
 }
 .office-gallery-card-body {
   display: grid;
@@ -165,9 +119,10 @@ html:has(.office-product-publication) {
   font-size: 0.875rem;
   cursor: pointer;
 }
-.office-gallery-controls select:disabled {
+.office-gallery-controls select:disabled,
+.office-gallery :is(.office-gallery-delete, .office-gallery-edit):disabled {
   color: var(--disabled-text);
-  cursor: wait;
+  cursor: not-allowed;
 }
 .office-gallery-delete:hover:not(:disabled) {
   background: var(--danger-bg);
@@ -176,45 +131,35 @@ html:has(.office-product-publication) {
 .office-gallery-reload {
   justify-self: start;
 }
-.office-gallery-description summary {
-  align-content: center;
-  min-height: 2.75rem;
-  cursor: pointer;
+.office-gallery-description,
+.office-gallery-description-editor {
+  padding-block-start: 0.5rem;
+  border-top: 1px solid var(--border);
 }
-.office-gallery-description label,
-.office-gallery-description input {
-  display: block;
-  width: 100%;
+.office-gallery-description {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.5rem;
+  align-items: start;
 }
-@container office-content (width < 37rem) {
-  .office-product-publication-actions {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
-    width: 100%;
-    gap: 0.5rem;
-  }
-  .office-product-publication-actions .action-form {
-    max-width: none;
-  }
-  .office .office-product-publication-actions > a,
-  .office .office-product-publication-actions > button,
-  .office .office-product-publication-actions fieldset > button {
-    width: 100%;
-    padding: 0.25rem 0.5rem;
-    font-size: 0.875rem;
-  }
-  .office-product-publication-actions .action-submit-pending {
-    gap: 0.25rem;
-    font-size: 0.8125rem;
-    white-space: nowrap;
-  }
-  .office-product-publication-actions .action-submit-pending svg {
-    width: 1rem;
-    height: 1rem;
-  }
-  .office-product-publication-actions > a svg {
-    display: none;
-  }
+.office-gallery-description p {
+  padding-block: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.office-gallery-description .office-gallery-description-notice {
+  grid-column: 1 / -1;
+  color: var(--success);
+}
+.office-gallery-description-editor .action-form-inline fieldset {
+  gap: 0.5rem;
+}
+.office-gallery-description-editor .action-field {
+  flex: 1 0 100%;
+}
+.office-gallery-description-editor fieldset > .action-button {
+  flex: 1 0 auto;
+  padding-inline: 0.75rem;
 }
 @media (max-width: 767px) {
   .office :is(#product-details, #product-gallery, #product-visibility) {

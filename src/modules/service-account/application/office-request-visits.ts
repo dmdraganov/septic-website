@@ -26,7 +26,7 @@ async function moveVisitNoticeVersion(
   version: number
 ) {
   await tx.execute(
-    sql`update reminders set visit_version = ${version}, lease_until = null where visit_id = ${visitId} and visit_version = ${previous} and (cancelled_at is null or cancel_reason = 'Канал недоступен')`
+    sql`update reminders set visit_version = ${version}, lease_until = case when channel = 'email' then lease_until else null end where visit_id = ${visitId} and visit_version = ${previous} and (cancelled_at is null or cancel_reason = 'Канал недоступен')`
   );
   await tx
     .update(manualContactsTable)

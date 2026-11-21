@@ -18,18 +18,8 @@ export function LegalDocumentContent({
   relatedHref: string;
   relatedTitle: string;
 }) {
-  const hasTemplateFields =
-    markdown &&
-    /\[(?:Полное наименование оператора|ИНН|Юридический адрес|Email оператора)\]/u.test(
-      markdown
-    );
   return (
     <>
-      {hasTemplateFields && (
-        <p className="demo-note">
-          В документе ещё не заполнены реквизиты оператора.
-        </p>
-      )}
       {markdown ? (
         <Streamdown
           mode="static"

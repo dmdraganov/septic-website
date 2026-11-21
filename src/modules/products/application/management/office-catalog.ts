@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db, type DbClient } from '@/shared/infra/db/db';
 import {
   productDraftsTable,
@@ -47,8 +47,16 @@ export async function officeProduct(id: number, client: DbClient = db) {
 export function officeProducts({
   q,
   publication,
-}: { q?: string; publication?: string } = {}) {
+  sort,
+}: { q?: string; publication?: string; sort?: string } = {}) {
   const term = q?.trim().slice(0, 100);
+  const publishedPrice = sql`case when ${productsTable.publishedAt} is not null then ${productsTable.price} end`;
+  const order =
+    sort === 'price-asc'
+      ? asc(publishedPrice)
+      : sort === 'price-desc'
+        ? sql`${desc(publishedPrice)} nulls last`
+        : asc(productsTable.name);
   return db
     .select({
       product: productsTable,
@@ -83,7 +91,7 @@ export function officeProducts({
                 : undefined
       )
     )
-    .orderBy(asc(productsTable.name), asc(productsTable.id));
+    .orderBy(order, asc(productsTable.id));
 }
 
 export async function saveOfficeProduct(
@@ -250,7 +258,7 @@ export async function publishOfficeProduct(
   expectedVersion: number,
   fingerprint: string
 ) {
-  const removed = await db.transaction(async (tx) => {
+  const { slug, removed } = await db.transaction(async (tx) => {
     await tx
       .select({ id: productsTable.id })
       .from(productsTable)
@@ -301,13 +309,17 @@ export async function publishOfficeProduct(
       },
       to: { data: current.data, images: current.images },
     });
-    return previous.filter(
-      (old) => !current.images.some((image) => old.path === image.path)
-    );
+    return {
+      slug: current.data.slug,
+      removed: previous.filter(
+        (old) => !current.images.some((image) => old.path === image.path)
+      ),
+    };
   });
   await Promise.all(
     removed.map(({ path }) => removeUnreferencedMedia('products', path))
   );
+  return slug;
 }
 
 export async function deleteOfficeProductDraft(
@@ -367,7 +379,7 @@ export async function archiveOfficeProduct(
   id: number,
   archive: boolean
 ) {
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const [product] = await tx
       .select()
       .from(productsTable)
@@ -375,7 +387,7 @@ export async function archiveOfficeProduct(
       .for('update');
     if (!product?.publishedAt)
       throw new OfficeError('Сначала опубликуйте модель.');
-    if (Boolean(product.deletedAt) === archive) return;
+    if (Boolean(product.deletedAt) === archive) return product.slug;
     await tx
       .update(productsTable)
       .set({
@@ -396,5 +408,6 @@ export async function archiveOfficeProduct(
       from: archive ? 'published' : 'archived',
       to: archive ? 'archived' : 'published',
     });
+    return product.slug;
   });
 }

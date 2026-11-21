@@ -1,11 +1,13 @@
+import { isClosedRequest } from '@/modules/requests/domain/request-status';
+import { OfficeListCount } from '../OfficeListCount';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
-import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { TableSkeleton } from '../office-ui';
 import {
   OfficeFilterBar,
   OfficeFilterOption,
   officeFilterPeriod,
+  recentFirstSort,
 } from '../OfficeFilterBar';
 import { OfficeSearchField } from '../OfficeSearchField';
 import {
@@ -138,14 +140,20 @@ export function OfficeRequestList({
         action={path}
         label="Поиск и фильтры заявок"
         search={search}
+        sort={
+          view === 'overdue'
+            ? [
+                { value: '', label: 'По сроку контакта' },
+                { value: 'newest', label: 'Сначала новые' },
+                ...recentFirstSort.slice(1),
+              ]
+            : recentFirstSort
+        }
         reset={{ view }}
         hidden={
           <Hidden
             fields={{
               view,
-              reason: search.reason,
-              closedFrom: search.closedFrom,
-              closedTo: search.closedTo,
             }}
           />
         }
@@ -192,11 +200,13 @@ export function OfficeRequestList({
             name: 'closedFrom',
             related: ['closedTo'],
             label: 'Период закрытия',
+            advanced: true,
             value: officeFilterPeriod(search.closedFrom, search.closedTo),
           },
           {
             name: 'reason',
             label: 'Причина закрытия',
+            advanced: true,
             value: closeReasons[search.reason as keyof typeof closeReasons],
           },
         ]}
@@ -247,6 +257,32 @@ export function OfficeRequestList({
               initial={search.to}
               error={dateError?.field === 'to' ? dateError.message : undefined}
             />
+            {!openQueue && (
+              <>
+                <OfficeDateField
+                  name="closedFrom"
+                  label="Закрыта с"
+                  initial={search.closedFrom}
+                />
+                <OfficeDateField
+                  name="closedTo"
+                  label="Закрыта по"
+                  initial={search.closedTo}
+                />
+                <Field
+                  name="reason"
+                  label="Причина закрытия"
+                  initial={search.reason}
+                  options={[
+                    { value: '', label: 'Любая причина' },
+                    ...Object.entries(closeReasons).map(([value, label]) => ({
+                      value,
+                      label,
+                    })),
+                  ]}
+                />
+              </>
+            )}
           </>
         }
       >
@@ -269,8 +305,7 @@ export function OfficeRequestList({
             ...Object.entries(requestLabels)
               .filter(
                 ([key]) =>
-                  key !== 'scheduled' &&
-                  (!openQueue || (key !== 'completed' && key !== 'cancelled'))
+                  key !== 'scheduled' && (!openQueue || !isClosedRequest(key))
               )
               .map(([value, label]) => ({ value, label })),
           ]}
@@ -309,15 +344,10 @@ export function OfficeRequestList({
       <Panel
         title="Заявки"
         count={
-          <AsyncRegion
+          <OfficeListCount
             value={listPromise}
             resetKey={JSON.stringify(search)}
-            fallback={<Skeleton className="h-4 w-8" />}
-            errorFallback={<span aria-label="Данные недоступны">—</span>}
-            label={null}
-          >
-            {(list) => <>{list.total}</>}
-          </AsyncRegion>
+          />
         }
       >
         <AsyncRegion

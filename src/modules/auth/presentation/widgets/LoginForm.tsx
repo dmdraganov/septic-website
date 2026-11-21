@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { loginAction } from '../actions/auth';
+import { refreshSiteSession } from '../session-events';
 import { AuthCredentialsFields } from '../components/AuthCredentialsFields';
 import { AuthForm } from '../components/AuthForm';
 import { loginFormSchema } from '../model/login-schema';
@@ -37,6 +38,7 @@ export function LoginForm({
     try {
       const result = await loginAction(input);
       if (result.ok) {
+        refreshSiteSession();
         router.replace(returnTo);
       } else {
         setError('root', { message: result.message });

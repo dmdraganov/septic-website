@@ -113,14 +113,14 @@
   color: var(--primary);
 }
 
-@container office-content (width >= 44rem) {
+@container office-content (width >= 60rem) {
   .office-filter-bar:not(:has(> details)) {
-    grid-template-columns: minmax(0, 32rem) auto;
-    justify-content: start;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .office-filter-bar:not(:has(> details)) > .office-filter-actions {
     margin-top: 1.6875rem;
     align-self: start;
+    justify-content: end;
   }
   .office-filter-bar > :is(.office-applied-filters, .action-alert) {
     grid-column: 1 / -1;

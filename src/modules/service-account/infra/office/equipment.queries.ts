@@ -45,6 +45,15 @@ export function equipmentRows(search: Search) {
     query && /^[+\d\s().-]+$/.test(query) && digits.length >= 3
       ? ilike(phoneDigits(equipmentPhone), `%${digits.slice(-10)}%`)
       : undefined;
+  const sort =
+    search.sort === 'newest'
+      ? [desc(equipmentTable.id)]
+      : [
+          search.sort === 'name'
+            ? asc(equipmentModel)
+            : asc(equipmentTable.nextServiceOn),
+          desc(equipmentTable.id),
+        ];
   return db
     .select({
       equipment: equipmentTable,
@@ -79,7 +88,7 @@ export function equipmentRows(search: Search) {
           : undefined
       )
     )
-    .orderBy(asc(equipmentTable.nextServiceOn), desc(equipmentTable.id));
+    .orderBy(...sort);
 }
 
 export function equipmentList(search: Search) {

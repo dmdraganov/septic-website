@@ -1,4 +1,3 @@
-import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
 import { db, DbClient } from '@/shared/infra/db/db';
 import {
   CreateRequestDto,
@@ -40,60 +39,40 @@ export class RequestRepository {
     return { id: request.id };
   }
 
-  create(
-    input: CreateRequestDto & { userId: number; submissionId: string }
-  ): Promise<{ id: number }[]>;
-  create(
+  async insertWithHistory(
     input: CreateRequestDto,
-    publicSubmission: PublicSubmission
-  ): Promise<{ id: number }[]>;
-  async create(input: CreateRequestDto, publicSubmission?: PublicSubmission) {
-    return this.db.transaction(async (tx) => {
-      const repository = new RequestRepository(tx);
-      if (publicSubmission) {
-        const previous =
-          await repository.findPublicSubmission(publicSubmission);
-        if (previous) return [previous];
-        await new ConsentDocumentRepository(tx).assertCurrentRevision(
-          input.consentDocumentId
-        );
-      }
-      const insert = tx.insert(requestsTable).values(
-        publicSubmission
-          ? {
-              ...input,
-              publicSubmissionId: publicSubmission.id,
-              publicSubmissionHash: publicSubmission.hash,
-            }
-          : input
-      );
-      const [request] = await (
-        publicSubmission
-          ? insert.onConflictDoNothing({
-              target: requestsTable.publicSubmissionId,
-            })
-          : insert.onConflictDoNothing({
-              target: [requestsTable.userId, requestsTable.submissionId],
-            })
-      ).returning({
-        id: requestsTable.id,
-        status: requestsTable.status,
-        createdAt: requestsTable.createdAt,
-      });
-      if (!request) {
-        const previous =
-          publicSubmission &&
-          (await repository.findPublicSubmission(publicSubmission));
-        return previous ? [previous] : [];
-      }
-
-      await tx.insert(requestStatusHistoryTable).values({
-        requestId: request.id,
-        status: request.status,
-        changedAt: request.createdAt,
-      });
-      return [{ id: request.id }];
+    publicSubmission?: PublicSubmission
+  ) {
+    const insert = this.db.insert(requestsTable).values(
+      publicSubmission
+        ? {
+            ...input,
+            publicSubmissionId: publicSubmission.id,
+            publicSubmissionHash: publicSubmission.hash,
+          }
+        : input
+    );
+    const [request] = await (
+      publicSubmission
+        ? insert.onConflictDoNothing({
+            target: requestsTable.publicSubmissionId,
+          })
+        : insert.onConflictDoNothing({
+            target: [requestsTable.userId, requestsTable.submissionId],
+          })
+    ).returning({
+      id: requestsTable.id,
+      status: requestsTable.status,
+      createdAt: requestsTable.createdAt,
     });
+    if (!request) return undefined;
+
+    await this.db.insert(requestStatusHistoryTable).values({
+      requestId: request.id,
+      status: request.status,
+      changedAt: request.createdAt,
+    });
+    return { id: request.id };
   }
 
   async update(id: number, input: UpdateRequestDto) {

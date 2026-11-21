@@ -13,6 +13,7 @@ import {
 import { useController, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createReviewFormSchema } from '../model/review-schema';
+import { reviewConsentVersion } from '../../domain/review-consent';
 
 import type { ReviewSource } from '../../domain/review-source';
 
@@ -44,6 +45,7 @@ export function useReviewForm(
       avatar: null,
       text: '',
       consent: false,
+      publicationConsent: false,
     },
     mode: 'onTouched',
   });
@@ -91,6 +93,9 @@ export function useReviewForm(
       body.set('text', input.text);
       body.set('consent', String(input.consent));
       body.set('consentVersionId', String(consentVersionId));
+      if (input.publicationConsent) {
+        body.set('publicationConsentVersion', reviewConsentVersion);
+      }
       const file = !profileAvatar && input.avatar ? input.avatar : undefined;
       const fields = JSON.stringify([
         source,
@@ -98,6 +103,7 @@ export function useReviewForm(
         input.text,
         profileAvatar,
         consentVersionId,
+        input.publicationConsent,
       ]);
       if (
         submission.current?.fields !== fields ||

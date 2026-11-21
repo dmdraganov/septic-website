@@ -11,19 +11,21 @@ import {
 import { Menu, Phone, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { NavigationLinks } from '@/shared/presentation/components/navigation/NavigationLinks';
 
 type HeaderProps = {
   onRequest: () => void;
   signedIn: boolean;
-  sessionUnavailable: boolean;
+  sessionStatus: 'loading' | 'unavailable' | 'ready';
+  retrySession: () => void;
 };
 
 export function Header({
   onRequest,
   signedIn,
-  sessionUnavailable,
+  sessionStatus,
+  retrySession,
 }: HeaderProps) {
   const [openMenu, setOpenMenu] = useState<'account' | 'navigation' | null>(
     null
@@ -32,39 +34,10 @@ export function Header({
   const accountLink = useRef<HTMLAnchorElement>(null);
   const navigationToggle = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const accountOpen = !sessionUnavailable && openMenu === 'account';
+  const sessionReady = sessionStatus === 'ready';
+  const accountOpen = sessionReady && openMenu === 'account';
   const accountLinks = Object.values(accountSections);
   const navigationOpen = openMenu === 'navigation';
-  const onAuthPage =
-    pathname === '/login' ||
-    pathname === '/register' ||
-    pathname === '/forgot-password';
-  const query = searchParams.toString();
-  const returnTo = onAuthPage
-    ? getAuthReturnTo(
-        searchParams.getAll('returnTo').length === 1
-          ? (searchParams.get('returnTo') ?? undefined)
-          : undefined
-      )
-    : `${pathname}${query ? `?${query}` : ''}`;
-
-  function navigateToAuth(
-    page: '/login' | '/register',
-    event: { preventDefault: () => void }
-  ) {
-    setOpenMenu(null);
-    if (!onAuthPage && window.location.hash) {
-      event.preventDefault();
-      router.push(
-        authPageHref(
-          page,
-          `${window.location.pathname}${window.location.search}${window.location.hash}`
-        )
-      );
-    }
-  }
 
   useEffect(() => {
     if (!openMenu) return;
@@ -115,7 +88,7 @@ export function Header({
             ref={account}
             onPointerEnter={(event) => {
               if (
-                !sessionUnavailable &&
+                sessionReady &&
                 event.pointerType === 'mouse' &&
                 (signedIn || window.matchMedia('(min-width: 1024px)').matches)
               ) {
@@ -143,12 +116,21 @@ export function Header({
               }
             }}
           >
-            {sessionUnavailable ? (
+            {sessionStatus === 'loading' ? (
+              <Link
+                className="icon-button account-avatar"
+                href={accountSections.profile.href}
+                aria-label="Личный кабинет"
+                prefetch={false}
+              >
+                <UserRound size={20} aria-hidden="true" />
+              </Link>
+            ) : sessionStatus === 'unavailable' ? (
               <button
                 type="button"
                 className="icon-button account-login"
                 aria-label="Личный кабинет временно недоступен. Повторить загрузку"
-                onClick={() => router.refresh()}
+                onClick={retrySession}
               >
                 <UserRound
                   className="account-login-icon"
@@ -176,17 +158,17 @@ export function Header({
                 <UserRound size={20} aria-hidden="true" />
               </Link>
             ) : (
-              <Link
+              <GuestAuthLink
+                page="/login"
                 ref={accountLink}
                 className="icon-button account-login"
                 aria-label="Войти"
                 aria-current={pathname === '/login' ? 'page' : undefined}
-                href={authPageHref('/login', returnTo)}
                 onFocus={(event) => {
                   if (event.currentTarget.matches(':focus-visible'))
                     setOpenMenu('account');
                 }}
-                onNavigate={(event) => navigateToAuth('/login', event)}
+                onNavigate={() => setOpenMenu(null)}
               >
                 <UserRound
                   className="account-login-icon"
@@ -194,7 +176,7 @@ export function Header({
                   aria-hidden="true"
                 />
                 <span className="account-login-label">Войти</span>
-              </Link>
+              </GuestAuthLink>
             )}
             <nav
               id="account-navigation"
@@ -218,16 +200,16 @@ export function Header({
                     {label}
                   </Link>
                 ))
-              ) : (
-                <Link
+              ) : sessionReady ? (
+                <GuestAuthLink
+                  page="/register"
                   className="account-menu-item"
-                  href={authPageHref('/register', returnTo)}
                   aria-current={pathname === '/register' ? 'page' : undefined}
-                  onNavigate={(event) => navigateToAuth('/register', event)}
+                  onNavigate={() => setOpenMenu(null)}
                 >
                   Зарегистрироваться
-                </Link>
-              )}
+                </GuestAuthLink>
+              ) : null}
               {signedIn ? (
                 <LogoutForm buttonClassName="account-menu-item" />
               ) : null}
@@ -279,6 +261,43 @@ export function Header({
         </nav>
       ) : null}
     </header>
+  );
+}
+
+// Guest links mount after the session check, outside the prerendered header.
+function GuestAuthLink({
+  page,
+  onNavigate,
+  ...props
+}: Omit<ComponentProps<typeof Link>, 'href' | 'onNavigate'> & {
+  page: '/login' | '/register';
+  onNavigate: () => void;
+}) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const onAuthPage =
+    pathname === '/login' ||
+    pathname === '/register' ||
+    pathname === '/forgot-password';
+  const query = searchParams.toString();
+  const returnPaths = searchParams.getAll('returnTo');
+  const returnTo = onAuthPage
+    ? getAuthReturnTo(returnPaths.length === 1 ? returnPaths[0] : undefined)
+    : `${pathname}${query ? `?${query}` : ''}`;
+
+  return (
+    <Link
+      {...props}
+      href={authPageHref(page, returnTo)}
+      onNavigate={(event) => {
+        onNavigate();
+        if (!onAuthPage && window.location.hash) {
+          event.preventDefault();
+          router.push(authPageHref(page, returnTo + window.location.hash));
+        }
+      }}
+    />
   );
 }
 

@@ -1,9 +1,9 @@
-import { publishedReviewRows } from '../../application/review-publication';
+import { Suspense } from 'react';
+import { readPublicReviews } from '../public-reviews-cache';
 import { ReviewsCarousel } from './ReviewsCarousel';
 import { ReviewsSectionSkeleton } from './ReviewsSectionSkeleton';
-import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import { ReloadDataNotice } from '@/shared/presentation/components/ReloadDataNotice';
-import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
+import { SkeletonStatus } from '@/shared/presentation/components/Skeleton';
+
 export function ReviewsSection({
   productSlug,
   productName,
@@ -12,10 +12,6 @@ export function ReviewsSection({
   productName?: string;
 }) {
   const titleId = productSlug ? 'product-reviews-title' : 'reviews-title';
-  const reviews = publishedReviewRows(productSlug).catch((error: unknown) => {
-    logUnexpectedError('reviews.load_public_list', error);
-    return null;
-  });
   return (
     <section
       className="section white-section reviews-section"
@@ -26,27 +22,33 @@ export function ReviewsSection({
         <h2 id={titleId}>
           {productName ? 'Отзывы о модели ' + productName : 'Отзывы клиентов'}
         </h2>
-        <AsyncRegion
-          value={reviews}
-          resetKey={productSlug ?? 'all'}
-          label="Загружаем отзывы…"
-          fallback={<ReviewsSectionSkeleton />}
-        >
-          {(reviews) =>
-            reviews === null ? (
-              <ReloadDataNotice message="Отзывы временно недоступны." />
-            ) : reviews.length ? (
-              <ReviewsCarousel
-                key={productSlug ?? 'all'}
-                reviews={reviews}
-                titleId={titleId}
-              />
-            ) : (
-              <span className="reviews-empty-result" hidden />
-            )
+        <Suspense
+          key={productSlug ?? 'all'}
+          fallback={
+            <>
+              <SkeletonStatus>Загружаем отзывы…</SkeletonStatus>
+              <ReviewsSectionSkeleton />
+            </>
           }
-        </AsyncRegion>
+        >
+          <PublicReviews productSlug={productSlug} titleId={titleId} />
+        </Suspense>
       </div>
     </section>
+  );
+}
+
+async function PublicReviews({
+  productSlug,
+  titleId,
+}: {
+  productSlug?: string;
+  titleId: string;
+}) {
+  const reviews = await readPublicReviews(productSlug);
+  return reviews.length ? (
+    <ReviewsCarousel reviews={reviews} titleId={titleId} />
+  ) : (
+    <span className="reviews-empty-result" hidden />
   );
 }

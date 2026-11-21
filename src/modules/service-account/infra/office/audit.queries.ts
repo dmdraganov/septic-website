@@ -1,4 +1,15 @@
-import { and, desc, eq, gte, ilike, inArray, lt, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  lt,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import { serviceAuditTable, usersTable } from '@/shared/infra/db/schema';
 import { type Search } from '@/modules/service-account/domain/office-search';
@@ -15,6 +26,7 @@ export function auditRows(search: Search) {
     .map(([value]) => value);
   const from = parseOfficeDate(search.from);
   const to = parseOfficeDate(search.to);
+  const direction = search.sort === 'oldest' ? asc : desc;
   const load = (limit: number, offset: number) =>
     db
       .select({
@@ -61,7 +73,10 @@ export function auditRows(search: Search) {
             : undefined
         )
       )
-      .orderBy(desc(serviceAuditTable.id))
+      .orderBy(
+        direction(serviceAuditTable.createdAt),
+        direction(serviceAuditTable.id)
+      )
       .limit(limit)
       .offset(offset);
   return paginateOffice(search, load, rowTotal);

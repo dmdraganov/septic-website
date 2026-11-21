@@ -63,7 +63,7 @@ export async function publishOfficeDocument(
   actorId: number,
   kind: LegalDocumentKind,
   id: number,
-  previewText: string,
+  expectedText: string,
   restore: boolean,
   key?: string
 ) {
@@ -74,16 +74,17 @@ export async function publishOfficeDocument(
       tx,
       actorId,
       key,
-      { operation, kind, id, previewText },
+      { operation, kind, id, previewText: expectedText },
       async () => {
         const selected = await documents.find(id, true);
         if (
           !selected ||
-          selected.text !== previewText ||
+          selected.text !== expectedText ||
           Boolean(selected.publishedAt) !== restore
         ) {
           throw new OfficeError(
-            'Редакция изменилась. Снова откройте предпросмотр.'
+            'Редакция изменилась. Загрузите актуальные данные.',
+            true
           );
         }
         const document = restore

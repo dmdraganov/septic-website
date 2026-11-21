@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { ProductAssistantButton } from '@/modules/products/presentation/ui/widgets/ProductAssistantButton';
 import { ProductCharacteristics } from '@/modules/products/presentation/ui/widgets/ProductCharacteristics';
 import { ProductDescription } from '@/modules/products/presentation/ui/widgets/ProductDescription';
@@ -10,33 +10,55 @@ import { FinalCta } from '@/modules/requests/presentation/ui/widgets/FinalCta';
 import { ReviewsSection } from '@/modules/reviews/presentation/widgets/ReviewsSection';
 import { cache, Fragment } from 'react';
 import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.controller';
+import { productStructuredData } from '@/modules/products/presentation/product-structured-data';
+import { slugSchema } from '@/modules/products/infra/models/slug';
+import { publicPageMetadata } from '@/shared/config/public-page-metadata';
+import { getSiteOrigin } from '@/shared/config/site-origin';
+import { breadcrumbList } from '@/shared/presentation/structured-data/breadcrumbs';
+import { JsonLd } from '@/shared/presentation/structured-data/JsonLd';
 
 type Props = { params: Promise<{ slug: string }> };
 
-const getProduct = cache((slug: string) =>
-  productCatalogController.getProduct(slug)
-);
+export const revalidate = 3600;
 
-export async function generateStaticParams() {
-  const products = await productCatalogController.getAllProducts();
-  return products.map((product) => ({ slug: product.slug }));
+const getProduct = cache(async (slug: string) => {
+  const parsed = slugSchema.safeParse(slug);
+  if (!parsed.success) notFound();
+  const product = await productCatalogController.getProduct(parsed.data);
+  if (!product) notFound();
+  if (slug !== product.slug) permanentRedirect(`/products/${product.slug}`);
+  return product;
+});
+
+export function generateStaticParams() {
+  return [];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProduct(slug);
-  return {
-    title: product?.name ?? 'Модель не найдена',
-    description: product?.description,
-  };
+  return publicPageMetadata(`/products/${product.slug}`, {
+    title: product.name,
+    description: product.description,
+  });
 }
 
 export default async function Product({ params }: Props) {
   const { slug } = await params;
   const product = await getProduct(slug);
-  if (!product) notFound();
+  const origin = getSiteOrigin();
+  const url = origin && new URL(`/products/${product.slug}`, origin);
+
   return (
     <Fragment key={slug}>
+      {url && (
+        <JsonLd
+          nodes={[
+            productStructuredData(url, product),
+            breadcrumbList(url, product.name),
+          ]}
+        />
+      )}
       <div className="product-page container">
         <ProductNavigation name={product.name} />
         <div className="product-detail-grid">

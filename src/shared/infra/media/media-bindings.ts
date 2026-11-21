@@ -4,70 +4,67 @@ import {
   productDraftsTable,
   productImagesTable,
   productsTable,
-  reviewsTable,
 } from '@/shared/infra/db/schema';
-import { publicReview } from '@/modules/reviews/application/review-publication';
 import { mediaFilename, type MediaKind } from '@/shared/domain/media/image';
 import { localMedia } from './local-media';
 
 export const mediaBindings = {
-  async exists(kind: MediaKind, path: string, publicOnly = false) {
-    switch (kind) {
-      case 'avatars':
-        return Boolean(
-          await db.query.users.findFirst({
-            columns: { id: true },
-            where: { avatarPath: path },
-          })
-        );
-      case 'products': {
-        const [image] = await db
-          .select({ id: productImagesTable.id })
-          .from(productImagesTable)
-          .innerJoin(
-            productsTable,
-            eq(productsTable.id, productImagesTable.productId)
-          )
-          .where(
-            and(
-              eq(productImagesTable.path, path),
-              publicOnly
-                ? and(
-                    isNull(productsTable.deletedAt),
-                    isNotNull(productsTable.publishedAt)
-                  )
-                : undefined
-            )
-          )
-          .limit(1);
-        if (image || publicOnly) return Boolean(image);
-        const [draft] = await db
-          .select({ id: productDraftsTable.productId })
-          .from(productDraftsTable)
-          .where(
-            sql`${productDraftsTable.images} @> ${JSON.stringify([{ path }])}::jsonb`
-          )
-          .limit(1);
-        return Boolean(draft);
-      }
-      case 'reviews': {
-        if (!publicOnly)
-          return Boolean(
-            await db.query.reviews.findFirst({
-              columns: { id: true },
-              where: { avatarPath: path },
-            })
-          );
-        const [image] = await db
-          .select({ id: reviewsTable.id })
-          .from(reviewsTable)
-          .where(and(eq(reviewsTable.avatarPath, path), publicReview))
-          .limit(1);
-        return Boolean(image);
-      }
-    }
+  async exists(kind: MediaKind, path: string) {
+    return mediaExists(kind, path, false);
+  },
+  async existsPublic(kind: Exclude<MediaKind, 'reviews'>, path: string) {
+    return mediaExists(kind, path, true);
   },
 };
+
+async function mediaExists(kind: MediaKind, path: string, publicOnly: boolean) {
+  switch (kind) {
+    case 'avatars':
+      return Boolean(
+        await db.query.users.findFirst({
+          columns: { id: true },
+          where: { avatarPath: path },
+        })
+      );
+    case 'products': {
+      const [image] = await db
+        .select({ id: productImagesTable.id })
+        .from(productImagesTable)
+        .innerJoin(
+          productsTable,
+          eq(productsTable.id, productImagesTable.productId)
+        )
+        .where(
+          and(
+            eq(productImagesTable.path, path),
+            publicOnly
+              ? and(
+                  isNull(productsTable.deletedAt),
+                  isNotNull(productsTable.publishedAt)
+                )
+              : undefined
+          )
+        )
+        .limit(1);
+      if (image || publicOnly) return Boolean(image);
+      const [draft] = await db
+        .select({ id: productDraftsTable.productId })
+        .from(productDraftsTable)
+        .where(
+          sql`${productDraftsTable.images} @> ${JSON.stringify([{ path }])}::jsonb`
+        )
+        .limit(1);
+      return Boolean(draft);
+    }
+    case 'reviews':
+      return Boolean(
+        await db.query.reviews.findFirst({
+          columns: { id: true },
+          where: { avatarPath: path },
+        })
+      );
+  }
+}
 
 export async function removeUnreferencedMedia(kind: MediaKind, path: string) {
   if (!mediaFilename(kind, path)) return;

@@ -14,6 +14,7 @@ import type { FormActionResult } from '@/shared/presentation/components/forms/fo
 import { token, failure } from '../office-action-support';
 import { officeReturnHref } from '../../../domain/office-search';
 import { officeHref } from '../office-ui';
+import { revalidatePublicProduct } from './revalidate-public-product';
 
 export async function productAction(data: FormData): Promise<FormActionResult> {
   try {
@@ -55,8 +56,12 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
       return { href: '/admin/catalog?' + search.toString() };
     }
     if (operation === 'archive' || operation === 'restore') {
-      await archiveOfficeProduct(actor.id, id, operation === 'archive');
-      revalidatePath('/', 'layout');
+      const slug = await archiveOfficeProduct(
+        actor.id,
+        id,
+        operation === 'archive'
+      );
+      revalidatePublicProduct(slug);
       return {
         message:
           operation === 'archive'

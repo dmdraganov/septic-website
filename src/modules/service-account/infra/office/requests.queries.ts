@@ -28,9 +28,11 @@ export async function requestList(search: Search, actorId: number) {
   const now = new Date();
   const where = requestFilters(search, actorId, now);
   const sort =
-    search.view === 'overdue'
-      ? [asc(requestsTable.nextContactAt), asc(requestsTable.id)]
-      : [desc(requestsTable.createdAt), desc(requestsTable.id)];
+    search.sort === 'oldest'
+      ? [asc(requestsTable.createdAt), asc(requestsTable.id)]
+      : search.view === 'overdue' && search.sort !== 'newest'
+        ? [asc(requestsTable.nextContactAt), asc(requestsTable.id)]
+        : [desc(requestsTable.createdAt), desc(requestsTable.id)];
   const fetchPage = (limit: number, offset: number) =>
     db
       .select({

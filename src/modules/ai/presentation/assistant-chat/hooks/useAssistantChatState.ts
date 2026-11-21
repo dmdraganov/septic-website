@@ -9,6 +9,7 @@ import { requestActions } from '@/modules/requests/presentation/ui/lib/request-s
 import type { CatalogOption } from '@/modules/products/presentation/ui/model/catalog-context';
 import { type AssistantHandoff } from '@/modules/requests/presentation/ui/model/request';
 import { useChat } from '@ai-sdk/react';
+import { DefaultChatTransport } from 'ai';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -17,6 +18,20 @@ import { messageText, PREPARING_REPLY } from '../lib/messages';
 import { requestAssistantHandoff } from '../lib/handoff';
 import { useChatScroll } from './chat-view';
 import { chatFormSchema, chatInputSchema } from '../lib/validation';
+
+const transport = new DefaultChatTransport({
+  prepareSendMessagesRequest: ({ messages }) => ({
+    body: {
+      messages: messages.flatMap((message) => {
+        if (message.role === 'system') return [];
+        const text = messageText(message).trim();
+        return text
+          ? [{ role: message.role, parts: [{ type: 'text', text }] }]
+          : [];
+      }),
+    },
+  }),
+});
 
 export function useAssistantChatState(currentProduct?: CatalogOption) {
   const dispatch = useRequestDispatch();
@@ -33,6 +48,7 @@ export function useAssistantChatState(currentProduct?: CatalogOption) {
   const [model, setModel] = useState<CatalogOption | undefined>();
   const [announcement, setAnnouncement] = useState('');
   const chat = useChat({
+    transport,
     onFinish: ({ message, isAbort, isError }) => {
       if (!isAbort && !isError) setAnnouncement(messageText(message));
     },

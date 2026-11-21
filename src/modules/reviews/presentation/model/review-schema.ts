@@ -12,6 +12,7 @@ export const reviewPhotoSchema = z
 
 export function createReviewFormSchema(hasProfileAvatar: boolean) {
   return reviewFieldsSchema.extend({
+    publicationConsent: z.boolean().optional(),
     avatar: reviewPhotoSchema
       .nullable()
       .pipe(

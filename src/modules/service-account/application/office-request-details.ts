@@ -1,3 +1,4 @@
+import { isClosedRequest } from '@/modules/requests/domain/request-status';
 import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
 import { officeAudit } from '@/shared/infra/db/office-operation';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
@@ -32,7 +33,7 @@ export async function processRequestDetailsCommand(
 ): Promise<OfficeCommandResult> {
   const { tx, actorId, now, request, topic } = context;
   const requestId = request.id;
-  const open = request.status !== 'completed' && request.status !== 'cancelled';
+  const open = !isClosedRequest(request.status);
   const result = { id: requestId };
   switch (command.operation) {
     case 'changeObject': {

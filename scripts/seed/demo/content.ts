@@ -2,7 +2,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { LegalDocumentRepository } from '@/modules/legal-documents/infra/repositories/legal-document.repo';
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
-import { reviewConsentVersion } from '@/modules/reviews/application/review-publication';
+import { reviewConsentVersion } from '@/modules/reviews/domain/review-consent';
 import { reviewRepository } from '@/modules/reviews/infra/repositories/review.repo';
 import { addDays } from '@/modules/service-account/domain/office-date';
 import { moscowDate } from '@/modules/service-account/domain/service-account';

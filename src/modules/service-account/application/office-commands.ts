@@ -1,3 +1,4 @@
+import { isClosedRequest } from '@/modules/requests/domain/request-status';
 import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
 import { runOfficeCommandOnce } from '@/shared/infra/db/office-operation';
 import { eq, sql } from 'drizzle-orm';
@@ -72,7 +73,7 @@ async function processCommand(
     case 'contact':
       return processRequestDetailsCommand(context, command);
   }
-  if (request.status === 'completed' || request.status === 'cancelled') {
+  if (isClosedRequest(request.status)) {
     if (command.operation === 'finish' && request.status === 'completed')
       throw new OfficeError('Заявка уже завершена.');
     throw new OfficeError('Заявка закрыта.');

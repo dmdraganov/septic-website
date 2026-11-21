@@ -20,10 +20,7 @@
 .office a:hover {
   color: var(--primary-hover);
 }
-.office p,
-.office h1,
-.office h2,
-.office h3 {
+.office :is(p, h1, h2, h3):not(:where(.office-legal-document *)) {
   margin: 0;
 }
 .office :is(ol, ul):not(:where(.document-page *, .office-document-editor *)) {
@@ -340,13 +337,14 @@
   outline-offset: -2px;
 }
 .office-content {
+  --office-content-gutter: clamp(1rem, 3.1vw, 3rem);
   container: office-content / inline-size;
   display: grid;
   gap: 1.5rem;
   max-width: 81rem;
   min-width: 0;
   margin-inline: auto;
-  padding: 2rem clamp(1rem, 3.1vw, 3rem) 4rem;
+  padding: 2rem var(--office-content-gutter) 4rem;
 }
 
 .office-heading {

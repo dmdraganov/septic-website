@@ -1,46 +1,63 @@
-import { getMailConfig } from '@/shared/config/env-config';
-import { postResendEmail } from '@/shared/infra/email/resend';
+import { renderEmail } from '@/shared/infra/email/render-email';
+import { sendEmail } from '@/shared/infra/email/smtp';
 import { AuthError } from '../domain/auth-error';
-import type { EmailChallengePurpose } from '../domain/email-challenge';
+import {
+  emailCodeLifetimeMs,
+  type EmailChallengePurpose,
+} from '../domain/email-challenge';
+
+const copy = {
+  registration: {
+    title: 'Подтвердите почту',
+    intro:
+      'Введите этот код на сайте, чтобы подтвердить адрес электронной почты.',
+  },
+  password_reset: {
+    title: 'Восстановление пароля',
+    intro: 'Введите этот код на сайте, чтобы задать новый пароль.',
+  },
+  account_change: {
+    title: 'Подтвердите изменение данных аккаунта',
+    intro: 'Введите этот код на сайте, чтобы подтвердить изменения.',
+  },
+} satisfies Record<EmailChallengePurpose, { title: string; intro: string }>;
 
 export async function sendAuthEmail(
   email: string,
-  code: string,
+  code: string | null,
   purpose: EmailChallengePurpose,
   id: string
 ) {
-  const subject =
-    purpose === 'registration'
-      ? 'Подтвердите почту — Септима'
-      : purpose === 'password_reset'
-        ? 'Восстановление пароля — Септима'
-        : 'Подтвердите изменение данных аккаунта — Септима';
+  const { title, intro } =
+    code === null
+      ? {
+          title: 'У вас уже есть аккаунт',
+          intro: 'Войдите на сайт или воспользуйтесь восстановлением пароля.',
+        }
+      : copy[purpose];
+  const subject = `${title} — Септима`;
+  const note =
+    code === null
+      ? 'Если вы не запрашивали регистрацию, проигнорируйте письмо.'
+      : `Код действует ${emailCodeLifetimeMs / 60_000} минут. Если вы не запрашивали код, проигнорируйте письмо.`;
+  const highlight =
+    code === null ? undefined : { label: 'Ваш код', value: code };
   try {
-    const { RESEND_API_KEY, RESEND_FROM_EMAIL } = getMailConfig();
-    if (!RESEND_API_KEY || !RESEND_FROM_EMAIL)
-      throw new AuthError('email_unavailable');
-    const response = await postResendEmail({
+    await sendEmail({
       to: email,
       subject,
-      text: `${subject}\n\nВаш код: ${code}\n\nКод действует 10 минут. Если вы не запрашивали код, проигнорируйте письмо.`,
-      key: `auth/${id}`,
+      text: [
+        subject,
+        intro,
+        highlight && `${highlight.label}: ${highlight.value}`,
+        note,
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+      html: renderEmail({ title, intro, highlight, note }),
+      messageKey: `auth-${id}`,
     });
-    if (!response.ok)
-      throw new AuthError('email_unavailable', {
-        cause: { code: `RESEND_HTTP_${response.status}` },
-      });
-    const result: unknown = await response.json();
-    if (
-      !result ||
-      typeof result !== 'object' ||
-      !('id' in result) ||
-      typeof result.id !== 'string'
-    )
-      throw new AuthError('email_unavailable', {
-        cause: { code: 'RESEND_INVALID_RESPONSE' },
-      });
   } catch (error) {
-    if (error instanceof AuthError) throw error;
     throw new AuthError('email_unavailable', { cause: error });
   }
 }

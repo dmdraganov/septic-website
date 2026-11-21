@@ -10,6 +10,7 @@ export function modelProvider(modelId: string) {
       name: 'cloudru',
       baseURL: AI_API_URL,
       apiKey: AI_API_KEY,
+      includeUsage: true,
     });
   }
   return provider(modelId);

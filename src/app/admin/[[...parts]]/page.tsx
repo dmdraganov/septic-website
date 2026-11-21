@@ -1,16 +1,13 @@
 import { Fragment } from 'react';
-import { getRequestConsentDocument } from '@/modules/legal-documents/application/read-legal-documents';
-import { LegalDocumentContent } from '@/modules/legal-documents/presentation/widgets/LegalDocumentContent';
-import {
-  Heading,
-  officeHref,
-} from '@/modules/service-account/presentation/office/office-ui';
+import { OfficeRequestConsent } from '@/modules/service-account/presentation/office/requests/OfficeRequestConsent';
+import { officeHref } from '@/modules/service-account/presentation/office/office-ui';
 import { notFound, redirect } from 'next/navigation';
 import { getSessionUser } from '@/modules/auth/presentation/http-session';
 import { authPageHref } from '@/modules/auth/presentation/return-to';
 import { integer } from '@/modules/service-account/domain/office-search';
 import {
   parseOfficeSearch,
+  isOfficeReviewId,
   type SearchParams,
 } from '@/modules/service-account/presentation/office/search-params';
 import { OfficeDashboard } from '@/modules/service-account/presentation/office/OfficeDashboard';
@@ -29,8 +26,15 @@ import {
   OfficeEquipmentDetail,
   OfficeNewEquipment,
 } from '@/modules/service-account/presentation/office/equipment/OfficeEquipmentDetail';
-import { OfficeNotifications } from '@/modules/service-account/presentation/office/notifications/OfficeNotifications';
-import { OfficeReviews } from '@/modules/service-account/presentation/office/reviews/OfficeReviews';
+import {
+  OfficeNotificationDeliveries,
+  OfficeNotifications,
+} from '@/modules/service-account/presentation/office/notifications/OfficeNotifications';
+import {
+  OfficeReviewDetail,
+  OfficeReviews,
+} from '@/modules/service-account/presentation/office/reviews/OfficeReviews';
+import { OfficeCrews } from '@/modules/service-account/presentation/office/visits/OfficeCrews';
 import { OfficeVisits } from '@/modules/service-account/presentation/office/visits/OfficeVisits';
 import { OfficeCatalog } from '@/modules/service-account/presentation/office/catalog/OfficeCatalog';
 import { OfficeLegalDocuments } from '@/modules/service-account/presentation/office/documents/OfficeLegalDocuments';
@@ -78,7 +82,7 @@ export default async function OfficePage({
   return <OfficeContent parts={parts} search={search} user={user} />;
 }
 
-async function OfficeContent({
+function OfficeContent({
   parts,
   search,
   user,
@@ -104,27 +108,7 @@ async function OfficeContent({
       </>
     );
   else if (section === 'requests' && id && third === 'consent' && !fourth) {
-    const document = await getRequestConsentDocument(id);
-    if (!document) notFound();
-    content = (
-      <>
-        <Heading
-          title="Согласие на обработку данных"
-          description={'Редакция №' + document.id}
-          back={{
-            href: officeHref('/admin/requests/' + id, { back: search.back }),
-            label: 'К заявке',
-          }}
-        />
-        <article className="document-page office-document-preview">
-          <LegalDocumentContent
-            markdown={document.text}
-            relatedHref="/privacy"
-            relatedTitle="Политика конфиденциальности"
-          />
-        </article>
-      </>
-    );
+    content = <OfficeRequestConsent id={id} back={search.back} />;
   } else if (section === 'requests' && !third) {
     content =
       item === 'new' ? (
@@ -199,13 +183,39 @@ async function OfficeContent({
         search={search}
       />
     );
+  } else if (section === 'reviews' && !third) {
+    if (item && isOfficeReviewId(item)) {
+      content = <OfficeReviewDetail id={item} search={search} admin={admin} />;
+    } else if (!item) {
+      if (search.review) {
+        redirect(
+          officeHref('/admin/reviews/' + search.review, { back: search.back })
+        );
+      }
+      content = <OfficeReviews search={search} />;
+    }
+  } else if (section === 'visits' && item === 'crews' && !third && admin) {
+    content = <OfficeCrews />;
+  } else if (section === 'notifications' && !third) {
+    if (item === 'deliveries') {
+      content = <OfficeNotificationDeliveries search={search} />;
+    } else if (!item) {
+      if (search.delivery !== undefined || search.deliveryPage) {
+        const delivery =
+          search.delivery ?? (search.view === 'failed' ? 'failed' : undefined);
+        redirect(
+          officeHref('/admin/notifications/deliveries', {
+            delivery,
+            page: search.deliveryPage ?? search.page,
+            sort: search.sort,
+          })
+        );
+      }
+      content = <OfficeNotifications search={search} />;
+    }
   } else if (!item) {
     if (section === 'visits')
       content = <OfficeVisits search={search} admin={admin} />;
-    if (section === 'reviews')
-      content = <OfficeReviews search={search} admin={admin} />;
-    if (section === 'notifications')
-      content = <OfficeNotifications search={search} />;
     if (section === 'audit') content = <OfficeAudit search={search} />;
   }
   if (!content) notFound();

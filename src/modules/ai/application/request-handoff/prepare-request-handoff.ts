@@ -6,9 +6,17 @@ import {
   type HandoffMessage,
 } from '../../domain/request-handoff';
 import { modelProvider } from '../../infra/model-provider';
+import { reserveAiTokens } from '../../infra/ai-token-budget';
 import { getAllProducts } from '@/modules/products/application/catalog/get-all-products';
 
-export async function prepareRequestHandoff(messages: HandoffMessage[]) {
+const MAX_OUTPUT_TOKENS = 512;
+
+export async function prepareRequestHandoff(
+  messages: HandoffMessage[],
+  signal: AbortSignal,
+  requestId?: string
+) {
+  signal.throwIfAborted();
   const [products, topics] = await Promise.all([
     getAllProducts(),
     getAllRequestTopics(),
@@ -18,10 +26,7 @@ export async function prepareRequestHandoff(messages: HandoffMessage[]) {
   )?.id;
   if (!otherTopicId) throw new Error('Request topics are unavailable');
 
-  const { output } = await generateText({
-    model: modelProvider('deepseek-ai/DeepSeek-V4-Flash'),
-    output: Output.json(),
-    instructions: `
+  const instructions = `
       Подготовь черновик обращения к специалисту «Септимы» по переписке.
 Верни JSON с полями topicId, locality, productId, text. topicId — число, productId — число или null, locality и text — строки.
 Пример структуры: {"topicId":${otherTopicId},"locality":"","productId":null,"text":"Нужна консультация специалиста."}. Содержимое заполни по переписке.
@@ -31,16 +36,31 @@ export async function prepareRequestHandoff(messages: HandoffMessage[]) {
       - productId: числовой id модели из ${JSON.stringify(products.map(({ id, name }) => ({ id, name })))}, только если клиент явно выбрал эту модель, хочет её приобрести или указал как уже установленную. Вопрос «расскажите о модели», сравнение, рекомендация ассистента и простое упоминание не означают выбор. При сомнении null.
       - text: короткое резюме на русском, до 255 символов: задача, известные условия участка и проживания, пожелания, вопросы специалисту. Используй только сведения клиента, сохраняй неопределённость и последние исправления. Не переноси советы ассистента как факты или согласованные решения. Не добавляй имя, телефон, цены, обещания, диагнозы и придуманные сведения. Если вводных мало, кратко укажи, с каким вопросом обратился клиент.
       - Не утверждай, что заявка отправлена. Не задавай вопросов, не добавляй пояснений вне JSON.
-    `,
-    messages: [
-      ...messages,
-      {
-        role: 'user',
-        content:
-          'Переписка выше завершена. Подготовь по ней черновик обращения по заданным правилам. Верни только JSON с полями topicId, locality, productId, text.',
-      },
-    ],
+    `;
+  const transcript = [
+    ...messages,
+    {
+      role: 'user' as const,
+      content:
+        'Переписка выше завершена. Подготовь по ней черновик обращения по заданным правилам. Верни только JSON с полями topicId, locality, productId, text.',
+    },
+  ];
+  const settle = await reserveAiTokens(
+    { instructions, messages: transcript },
+    MAX_OUTPUT_TOKENS,
+    signal,
+    requestId
+  );
+  const { output } = await generateText({
+    model: modelProvider('deepseek-ai/DeepSeek-V4-Flash'),
+    output: Output.json(),
+    instructions,
+    messages: transcript,
+    abortSignal: signal,
+    timeout: 15_000,
+    maxOutputTokens: MAX_OUTPUT_TOKENS,
     maxRetries: 0,
+    onStepEnd: ({ usage }) => settle(usage),
   });
   const parsed = handoffDraftSchema.parse(output);
   if (

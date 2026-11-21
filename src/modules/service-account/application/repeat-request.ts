@@ -1,3 +1,4 @@
+import { ConsentRevisionChanged } from '@/modules/legal-documents/domain/consent-revision';
 import { and, eq } from 'drizzle-orm';
 import z from 'zod';
 import { db, type DbClient } from '@/shared/infra/db/db';
@@ -27,58 +28,64 @@ export async function createRepeatRequest(
   userId: number,
   input: z.infer<typeof repeatSubmissionSchema>
 ) {
-  return db.transaction(async (tx) => {
-    const [previous] = await findSubmission(tx, userId, input.submissionId);
-    if (previous) return { ok: true, id: previous.id } as const;
+  return db
+    .transaction(async (tx) => {
+      const [previous] = await findSubmission(tx, userId, input.submissionId);
+      if (previous) return { ok: true, id: previous.id } as const;
 
-    const [equipment] = await tx
-      .select({ id: equipmentTable.id, productId: equipmentTable.productId })
-      .from(equipmentTable)
-      .where(
-        and(
-          eq(equipmentTable.id, input.equipmentId),
-          eq(equipmentTable.userId, userId)
+      const [equipment] = await tx
+        .select({ id: equipmentTable.id, productId: equipmentTable.productId })
+        .from(equipmentTable)
+        .where(
+          and(
+            eq(equipmentTable.id, input.equipmentId),
+            eq(equipmentTable.userId, userId)
+          )
         )
-      )
-      .for('share');
-    if (!equipment)
-      return { ok: false, message: 'Оборудование недоступно.' } as const;
+        .for('share');
+      if (!equipment)
+        return { ok: false, message: 'Оборудование недоступно.' } as const;
 
-    const [topic] = await tx
-      .select({ id: requestTopicsTable.id })
-      .from(requestTopicsTable)
-      .where(eq(requestTopicsTable.code, REQUEST_TOPICS.maintenance));
-    const consent = await new ConsentDocumentRepository(
-      tx
-    ).findCurrentWithPublicationLock();
-    if (!consent || !topic)
+      const [topic] = await tx
+        .select({ id: requestTopicsTable.id })
+        .from(requestTopicsTable)
+        .where(eq(requestTopicsTable.code, REQUEST_TOPICS.maintenance));
+      if (!topic)
+        return {
+          ok: false,
+          message: 'Форма временно недоступна. Попробуйте позже.',
+        } as const;
+      const consent = await new ConsentDocumentRepository(
+        tx
+      ).assertCurrentRevision(input.consentVersionId);
+      const created = await new RequestRepository(tx).insertWithHistory({
+        name: input.name,
+        phone: input.phone,
+        locality: input.locality,
+        address: input.address,
+        text: input.text,
+        topicId: topic.id,
+        productId: equipment.productId,
+        equipmentId: equipment.id,
+        userId,
+        submissionId: input.submissionId,
+        consentDocumentId: consent.id,
+      });
+      const result =
+        created ?? (await findSubmission(tx, userId, input.submissionId))[0];
+      return { ok: true, id: result.id } as const;
+    })
+    .catch((error: unknown) => {
+      if (!(error instanceof ConsentRevisionChanged)) throw error;
+      if (error.currentConsentVersionId === null)
+        return {
+          ok: false,
+          message: 'Форма временно недоступна. Попробуйте позже.',
+        } as const;
       return {
         ok: false,
-        message: 'Форма временно недоступна. Попробуйте позже.',
+        message: error.message,
+        consentVersionId: error.currentConsentVersionId,
       } as const;
-    if (consent.id !== input.consentVersionId) {
-      return {
-        ok: false,
-        message:
-          'Согласие обновилось. Ознакомьтесь с новой редакцией и подтвердите его заново.',
-        consentVersionId: consent.id,
-      } as const;
-    }
-    const [created] = await new RequestRepository(tx).create({
-      name: input.name,
-      phone: input.phone,
-      locality: input.locality,
-      address: input.address,
-      text: input.text,
-      topicId: topic.id,
-      productId: equipment.productId,
-      equipmentId: equipment.id,
-      userId,
-      submissionId: input.submissionId,
-      consentDocumentId: consent.id,
     });
-    const result =
-      created ?? (await findSubmission(tx, userId, input.submissionId))[0];
-    return { ok: true, id: result.id } as const;
-  });
 }

@@ -1,9 +1,13 @@
+import { OfficeListCount } from '../OfficeListCount';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
-import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { TableSkeleton } from '../office-ui';
 import Link from 'next/link';
-import { notificationRows } from '../../../infra/office/notifications.queries';
+import {
+  notificationContacts,
+  notificationDeliveries,
+  notificationQueueHealth,
+} from '../../../infra/office/notifications.queries';
 import { type Search } from '@/modules/service-account/domain/office-search';
 import {
   DataTable,
@@ -21,85 +25,104 @@ import {
   when,
 } from '../office-ui';
 
-export function OfficeNotifications({ search }: { search: Search }) {
-  const notificationColumns = [
-    'Объект',
-    'Событие',
-    'Канал',
-    'Состояние',
-    'Обновление, МСК',
-    'Попытки',
-  ];
+import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
+import { OfficeFilterBar, recentFirstSort } from '../OfficeFilterBar';
 
-  const now = new Date();
-  const failed = search.view === 'failed';
-  const path = '/admin/notifications';
-  const delivery = search.delivery ?? (failed ? 'failed' : 'all');
+const contactsPath = '/admin/notifications';
+const deliveriesPath = contactsPath + '/deliveries';
+const columns = [
+  'Объект',
+  'Событие',
+  'Канал',
+  'Состояние',
+  'Обновление, МСК',
+  'Попытки',
+];
+
+const contactSources = [
+  { value: '', label: 'Все задачи' },
+  { value: 'failed', label: 'После ошибки отправки' },
+];
+const deliveryStates = [
+  { value: '', label: 'Все отправки' },
+  { value: 'failed', label: 'Ошибки отправки' },
+  { value: 'overdue', label: 'Просрочены' },
+];
+
+function NotificationNav({ deliveries = false }: { deliveries?: boolean }) {
+  return (
+    <OfficeViewNav
+      label="Разделы уведомлений"
+      items={[
+        { href: contactsPath, label: 'Задачи связи', current: !deliveries },
+        {
+          href: deliveriesPath,
+          label: 'История отправок',
+          current: deliveries,
+        },
+      ]}
+    />
+  );
+}
+
+export function OfficeNotifications({ search }: { search: Search }) {
   const state = {
-    ...search,
-    delivery,
-    deliveryPage: search.deliveryPage ?? search.page,
-    page: undefined,
+    view: search.view,
+    sort: search.sort,
+    page: search.page ?? search.contactPage,
   };
-  const dataPromise = notificationRows(state, now);
-  const back = officeHref(path, state);
-  const filterLink = (change: Search, anchor: string) =>
-    officeHref(path, { ...state, ...change }) + '#' + anchor;
+  const failed = state.view === 'failed';
+  const now = new Date();
+  const list = notificationContacts(state);
+  const back = officeHref(contactsPath, state);
+  const resetKey = JSON.stringify(state);
 
   return (
     <>
       <Heading
         title="Уведомления"
-        description="Отправка напоминаний и задачи связаться с клиентом."
+        description="Задачи, по которым нужно связаться с клиентом."
       />
-      <Panel
-        id="manual-contacts"
-        title="Связаться с клиентами"
-        count={
-          <AsyncRegion
-            value={dataPromise}
-            resetKey={JSON.stringify(state)}
-            fallback={<Skeleton className="h-4 w-8" />}
-            errorFallback={<span aria-label="Данные недоступны">—</span>}
-            label={null}
-          >
-            {(data) => {
-              return data.manual.total;
-            }}
-          </AsyncRegion>
-        }
+      <NotificationNav />
+      <OfficeFilterBar
+        action={contactsPath}
+        label="Фильтры задач связи"
+        search={state}
+        sort={[
+          { value: '', label: 'По ближайшему сроку' },
+          { value: 'newest', label: 'Сначала новые' },
+        ]}
+        filters={[
+          {
+            name: 'view',
+            label: 'Причина',
+            value: contactSources.find(({ value }) => value === state.view)
+              ?.label,
+          },
+        ]}
       >
-        <OfficeViewNav
-          label="Фильтр задач связи"
-          items={[
-            {
-              href: filterLink(
-                { view: undefined, contactPage: undefined },
-                'manual-contacts'
-              ),
-              label: 'Все задачи связи',
-              current: !failed,
-            },
-            {
-              href: filterLink(
-                { view: 'failed', contactPage: undefined },
-                'manual-contacts'
-              ),
-              label: 'После ошибки отправки',
-              current: failed,
-            },
-          ]}
+        <Field
+          name="view"
+          label="Причина"
+          initial={state.view}
+          options={contactSources}
         />
-        {
-          <AsyncRegion
-            value={dataPromise}
-            resetKey={JSON.stringify(state)}
-            fallback={<LinesSkeleton />}
-          >
-            {(data) => {
-              return data.manual.rows.length ? (
+      </OfficeFilterBar>
+      <Panel
+        title="Связаться с клиентами"
+        id="manual-contacts"
+        count={<OfficeListCount value={list} resetKey={resetKey} />}
+      >
+        <AsyncRegion
+          value={list}
+          resetKey={resetKey}
+          fallback={<LinesSkeleton />}
+        >
+          {(page) => (
+            <>
+              {page.rows.length ? (
                 <ul className="office-detail-list">
-                  {data.manual.rows.map((item) => {
+                  {page.rows.map((item) => {
                     const object = item.equipmentId ? 'equipment' : 'requests';
                     const id = item.equipmentId ?? item.requestId;
                     const label = item.equipmentId ? 'Установка' : 'Заявка';
@@ -160,173 +183,146 @@ export function OfficeNotifications({ search }: { search: Search }) {
                     ? 'Нет открытых задач после ошибки отправки.'
                     : 'Сейчас не нужно связываться с клиентами вручную.'}
                 </Empty>
-              );
-            }}
-          </AsyncRegion>
-        }
-        <AsyncRegion
-          value={dataPromise}
-          resetKey={JSON.stringify(state)}
-          fallback={<LinesSkeleton />}
-        >
-          {(data) => {
-            return (
+              )}
               <OfficePagination
-                path={path}
+                path={contactsPath}
                 search={state}
-                pagination={data.manual}
-                pageParam="contactPage"
+                pagination={page}
                 label="Страницы задач связи"
-                anchor="manual-contacts"
               />
-            );
-          }}
+            </>
+          )}
         </AsyncRegion>
       </Panel>
-      <Panel id="notification-deliveries" title="История отправок">
-        <dl className="office-definition">
-          <div>
-            <dt>Обработчик</dt>
-            <dd>
-              <AsyncRegion
-                value={dataPromise}
-                resetKey={JSON.stringify(state)}
-                fallback={<LinesSkeleton />}
-              >
-                {(data) => {
-                  const workerLate = data.workerLate;
-                  return (
-                    <Status tone={workerLate ? 'attention' : 'neutral'}>
-                      {data.worker
-                        ? workerLate
-                          ? 'Давно не было успешной обработки'
-                          : 'Недавно обработал очередь'
-                        : 'Нет успешных запусков'}
-                    </Status>
-                  );
-                }}
-              </AsyncRegion>
-              {
-                <AsyncRegion
-                  value={dataPromise}
-                  resetKey={JSON.stringify(state)}
-                  fallback={<LinesSkeleton />}
-                >
-                  {(data) => {
-                    return (
-                      data.worker && (
-                        <small>
-                          Последняя успешная обработка{' '}
-                          <time
-                            dateTime={data.worker.lastSuccessAt.toISOString()}
-                          >
-                            {when.format(data.worker.lastSuccessAt)}
-                          </time>{' '}
-                          МСК
-                        </small>
-                      )
-                    );
-                  }}
-                </AsyncRegion>
-              }
-            </dd>
-          </div>
-          <div>
-            <dt>Очередь</dt>
-            <dd>
-              {
-                <AsyncRegion
-                  value={dataPromise}
-                  resetKey={JSON.stringify(state)}
-                  fallback={<LinesSkeleton />}
-                >
-                  {(data) => {
-                    return data.pending ? (
+    </>
+  );
+}
+
+export function OfficeNotificationDeliveries({ search }: { search: Search }) {
+  const delivery = search.delivery === 'all' ? '' : search.delivery;
+  const state = {
+    delivery,
+    sort: search.sort,
+    page: search.page ?? search.deliveryPage,
+  };
+  const now = new Date();
+  const list = notificationDeliveries(state, now);
+  const health = notificationQueueHealth(now);
+  const back = officeHref(deliveriesPath, state);
+  return (
+    <>
+      <Heading
+        title="История отправок"
+        description="Состояние автоматических уведомлений и очереди отправки."
+      />
+      <NotificationNav deliveries />
+      <Panel title="Очередь отправки">
+        <AsyncRegion value={health} fallback={<LinesSkeleton />}>
+          {({ worker, workerLate, pending }) => (
+            <>
+              <dl className="office-definition">
+                <div>
+                  <dt>Последняя успешная обработка</dt>
+                  <dd>
+                    {worker ? (
+                      <time dateTime={worker.lastSuccessAt.toISOString()}>
+                        {when.format(worker.lastSuccessAt)} МСК
+                      </time>
+                    ) : (
+                      'Нет успешных запусков'
+                    )}
+                    {worker && workerLate && (
+                      <Status tone="attention">
+                        Очередь давно не обрабатывалась
+                      </Status>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Просроченные отправки</dt>
+                  <dd>
+                    {pending ? (
                       <Link
-                        href={filterLink(
-                          { delivery: 'overdue', deliveryPage: undefined },
-                          'notification-deliveries'
-                        )}
+                        href={officeHref(deliveriesPath, {
+                          ...state,
+                          delivery: 'overdue',
+                          page: undefined,
+                        })}
                       >
                         <Status tone="attention">
-                          Просрочено: {data.pending.toLocaleString('ru-RU')}
+                          {pending.toLocaleString('ru-RU')}
                         </Status>
                       </Link>
                     ) : (
-                      <Status tone="neutral">Нет просроченных отправок</Status>
-                    );
-                  }}
-                </AsyncRegion>
-              }
-            </dd>
-          </div>
-        </dl>
-        {
-          <AsyncRegion
-            value={dataPromise}
-            resetKey={JSON.stringify(state)}
-            fallback={<LinesSkeleton />}
-          >
-            {(data) => {
-              const workerLate = data.workerLate;
-              return (
-                (workerLate || data.pending > 0) && (
-                  <p className="office-muted">
-                    Сообщите администратору, если очередь не обрабатывается. По
-                    срочным событиям свяжитесь с клиентом из карточки заявки или
-                    установки.
-                  </p>
-                )
-              );
-            }}
-          </AsyncRegion>
+                      'Нет'
+                    )}
+                  </dd>
+                </div>
+              </dl>
+              {(workerLate || pending > 0) && (
+                <p className="office-muted">
+                  Если очередь не обрабатывается, сообщите администратору. По
+                  срочным событиям свяжитесь с клиентом из карточки заявки или
+                  установки.
+                </p>
+              )}
+            </>
+          )}
+        </AsyncRegion>
+      </Panel>
+      <OfficeFilterBar
+        action={deliveriesPath}
+        label="Фильтры истории отправок"
+        search={state}
+        sort={
+          delivery === 'overdue'
+            ? [
+                { value: '', label: 'По ближайшему сроку' },
+                { value: 'newest', label: 'Сначала новые' },
+                { value: 'oldest', label: 'Сначала старые' },
+              ]
+            : recentFirstSort
         }
-        <OfficeViewNav
-          label="Фильтр истории отправок"
-          items={[
-            {
-              href: filterLink(
-                { delivery: 'all', deliveryPage: undefined },
-                'notification-deliveries'
-              ),
-              label: 'Все отправки',
-              current: delivery === 'all' || delivery === '',
-            },
-            {
-              href: filterLink(
-                { delivery: 'failed', deliveryPage: undefined },
-                'notification-deliveries'
-              ),
-              label: 'Ошибки отправки',
-              current: delivery === 'failed',
-            },
-            {
-              href: filterLink(
-                { delivery: 'overdue', deliveryPage: undefined },
-                'notification-deliveries'
-              ),
-              label: 'Просрочены',
-              current: delivery === 'overdue',
-            },
-          ]}
+        filters={[
+          {
+            name: 'delivery',
+            label: 'Состояние',
+            value: deliveryStates.find(({ value }) => value === delivery)
+              ?.label,
+          },
+        ]}
+      >
+        <Field
+          name="delivery"
+          label="Состояние"
+          initial={delivery}
+          options={deliveryStates}
         />
-        {
-          <AsyncRegion
-            value={dataPromise}
-            resetKey={JSON.stringify(state)}
-            fallback={<TableSkeleton columns={notificationColumns} />}
-          >
-            {(data) => {
-              return data.queue.rows.length ? (
+      </OfficeFilterBar>
+      <Panel
+        title="Отправки"
+        id="notification-deliveries"
+        count={
+          <OfficeListCount value={list} resetKey={JSON.stringify(state)} />
+        }
+      >
+        <AsyncRegion
+          value={list}
+          resetKey={JSON.stringify(state)}
+          fallback={<TableSkeleton columns={columns} />}
+        >
+          {(queue) => (
+            <>
+              {queue.rows.length ? (
                 <DataTable
                   numericColumns={[5]}
-                  columns={notificationColumns}
-                  rows={data.queue.rows.map((item) => ({
+                  columns={columns}
+                  rows={queue.rows.map((item) => ({
                     key: item.id,
+                    id: 'delivery-' + item.id,
                     cells: [
                       item.equipmentId ? (
                         <Link
-                          id={'delivery-' + item.id}
                           href={officeHref(
                             '/admin/equipment/' + item.equipmentId,
                             {
@@ -338,7 +334,6 @@ export function OfficeNotifications({ search }: { search: Search }) {
                         </Link>
                       ) : item.requestId ? (
                         <Link
-                          id={'delivery-' + item.id}
                           href={
                             officeHref('/admin/requests/' + item.requestId, {
                               back: back + '#delivery-' + item.id,
@@ -390,27 +385,15 @@ export function OfficeNotifications({ search }: { search: Search }) {
                       ? 'Ошибок отправки не зарегистрировано.'
                       : 'Здесь появится история, когда в очередь будут добавлены уведомления.'}
                 </Empty>
-              );
-            }}
-          </AsyncRegion>
-        }
-        <AsyncRegion
-          value={dataPromise}
-          resetKey={JSON.stringify(state)}
-          fallback={<LinesSkeleton />}
-        >
-          {(data) => {
-            return (
+              )}
               <OfficePagination
-                path={path}
+                path={deliveriesPath}
                 search={state}
-                pagination={data.queue}
-                pageParam="deliveryPage"
+                pagination={queue}
                 label="Страницы истории отправок"
-                anchor="notification-deliveries"
               />
-            );
-          }}
+            </>
+          )}
         </AsyncRegion>
       </Panel>
     </>

@@ -1,6 +1,15 @@
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { createRequire } from 'node:module';
+import { mock, test, type TestContext } from 'node:test';
+
+const redis = createRequire(import.meta.url)('redis') as typeof import('redis');
+mock.method(redis, 'createClient', () => ({
+  isReady: true,
+  on: () => {},
+  eval: async (_script: string, { keys }: { keys: string[] }) =>
+    keys.length === 2 ? 0 : 1,
+}));
 
 const messages = [
   { role: 'user' as const, content: 'Нужен септик для дачи под Истрой.' },
@@ -29,12 +38,15 @@ async function loadPrepare(t: TestContext) {
     { id: 1, code: REQUEST_TOPICS.selection, name: 'Подбор септика' },
     { id: 5, code: REQUEST_TOPICS.other, name: 'Другой вопрос' },
   ]);
-  return (await import('./prepare-request-handoff')).prepareRequestHandoff;
+  const { prepareRequestHandoff } = await import('./prepare-request-handoff');
+  return (input: typeof messages) =>
+    prepareRequestHandoff(input, new AbortController().signal);
 }
 
 function mockProvider(t: TestContext, contents: string[]) {
   const requests: Array<{
     response_format: { type: string };
+    max_tokens: number;
     messages: Array<{ role: string; content: string }>;
   }> = [];
   t.mock.method(
@@ -66,6 +78,7 @@ test('handoff uses JSON mode without a provider schema and requests a draft afte
   assert.deepEqual(await prepare(messages), draft);
   assert.equal(requests.length, 1);
   assert.deepEqual(requests[0].response_format, { type: 'json_object' });
+  assert.equal(requests[0].max_tokens, 512);
   assert.deepEqual(requests[0].messages.slice(1, -1), messages);
   assert.equal(requests[0].messages.at(-1)?.role, 'user');
   assert.match(requests[0].messages.at(-1)?.content ?? '', /черновик/);

@@ -1,0 +1,34 @@
+.subpage {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.back {
+  width: fit-content;
+}
+
+.formPanel {
+  width: min(100%, 720px);
+  min-width: 0;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.formPanel h1 + p {
+  margin-block: 12px 0;
+}
+
+.formPanel > :global(.button) {
+  margin-block-start: 24px;
+}
+
+@media (max-width: 767px) {
+  .formPanel {
+    padding: 24px 16px;
+    border-radius: var(--radius-card);
+  }
+}

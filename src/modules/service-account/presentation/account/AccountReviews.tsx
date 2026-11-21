@@ -50,12 +50,6 @@ async function AccountReviewsData({ userId }: { userId: number }) {
                 </span>
               </div>
               <p className={styles.reviewText}>{review.text}</p>
-              <Link
-                className="text-button"
-                href={'/account/reviews/permission/' + review.id}
-              >
-                Согласие на публикацию
-              </Link>
             </li>
           ))}
         </ul>

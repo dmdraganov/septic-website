@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -35,6 +36,14 @@ test(
       AI_API_KEY: 'test',
       AI_API_URL: 'https://provider.invalid/v1',
     });
+    const redis = createRequire(import.meta.url)(
+      'redis'
+    ) as typeof import('redis');
+    t.mock.method(redis, 'createClient', () => ({
+      isReady: true,
+      on: () => {},
+      eval: async () => 0,
+    }));
 
     const { db } = await import('@/shared/infra/db/db');
     const { sessionRepository } =
@@ -259,15 +268,21 @@ test(
       [2, requestId]
     );
 
-    const keys: string[] = [];
+    const messageKeys: string[] = [];
     const now = new Date();
     const delivery = { accountUrl: 'https://example.test/account' };
     const first = await deliverReminders({
       ...delivery,
       now,
-      send: async ({ key }) => {
-        keys.push(key);
-        return new Response(null, { status: 503 });
+      send: async ({ html, messageKey, text }) => {
+        assert.ok(text.endsWith(delivery.accountUrl));
+        assert.ok(html.includes(`href="${delivery.accountUrl}"`));
+        assert.match(html, /Открыть личный кабинет/);
+        messageKeys.push(messageKey);
+        throw Object.assign(new Error('Mailbox temporarily unavailable'), {
+          responseCode: 450,
+          permanent: false,
+        });
       },
     });
     assert.equal(first.retried, 1);
@@ -275,55 +290,18 @@ test(
     const second = await deliverReminders({
       ...delivery,
       now: new Date(now.getTime() + 6 * 60_000),
-      send: async ({ key }) => {
-        keys.push(key);
-        return new Response(null, { status: 200 });
+      send: async ({ messageKey }) => {
+        messageKeys.push(messageKey);
+        throw Object.assign(new Error('Mailbox unavailable'), {
+          responseCode: 550,
+          permanent: true,
+        });
       },
     });
-    assert.equal(second.sent, 1);
-    assert.equal(keys[0], keys[1]);
-    const { POST: receiveReceipt } =
-      await import('@/app/api/reminders/resend/route');
-    const { getMailConfig } = await import('@/shared/config/env-config');
-    const config = getMailConfig();
-    const signingKey = Buffer.from('test-only-signing-key');
-    config.RESEND_WEBHOOK_SECRET = 'whsec_' + signingKey.toString('base64');
-    const id = Number(keys[1].split('/')[1]);
-    const payload = JSON.stringify({
-      type: 'email.bounced',
-      created_at: now.toISOString(),
-      data: { tags: { reminder_id: String(id) } },
-    });
-    const timestamp = String(Math.floor(Date.now() / 1000));
-    const signature = createHmac('sha256', signingKey)
-      .update('receipt.' + timestamp + '.' + payload)
-      .digest('base64');
-    function receipt(signed: string) {
-      return new Request('http://localhost/api/reminders/resend', {
-        method: 'POST',
-        body: payload,
-        headers: {
-          'svix-id': 'receipt',
-          'svix-timestamp': timestamp,
-          'svix-signature': 'v1,' + signed,
-        },
-      });
-    }
-    assert.equal((await receiveReceipt(receipt('invalid'))).status, 401);
-    const unavailable = t.mock.method(db, 'select', () => {
-      throw Object.assign(new Error('Temporary database outage'), {
-        code: '08006',
-      });
-    });
-    try {
-      const response = await receiveReceipt(receipt(signature));
-      assert.equal(response.status, 503);
-      assert.ok(response.headers.get('X-Request-Id'));
-    } finally {
-      unavailable.mock.restore();
-    }
-    assert.equal((await receiveReceipt(receipt(signature))).status, 200);
-    assert.equal((await receiveReceipt(receipt(signature))).status, 200);
+    assert.equal(second.failed, 1);
+    assert.equal(second.retried, 0);
+    assert.equal(messageKeys.length, 2);
+    assert.equal(messageKeys[0], messageKeys[1]);
     assert.equal(
       (
         await sql(
@@ -598,10 +576,15 @@ test(
     );
     assert.equal(await getReviewInviteState(token), 'used');
     assert.equal(await reviewRepository.create(token, review), false);
+    const { reviewConsentVersion } =
+      await import('@/modules/reviews/domain/review-consent');
+    const publicationConsentAt = new Date();
     assert.equal(
       await reviewRepository.createFromAccount(1, {
         ...review,
         userId: 1,
+        publicationConsentAt,
+        publicationConsentVersion: reviewConsentVersion,
         avatarPath: '/media/reviews/930fc816-8784-46be-911c-e535e1f68a7f.webp',
       }),
       true
@@ -620,6 +603,30 @@ test(
       )
     );
     assert.deepEqual((await getClientDashboard(2)).reviews, []);
+    const { reviewRows } = await import('../infra/office/reviews.queries');
+    const accepted = await reviewRows({
+      moderation: 'accepted',
+      publication: 'unpublished',
+      q: '№1',
+    });
+    assert.deepEqual(
+      accepted.rows.map(({ id }) => id),
+      [purchaseReview.id]
+    );
+    const allReviews = await reviewRows({});
+    const oldestFirst = await reviewRows({ sort: 'oldest' });
+    assert.deepEqual(
+      oldestFirst.rows.map(({ id }) => id),
+      allReviews.rows.map(({ id }) => id).reverse()
+    );
+    assert.equal((await reviewRows({ q: 'Спасибо!' })).total, 2);
+    assert.equal((await reviewRows({ publication: 'published' })).total, 0);
+    assert.equal(
+      (await reviewRows({ q: 'нет совпадений' }, purchaseReview.id)).rows[0]
+        ?.id,
+      purchaseReview.id
+    );
+
     await assert.rejects(
       executeManagerServiceCommand(adminToken, {
         operation: 'role',
@@ -731,7 +738,7 @@ test(
           saveOfficeProduct,
         } =
           await import('@/modules/products/application/management/office-catalog');
-        const { manageReview, updateReviewConsent, publishedReviewRows } =
+        const { manageReview, publishedReviewRows } =
           await import('@/modules/reviews/application/review-publication');
         const { GET: getPrivate } =
           await import('@/app/api/admin/media/[kind]/[filename]/route');
@@ -1091,16 +1098,28 @@ test(
           ).status,
           404
         );
+        const unconsentedReview = allReviews.rows.find(
+          (review) => review.id !== purchaseReview.id
+        );
+        assert.ok(unconsentedReview);
+        await manageReview(adminToken, unconsentedReview.id, 'accept');
         await assert.rejects(
-          manageReview(adminToken, purchaseReview.id, 'publish'),
+          manageReview(adminToken, unconsentedReview.id, 'publish'),
           /действующее согласие/
         );
-        assert.ok(
-          await updateReviewConsent(
-            { userId: 1, reviewId: purchaseReview.id },
-            true,
-            '1'
+        const [savedConsent] = (
+          await sql(
+            'SELECT publication_consent_at, publication_consent_version FROM reviews WHERE id = $1',
+            [purchaseReview.id]
           )
+        ).rows;
+        assert.equal(
+          savedConsent.publication_consent_version,
+          reviewConsentVersion
+        );
+        assert.deepEqual(
+          savedConsent.publication_consent_at,
+          publicationConsentAt
         );
         await manageReview(adminToken, purchaseReview.id, 'publish');
         assert.equal((await getMedia(snapshot)).status, 200);
@@ -1108,13 +1127,18 @@ test(
           (await publishedReviewRows('test-model'))[0]?.id,
           purchaseReview.id
         );
-        await updateReviewConsent(
-          { userId: 1, reviewId: purchaseReview.id },
-          false,
-          '1'
+        await mediaTest.test(
+          'unpublishing a review hides its photo and keeps it for moderation',
+          async () => {
+            await manageReview(adminToken, purchaseReview.id, 'unpublish');
+            assert.equal((await getMedia(snapshot)).status, 404);
+            assert.deepEqual(await publishedReviewRows('test-model'), []);
+            const { removeUnreferencedMedia } =
+              await import('@/shared/infra/media/media-bindings');
+            await removeUnreferencedMedia('reviews', snapshot);
+            assert.deepEqual(await localMedia.read('reviews', snapshot), webp);
+          }
         );
-        assert.equal((await getMedia(snapshot)).status, 404);
-        assert.deepEqual(await publishedReviewRows('test-model'), []);
         const { saveOfficeDocument, publishOfficeDocument } =
           await import('@/modules/legal-documents/application/office-documents');
         const draft = await saveOfficeDocument('consent', 'Текст черновика');
@@ -1137,7 +1161,7 @@ test(
         });
         await assert.rejects(
           publishOfficeDocument(4, 'consent', draft.id, draft.text, false),
-          /Снова откройте/
+          { message: /Загрузите актуальные данные/, reload: true }
         );
         const published = await publishOfficeDocument(
           4,
@@ -1450,7 +1474,7 @@ test(
         );
         const { equipmentDetail } =
           await import('../infra/office/equipment.queries');
-        const { notificationRows } =
+        const { notificationDeliveries } =
           await import('../infra/office/notifications.queries');
         const data = await equipmentDetail(result.id);
         assert.deepEqual(
@@ -1518,14 +1542,13 @@ test(
           "update reminders set available_at = now() - interval '20 minutes' where equipment_id = $1",
           [result.id]
         );
-        const deliveries = await notificationRows({ delivery: 'overdue' });
-        assert.ok(
-          deliveries.queue.rows.some((row) => row.equipmentId === result.id)
+        const deliveries = await notificationDeliveries(
+          { delivery: 'overdue' },
+          new Date()
         );
+        assert.ok(deliveries.rows.some((row) => row.equipmentId === result.id));
         assert.ok(
-          deliveries.queue.rows.every(
-            (row) => row.isOverdue && !row.cancelledAt
-          )
+          deliveries.rows.every((row) => row.isOverdue && !row.cancelledAt)
         );
         await executeManagerServiceCommand(adminToken, {
           operation: 'clearService',
@@ -1537,45 +1560,66 @@ test(
           null
         );
         assert.ok(
-          !(await notificationRows({ delivery: 'overdue' })).queue.rows.some(
-            (row) => row.equipmentId === result.id
-          )
+          !(
+            await notificationDeliveries({ delivery: 'overdue' }, new Date())
+          ).rows.some((row) => row.equipmentId === result.id)
         );
       }
     );
+    async function scheduleEmailTestVisit(daysAhead: number) {
+      const [{ id: requestId }] = (
+        await sql(
+          `insert into requests(user_id, name, phone, topic_id, locality, consent_document_id)
+           values (1, 'Клиент', '+79991234567', 2, 'Истра', 1) returning id`
+        )
+      ).rows;
+      await sql(
+        'update reminder_preferences set account = false, email = true where user_id = 1'
+      );
+      const start = new Date(Date.now() + daysAhead * day);
+      const command = {
+        operation: 'scheduleVisit',
+        requestId,
+        crewId: 1,
+        address: 'Полевая, 1',
+        contact: '+79991234567',
+      };
+      await executeManagerServiceCommand(adminToken, {
+        ...command,
+        key: randomUUID(),
+        startsAt: moscowLocal(start),
+        endsAt: moscowLocal(new Date(start.getTime() + 3600000)),
+      });
+      await sql(
+        "update reminders set available_at = now() + interval '2 days' where request_id is distinct from $1 or channel <> 'email'",
+        [requestId]
+      );
+      const [visit] = (
+        await sql(
+          'select id, version, starts_at from service_visits where request_id = $1',
+          [requestId]
+        )
+      ).rows;
+      const [email] = (
+        await sql(
+          "select id from reminders where request_id = $1 and channel = 'email' and kind = 'visit_scheduled'",
+          [requestId]
+        )
+      ).rows;
+      return { command, requestId, start, visit, email };
+    }
+
     await t.test(
-      'a delivery holds the source lock until the provider responds',
+      'an in-flight email allows rescheduling and unlinking without a second send',
       async () => {
         const { sql: dbSql } = await import('drizzle-orm');
-        const [{ id: sendingRequest }] = (
-          await sql(
-            `insert into requests(user_id, name, phone, topic_id, locality, consent_document_id)
-         values (1, 'Клиент', '+79991234567', 2, 'Истра', 1) returning id`
-          )
-        ).rows;
-        await sql(
-          'update reminder_preferences set account = false, email = true where user_id = 1'
-        );
-        const start = new Date(Date.now() + 14 * day);
-        await executeManagerServiceCommand(adminToken, {
-          operation: 'scheduleVisit',
-          key: randomUUID(),
-          requestId: sendingRequest,
-          crewId: 1,
-          startsAt: moscowLocal(start),
-          endsAt: moscowLocal(new Date(start.getTime() + 3600000)),
-          address: 'Полевая, 1',
-          contact: '+79991234567',
-        });
-        await sql(
-          "update reminders set available_at = now() + interval '1 day' where request_id is distinct from $1",
-          [sendingRequest]
-        );
-
+        const { requestId, command, start, visit, email } =
+          await scheduleEmailTestVisit(29);
         const sending = Promise.withResolvers<void>();
-        const response = Promise.withResolvers<Response>();
+        const response = Promise.withResolvers<void>();
         const dispatch = deliverReminders({
           ...delivery,
+          limit: 1,
           send: async () => {
             sending.resolve();
             return response.promise;
@@ -1586,39 +1630,186 @@ test(
             sending.promise,
             dispatch.then(() => assert.fail('Письмо не дошло до отправки')),
           ]);
-          await assert.rejects(
-            db.execute(
-              dbSql`select id from requests where id = ${sendingRequest} for update nowait`
-            ),
-            (error) =>
-              error instanceof Error &&
-              (error.cause as { code?: string } | undefined)?.code === '55P03'
+          await db.execute(
+            dbSql`select id from requests where id = ${requestId} for update nowait`
           );
+          await executeManagerServiceCommand(adminToken, {
+            operation: 'editVisitDetails',
+            requestId,
+            visitId: visit.id,
+            version: visit.version,
+            address: 'Полевая, 2',
+            contact: command.contact,
+          });
+          let competingSends = 0;
+          await deliverReminders({
+            ...delivery,
+            send: async () => {
+              competingSends++;
+            },
+          });
+          assert.equal(competingSends, 0);
+
+          await executeManagerServiceCommand(adminToken, {
+            ...command,
+            key: randomUUID(),
+            visitId: visit.id,
+            version: visit.version + 1,
+            startsAt: moscowLocal(new Date(start.getTime() + day)),
+            endsAt: moscowLocal(new Date(start.getTime() + day + 3600000)),
+            reason: 'Перенос по просьбе клиента',
+          });
+          await executeManagerServiceCommand(adminToken, {
+            operation: 'unlink',
+            requestId,
+            reason: 'Исправление привязки',
+          });
+          const [cancelled] = (
+            await sql(
+              'select cancelled_at, sent_at from reminders where id = $1',
+              [email.id]
+            )
+          ).rows;
+          assert.ok(cancelled.cancelled_at);
+          assert.equal(cancelled.sent_at, null);
         } finally {
-          response.resolve(new Response(null, { status: 200 }));
+          response.resolve();
           await dispatch;
         }
-        await executeManagerServiceCommand(adminToken, {
-          operation: 'unlink',
-          requestId: sendingRequest,
-          reason: 'Исправление привязки',
-        });
-        const [job] = (
+
+        const [accepted] = (
           await sql(
-            "select sent_at from reminders where request_id = $1 and channel = 'email' and kind = 'visit_scheduled'",
-            [sendingRequest]
+            'select cancelled_at, sent_at, lease_until from reminders where id = $1',
+            [email.id]
           )
         ).rows;
-        assert.ok(job.sent_at);
+        assert.ok(accepted.cancelled_at);
+        assert.ok(accepted.sent_at);
+        assert.equal(accepted.lease_until, null);
         assert.equal(
           (
             await sql(
               'select id from reminders where request_id = $1 and sent_at is null and cancelled_at is null',
-              [sendingRequest]
+              [requestId]
             )
           ).rowCount,
           0
         );
+      }
+    );
+
+    await t.test(
+      'an SMTP acceptance can be retried with the same message key if saving it fails',
+      async (subtest) => {
+        const { email } = await scheduleEmailTestVisit(32);
+        const sentKeys: string[] = [];
+        const send = async ({ messageKey }: { messageKey: string }) => {
+          sentKeys.push(messageKey);
+        };
+        const log = subtest.mock.method(console, 'error', () => {});
+        await sql(`
+          create function reject_test_acceptance() returns trigger language plpgsql as $$
+          begin
+            if new.id = ${Number(email.id)} and new.sent_at is not null then
+              raise exception 'Simulated acceptance write failure';
+            end if;
+            return new;
+          end;
+          $$;
+          create trigger reject_test_acceptance before update on reminders
+          for each row execute function reject_test_acceptance();
+        `);
+        const now = new Date();
+        try {
+          await assert.rejects(
+            deliverReminders({ ...delivery, send, now, limit: 1 })
+          );
+        } finally {
+          await sql(
+            'drop trigger reject_test_acceptance on reminders; drop function reject_test_acceptance()'
+          );
+        }
+        assert.equal(log.mock.callCount(), 1);
+        const [leased] = (
+          await sql(
+            'select sent_at, lease_until from reminders where id = $1',
+            [email.id]
+          )
+        ).rows;
+        assert.equal(leased.sent_at, null);
+        assert.ok(leased.lease_until);
+        await deliverReminders({
+          ...delivery,
+          send,
+          now: new Date(now.getTime() + 61_000),
+          limit: 1,
+        });
+        assert.deepEqual(sentKeys, [
+          `reminder-${email.id}`,
+          `reminder-${email.id}`,
+        ]);
+        const [accepted] = (
+          await sql(
+            'select sent_at, lease_until from reminders where id = $1',
+            [email.id]
+          )
+        ).rows;
+        assert.ok(accepted.sent_at);
+        assert.equal(accepted.lease_until, null);
+      }
+    );
+
+    await t.test(
+      'restoration and delivery use the same visit status and version policy',
+      async () => {
+        const { reenableReminderChannels } =
+          await import('../infra/reminder-queue');
+        const { requestId, visit } = await scheduleEmailTestVisit(34);
+        await sql('delete from reminders where request_id = $1', [requestId]);
+        const jobs = (
+          await sql(
+            `insert into reminders (user_id, request_id, visit_id, visit_version, kind, channel, event_at, available_at, cancelled_at, cancel_reason)
+             values
+               (1, $1, $2, $3, 'visit_cancelled', 'email', $4, now(), now(), 'Канал недоступен'),
+               (1, $1, $2, $3, 'visit_due', 'email', $4, now(), now(), 'Канал недоступен'),
+               (1, $1, $2, $3 + 1, 'visit_scheduled', 'email', $4, now(), null, null)
+             returning id`,
+            [requestId, visit.id, visit.version, visit.starts_at]
+          )
+        ).rows;
+        const [cancellation, active, stale] = jobs.map(({ id }) => id);
+        const restore = () =>
+          db.transaction((tx) => reenableReminderChannels(tx, 1, ['email']));
+        const rows = async () =>
+          (
+            await sql(
+              'select id, cancelled_at, sent_at from reminders where request_id = $1 order by id',
+              [requestId]
+            )
+          ).rows;
+        await restore();
+        const [unrestored, restored] = await rows();
+        assert.ok(unrestored.cancelled_at);
+        assert.equal(restored.cancelled_at, null);
+        const sentKeys: string[] = [];
+        const send = async ({ messageKey }: { messageKey: string }) => {
+          sentKeys.push(messageKey);
+        };
+        await deliverReminders({ ...delivery, send });
+        assert.deepEqual(sentKeys, [`reminder-${active}`]);
+        const afterActive = await rows();
+        assert.ok(afterActive.find(({ id }) => id === stale)?.cancelled_at);
+
+        await sql(
+          "update service_visits set status = 'cancelled' where id = $1",
+          [visit.id]
+        );
+        await restore();
+        await deliverReminders({ ...delivery, send });
+        assert.deepEqual(sentKeys, [
+          `reminder-${active}`,
+          `reminder-${cancellation}`,
+        ]);
       }
     );
 
@@ -1674,6 +1865,132 @@ test(
         const afterPublication = await post(input);
         assert.equal(afterPublication.status, 201);
         assert.deepEqual(await afterPublication.json(), created);
+      }
+    );
+
+    await t.test(
+      'public requests and product archival follow the product row lock',
+      async (subtest) => {
+        const { sql: dbSql } = await import('drizzle-orm');
+        const { POST } = await import('@/app/api/requests/route');
+        const { productCatalogRepository } =
+          await import('@/modules/products/infra/product-catalog.repo');
+        const { archiveOfficeProduct } =
+          await import('@/modules/products/application/management/office-catalog');
+        const [{ id: consentVersionId }] = (
+          await sql(
+            'select id from consent_documents where published_at is not null order by published_at desc, id desc limit 1'
+          )
+        ).rows;
+        const input = {
+          name: 'Клиент с сайта',
+          phone: '+7 999 123 45 67',
+          locality: 'Истра',
+          topicId: 1,
+          productId: 1,
+          text: 'Подбор модели',
+          consent: true,
+          consentVersionId,
+          submissionId: randomUUID(),
+        };
+        const post = (body: typeof input) =>
+          POST(
+            new NextRequest('http://localhost/api/requests', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            })
+          );
+        const findProduct = productCatalogRepository.findForSubmission.bind(
+          productCatalogRepository
+        );
+        const lookupStarted = Promise.withResolvers<void>();
+        const archiveLocked = Promise.withResolvers<void>();
+        const commitArchive = Promise.withResolvers<void>();
+        const markedArchived = db.transaction(async (tx) => {
+          await tx.execute(
+            dbSql`update products set deleted_at = clock_timestamp() where id = 1`
+          );
+          archiveLocked.resolve();
+          await commitArchive.promise;
+        });
+        const waitForLookup = subtest.mock.method(
+          productCatalogRepository,
+          'findForSubmission',
+          async (...args: Parameters<typeof findProduct>) => {
+            lookupStarted.resolve();
+            return findProduct(...args);
+          }
+        );
+        try {
+          await Promise.race([
+            archiveLocked.promise,
+            markedArchived.then(() => assert.fail('Product lock was not held')),
+          ]);
+          const posting = post(input);
+          await Promise.race([
+            lookupStarted.promise,
+            posting.then(() => assert.fail('Product lookup did not start')),
+          ]);
+          commitArchive.resolve();
+          await markedArchived;
+          assert.equal((await posting).status, 400);
+        } finally {
+          commitArchive.resolve();
+          await markedArchived;
+          waitForLookup.mock.restore();
+          await archiveOfficeProduct(4, 1, false);
+        }
+
+        const productLocked = Promise.withResolvers<void>();
+        const commitRequest = Promise.withResolvers<void>();
+        subtest.mock.method(
+          productCatalogRepository,
+          'findForSubmission',
+          async (...args: Parameters<typeof findProduct>) => {
+            const product = await findProduct(...args);
+            productLocked.resolve();
+            await commitRequest.promise;
+            return product;
+          }
+        );
+        const posting = post(input);
+        let archiving: Promise<string> | undefined;
+        try {
+          await Promise.race([
+            productLocked.promise,
+            posting.then(() => assert.fail('Product lock was not held')),
+          ]);
+          await assert.rejects(
+            db.execute(
+              dbSql`select id from products where id = 1 for update nowait`
+            ),
+            (error) =>
+              error instanceof Error &&
+              (error.cause as { code?: string } | undefined)?.code === '55P03'
+          );
+          archiving = archiveOfficeProduct(4, 1, true);
+          commitRequest.resolve();
+          const response = await posting;
+          assert.equal(response.status, 201);
+          const created = await response.json();
+          await archiving;
+          const retry = await post(input);
+          assert.equal(retry.status, 201);
+          assert.deepEqual(await retry.json(), created);
+          const [history] = (
+            await sql(
+              'select count(*)::int as count from request_status_history where request_id = $1',
+              [created.id]
+            )
+          ).rows;
+          assert.equal(history.count, 1);
+        } finally {
+          commitRequest.resolve();
+          await posting;
+          await archiving;
+          await archiveOfficeProduct(4, 1, false);
+        }
       }
     );
 

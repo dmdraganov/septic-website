@@ -32,15 +32,15 @@ function overdueDelivery(now: Date) {
   );
 }
 
-export async function notificationRows(search: Search, now = new Date()) {
-  const failed = search.view === 'failed';
-  const failedDelivery =
-    search.delivery === 'failed' || (search.delivery === undefined && failed);
-  const overdue = search.delivery === 'overdue';
+export function notificationContacts(search: Search) {
   const dueAt =
     sql<Date | null>`coalesce(${visitsTable.startsAt}, (${manualContactsTable.serviceOn} + time '09:00') at time zone 'Europe/Moscow')`.mapWith(
       visitsTable.startsAt
     );
+  const sort =
+    search.sort === 'newest'
+      ? [desc(manualContactsTable.id)]
+      : [asc(dueAt), desc(manualContactsTable.id)];
   const manualRows = (limit: number, offset: number) =>
     db
       .select({
@@ -64,10 +64,21 @@ export async function notificationRows(search: Search, now = new Date()) {
         eq(equipmentTable.id, manualContactsTable.equipmentId)
       )
       .leftJoin(visitsTable, eq(visitsTable.id, manualContactsTable.visitId))
-      .where(failed ? failedManual : pendingManual)
-      .orderBy(asc(dueAt), desc(manualContactsTable.id))
+      .where(search.view === 'failed' ? failedManual : pendingManual)
+      .orderBy(...sort)
       .limit(limit)
       .offset(offset);
+  return paginateOffice(search, manualRows, rowTotal);
+}
+
+export function notificationDeliveries(search: Search, now: Date) {
+  const overdue = search.delivery === 'overdue';
+  const sort =
+    search.sort === 'oldest'
+      ? [asc(remindersTable.id)]
+      : overdue && search.sort !== 'newest'
+        ? [asc(remindersTable.availableAt), desc(remindersTable.id)]
+        : [desc(remindersTable.id)];
   const queueRows = (limit: number, offset: number) =>
     db
       .select({
@@ -79,23 +90,18 @@ export async function notificationRows(search: Search, now = new Date()) {
       .where(
         overdue
           ? overdueDelivery(now)
-          : failedDelivery
+          : search.delivery === 'failed'
             ? isNotNull(remindersTable.failedAt)
             : undefined
       )
-      .orderBy(
-        overdue ? asc(remindersTable.availableAt) : desc(remindersTable.id),
-        desc(remindersTable.id)
-      )
+      .orderBy(...sort)
       .limit(limit)
       .offset(offset);
-  const [manual, queue, worker, pending] = await Promise.all([
-    paginateOffice({ page: search.contactPage }, manualRows, rowTotal),
-    paginateOffice(
-      { page: search.deliveryPage ?? search.page },
-      queueRows,
-      rowTotal
-    ),
+  return paginateOffice(search, queueRows, rowTotal);
+}
+
+export async function notificationQueueHealth(now: Date) {
+  const [[worker], [pending]] = await Promise.all([
     db
       .select()
       .from(serviceWorkerTable)
@@ -106,12 +112,9 @@ export async function notificationRows(search: Search, now = new Date()) {
       .where(overdueDelivery(now)),
   ]);
   return {
-    manual,
-    queue,
-    worker: worker[0],
-    pending: pending[0].count,
+    worker,
+    pending: pending.count,
     workerLate:
-      !worker[0] ||
-      now.getTime() - worker[0].lastSuccessAt.getTime() > 15 * 60_000,
+      !worker || now.getTime() - worker.lastSuccessAt.getTime() > 15 * 60_000,
   };
 }

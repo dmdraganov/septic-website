@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import { isValidElement, type ReactNode, type ReactElement } from 'react';
+import { renderToPipeableStream } from 'react-dom/server';
 import { loadEnvConfig } from '@next/env';
 
 loadEnvConfig(process.cwd());
@@ -114,3 +116,68 @@ test('an analytics region resolves while the visits region is still pending', as
   assert.deepEqual(value, { arrivals: [] });
   assert.equal(visitsResolved, false);
 });
+
+test(
+  'detail pages stream their structure before the first database query resolves',
+  { timeout: 5000 },
+  async (t) => {
+    const { db } = await import('@/shared/infra/db/db');
+    const pending = new Promise<never>(() => {});
+    const query = t.mock.method(db.$client, 'query', () => pending);
+    const { OfficeRequestDetail } =
+      await import('./requests/OfficeRequestDetail');
+    const { OfficeClient } = await import('./clients/OfficeClients');
+    const { OfficeEquipmentDetail } =
+      await import('./equipment/OfficeEquipmentDetail');
+    const { OfficeProductEditor } =
+      await import('./catalog/OfficeProductEditor');
+
+    const id = 123;
+    const search = {};
+    const html = await new Promise<string>((resolve, reject) => {
+      const output = new PassThrough();
+      let received = '';
+      output.setEncoding('utf8');
+      output.on('data', (chunk) => {
+        received += chunk;
+      });
+      const { pipe, abort } = renderToPipeableStream(
+        <html lang="ru">
+          <body>
+            <OfficeRequestDetail id={id} search={search} admin actorId={id} />
+            <OfficeClient id={id} search={search} admin actorId={id} />
+            <OfficeEquipmentDetail id={id} search={search} />
+            <OfficeProductEditor id={id} />
+          </body>
+        </html>,
+        {
+          onShellReady() {
+            output.once('data', () => {
+              setImmediate(() => {
+                resolve(received);
+                abort();
+              });
+            });
+            pipe(output);
+          },
+          onShellError: reject,
+          onError: reject,
+        }
+      );
+    });
+
+    for (const label of [
+      '<small>Следующий контакт, МСК</small>',
+      '<h2>Связанные заявки</h2>',
+      '<dt>Электронная почта</dt>',
+      '<h2>Открытые заявки</h2>',
+      '<h2>Следующее обслуживание</h2>',
+      '<h2>История работ</h2>',
+      '<h2>Карточка модели</h2>',
+    ]) {
+      assert.ok(html.includes(label), `${label} (HTML length: ${html.length})`);
+    }
+    assert.match(html, /class="data-skeleton-lines"/);
+    assert.equal(query.mock.callCount(), 4);
+  }
+);

@@ -3,12 +3,42 @@ import { test } from 'node:test';
 import z from 'zod';
 import { createFormControl } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { reviewConsentVersion } from '../../domain/review-consent';
+import { reviewSubmissionSchema } from '../contracts/review-submission';
 import {
   createReviewFormSchema,
   reviewPhotoSchema,
 } from '../model/review-schema';
 
 const reviewFormSchema = createReviewFormSchema(false);
+
+test('publication consent is optional and records only the version shown to the author', () => {
+  const submission = {
+    name: 'Александр',
+    text: 'Спасибо!',
+    consent: true,
+    consentVersionId: 1,
+    token: 'a'.repeat(43),
+  };
+  assert.equal(
+    reviewSubmissionSchema.parse(submission).publicationConsentVersion,
+    undefined
+  );
+  assert.equal(
+    reviewSubmissionSchema.parse({
+      ...submission,
+      publicationConsentVersion: reviewConsentVersion,
+    }).publicationConsentVersion,
+    reviewConsentVersion
+  );
+  assert.equal(
+    reviewSubmissionSchema.safeParse({
+      ...submission,
+      publicationConsentVersion: 'old',
+    }).success,
+    false
+  );
+});
 
 function photo(type = 'image/png', size = 16) {
   return new File([new Uint8Array(size)], 'author-photo', { type });

@@ -1,3 +1,4 @@
+import { CLOSED_REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
 import { event } from './office-request-state';
 import { OfficeError } from '@/shared/domain/office-operation';
 import { officeAudit } from '@/shared/infra/db/office-operation';
@@ -96,7 +97,7 @@ export async function processStaffCommand(
           .where(
             and(
               eq(requestsTable.assigneeId, command.userId),
-              notInArray(requestsTable.status, ['completed', 'cancelled'])
+              notInArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES])
             )
           )
           .returning({ id: requestsTable.id });

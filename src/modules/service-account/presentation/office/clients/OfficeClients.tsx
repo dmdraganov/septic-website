@@ -1,6 +1,9 @@
+import { isClosedRequest } from '@/modules/requests/domain/request-status';
+import { OfficeListCount } from '../OfficeListCount';
 import type { ReactNode } from 'react';
 import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { TableSkeleton } from '../office-ui';
 import { OfficeFilterBar } from '../OfficeFilterBar';
 import { OfficeSearchField } from '../OfficeSearchField';
@@ -64,7 +67,11 @@ export function OfficeClients({
         action={path}
         label={access ? 'Поиск и фильтры доступа' : 'Поиск клиентов'}
         search={search}
-        searchOnly={!access}
+        sort={[
+          { value: '', label: 'Сначала новые аккаунты' },
+          { value: 'oldest', label: 'Сначала старые аккаунты' },
+          { value: 'name', label: 'По имени' },
+        ]}
         filters={[
           { name: 'q', label: 'Поиск' },
           ...(access
@@ -95,7 +102,15 @@ export function OfficeClients({
           />
         )}
       </OfficeFilterBar>
-      <Panel title={access ? 'Аккаунты и роли' : 'Аккаунты клиентов'}>
+      <Panel
+        title={access ? 'Аккаунты и роли' : 'Аккаунты клиентов'}
+        count={
+          <OfficeListCount
+            value={listPromise}
+            resetKey={JSON.stringify(search)}
+          />
+        }
+      >
         <AsyncRegion
           value={listPromise}
           resetKey={JSON.stringify(search)}
@@ -156,7 +171,7 @@ export function OfficeClients({
   );
 }
 
-export async function OfficeClient({
+export function OfficeClient({
   id,
   search,
   admin,
@@ -169,55 +184,73 @@ export async function OfficeClient({
   actorId: number;
   access?: boolean;
 }) {
-  const r = await clientDetailResources(id);
-  if (!r) notFound();
-  const resources = r;
-  const { user } = resources;
+  const resources = clientDetailResources(id).then((result) => {
+    if (!result) notFound();
+    return result;
+  });
   const path = access ? '/admin/access' : '/admin/clients';
   const back = officeReturnHref(search.back, [path, '/admin/audit']) ?? path;
-  const lastAdminPromise =
-    admin && user.role === 'admin'
-      ? hasAnotherAdmin(user.id).then((value) => !value)
-      : Promise.resolve(false);
-  const base = { user, requests: [], equipment: [], records: [] };
+  const resetKey = JSON.stringify([id, search]);
   function slot(
     name: keyof ReturnType<typeof clientSlots>,
     key: 'requests' | 'equipment' | 'records' | 'lastAdmin',
     fallback: ReactNode
   ) {
-    const value: Promise<
-      Partial<NonNullable<Awaited<ReturnType<typeof clientDetail>>>> & {
-        lastAdmin?: boolean;
-      }
-    > =
-      key === 'lastAdmin'
-        ? lastAdminPromise.then((lastAdmin) => ({ lastAdmin }))
-        : resources[key].then((value) => ({ [key]: value }));
+    const value = resources.then(async (data) => {
+      const part =
+        key === 'lastAdmin'
+          ? {
+              lastAdmin:
+                data.user.role === 'admin' && !(await hasAnotherAdmin(id)),
+            }
+          : { [key]: await data[key] };
+      return clientSlots({
+        id,
+        search,
+        admin,
+        actorId,
+        access,
+        data: {
+          user: data.user,
+          requests: [],
+          equipment: [],
+          records: [],
+          ...part,
+        },
+        lastAdmin: 'lastAdmin' in part && Boolean(part.lastAdmin),
+      })[name];
+    });
     return (
-      <AsyncRegion
-        value={value}
-        resetKey={JSON.stringify([id, search])}
-        fallback={fallback}
-      >
-        {(part) =>
-          clientSlots({
-            id,
-            search,
-            admin,
-            actorId,
-            access,
-            data: { ...base, ...part },
-            lastAdmin: 'lastAdmin' in part ? Boolean(part.lastAdmin) : false,
-          })[name]
-        }
+      <AsyncRegion value={value} resetKey={resetKey} fallback={fallback}>
+        {(content) => content}
       </AsyncRegion>
     );
   }
   return (
     <>
       <Heading
-        title={user.name ?? user.email}
-        description={`Аккаунт №${user.id}. ${roleLabels[user.role] ?? user.role}`}
+        title={
+          <AsyncRegion
+            value={resources}
+            label={null}
+            fallback={<Skeleton className="h-8 w-56" />}
+            errorFallback="Аккаунт"
+          >
+            {({ user }) => user.name ?? user.email}
+          </AsyncRegion>
+        }
+        description={
+          <AsyncRegion
+            value={resources}
+            label={null}
+            fallback={`Аккаунт №${id}`}
+            errorFallback={`Аккаунт №${id}`}
+          >
+            {({ user }) =>
+              `Аккаунт №${id}. ${roleLabels[user.role] ?? user.role}`
+            }
+          </AsyncRegion>
+        }
         back={{
           href: back,
           label: back.startsWith('/admin/audit')
@@ -238,17 +271,35 @@ export async function OfficeClient({
             <div>
               <dt>Электронная почта</dt>
               <dd>
-                <a href={'mailto:' + user.email}>{user.email}</a>
+                <AsyncRegion
+                  value={resources}
+                  label={null}
+                  fallback={<Skeleton className="h-4 w-40" />}
+                  errorFallback="Недоступно"
+                >
+                  {({ user }) => (
+                    <a href={'mailto:' + user.email}>{user.email}</a>
+                  )}
+                </AsyncRegion>
               </dd>
             </div>
             <div>
               <dt>Телефон</dt>
               <dd>
-                {user.phone ? (
-                  <a href={'tel:' + user.phone}>{user.phone}</a>
-                ) : (
-                  'Не указан'
-                )}
+                <AsyncRegion
+                  value={resources}
+                  label={null}
+                  fallback={<Skeleton className="h-4 w-32" />}
+                  errorFallback="Недоступно"
+                >
+                  {({ user }) =>
+                    user.phone ? (
+                      <a href={'tel:' + user.phone}>{user.phone}</a>
+                    ) : (
+                      'Не указан'
+                    )
+                  }
+                </AsyncRegion>
               </dd>
             </div>
           </dl>
@@ -302,10 +353,10 @@ function clientSlots({
       back: detailHref + '#' + anchor,
     });
   const activeRequests = requests.filter(
-    ({ status }) => status !== 'completed' && status !== 'cancelled'
+    ({ status }) => !isClosedRequest(status)
   );
-  const archivedRequests = requests.filter(
-    ({ status }) => status === 'completed' || status === 'cancelled'
+  const archivedRequests = requests.filter(({ status }) =>
+    isClosedRequest(status)
   );
   const requestItems = (items: typeof requests, anchor: string) => (
     <ul className="office-detail-list">

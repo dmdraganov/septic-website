@@ -5,28 +5,19 @@ import { ArrowLeft } from 'lucide-react';
 import { getClientEquipment } from '@/modules/service-account/infra/client-account.queries';
 import { RepeatRequestForm } from '@/modules/service-account/presentation/account/RepeatRequestForm';
 import { accountSections } from '@/shared/presentation/data/account-sections';
-import { requireAccountUser } from '@/app/(site)/account/account-session';
-import styles from '@/app/(site)/account/account-shell.module.css';
+import styles from '@/shared/presentation/styles/account-subpage.module.css';
 
 const title = 'Вызвать специалиста';
 
-export async function AccountService({
-  searchParams,
+export function AccountService({
+  user,
+  equipmentId,
+  returnTo,
 }: {
-  searchParams: Promise<{ equipment?: string | string[] }>;
+  user: { id: number; name: string; phone: string };
+  equipmentId?: string;
+  returnTo: string;
 }) {
-  const { equipment: selectedId } = await searchParams;
-  const equipmentId =
-    typeof selectedId === 'string' && /^[1-9]\d*$/.test(selectedId)
-      ? selectedId
-      : selectedId === undefined
-        ? undefined
-        : '';
-  const returnTo =
-    equipmentId !== undefined
-      ? `/account/service?equipment=${equipmentId}`
-      : '/account/service';
-  const user = await requireAccountUser(returnTo);
   const equipmentPromise = getClientEquipment(user.id);
 
   return (
@@ -79,7 +70,7 @@ export async function AccountService({
                       Оборудование по этой ссылке недоступно. Выберите объект
                       для визита.
                     </p>
-                    <ul className={styles.equipmentChoices}>
+                    <ul className="mt-3 list-none">
                       {equipment.map((item) => (
                         <li key={item.id}>
                           <Link

@@ -1,3 +1,4 @@
+import { requestStatusSchema } from '@/modules/requests/domain/request-status';
 import type { Search } from '../../domain/office-search';
 import z from 'zod';
 import { auditEntities } from '../../domain/office-audit';
@@ -13,10 +14,15 @@ const id = z
   .regex(/^\d{1,10}$/)
   .refine((value) => Number(value) > 0 && Number(value) <= 2147483647);
 const optionalId = z.union([z.literal(''), id]);
+const reviewId = z.uuid();
+export const isOfficeReviewId = (value: string) =>
+  reviewId.safeParse(value).success;
 const dayText = z.string().max(32);
 const searchFields = z
   .object({
     q: z.string().max(100),
+    sort: z.enum(['', 'newest', 'oldest', 'name', 'price-asc', 'price-desc']),
+    moderation: z.enum(['', 'new', 'accepted', 'rejected']),
     account: z.string().max(100),
     assignee: optionalId,
     crew: optionalId,
@@ -35,15 +41,7 @@ const searchFields = z
     auditEntity: z.enum(['', ...Object.keys(auditEntities)]),
     reason: z.enum(['', 'declined', 'duplicate', 'unreachable', 'other']),
     source: z.enum(['', 'site', 'phone', 'messenger']),
-    status: z.enum([
-      '',
-      'open',
-      'new',
-      'in_progress',
-      'scheduled',
-      'completed',
-      'cancelled',
-    ]),
+    status: z.enum(['', 'open', ...requestStatusSchema.options]),
     publication: z.enum(['', 'published', 'draft', 'unpublished', 'archived']),
     delivery: z.enum(['', 'all', 'failed', 'overdue']),
     period: z.enum(['', 'day']),
@@ -67,7 +65,7 @@ const searchFields = z
       'new',
       'failed',
     ]),
-    review: z.uuid(),
+    review: reviewId,
     draftDeleted: z.literal('1'),
     catalogPreview: z.literal('card'),
     catalogResult: z.enum(['published', 'archive-saved', 'draft-saved']),
@@ -86,21 +84,37 @@ export function officeFilterSchema(action: string) {
         message: 'Выберите две разные редакции.',
       });
   }
-  return searchFields.superRefine(({ from, to }, context) => {
-    const error = officeDateRangeError(
-      from,
-      to,
-      parseOfficeDate(from),
-      parseOfficeDate(to),
-      action === '/admin/visits' ? 31 : action === '/admin' ? 730 : undefined
-    );
-    if (error)
-      context.addIssue({
-        code: 'custom',
-        path: [error.field],
-        message: error.message,
-      });
-  });
+  return searchFields.superRefine(
+    ({ from, to, closedFrom, closedTo }, context) => {
+      const error = officeDateRangeError(
+        from,
+        to,
+        parseOfficeDate(from),
+        parseOfficeDate(to),
+        action === '/admin/visits' ? 31 : action === '/admin' ? 730 : undefined
+      );
+      if (error)
+        context.addIssue({
+          code: 'custom',
+          path: [error.field],
+          message: error.message,
+        });
+      if (action === '/admin/requests') {
+        const closedError = officeDateRangeError(
+          closedFrom,
+          closedTo,
+          parseOfficeDate(closedFrom),
+          parseOfficeDate(closedTo)
+        );
+        if (closedError)
+          context.addIssue({
+            code: 'custom',
+            path: [closedError.field === 'from' ? 'closedFrom' : 'closedTo'],
+            message: closedError.message,
+          });
+      }
+    }
+  );
 }
 
 export function parseOfficeSearch(params: SearchParams): Search {

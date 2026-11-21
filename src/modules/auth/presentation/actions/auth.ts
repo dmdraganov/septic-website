@@ -1,7 +1,7 @@
 'use server';
 
-import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { cookies, headers } from 'next/headers';
+import { getClientIpBucket } from '@/shared/presentation/http/client-ip';
 import { login } from '../../application/login';
 import { logout } from '../../application/logout';
 import { register, resendRegistrationCode } from '../../application/register';
@@ -29,19 +29,19 @@ export async function logoutAction(): Promise<string | null> {
   }
 
   cookieStore.delete(sessionCookieName);
-  redirect('/');
+  return null;
 }
 
 export async function loginAction(input: unknown) {
   try {
-    const { session } = await login(input);
+    const { session } = await login(input, getClientIpBucket(await headers()));
     await setSessionCookie(session);
     return { ok: true } as const;
   } catch (error) {
     if (error instanceof AuthError && error.code === 'rate_limited') {
       return {
         ok: false,
-        message: 'Слишком много попыток входа. Попробуйте через 15 минут.',
+        message: 'Слишком много попыток входа. Попробуйте чуть позже.',
       } as const;
     }
     if (error instanceof AuthError && error.code === 'invalid_credentials') {
@@ -73,8 +73,7 @@ function emailFailure(operation: string, error: unknown) {
       code_incorrect: 'Код неверный. Проверьте цифры в последнем письме.',
       code_expired: 'Срок действия кода истёк. Запросите новый код.',
       code_attempts_exhausted: 'Попытки закончились. Запросите новый код.',
-      rate_limited:
-        'Слишком много запросов. Повторная отправка доступна через минуту, не более 5 писем в час.',
+      rate_limited: 'Слишком много запросов. Попробуйте ещё раз позже.',
       email_unavailable: 'Не удалось отправить письмо. Попробуйте позже.',
       session_store_unavailable: sessionUnavailableMessage,
     };
@@ -95,7 +94,10 @@ function emailFailure(operation: string, error: unknown) {
 
 export async function registerAction(input: unknown) {
   try {
-    return { ok: true, ...(await register(input)) } as const;
+    return {
+      ok: true,
+      ...(await register(input, getClientIpBucket(await headers()))),
+    } as const;
   } catch (error) {
     if (error instanceof z.ZodError) {
       const message = error.issues.find(
@@ -117,7 +119,10 @@ export async function resendRegistrationAction(id: string) {
   try {
     return {
       ok: true,
-      ...(await resendRegistrationCode(z.uuid().parse(id))),
+      ...(await resendRegistrationCode(
+        z.uuid().parse(id),
+        getClientIpBucket(await headers())
+      )),
     } as const;
   } catch (error) {
     return emailFailure('auth.resend_registration', error);
@@ -139,7 +144,13 @@ export async function confirmRegistrationAction(input: unknown) {
 
 export async function requestPasswordResetAction(input: unknown) {
   try {
-    return { ok: true, ...(await requestPasswordReset(input)) } as const;
+    return {
+      ok: true,
+      ...(await requestPasswordReset(
+        input,
+        getClientIpBucket(await headers())
+      )),
+    } as const;
   } catch (error) {
     return emailFailure('auth.request_password_reset', error);
   }

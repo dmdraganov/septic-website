@@ -1,3 +1,4 @@
+import { isClosedRequest } from '@/modules/requests/domain/request-status';
 import type { ReactNode } from 'react';
 import type {
   RequestDetailData,
@@ -106,7 +107,7 @@ function formatRequestEvent(
   ].filter(Boolean);
 }
 
-export async function OfficeRequestDetail({
+export function OfficeRequestDetail({
   id,
   search,
   actorId,
@@ -117,7 +118,265 @@ export async function OfficeRequestDetail({
   actorId: number;
   admin: boolean;
 }) {
-  const r = await requestDetailResources(id);
+  const backValue = officeReturnHref(search.back, [
+    '/admin',
+    '/admin/requests',
+    '/admin/visits',
+    '/admin/notifications',
+    '/admin/notifications/deliveries',
+    '/admin/reviews',
+    /^\/admin\/reviews\/[0-9a-f-]{36}$/iu,
+    '/admin/audit',
+    officeClientPath,
+    /^\/admin\/equipment\/[1-9]\d*$/u,
+  ]);
+  const back = backValue ?? '/admin/requests';
+  const backSection = back.split(/[?#]/u, 1)[0].split('/')[2];
+  const backLabels: Record<string, string> = {
+    visits: 'К календарю',
+    notifications: 'К уведомлениям',
+    reviews: 'К отзывам',
+    audit: 'К журналу',
+    clients: 'К клиенту',
+    access: 'К аккаунту',
+    equipment: 'К установке',
+    requests: 'К заявкам',
+  };
+  const view = getRequestDetailView(requestDetailResources(id), {
+    id,
+    search,
+    actorId,
+    admin,
+  });
+  type View = Awaited<typeof view>;
+  function region(
+    render: (view: View) => ReactNode,
+    fallback: ReactNode,
+    options?: { label: null; errorFallback: ReactNode }
+  ) {
+    return (
+      <AsyncRegion value={view} fallback={fallback} {...options}>
+        {render}
+      </AsyncRegion>
+    );
+  }
+  function loadSlot(name: Parameters<View['slot']>[0], fallback: ReactNode) {
+    return region(
+      ({ slot }) => slot(name, fallback),
+      fallback,
+      name === 'assignee'
+        ? { label: null, errorFallback: 'Недоступно' }
+        : undefined
+    );
+  }
+
+  return (
+    <>
+      <Heading
+        title={region(
+          ({ topic }) => topic + ' №' + id,
+          <Skeleton className="h-8 w-56" />,
+          { label: null, errorFallback: 'Заявка №' + id }
+        )}
+        description={region(
+          ({ request }) => (
+            <span className="office-meta">
+              <span>{sourceLabel(request.source)}</span>
+              <time dateTime={request.createdAt.toISOString()}>
+                {when.format(request.createdAt)}
+              </time>
+            </span>
+          ),
+          <Skeleton className="h-4 w-40" />,
+          { label: null, errorFallback: null }
+        )}
+        back={{
+          href: back,
+          label: backSection ? backLabels[backSection] : 'К сводке за сегодня',
+        }}
+      />
+      <section
+        className="office-request-overview"
+        aria-label="Состояние заявки"
+      >
+        <div className="office-request-overview-item">
+          <small>Статус</small>
+          {region(
+            ({ request }) => (
+              <Status
+                tone={
+                  request.status === 'new'
+                    ? 'attention'
+                    : request.status === 'completed'
+                      ? 'good'
+                      : 'neutral'
+                }
+              >
+                {requestLabels[request.status]}
+              </Status>
+            ),
+            <Skeleton className="h-4 w-24" />
+          )}
+        </div>
+        <div className="office-request-overview-item">
+          <small>Ответственный</small>
+          <strong>
+            {loadSlot('assignee', <Skeleton className="h-4 w-28" />)}
+          </strong>
+        </div>
+        <div className="office-request-overview-item">
+          <small>Следующий контакт, МСК</small>
+          {region(
+            ({ request, now, active }) => (
+              <ContactDeadline
+                date={request.nextContactAt}
+                now={now}
+                active={active}
+              />
+            ),
+            <Skeleton className="h-4 w-28" />
+          )}
+          {loadSlot('visitLink', null)}
+        </div>
+        {loadSlot('workflow', <Skeleton className="h-12 w-40" />)}
+      </section>
+      <div className="office-grid office-detail-grid">
+        <div className="office-stack">
+          <RequestContactPanelFrame>
+            {region(
+              ({
+                request,
+                requestId,
+                snapshot,
+                active,
+                resources,
+                now,
+                slot,
+              }) => (
+                <RequestContactPanelBody
+                  request={request}
+                  requestId={requestId}
+                  snapshot={snapshot}
+                  active={active}
+                  actorId={actorId}
+                  staff={resources.staff}
+                  overdue={
+                    active &&
+                    request.nextContactAt !== null &&
+                    request.nextContactAt < now
+                  }
+                  back={back}
+                  lastContact={undefined}
+                  contactDetails={slot(
+                    'contact',
+                    <div>
+                      <dt>Последний контакт</dt>
+                      <dd>
+                        <Skeleton className="h-4 w-40" />
+                      </dd>
+                    </div>
+                  )}
+                />
+              ),
+              <LinesSkeleton lines={4} />
+            )}
+          </RequestContactPanelFrame>
+          <RequestVisitsPanelFrame>
+            {loadSlot('visits', <LinesSkeleton lines={4} />)}
+          </RequestVisitsPanelFrame>
+          <RequestOutcomePanelFrame>
+            {loadSlot('outcome', <LinesSkeleton lines={4} />)}
+          </RequestOutcomePanelFrame>
+          {region(
+            ({ request, snapshot }) => (
+              <ReopenRequestPanel
+                admin={admin}
+                request={request}
+                snapshot={snapshot}
+              />
+            ),
+            null
+          )}
+        </div>
+        <div className="office-stack">
+          {region(
+            ({ request, data, snapshot }) => (
+              <RequestAccountPanel
+                key={request.id}
+                request={request}
+                account={data.account}
+                admin={admin}
+                snapshot={snapshot}
+                accountQuery={(search.account ?? request.phone).trim()}
+              />
+            ),
+            <Panel title="Связь с кабинетом">
+              <LinesSkeleton />
+            </Panel>
+          )}
+          <RelatedRequestsPanelFrame>
+            {loadSlot('relations', <LinesSkeleton lines={4} />)}
+          </RelatedRequestsPanelFrame>
+          {region(
+            ({ request, snapshot }) => (
+              <RequestEstimatePanel request={request} snapshot={snapshot} />
+            ),
+            <Panel title="Смета">
+              <LinesSkeleton />
+            </Panel>
+          )}
+          <RequestNotificationsPanelFrame>
+            {loadSlot('notifications', <LinesSkeleton lines={4} />)}
+          </RequestNotificationsPanelFrame>
+          {region(
+            ({ request, slot }) =>
+              request.status === 'completed' &&
+              slot(
+                'invitation',
+                <Panel title="Приглашение оставить отзыв">
+                  <LinesSkeleton />
+                </Panel>
+              ),
+            null
+          )}
+        </div>
+      </div>
+      <Panel title="История">
+        <Disclosure title="Добавить внутреннюю заметку">
+          {region(
+            ({ snapshot }) => (
+              <OfficeForm
+                action={officeAction}
+                submit="Добавить заметку"
+                pendingLabel="Добавляем заметку…"
+                successLabel="Заметка добавлена."
+                resetOnSuccess
+              >
+                <Hidden
+                  fields={{ ...snapshot, operation: 'note', key: randomUUID() }}
+                />
+                <Field
+                  name="summary"
+                  label="Заметка для сотрудников"
+                  type="textarea"
+                  required
+                  maxLength={2000}
+                />
+              </OfficeForm>
+            ),
+            <LinesSkeleton />
+          )}
+        </Disclosure>
+        {loadSlot('history', <LinesSkeleton lines={5} />)}
+      </Panel>
+    </>
+  );
+}
+async function getRequestDetailView(
+  value: ReturnType<typeof requestDetailResources>,
+  { id, search, actorId, admin }: Parameters<typeof OfficeRequestDetail>[0]
+) {
+  const r = await value;
   if (!r) notFound();
   const { request, topic, topicCode } = r;
   const data: RequestDetailData = {
@@ -181,9 +440,8 @@ export async function OfficeRequestDetail({
         value={promise}
         resetKey={JSON.stringify([id, search])}
         fallback={fallback}
-        errorFallback={
-          name === 'assignee' ? <span>Недоступно</span> : undefined
-        }
+        label={name === 'assignee' ? null : undefined}
+        errorFallback={name === 'assignee' ? 'Недоступно' : undefined}
       >
         {(value) =>
           requestSlots({
@@ -201,176 +459,25 @@ export async function OfficeRequestDetail({
     );
   }
 
-  const backValue = officeReturnHref(search.back, [
-    '/admin',
-    '/admin/requests',
-    '/admin/visits',
-    '/admin/notifications',
-    '/admin/reviews',
-    '/admin/audit',
-    officeClientPath,
-    /^\/admin\/equipment\/[1-9]\d*$/u,
-  ]);
-  const back = backValue ?? '/admin/requests';
-  const backSection = back.split(/[?#]/u, 1)[0].split('/')[2];
-  const backLabels: Record<string, string> = {
-    visits: 'К календарю',
-    notifications: 'К уведомлениям',
-    reviews: 'К отзывам',
-    audit: 'К журналу',
-    clients: 'К клиенту',
-    access: 'К аккаунту',
-    equipment: 'К установке',
-    requests: 'К заявкам',
-  };
-  const active =
-    request.status !== 'completed' && request.status !== 'cancelled';
+  const active = !isClosedRequest(request.status);
   const now = new Date();
 
   const requestId = request.id;
   const snapshot = { requestId, revision: request.revision };
 
-  return (
-    <>
-      <Heading
-        title={topic + ' №' + requestId}
-        description={
-          <span className="office-meta">
-            <span>{sourceLabel(request.source)}</span>
-            <time dateTime={request.createdAt.toISOString()}>
-              {when.format(request.createdAt)}
-            </time>
-          </span>
-        }
-        back={{
-          href: back,
-          label: backSection ? backLabels[backSection] : 'К сводке за сегодня',
-        }}
-      />
-      <section
-        className="office-request-overview"
-        aria-label="Состояние заявки"
-      >
-        <div className="office-request-overview-item">
-          <small>Статус</small>
-          <Status
-            tone={
-              request.status === 'new'
-                ? 'attention'
-                : request.status === 'completed'
-                  ? 'good'
-                  : 'neutral'
-            }
-          >
-            {requestLabels[request.status]}
-          </Status>
-        </div>
-        <div className="office-request-overview-item">
-          <small>Ответственный</small>
-          <strong>{slot('assignee', <Skeleton className="h-4 w-28" />)}</strong>
-        </div>
-        <div className="office-request-overview-item">
-          <small>Следующий контакт, МСК</small>
-          <ContactDeadline
-            date={request.nextContactAt}
-            now={now}
-            active={active}
-          />
-          {slot('visitLink', null)}
-        </div>
-        {slot('workflow', <Skeleton className="h-12 w-40" />)}
-      </section>
-      <div className="office-grid office-detail-grid">
-        <div className="office-stack">
-          <RequestContactPanelFrame>
-            <RequestContactPanelBody
-              request={request}
-              requestId={requestId}
-              snapshot={snapshot}
-              active={active}
-              actorId={actorId}
-              staff={resources.staff}
-              overdue={
-                active &&
-                request.nextContactAt !== null &&
-                request.nextContactAt < now
-              }
-              back={back}
-              lastContact={undefined}
-              contactDetails={slot(
-                'contact',
-                <div>
-                  <dt>Последний контакт</dt>
-                  <dd>
-                    <Skeleton className="h-4 w-40" />
-                  </dd>
-                </div>
-              )}
-            />
-          </RequestContactPanelFrame>
-          <RequestVisitsPanelFrame>
-            {slot('visits', <LinesSkeleton lines={4} />)}
-          </RequestVisitsPanelFrame>
-          <RequestOutcomePanelFrame>
-            {slot('outcome', <LinesSkeleton lines={4} />)}
-          </RequestOutcomePanelFrame>
-          <ReopenRequestPanel
-            admin={admin}
-            request={request}
-            snapshot={snapshot}
-          />
-        </div>
-        <div className="office-stack">
-          <RequestAccountPanel
-            key={request.id}
-            request={request}
-            account={data.account}
-            admin={admin}
-            snapshot={snapshot}
-            accountQuery={(search.account ?? request.phone).trim()}
-          />
-          <RelatedRequestsPanelFrame>
-            {slot('relations', <LinesSkeleton lines={4} />)}
-          </RelatedRequestsPanelFrame>
-          <RequestEstimatePanel request={request} snapshot={snapshot} />
-          <RequestNotificationsPanelFrame>
-            {slot('notifications', <LinesSkeleton lines={4} />)}
-          </RequestNotificationsPanelFrame>
-          {request.status === 'completed' &&
-            slot(
-              'invitation',
-              <Panel title="Приглашение оставить отзыв">
-                <LinesSkeleton />
-              </Panel>
-            )}
-        </div>
-      </div>
-      <Panel title="История">
-        <Disclosure title="Добавить внутреннюю заметку">
-          <OfficeForm
-            action={officeAction}
-            submit="Добавить заметку"
-            pendingLabel="Добавляем заметку…"
-            successLabel="Заметка добавлена."
-            resetOnSuccess
-          >
-            <Hidden
-              fields={{ ...snapshot, operation: 'note', key: randomUUID() }}
-            />
-            <Field
-              name="summary"
-              label="Заметка для сотрудников"
-              type="textarea"
-              required
-              maxLength={2000}
-            />
-          </OfficeForm>
-        </Disclosure>
-        {slot('history', <LinesSkeleton lines={5} />)}
-      </Panel>
-    </>
-  );
+  return {
+    request,
+    topic,
+    requestId,
+    data,
+    snapshot,
+    active,
+    now,
+    resources,
+    slot,
+  };
 }
+
 function requestSlots({
   search,
   admin,
@@ -394,7 +501,9 @@ function requestSlots({
     '/admin/requests',
     '/admin/visits',
     '/admin/notifications',
+    '/admin/notifications/deliveries',
     '/admin/reviews',
+    /^\/admin\/reviews\/[0-9a-f-]{36}$/iu,
     '/admin/audit',
     officeClientPath,
     /^\/admin\/equipment\/[1-9]\d*$/u,
@@ -402,8 +511,7 @@ function requestSlots({
   const back = backValue ?? '/admin/requests';
   const backSection = back.split(/[?#]/u, 1)[0].split('/')[2];
 
-  const active =
-    request.status !== 'completed' && request.status !== 'cancelled';
+  const active = !isClosedRequest(request.status);
   const now = new Date();
   const overdue =
     active && request.nextContactAt !== null && request.nextContactAt < now;

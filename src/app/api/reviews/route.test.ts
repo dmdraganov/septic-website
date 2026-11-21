@@ -47,13 +47,38 @@ async function setup(t: TestContext) {
     userId: user.id,
     authVersion: user.authVersion,
   }));
+  const findInvite = t.mock.method(
+    reviewRepository,
+    'findInvite',
+    async () => ({
+      consumedAt: null,
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      status: 'completed' as const,
+      reviewId: null,
+    })
+  );
+  const canReview = t.mock.method(
+    reviewRepository,
+    'canReview',
+    async () => true
+  );
   const create = t.mock.method(reviewRepository, 'create', async () => true);
   const createFromAccount = t.mock.method(
     reviewRepository,
     'createFromAccount',
     async () => true
   );
-  return { POST, create, createFromAccount, directory, user, reviewRepository };
+  return {
+    POST,
+    create,
+    createFromAccount,
+    directory,
+    user,
+    reviewRepository,
+    findInvite,
+    canReview,
+  };
 }
 
 function request(
@@ -114,6 +139,31 @@ test('invalid invitations, oversized photos and stale consent cannot consume an 
   assert.equal(stale.status, 409);
   assert.equal((await stale.json()).currentConsentVersionId, 23);
   assert.equal(create.mock.callCount(), 0);
+});
+
+test('unavailable reviews are rejected before an image is processed', async (t) => {
+  const { POST, findInvite, canReview, create, createFromAccount, directory } =
+    await setup(t);
+  findInvite.mock.mockImplementation(async () => ({
+    consumedAt: new Date(),
+    revokedAt: null,
+    expiresAt: new Date(Date.now() + 60_000),
+    status: 'completed' as const,
+    reviewId: null,
+  }));
+  canReview.mock.mockImplementation(async () => false);
+  const avatar = new File(['invalid image'], 'photo.png', {
+    type: 'image/png',
+  });
+  assert.equal((await POST(request({ avatar }))).status, 409);
+  assert.equal(
+    (await POST(request({ token: undefined, requestId: '12', avatar }, true)))
+      .status,
+    409
+  );
+  assert.equal(create.mock.callCount(), 0);
+  assert.equal(createFromAccount.mock.callCount(), 0);
+  assert.deepEqual(await readdir(directory), []);
 });
 
 test('reviews copy the session avatar and reject a stale or foreign preview path', async (t) => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useId, useState, type KeyboardEvent } from 'react';
 import {
   Bar,
   BarChart,
@@ -31,6 +31,11 @@ const colors = [
   '#a14a56',
 ];
 const linePatterns = ['', '6 3', '2 3', '10 4 2 4'];
+const chartViews = [
+  { value: 'chart', label: 'График' },
+  { value: 'table', label: 'Таблица' },
+] as const;
+type ChartView = (typeof chartViews)[number]['value'];
 
 export function OfficeChart({
   title,
@@ -48,7 +53,38 @@ export function OfficeChart({
   rowHeading?: string;
 }) {
   const router = useRouter();
+  const viewId = useId();
+  const [view, setView] = useState<ChartView>('chart');
   const [selectedPeriod, setSelectedPeriod] = useState<string | null>(null);
+  const tabId = (value: ChartView) => viewId + '-' + value + '-tab';
+  const panelId = (value: ChartView) => viewId + '-' + value + '-panel';
+
+  function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const count = chartViews.length;
+    let nextIndex;
+    switch (event.key) {
+      case 'ArrowLeft':
+        nextIndex = (index + count - 1) % count;
+        break;
+      case 'ArrowRight':
+        nextIndex = (index + 1) % count;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = count - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    const next = chartViews[nextIndex].value;
+    setView(next);
+    document.getElementById(tabId(next))?.focus();
+  }
+
   if (!series.length || !rows.length)
     return <p className="office-empty">Пока нет данных для расчёта.</p>;
   const selectedRow = selectedPeriod
@@ -78,7 +114,7 @@ export function OfficeChart({
     const href = rows[index]?.links[key];
     if (href) router.push(href);
   };
-  return (
+  const chart = (
     <>
       <div className="office-chart" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
@@ -152,55 +188,117 @@ export function OfficeChart({
           )}
         </div>
       )}
-      <details className="office-chart-data">
-        <summary aria-label={`Таблица данных: ${title}`}>
-          Таблица данных
-        </summary>
-        <table className="office-table" role="table" aria-label={title}>
-          <thead role="rowgroup">
-            <tr role="row">
-              <th scope="col" role="columnheader">
-                {rowHeading}
-              </th>
-              {series.map(({ key, label }) => (
-                <th scope="col" role="columnheader" data-numeric key={key}>
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            {rows.map((row, index) => (
-              <tr role="row" key={index}>
-                <th scope="row" role="rowheader">
-                  {row.label}
-                </th>
-                {series.map(({ key, label }) => (
-                  <td key={key} role="cell" data-numeric>
-                    <span className="office-table-label" aria-hidden>
-                      {label}
-                    </span>
-                    {row.links[key] ? (
-                      <Link
-                        href={row.links[key]}
-                        aria-label={`${row.label}, ${label}: ${row.points[key] ?? 0}${unit ? ' ' + unit : ''}`}
-                      >
-                        {row.points[key] ?? 0}
-                        {unit ? ' ' + unit : ''}
-                      </Link>
-                    ) : (
-                      <span>
-                        {row.points[key] ?? 0}
-                        {unit ? ' ' + unit : ''}
-                      </span>
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
     </>
+  );
+
+  return (
+    <>
+      <div
+        className="office-tabs"
+        role="tablist"
+        aria-label={`Представление данных «${title}»`}
+      >
+        {chartViews.map(({ value, label }, index) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            id={tabId(value)}
+            aria-selected={view === value}
+            aria-controls={panelId(value)}
+            tabIndex={view === value ? 0 : -1}
+            onClick={() => setView(value)}
+            onKeyDown={(event) => moveTab(event, index)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {chartViews.map(({ value }) => (
+        <div
+          key={value}
+          className="office-chart-view"
+          role="tabpanel"
+          id={panelId(value)}
+          aria-labelledby={tabId(value)}
+          hidden={view !== value}
+          tabIndex={0}
+        >
+          {view === value &&
+            (value === 'chart' ? (
+              chart
+            ) : (
+              <ChartTable
+                title={title}
+                rows={rows}
+                series={series}
+                unit={unit}
+                rowHeading={rowHeading}
+              />
+            ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function ChartTable({
+  title,
+  rows,
+  series,
+  unit,
+  rowHeading,
+}: {
+  title: string;
+  rows: ChartRow[];
+  series: Series[];
+  unit?: string;
+  rowHeading: string;
+}) {
+  return (
+    <table className="office-table" role="table" aria-label={title}>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">
+            {rowHeading}
+          </th>
+          {series.map(({ key, label }) => (
+            <th scope="col" role="columnheader" data-numeric key={key}>
+              {label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {rows.map((row, index) => (
+          <tr role="row" key={index}>
+            <th scope="row" role="rowheader">
+              {row.label}
+            </th>
+            {series.map(({ key, label }) => (
+              <td key={key} role="cell" data-numeric>
+                <span className="office-table-label" aria-hidden>
+                  {label}
+                </span>
+                {row.links[key] ? (
+                  <Link
+                    href={row.links[key]}
+                    aria-label={`${row.label}, ${label}: ${row.points[key] ?? 0}${unit ? ' ' + unit : ''}`}
+                  >
+                    {row.points[key] ?? 0}
+                    {unit ? ' ' + unit : ''}
+                  </Link>
+                ) : (
+                  <span>
+                    {row.points[key] ?? 0}
+                    {unit ? ' ' + unit : ''}
+                  </span>
+                )}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

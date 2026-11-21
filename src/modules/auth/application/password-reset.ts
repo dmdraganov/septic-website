@@ -2,15 +2,16 @@ import { getUserCredentialsByEmail } from '@/modules/users/application/get-user-
 import { UserRepository } from '@/modules/users/infra/repositories/user.repo';
 import { AuthError } from '../domain/auth-error';
 import { loginSchema, passwordResetSchema } from '../domain/credentials';
-import { limitEmailDelivery } from '../infra/rate-limit';
+import { limitEmailDelivery, limitEmailRequests } from '../infra/rate-limit';
 import { hashPassword } from '../infra/password';
 import { emailChallengeRepository } from '../infra/repositories/email-challenge.repo';
 import { issueEmailChallenge } from './send-email-code';
 
-export async function requestPasswordReset(input: unknown) {
+export async function requestPasswordReset(input: unknown, source?: string) {
   const { email } = loginSchema.pick({ email: true }).parse(input);
-  await limitEmailDelivery(email);
+  await limitEmailRequests('password-reset', source);
   const user = await getUserCredentialsByEmail(email);
+  await limitEmailDelivery(email, Boolean(user));
   return issueEmailChallenge(
     email,
     user

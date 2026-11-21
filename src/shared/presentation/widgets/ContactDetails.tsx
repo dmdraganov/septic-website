@@ -1,6 +1,7 @@
 'use client';
 
 import { MessengerLinks } from '../components/contacts/MessengerLinks';
+import { serviceArea } from '../data/company';
 import { phone } from '../data/contacts';
 import { Clock3, MapPin, Phone } from 'lucide-react';
 
@@ -27,7 +28,7 @@ export function ContactDetails() {
         <MapPin aria-hidden="true" />
         <div>
           <span className="caption">Регион работы</span>
-          <p>Москва и Московская область</p>
+          <p>{serviceArea.join(' и ')}</p>
         </div>
       </div>
       <div className="contact-messengers">

@@ -9,7 +9,11 @@ export function LogoutForm({
 }: {
   buttonClassName?: string;
 }) {
-  const [error, submit, pending] = useActionState(logoutAction, null);
+  const [error, submit, pending] = useActionState(async () => {
+    const failure = await logoutAction();
+    if (!failure) window.location.replace('/');
+    return failure;
+  }, null);
 
   return (
     <form action={submit} data-confirm-navigation>

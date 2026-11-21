@@ -150,6 +150,8 @@ class EmailChallengeRepository {
       if (
         actual.length !== expected.length ||
         !timingSafeEqual(actual, expected) ||
+        (challenge.payload.kind === 'registration' &&
+          challenge.payload.existingAccount) ||
         (challenge.payload.kind === 'password_reset' &&
           challenge.payload.userId === null)
       ) {

@@ -7,7 +7,7 @@ import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { profileAvatarPath } from '@/shared/domain/media/image';
 import { accountSections } from '@/shared/presentation/data/account-sections';
-import styles from '@/app/(site)/account/account-shell.module.css';
+import styles from '@/shared/presentation/styles/account-subpage.module.css';
 
 export function AccountRequestReview({
   requestId,

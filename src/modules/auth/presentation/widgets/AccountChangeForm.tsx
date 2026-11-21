@@ -1,5 +1,7 @@
 'use client';
 
+import { refreshSiteSession } from '../session-events';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -137,8 +139,10 @@ export function AccountChangeForm({
           });
           setResent(false);
         } else if (result.status === 'reauthenticate') {
+          refreshSiteSession();
           router.replace('/login?updated=1&returnTo=%2Faccount');
         } else {
+          refreshSiteSession();
           onSaved();
           router.refresh();
         }

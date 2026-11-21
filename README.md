@@ -18,6 +18,37 @@ For local development, use `REDIS_HOST=127.0.0.1` and run
 `docker compose -f compose.yml -f compose.dev.yml up -d redis`.
 In production, use `REDIS_HOST=redis` for an app on the same Docker network.
 
+### Public request and sign-in limits
+
+Set `TRUSTED_CLIENT_IP_HEADER` to a header your ingress overwrites with a single
+client IP on every request. Restrict direct access to the app origin so callers
+cannot set this header themselves. The app groups IPv6 addresses by `/64`.
+With no trusted IP, global limits still apply and sign-in uses an email-only
+limit.
+
+The request form accepts up to 8 KiB of JSON within five seconds. Redis limits
+submissions to 60 per minute across the app and five per minute per trusted IP.
+
+### Public AI endpoints
+
+The chat and draft endpoints share a Redis limit of 60 requests per minute
+and 8 concurrent requests, with up to 2 per IP bucket and 1 per session.
+Chat allows 8 requests per browser session and 12 per IP bucket per minute.
+Draft generation allows 3 per session and 4 per IP bucket per minute.
+IPv6 addresses are grouped by `/64`.
+
+Chat and draft generation use the same `TRUSTED_CLIENT_IP_HEADER` setting as
+requests and sign-in. With no trusted IP, AI requests share one IP bucket.
+Keep the same Redis instance and AI key across replicas so they share limits
+and recognize session cookies.
+
+`AI_DAILY_TOKEN_LIMIT` and `AI_MONTHLY_TOKEN_LIMIT` default to 1,000,000 and
+10,000,000 tokens across both endpoints. The counters reset at midnight UTC
+and the start of each UTC month. The app reserves a UTF-8 size estimate plus
+the output cap before each model step and reconciles it against the provider's
+usage when available. Without usage, the reservation counts towards the quota.
+Use provider billing controls for a monetary spending cap.
+
 ### Linting and formatting
 
 - ESLint
@@ -66,11 +97,19 @@ App Router files use the standard Next.js names: `page.tsx`, `layout.tsx`,
 ## Search indexing
 
 Set `APP_BASE_URL` to the public site origin (for example, `https://example.ru`)
-on the public production deployment. `/robots.txt` links to `/sitemap.xml`,
-which lists public pages and currently published, non-archived products.
+at both build time and runtime on the public production deployment.
+The prerendered pages use it for canonical URLs. `/robots.txt` links to
+`/sitemap.xml`, which lists public pages and currently published, non-archived
+products.
 In development, both files use `APP_BASE_URL` or default to
 `http://localhost:3000`. For a preview running in production mode, leave
 `APP_BASE_URL` empty to disable crawling and keep the sitemap unavailable.
+
+The homepage and public legal documents read PostgreSQL during `npm run build`.
+Product pages are generated on their first visit. Publishing changes in the
+office invalidates the affected pages and public data. For deployments with
+multiple Next.js instances, configure a shared ISR and data cache with
+coordinated invalidation.
 
 ## Uploaded images
 
@@ -142,15 +181,18 @@ The administrator can then grant access to staff and add crews under
 
 After applying the migrations, run
 `docker compose --profile office up -d --build reminders-worker` when the site
-uses the Compose database. Set `APP_BASE_URL` to the site origin and configure
-the Resend sender and API key in `.env`. For a separately hosted database, run
+uses the Compose database. Set `APP_BASE_URL` to the site origin and add the
+SMTP settings below to `.env`. For a separately hosted database, run
 `npm run reminders:worker` under the site's process supervisor with the site
 environment. Monitor the container health or run
 `node --import tsx scripts/deliver-reminders.ts --health` from the supervisor.
 The notifications page also shows the worker heartbeat and overdue jobs.
-Configure the Resend webhook for `email.delivered`, `email.bounced`,
-`email.failed` and `email.suppressed` at `/api/reminders/resend`, then set
-`RESEND_WEBHOOK_SECRET` to its signing secret.
+The notifications page marks an email as accepted once the SMTP server accepts
+it. An office change can commit while SMTP is processing a previously authorized
+send. The email can then reach the previous recipient. The queue records both the
+cancellation and the SMTP acceptance when both occur. A connection or database
+failure after SMTP acceptance can cause a duplicate on retry. Retries use the same
+Message-ID.
 
 The service workflow integration test uses a temporary schema in a dedicated
 PostgreSQL database with pgvector available. Run it with
@@ -159,26 +201,34 @@ PostgreSQL database with pgvector available. Run it with
 ## Email authentication
 
 Registration requires a name, email, phone, password, and consent. The account is
-created after the six-digit email code is confirmed. Password recovery is
+created after the six-digit email code is confirmed. If the address already has
+an account, the confirmation screen is the same and the email explains how to
+sign in or recover access. Password recovery is
 available at `/forgot-password` and also uses an email code. Password changes
 invalidate earlier sessions by advancing the account's authentication counter.
 The migration that restores this counter requires a fresh sign-in and new
 codes for pending account changes and password recovery.
 
-Set `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (an address on a verified Resend domain),
-and `AUTH_CODE_SECRET` (at least 32 characters, generated with
-`openssl rand -hex 32`). Keep the secret stable across app instances and restarts.
-Run `npm run db:migrate` before starting the updated application. Email is sent
-through the [Resend REST API](https://resend.com/docs/api-reference/emails/send-email).
-Without these settings, email registration and recovery report an unavailable
-service. Existing sign-in remains available.
+Set `SMTP_HOST` and `SMTP_FROM_EMAIL` to the SMTP server and an email address
+the server allows as a sender. `SMTP_PORT` defaults to `587` and requires
+STARTTLS. Use port `465` for implicit TLS. Set both `SMTP_USER` and
+`SMTP_PASSWORD` if the server requires authentication. The site and reminder
+worker use these settings to send email with Nodemailer.
+
+Set `AUTH_CODE_SECRET` to at least 32 characters with `openssl rand -hex 32`.
+Keep the secret stable across app instances and restarts. Run
+`npm run db:migrate` before starting the updated application.
 
 Codes expire after 10 minutes and allow 5 attempts. Resending replaces the code
 and requires a 60-second pause. Delivery is capped at 5 emails per address per
 hour and 100 emails across the application per hour. Redis enforces delivery
 limits. Pending registration stores a password hash, and codes are stored as
 HMAC digests. Expired challenges are cleaned up when another code is issued.
-Password sign-in allows 15 attempts per email in 15 minutes.
+Registration and recovery each have separate request limits. Recovery requests
+for unknown addresses count toward request limits and leave the shared delivery
+quota available. Sign-in allows 15 attempts per email and trusted IP pair in
+15 minutes, 30 per trusted IP per minute, and 120 per minute across the app.
+Each app process runs up to four password hashes or checks concurrently.
 
 The database authentication tests create and drop their own temporary schema.
 Run them against a dedicated PostgreSQL database with pgvector available.

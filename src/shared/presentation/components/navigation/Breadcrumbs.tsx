@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
+import { homeBreadcrumb } from '../../data/navigation';
 
 export function Breadcrumbs({
   title,
@@ -15,7 +16,7 @@ export function Breadcrumbs({
     : parent;
   return (
     <nav className="breadcrumbs" aria-label="Хлебные крошки">
-      <Link href="/">Главная</Link>
+      <Link href={homeBreadcrumb.href}>{homeBreadcrumb.label}</Link>
       <ChevronRight size={20} aria-hidden="true" />
       {parentLink ? (
         <>

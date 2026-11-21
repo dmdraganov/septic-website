@@ -1,5 +1,6 @@
-import { db } from '@/shared/infra/db/db';
-import { desc, sql } from 'drizzle-orm';
+import { db, type DbClient } from '@/shared/infra/db/db';
+import { productsTable } from '@/shared/infra/db/schema';
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Product } from './models/product';
 import {
   type FindProductOptions,
@@ -8,6 +9,21 @@ import {
 } from './product-query';
 
 export class ProductCatalogRepository {
+  async findForSubmission(tx: DbClient, id: number) {
+    const [product] = await tx
+      .select({ id: productsTable.id })
+      .from(productsTable)
+      .where(
+        and(
+          eq(productsTable.id, id),
+          isNotNull(productsTable.publishedAt),
+          isNull(productsTable.deletedAt)
+        )
+      )
+      .for('share');
+    return product;
+  }
+
   async findBySlug(slug: string): Promise<Product | undefined> {
     return db.query.products.findFirst({
       with: {

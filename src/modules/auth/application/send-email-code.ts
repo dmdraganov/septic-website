@@ -26,7 +26,14 @@ export async function prepareEmailChallenge(
       // Recovery attempts for unknown addresses share the same expiry and limits.
       if (payload.kind !== 'password_reset' || payload.userId !== null) {
         try {
-          await sendAuthEmail(email, code, payload.kind, id);
+          await sendAuthEmail(
+            email,
+            payload.kind === 'registration' && payload.existingAccount
+              ? null
+              : code,
+            payload.kind,
+            id
+          );
         } catch (error) {
           try {
             await emailChallengeRepository.cancelIssue(id);

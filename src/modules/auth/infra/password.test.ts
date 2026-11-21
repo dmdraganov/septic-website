@@ -19,3 +19,10 @@ test('missing or invalid hashes cannot authenticate', async () => {
   assert.equal(await verifyPassword(password), false);
   assert.equal(await verifyPassword(password, '$argon2id$invalid'), false);
 });
+
+test('password checks reject excess concurrency and release capacity', async () => {
+  const checks = Array.from({ length: 4 }, () => verifyPassword('password'));
+  await assert.rejects(verifyPassword('password'), { code: 'rate_limited' });
+  assert.deepEqual(await Promise.all(checks), [false, false, false, false]);
+  assert.equal(await verifyPassword('password'), false);
+});

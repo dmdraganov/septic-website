@@ -1,7 +1,11 @@
+import { OfficeListCount } from '../OfficeListCount';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { TableSkeleton } from '../office-ui';
-import { OfficeFilterBar, officeFilterPeriod } from '../OfficeFilterBar';
+import {
+  OfficeFilterBar,
+  officeFilterPeriod,
+  recentFirstSort,
+} from '../OfficeFilterBar';
 import { OfficeSearchField } from '../OfficeSearchField';
 import Link from 'next/link';
 import { auditRows } from '../../../infra/office/audit.queries';
@@ -52,6 +56,7 @@ export function OfficeAudit({ search }: { search: Search }) {
         action="/admin/audit"
         label="Поиск и фильтры журнала"
         search={search}
+        sort={recentFirstSort}
         filters={[
           { name: 'q', label: 'Поиск' },
           {
@@ -134,15 +139,10 @@ export function OfficeAudit({ search }: { search: Search }) {
         <Panel
           title="Изменения"
           count={
-            <AsyncRegion
+            <OfficeListCount
               value={listPromise}
               resetKey={JSON.stringify(search)}
-              fallback={<Skeleton className="h-4 w-8" />}
-              errorFallback={<span aria-label="Данные недоступны">—</span>}
-              label={null}
-            >
-              {(list) => <>{list?.total}</>}
-            </AsyncRegion>
+            />
           }
         >
           <AsyncRegion
@@ -245,7 +245,7 @@ function auditTarget(
     href = officeHref('/admin/access/' + numericId, { back }) + '#access-role';
   } else if (entity === 'review') {
     href =
-      officeHref('/admin/reviews', { review: targetId, back }) +
+      officeHref('/admin/reviews/' + encodeURIComponent(targetId), { back }) +
       '#review-' +
       encodeURIComponent(targetId);
   } else if (entity === 'visit' && numericId) {
@@ -263,7 +263,7 @@ function auditTarget(
     href = officeHref('/admin/requests/' + numericId, { back });
     if (operation === 'issueReviewInvite') href += '#review-invitation';
   } else if (entity === 'crew' && numericId) {
-    href = '/admin/visits#crew-' + numericId;
+    href = '/admin/visits/crews#crew-' + numericId;
   }
   return href ? <Link href={href}>{label}</Link> : label;
 }
