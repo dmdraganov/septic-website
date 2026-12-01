@@ -32,12 +32,13 @@ export class KnowledgeChunkRepository {
     });
   }
 
-  async findSimilar(embedding: number[], limit: number = 5) {
+  async findSimilar(embedding: number[], indexVersion: string, limit = 5) {
     return this.db.query.knowledgeChunks.findMany({
       columns: {
         id: true,
         content: true,
       },
+      where: { document: { indexVersion } },
       orderBy: (table) => cosineDistance(table.embedding, embedding),
       limit,
       with: {

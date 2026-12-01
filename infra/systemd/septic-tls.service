@@ -1,0 +1,9 @@
+[Unit]
+Description=Renew the Septic site TLS certificate
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/septic-website
+ExecStart=/bin/sh infra/production.sh renew

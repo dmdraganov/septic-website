@@ -1,81 +1,91 @@
-import { createHash } from 'crypto';
-import { chunkKnowledge } from './chunk-knowledge';
+import { createHash } from 'node:crypto';
 import matter from 'gray-matter';
 import z from 'zod';
-import { knowledgeDocumentRepository } from '../../infra/repositories/knowledge-document.repo';
-import { knowledgeTransaction } from '../../infra/knowledge-transaction';
+import { knowledgeIndexVersion } from '../../infra/embedding-provider';
+import { withKnowledgeLock } from '../../infra/knowledge-transaction';
+import { KnowledgeDocumentRepository } from '../../infra/repositories/knowledge-document.repo';
+import { KnowledgeChunkRepository } from '../../infra/repositories/knowledge-chunk.repo';
+import { chunkKnowledge } from './chunk-knowledge';
 
-const knowledgeDocumentSchema = z.object({
-  data: z.object({
-    title: z.string().min(1),
-  }),
-  content: z.string().min(1),
+const documentSchema = z.object({
+  data: z.object({ title: z.string().trim().min(1).max(65) }),
+  content: z.string().trim().min(1),
 });
 
 export async function syncKnowledge(
-  documents: {
-    path: string;
-    markdown: string;
-  }[]
+  files: { path: string; markdown: string }[]
 ) {
-  const documentPaths = new Set<string>();
+  if (!files.length) throw new Error('Empty knowledge directory');
+  const paths = new Set<string>();
+  const documents = files.map(({ path, markdown }) => {
+    if (!path || path.length > 200 || paths.has(path))
+      throw new Error(`Invalid or duplicate knowledge path: ${path}`);
+    paths.add(path);
+    const parsed = documentSchema.safeParse(matter(markdown));
+    if (!parsed.success) throw new Error(`Invalid knowledge document: ${path}`);
+    return {
+      path,
+      ...parsed.data,
+      contentHash: createHash('sha256').update(markdown).digest('hex'),
+    };
+  });
 
-  await Promise.all(
-    documents.map(async ({ path, markdown }) => {
-      await syncKnowledgeDocument(path, markdown);
-      documentPaths.add(path);
-      console.log(`${path}`);
-    })
-  );
-
-  const result = await knowledgeDocumentRepository.findAll();
-  if (result.length === 0) return;
-
-  for (const savedDocument of result) {
-    if (documentPaths.has(savedDocument.path)) continue;
-    await knowledgeDocumentRepository.delete(savedDocument.id);
-  }
-}
-
-export async function syncKnowledgeDocument(
-  documentPath: string,
-  markdown: string
-) {
-  const document = await knowledgeDocumentRepository.findByPath(documentPath);
-  const contentHash = createHash('sha256').update(markdown).digest('hex');
-  if (document?.contentHash === contentHash) return;
-
-  const {
-    content,
-    data: { title },
-  } = knowledgeDocumentSchema.parse(matter(markdown));
-  const chunks = await chunkKnowledge(content);
-
-  await knowledgeTransaction.execute(
-    async ({ documentRepository, chunkRepository }) => {
-      const [savedDocument] = await (document
-        ? documentRepository.update(document.id, {
-            title,
-            contentHash,
-          })
-        : documentRepository.create({
-            title,
-            path: documentPath,
-            contentHash,
-          }));
-      if (!savedDocument) {
-        throw new Error('Failed to create or update knowledge document');
+  return withKnowledgeLock(async (session) => {
+    const saved = await session.query.knowledgeDocuments.findMany();
+    const byPath = new Map(saved.map((doc) => [doc.path, doc]));
+    const removed = saved.filter((doc) => !paths.has(doc.path));
+    const stats = { added: 0, updated: 0, skipped: 0, deleted: removed.length };
+    const changes: {
+      current?: (typeof saved)[number];
+      document: {
+        path: string;
+        title: string;
+        contentHash: string;
+        indexVersion: string;
+      };
+      chunks: Awaited<ReturnType<typeof chunkKnowledge>>;
+    }[] = [];
+    for (const { path, content, data, contentHash } of documents) {
+      const current = byPath.get(path);
+      if (
+        current?.contentHash === contentHash &&
+        current.indexVersion === knowledgeIndexVersion
+      ) {
+        stats.skipped++;
+        continue;
       }
-      if (document) await chunkRepository.deleteByDocument(savedDocument.id);
-      if (chunks.length === 0) return savedDocument.id;
-      await chunkRepository.createMany(
-        chunks.map((chunk) => ({
-          ...chunk,
-          documentId: savedDocument.id,
-        }))
-      );
-      return savedDocument.id;
+      const chunks = await chunkKnowledge(content);
+      if (!chunks.length) throw new Error(`No indexable text: ${path}`);
+      changes.push({
+        current,
+        document: {
+          path,
+          title: data.title,
+          contentHash,
+          indexVersion: knowledgeIndexVersion,
+        },
+        chunks,
+      });
+      if (current) stats.updated++;
+      else stats.added++;
     }
-  );
-  console.log(`${documentPath} is successfully indexed`);
+    if (!changes.length && !removed.length) return stats;
+
+    await session.transaction(async (tx) => {
+      const docs = new KnowledgeDocumentRepository(tx);
+      const fragments = new KnowledgeChunkRepository(tx);
+      for (const { current, document, chunks } of changes) {
+        const [row] = current
+          ? await docs.update(current.id, document)
+          : await docs.create(document);
+        if (!row) throw new Error(`Cannot save ${document.path}`);
+        if (current) await fragments.deleteByDocument(row.id);
+        await fragments.createMany(
+          chunks.map((chunk) => ({ ...chunk, documentId: row.id }))
+        );
+      }
+      for (const doc of removed) await docs.delete(doc.id);
+    });
+    return stats;
+  });
 }

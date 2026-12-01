@@ -12,8 +12,9 @@ import { getSiteOrigin } from '@/shared/config/site-origin';
 import { JsonLd } from '@/shared/presentation/structured-data/JsonLd';
 import { siteStructuredData } from '@/shared/presentation/structured-data/site';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata = publicPageMetadata('/');
-export const revalidate = 3600;
 
 export default function Home() {
   const origin = getSiteOrigin();

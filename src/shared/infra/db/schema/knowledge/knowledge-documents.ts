@@ -8,6 +8,7 @@ export const knowledgeDocumentsTable = snakeCase.table(
     title: t.varchar({ length: 65 }).notNull(),
     path: t.varchar({ length: 200 }).unique().notNull(),
     contentHash: t.varchar({ length: 64 }).notNull(),
+    indexVersion: t.text(),
     createdAt: timestamps.createdAt,
     updatedAt: timestamps.updatedAt,
   })

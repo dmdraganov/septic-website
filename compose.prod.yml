@@ -1,0 +1,122 @@
+x-tools: &tools
+  build:
+    context: .
+    dockerfile: infra/app/Dockerfile
+    target: tools
+  image: ${COMPOSE_PROJECT_NAME:-septic-website}-tools
+  environment: &db-env
+    NODE_ENV: production
+    DB_URL: ${DB_URL:?Set DB_URL}
+
+services:
+  migrate:
+    <<: *tools
+    depends_on:
+      postgres: { condition: service_healthy }
+    command: ['npm', 'run', 'db:migrate']
+
+  seed:
+    <<: *tools
+    profiles: [maintenance]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      <<: *db-env
+      MEDIA_STORAGE_DIR: /app/var/media
+    volumes: [media_data:/app/var/media]
+    command: ['npm', 'run', 'db:seed']
+
+  knowledge-sync:
+    <<: *tools
+    profiles: [maintenance]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      <<: *db-env
+      MODEL_CACHE_DIR: /app/var/models
+    volumes: [model_cache:/app/var/models]
+    command: ['npm', 'run', 'knowledge:sync']
+
+  app:
+    build:
+      context: .
+      dockerfile: infra/app/Dockerfile
+      target: app
+      args:
+        APP_BASE_URL: ${APP_BASE_URL:?Set the public HTTPS origin}
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *db-env
+      APP_BASE_URL: ${APP_BASE_URL}
+      MEDIA_STORAGE_DIR: /app/var/media
+      MODEL_CACHE_DIR: /app/var/models
+      MODEL_OFFLINE: '1'
+      TRUSTED_CLIENT_IP_HEADER: ${TRUSTED_CLIENT_IP_HEADER:-X-Real-IP}
+      REDIS_HOST: redis
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      AUTH_CODE_SECRET: ${AUTH_CODE_SECRET:?Set AUTH_CODE_SECRET}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_API_URL: ${AI_API_URL:-}
+      AI_DAILY_TOKEN_LIMIT: ${AI_DAILY_TOKEN_LIMIT:-500000}
+      AI_MONTHLY_TOKEN_LIMIT: ${AI_MONTHLY_TOKEN_LIMIT:-5000000}
+    volumes:
+      - media_data:/app/var/media
+      - model_cache:/app/var/models:ro
+    networks: [default, frontend]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/health/ready',{signal:AbortSignal.timeout(8000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+
+  reminders-worker:
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  nginx:
+    build: ./infra/nginx
+    restart: unless-stopped
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL}
+      TRUSTED_CLIENT_IP_HEADER: ${TRUSTED_CLIENT_IP_HEADER:-X-Real-IP}
+    ports: ['80:80', '443:443']
+    networks: [frontend]
+    volumes:
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme_webroot:/var/www/acme:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/health']
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  certbot:
+    image: certbot/certbot:v5.1.0
+    profiles: [maintenance]
+    networks: [frontend]
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme_webroot:/var/www/acme
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:-}
+
+networks:
+  frontend:
+    enable_ipv6: true
+
+volumes:
+  media_data:
+  model_cache:
+  letsencrypt:
+  acme_webroot:

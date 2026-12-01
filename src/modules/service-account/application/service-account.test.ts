@@ -2250,7 +2250,7 @@ test(
       async (t) => {
         const { embeddingService } =
           await import('@/modules/ai/infra/embedding-provider');
-        t.mock.method(
+        const embed = t.mock.method(
           embeddingService,
           'embedChunks',
           async (chunks: string[]) =>
@@ -2289,6 +2289,38 @@ test(
             )
           ).rowCount,
           0
+        );
+
+        const snapshot = [
+          { path: 'renamed.md', markdown },
+          { path: 'copy.md', markdown },
+        ];
+        const calls = embed.mock.callCount();
+        assert.equal((await syncKnowledge(snapshot)).skipped, 2);
+        assert.equal(embed.mock.callCount(), calls);
+        await assert.rejects(syncKnowledge([]), /Empty knowledge directory/);
+        await assert.rejects(
+          syncKnowledge([{ path: 'invalid.md', markdown: 'invalid' }]),
+          /invalid.md/
+        );
+
+        const changed = [{ path: 'new.md', markdown }, ...snapshot];
+        embed.mock.mockImplementationOnce(async () => {
+          throw new Error('inference failed');
+        });
+        await assert.rejects(syncKnowledge(changed), /inference failed/);
+        assert.equal((await syncKnowledge(snapshot)).skipped, 2);
+        const parallel = await Promise.all([
+          syncKnowledge(changed),
+          syncKnowledge(changed),
+        ]);
+        assert.equal(
+          parallel.reduce((sum, stats) => sum + stats.added, 0),
+          1
+        );
+        assert.equal(
+          parallel.reduce((sum, stats) => sum + stats.skipped, 0),
+          5
         );
       }
     );

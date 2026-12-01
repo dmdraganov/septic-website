@@ -24,16 +24,13 @@ export class KnowledgeDocumentRepository {
       .returning();
   }
 
-  async findByPath(path: string) {
-    return this.db.query.knowledgeDocuments.findFirst({
-      where: {
-        path,
-      },
-    });
-  }
-
-  async findAll() {
-    return this.db.query.knowledgeDocuments.findMany();
+  async hasIndexVersion(indexVersion: string) {
+    return Boolean(
+      await this.db.query.knowledgeDocuments.findFirst({
+        columns: { id: true },
+        where: { indexVersion },
+      })
+    );
   }
 
   async delete(id: number) {
