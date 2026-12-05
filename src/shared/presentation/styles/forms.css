@@ -63,6 +63,18 @@
   line-height: 1.571;
   color: var(--danger);
 }
+.form-load-retry {
+  justify-self: start;
+  text-align: start;
+}
+/* Keep the focused retry button visible until focus moves to the field. */
+.form-load-retry[data-inactive]:not(:focus) {
+  display: none;
+}
+.text-button.form-load-retry[aria-disabled='true'] {
+  color: var(--disabled-text);
+  cursor: wait;
+}
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -106,4 +118,56 @@
   .form-grid {
     gap: 24px;
   }
+}
+
+.consent-field {
+  display: grid;
+  gap: 8px;
+  font-size: 0.875rem;
+  line-height: 1.571;
+}
+.consent-control {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+}
+.consent-control input {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.consent-control:has(input:disabled) {
+  cursor: default;
+}
+.consent-control input:disabled {
+  background-color: var(--disabled-bg);
+  cursor: not-allowed;
+}
+.consent-control > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.consent-control input:checked {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 12 4 4 8-8' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E");
+}
+.consent-control input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.consent-field > p,
+.consent-field > .field-error {
+  padding-left: 36px;
+}
+.consent-field > .form-load-retry {
+  margin-inline-start: 36px;
 }

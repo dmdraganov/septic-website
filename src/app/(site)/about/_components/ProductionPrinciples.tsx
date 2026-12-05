@@ -1,12 +1,13 @@
+import aboutStyles from '../about.module.css';
 export function ProductionPrinciples() {
   return (
     <section className="section white-section">
-      <div className="about-principles container">
+      <div className={`${aboutStyles.aboutPrinciples} container`}>
         <div>
           <h2>От корпуса до подключения</h2>
           <p className="section-intro">Одна команда на всех этапах.</p>
         </div>
-        <div className="principles-list">
+        <div className={aboutStyles.principlesList}>
           <article>
             <span>01</span>
             <div>

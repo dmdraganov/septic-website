@@ -7,6 +7,7 @@ import {
   formatProductUsers,
 } from '../lib/format';
 import { Droplets, Users, Waves } from 'lucide-react';
+import productDetailsStyles from '../styles/product-details.module.css';
 
 export function ProductHighlights({
   product,
@@ -32,7 +33,7 @@ export function ProductHighlights({
   ].filter((item) => item.value !== null);
   if (!highlights.length) return null;
   return (
-    <dl className="product-highlights">
+    <dl className={productDetailsStyles.productHighlights}>
       {highlights.map(({ label, value, Icon }) => (
         <div key={label}>
           <dt>

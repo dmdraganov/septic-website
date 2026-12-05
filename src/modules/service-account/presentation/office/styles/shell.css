@@ -23,7 +23,8 @@
 .office :is(p, h1, h2, h3):not(:where(.office-legal-document *)) {
   margin: 0;
 }
-.office :is(ol, ul):not(:where(.document-page *, .office-document-editor *)) {
+.office
+  :is(ol, ul):not(:where([data-legal-document] *, .office-document-editor *)) {
   padding: 0;
   margin: 0;
   list-style: none;

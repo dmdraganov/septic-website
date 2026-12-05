@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import reviewInviteStyles from '../styles/review-invite.module.css';
 export function ReviewFormFrame({
   accountReview = false,
   children,
@@ -7,8 +8,8 @@ export function ReviewFormFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="review-form-frame">
-      <header className="review-static-heading">
+    <div className={reviewInviteStyles.reviewFormFrame}>
+      <header className={reviewInviteStyles.reviewStaticHeading}>
         <h1>{accountReview ? 'Оставить отзыв' : 'Поделитесь впечатлениями'}</h1>
         <p className="muted">
           Расскажите о выборе септика, монтаже или обслуживании.

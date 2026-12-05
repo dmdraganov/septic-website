@@ -1,4 +1,5 @@
 'use client';
+import styles from './brand.module.css';
 
 import { Waves } from 'lucide-react';
 import Link from 'next/link';
@@ -12,7 +13,12 @@ export function BrandMark({ size }: { size?: number }) {
 
 export function Brand() {
   return (
-    <Link className="brand" href="/" aria-label={brandName + ' — главная'}>
+    <Link
+      className={styles.brand}
+      data-site-brand
+      href="/"
+      aria-label={brandName + ' — главная'}
+    >
       <BrandMark />
       <span translate="no">{brandName}</span>
     </Link>

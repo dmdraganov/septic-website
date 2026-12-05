@@ -1,6 +1,7 @@
 import { ArrowUp, Headset, Square } from 'lucide-react';
 import Link from 'next/link';
 import { useAssistantChat } from '../hooks/useAssistantChat';
+import composerStyles from '../styles/composer.module.css';
 
 export function AssistantChatComposer() {
   const {
@@ -17,8 +18,11 @@ export function AssistantChatComposer() {
   const submit = messageForm.handleSubmit(({ input }) => send(input));
 
   return (
-    <footer className="assistant-chat-footer">
-      <p className="assistant-chat-privacy" id="assistant-chat-privacy">
+    <footer className={composerStyles.assistantChatFooter}>
+      <p
+        className={composerStyles.assistantChatPrivacy}
+        id="assistant-chat-privacy"
+      >
         Историю диалога получает поставщик ИИ. Для черновика опишите задачу и
         укажите населённый пункт или СНТ без точного адреса. Имя и телефон
         укажите в форме заявки.{' '}
@@ -28,7 +32,7 @@ export function AssistantChatComposer() {
       </p>
       {hasMessages && (
         <button
-          className="assistant-chat-handoff"
+          className={composerStyles.assistantChatHandoff}
           disabled={isBusy || isPreparingHandoff}
           aria-busy={isPreparingHandoff}
           onClick={handoff}
@@ -41,7 +45,7 @@ export function AssistantChatComposer() {
       )}
       <form noValidate onSubmit={submit}>
         <label htmlFor="assistant-chat-question">Ваш вопрос</label>
-        <div className="assistant-chat-composer">
+        <div className={composerStyles.assistantChatComposer}>
           <textarea
             {...inputField}
             ref={(element) => {

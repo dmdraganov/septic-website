@@ -2,7 +2,6 @@
 
 import { usePathname } from 'next/navigation';
 import { type ReactNode } from 'react';
-import './styles/index.css';
 import { AssistantChatWidget } from './components/AssistantChatWidget';
 import { AssistantChatContext } from './hooks/useAssistantChat';
 import { useAssistantChatState } from './hooks/useAssistantChatState';

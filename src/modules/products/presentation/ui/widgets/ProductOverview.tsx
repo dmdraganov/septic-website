@@ -6,6 +6,8 @@ import type { Product } from '@/modules/products/infra/models/product';
 import { RequestButton } from '@/modules/requests/presentation/ui/components/RequestButton';
 import { formatPrice } from '../lib/format';
 import { ProductHighlights } from '../components/ProductHighlights';
+import productDetailsStyles from '../styles/product-details.module.css';
+import priceStyles from '../styles/price.module.css';
 
 export function ProductOverview({
   product,
@@ -38,29 +40,36 @@ export function ProductOverview({
   }, [preview]);
 
   return (
-    <div className="product-overview">
+    <div className={productDetailsStyles.productOverview}>
       <Title className={preview ? 'product-preview-title' : undefined}>
         {product.name}
       </Title>
       {product.summary && <p className="intro">{product.summary}</p>}
       <ProductHighlights product={product} />
-      <div className="product-purchase">
+      <div className={productDetailsStyles.productPurchase}>
         <div
           ref={preview ? undefined : purchaseBar}
+          data-product-purchase-bar={preview ? undefined : true}
           className={
             preview
-              ? 'product-purchase-action'
-              : 'product-purchase-action product-purchase-bar'
+              ? productDetailsStyles.productPurchaseAction
+              : `${productDetailsStyles.productPurchaseAction} ${productDetailsStyles.productPurchaseBar}`
           }
         >
-          <p className="price product-price">
+          <p
+            className={`${priceStyles.price} ${productDetailsStyles.productPrice}`}
+          >
             {formatPrice(Number(product.price))}
           </p>
-          <p className="caption product-price-note">
+          <p className={`caption ${productDetailsStyles.productPriceNote}`}>
             Оборудование, без доставки и монтажа
           </p>
           {preview ? (
-            <span className="button wide">Оставить заявку</span>
+            <span
+              className={`button wide ${productDetailsStyles.productPreviewButton}`}
+            >
+              Оставить заявку
+            </span>
           ) : (
             <RequestButton
               className="button wide"
@@ -71,7 +80,7 @@ export function ProductOverview({
             </RequestButton>
           )}
         </div>
-        <p className="caption overview-note">
+        <p className={`caption ${productDetailsStyles.overviewNote}`}>
           Проверим, подходит ли модель условиям вашего участка.
         </p>
       </div>

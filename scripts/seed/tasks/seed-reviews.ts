@@ -10,6 +10,7 @@ import {
   requestTopicsTable,
   reviewsTable,
 } from '@/shared/infra/db/schema';
+import { formatPhoneInput } from '@/shared/presentation/lib/phone-input';
 import { REVIEWS } from '../data/reviews';
 import type { WriteSeedImage } from '../seed-images';
 import { createSeedRequestWriter } from '../seed-request';
@@ -107,7 +108,10 @@ async function hasLegacyReview(
     .where(
       and(
         eq(requestsTable.text, request.text),
-        eq(requestsTable.phone, request.phone)
+        inArray(requestsTable.phone, [
+          request.phone,
+          formatPhoneInput(request.phone),
+        ])
       )
     )
     .limit(1);

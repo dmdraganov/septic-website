@@ -4,6 +4,7 @@ import { Streamdown } from 'streamdown';
 import { useAssistantChat } from '../hooks/useAssistantChat';
 import { messageText, PREPARING_REPLY } from '../lib/messages';
 import { AssistantChatWelcome } from './AssistantChatWelcome';
+import historyStyles from '../styles/history.module.css';
 
 function AssistantChatMessage({
   message,
@@ -18,18 +19,19 @@ function AssistantChatMessage({
   const isAssistant = message.role === 'assistant';
   return (
     <article
-      className={`assistant-chat-message assistant-chat-message-${message.role}`}
+      className={historyStyles.assistantChatMessage}
+      data-role={message.role}
       aria-label={message.role === 'user' ? 'Вы' : 'ИИ-консультант'}
     >
       {isAssistant && (
-        <span className="assistant-chat-message-author">
+        <span className={historyStyles.assistantChatMessageAuthor}>
           <Waves size={20} aria-hidden="true" />
           ИИ-консультант
         </span>
       )}
       {isAssistant ? (
         <Streamdown
-          className="assistant-chat-markdown"
+          className={historyStyles.assistantChatMarkdown}
           controls={false}
           isAnimating={isAnimating}
           skipHtml
@@ -66,7 +68,7 @@ export function AssistantChatHistory() {
 
   return (
     <div
-      className="assistant-chat-history"
+      className={historyStyles.assistantChatHistory}
       ref={scroll}
       onScroll={onHistoryScroll}
       role="region"
@@ -85,12 +87,12 @@ export function AssistantChatHistory() {
         ))
       )}
       {isBusy && (
-        <p className="assistant-chat-history-note" role="status">
+        <p className={historyStyles.assistantChatHistoryNote} role="status">
           {status === 'submitted' ? PREPARING_REPLY : 'Пишу ответ…'}
         </p>
       )}
       {error && (
-        <div className="assistant-chat-error">
+        <div className={historyStyles.assistantChatError}>
           <p role="alert">{errorMessage}</p>
           <button
             className="text-button"

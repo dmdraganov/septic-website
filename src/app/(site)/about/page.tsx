@@ -1,4 +1,3 @@
-import './about.css';
 import { publicPageMetadata } from '@/shared/config/public-page-metadata';
 import { getSiteOrigin } from '@/shared/config/site-origin';
 import { breadcrumbList } from '@/shared/presentation/structured-data/breadcrumbs';

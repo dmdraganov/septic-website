@@ -6,6 +6,7 @@ import {
   formatProductUsers,
 } from '../lib/format';
 import type { Product } from '@/modules/products/infra/models/product';
+import productDetailsStyles from '../styles/product-details.module.css';
 
 export function ProductCharacteristics({
   product,
@@ -28,9 +29,12 @@ export function ProductCharacteristics({
     ['Глубина подвода трубы', formatSpec(product.depthInflowCm, 'см')],
   ];
   return (
-    <section className="characteristics" aria-labelledby="specs-title">
+    <section
+      className={productDetailsStyles.characteristics}
+      aria-labelledby="specs-title"
+    >
       <h2 id="specs-title">Характеристики</h2>
-      <dl className="spec-table">
+      <dl className={productDetailsStyles.specTable}>
         {specs.map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
@@ -38,7 +42,7 @@ export function ProductCharacteristics({
           </div>
         ))}
       </dl>
-      <div className="spec-notes">
+      <div className={productDetailsStyles.specNotes}>
         <p>
           <strong>Пиковый сброс</strong> — объём одновременного поступления
           стоков.

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { FormLoadStatus } from '@/shared/presentation/components/forms/FormLoadFeedback';
 
 export function useConsentVersion() {
   const [consentVersionId, setConsentVersionId] = useState<number | null>(null);
@@ -38,5 +39,14 @@ export function useConsentVersion() {
     setAttempt((previous) => previous + 1);
   }
 
-  return { consentVersionId, setConsentVersionId, failed, retry };
+  const consentStatus: FormLoadStatus =
+    consentVersionId !== null
+      ? 'ready'
+      : failed
+        ? 'error'
+        : attempt > 0
+          ? 'retrying'
+          : 'loading';
+
+  return { consentVersionId, setConsentVersionId, consentStatus, retry };
 }

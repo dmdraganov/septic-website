@@ -1,13 +1,44 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { createRequire } from 'node:module';
+import { before, test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { productSchema } from '@/modules/products/infra/models/product';
 import { CatalogProvider } from './providers/CatalogProvider';
 import { ModelSelect } from './components/ModelSelect';
-import { ProductCard } from './components/ProductCard';
-import { ProductCharacteristics } from './widgets/ProductCharacteristics';
-import { ProductDescription } from './widgets/ProductDescription';
-import { ProductGallery } from './widgets/ProductGallery';
+import type { ProductCard as ProductCardComponent } from './components/ProductCard';
+import type { ProductCharacteristics as ProductCharacteristicsComponent } from './widgets/ProductCharacteristics';
+import type { ProductDescription as ProductDescriptionComponent } from './widgets/ProductDescription';
+import type { ProductGallery as ProductGalleryComponent } from './widgets/ProductGallery';
+
+let ProductCard: typeof ProductCardComponent;
+let ProductCharacteristics: typeof ProductCharacteristicsComponent;
+let ProductDescription: typeof ProductDescriptionComponent;
+let ProductGallery: typeof ProductGalleryComponent;
+
+before(() => {
+  // Node renders these components without the Next.js CSS pipeline.
+  const load = createRequire(import.meta.url);
+  const previous = load.extensions['.css'];
+  load.extensions['.css'] = (module) => {
+    module.exports = new Proxy(
+      {},
+      {
+        get: (_, name) =>
+          typeof name === 'string' && name !== '__esModule' ? name : undefined,
+      }
+    );
+  };
+
+  try {
+    ({ ProductCard } = load('./components/ProductCard'));
+    ({ ProductCharacteristics } = load('./widgets/ProductCharacteristics'));
+    ({ ProductDescription } = load('./widgets/ProductDescription'));
+    ({ ProductGallery } = load('./widgets/ProductGallery'));
+  } finally {
+    if (previous) load.extensions['.css'] = previous;
+    else delete load.extensions['.css'];
+  }
+});
 
 const imagePath = '/media/products/930fc816-8784-46be-911c-e535e1f68a7e.webp';
 
@@ -116,7 +147,7 @@ test('missing database images and descriptions do not render mock content', () =
   assert.match(html, /Фото скоро появится/);
   assert.match(html, /Фото готовится/);
   assert.doesNotMatch(html, /<img/);
-  assert.doesNotMatch(html, /product-description/);
+  assert.doesNotMatch(html, /id="description-title"/);
 });
 
 test('cards and galleries ignore legacy public photos', () => {

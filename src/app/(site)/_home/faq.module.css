@@ -1,4 +1,4 @@
-.faq-grid {
+.faqGrid {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
   grid-template-rows: auto 1fr;
@@ -8,39 +8,39 @@
   gap: 24px 64px;
   align-items: start;
 }
-.faq-grid > h2 {
+.faqGrid > h2 {
   grid-area: title;
   max-inline-size: 15ch;
 }
-.faq-support {
+.faqSupport {
   grid-area: support;
 }
-.faq-support .section-intro {
+.faqSupport :global(.section-intro) {
   max-width: 310px;
   margin: 0 0 16px;
 }
-.faq-phone {
+.faqPhone {
   font-size: 1.125rem;
 }
-.faq-phone > span {
+.faqPhone > span {
   display: flex;
   gap: 12px;
   align-items: center;
 }
-.faq-list {
+.faqList {
   grid-area: questions;
   border-top: 1px solid var(--border);
 }
-.faq-item {
+.faqItem {
   border-bottom: 1px solid var(--border);
 }
-.faq-item h3 {
+.faqItem h3 {
   font-size: 1rem;
   line-height: 1.5;
   font-weight: 600;
   letter-spacing: 0;
 }
-.faq-item button {
+.faqItem button {
   width: 100%;
   display: flex;
   justify-content: space-between;
@@ -55,32 +55,32 @@
   line-height: 1.5;
   font-weight: 600;
 }
-.faq-item button:hover {
+.faqItem button:hover {
   color: var(--primary);
 }
-.faq-item button svg {
+.faqItem button svg {
   width: 20px;
   height: 20px;
   color: var(--primary);
 }
-.faq-item p {
+.faqItem p {
   padding: 0 32px 24px 0;
   margin: 0;
   color: var(--muted);
 }
 @media (max-width: 1199px) {
-  .faq-grid {
+  .faqGrid {
     column-gap: 48px;
   }
 }
 @media (max-width: 1023px) {
-  .faq-grid {
+  .faqGrid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
     column-gap: 32px;
   }
 }
 @media (max-width: 767px) {
-  .faq-grid {
+  .faqGrid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
     grid-template-areas:
@@ -88,22 +88,22 @@
       'questions'
       'support';
   }
-  .faq-grid > h2 {
+  .faqGrid > h2 {
     max-inline-size: none;
   }
-  .faq-support .section-intro {
+  .faqSupport :global(.section-intro) {
     max-width: none;
     margin-bottom: 8px;
   }
-  .faq-phone {
+  .faqPhone {
     font-size: 1rem;
   }
-  .faq-item button {
+  .faqItem button {
     padding-block: 20px;
     gap: 16px;
     min-height: 72px;
   }
-  .faq-item p {
+  .faqItem p {
     font-size: 0.875rem;
     padding: 0 16px 24px 0;
   }

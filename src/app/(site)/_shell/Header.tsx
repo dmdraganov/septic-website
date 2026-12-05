@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { NavigationLinks } from '@/shared/presentation/components/navigation/NavigationLinks';
+import headerStyles from './header.module.css';
 
 type HeaderProps = {
   onRequest: () => void;
@@ -89,13 +90,18 @@ export function Header({
   }, [openMenu]);
 
   return (
-    <header className="site-header" ref={header}>
-      <div className="header-inner header-main container">
+    <header className={headerStyles.siteHeader} ref={header}>
+      <div
+        className={`${headerStyles.headerInner} ${headerStyles.headerMain} container`}
+      >
         <Brand />
-        <nav className="desktop-nav" aria-label="Основная навигация">
+        <nav
+          className={headerStyles.desktopNav}
+          aria-label="Основная навигация"
+        >
           <NavigationLinks active onNavigate={() => setOpenMenu(null)} />
         </nav>
-        <div className="header-actions">
+        <div className={headerStyles.headerActions}>
           <a
             className="icon-button header-call"
             href={phone.href}
@@ -104,7 +110,7 @@ export function Header({
             <Phone aria-hidden="true" />
           </a>
           <div
-            className="header-account"
+            className={headerStyles.headerAccount}
             ref={account}
             onPointerEnter={(event) => {
               if (
@@ -138,7 +144,7 @@ export function Header({
           >
             {sessionStatus === 'loading' ? (
               <Link
-                className="icon-button account-avatar"
+                className={`icon-button ${headerStyles.accountAvatar}`}
                 href={accountSections.profile.href}
                 aria-label="Личный кабинет"
                 prefetch={false}
@@ -148,21 +154,23 @@ export function Header({
             ) : sessionStatus === 'unavailable' ? (
               <button
                 type="button"
-                className="icon-button account-login"
+                className={`icon-button ${headerStyles.accountLogin}`}
                 aria-label="Личный кабинет временно недоступен. Повторить загрузку"
                 onClick={retrySession}
               >
                 <UserRound
-                  className="account-login-icon"
+                  className={headerStyles.accountLoginIcon}
                   size={20}
                   aria-hidden="true"
                 />
-                <span className="account-login-label">Кабинет недоступен</span>
+                <span className={headerStyles.accountLoginLabel}>
+                  Кабинет недоступен
+                </span>
               </button>
             ) : signedIn ? (
               <Link
                 ref={accountLink}
-                className="icon-button account-avatar"
+                className={`icon-button ${headerStyles.accountAvatar}`}
                 href={accountSections.profile.href}
                 aria-label="Личный кабинет"
                 aria-current={
@@ -181,7 +189,7 @@ export function Header({
               <GuestAuthLink
                 page="/login"
                 ref={accountLink}
-                className="icon-button account-login"
+                className={`icon-button ${headerStyles.accountLogin}`}
                 aria-label="Войти"
                 aria-current={pathname === '/login' ? 'page' : undefined}
                 onFocus={(event) => {
@@ -191,16 +199,16 @@ export function Header({
                 onNavigate={() => setOpenMenu(null)}
               >
                 <UserRound
-                  className="account-login-icon"
+                  className={headerStyles.accountLoginIcon}
                   size={20}
                   aria-hidden="true"
                 />
-                <span className="account-login-label">Войти</span>
+                <span className={headerStyles.accountLoginLabel}>Войти</span>
               </GuestAuthLink>
             )}
             <nav
               id="account-navigation"
-              className="account-navigation"
+              className={headerStyles.accountNavigation}
               aria-label="Аккаунт"
               hidden={!accountOpen}
             >
@@ -208,7 +216,7 @@ export function Header({
                 accountLinks.map(({ href, label, current }) => (
                   <Link
                     key={href}
-                    className="account-menu-item"
+                    className={headerStyles.accountMenuItem}
                     href={href}
                     aria-current={current}
                     onClick={(event) => {
@@ -223,7 +231,7 @@ export function Header({
               ) : sessionReady ? (
                 <GuestAuthLink
                   page="/register"
-                  className="account-menu-item"
+                  className={headerStyles.accountMenuItem}
                   aria-current={pathname === '/register' ? 'page' : undefined}
                   onNavigate={() => setOpenMenu(null)}
                 >
@@ -231,7 +239,7 @@ export function Header({
                 </GuestAuthLink>
               ) : null}
               {signedIn ? (
-                <LogoutForm buttonClassName="account-menu-item" />
+                <LogoutForm buttonClassName={headerStyles.accountMenuItem} />
               ) : null}
             </nav>
           </div>
@@ -239,8 +247,8 @@ export function Header({
             type="button"
             className={
               pathname === '/' && homeActionVisible
-                ? 'button header-cta secondary'
-                : 'button header-cta'
+                ? `button ${headerStyles.headerCta} secondary`
+                : `button ${headerStyles.headerCta}`
             }
             onClick={onRequest}
           >
@@ -249,7 +257,7 @@ export function Header({
           <button
             type="button"
             ref={navigationToggle}
-            className="icon-button menu-toggle"
+            className={`icon-button ${headerStyles.menuToggle}`}
             aria-label={navigationOpen ? 'Закрыть меню' : 'Открыть меню'}
             aria-expanded={navigationOpen}
             aria-controls="mobile-navigation"
@@ -266,7 +274,7 @@ export function Header({
       {navigationOpen ? (
         <nav
           id="mobile-navigation"
-          className="mobile-navigation container"
+          className={`${headerStyles.mobileNavigation} container`}
           aria-label="Мобильная навигация"
         >
           <NavigationLinks active onNavigate={() => setOpenMenu(null)} />

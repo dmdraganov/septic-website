@@ -36,6 +36,7 @@ import {
   OfficeViewNav,
   Panel,
 } from '../office-ui';
+import productDetailsStyles from '@/modules/products/presentation/ui/styles/product-details.module.css';
 
 const saveFormId = 'office-publication-save-product';
 
@@ -302,8 +303,10 @@ function productEditorContent(
               />
             </div>
           ) : (
-            <article className="product-page office-product-preview">
-              <div className="product-detail-grid">
+            <article
+              className={`${productDetailsStyles.productPage} office-product-preview`}
+            >
+              <div className={productDetailsStyles.productDetailGrid}>
                 <ProductGallery name={model.name} images={images} />
                 <ProductOverview product={model} preview />
               </div>

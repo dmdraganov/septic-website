@@ -1,88 +1,88 @@
-.detail-grid {
+.detailGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 64px;
   align-items: start;
 }
-.detail-grid > * {
+.detailGrid > * {
   min-width: 0;
 }
-.service-jump {
+.serviceJump {
   display: flex;
   flex-wrap: wrap;
   gap: 0 24px;
   border-bottom: 1px solid var(--border);
 }
-.service-jump > a {
+.serviceJump > a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   font-size: 1rem;
   font-weight: 500;
 }
-.service-detail-photo img {
+.serviceDetailPhoto img {
   aspect-ratio: 4/3;
   width: 100%;
   object-fit: cover;
   object-position: 75% center;
   border-radius: var(--radius-panel);
 }
-.service-detail .small-heading {
+.serviceDetail .smallHeading {
   font-size: 1.125rem;
   margin-top: 24px;
 }
-.check-list {
+.checkList {
   list-style: none;
   display: grid;
   gap: 12px;
   margin: 16px 0 24px;
 }
-.check-list li {
+.checkList li {
   display: flex;
   gap: 12px;
   align-items: flex-start;
   line-height: 1.625;
 }
-.check-list svg {
+.checkList svg {
   color: var(--primary);
   margin-top: 3px;
 }
-.service-inputs {
+.serviceInputs {
   font-size: 0.875rem;
 }
-.cost-note {
+.costNote {
   font-size: 0.875rem;
   font-weight: 600;
   margin-top: 24px;
 }
 @media (max-width: 1199px) {
-  .detail-grid {
+  .detailGrid {
     gap: 48px;
   }
 }
 @media (max-width: 1023px) {
-  .detail-grid {
+  .detailGrid {
     gap: 32px;
   }
 }
 @media (max-width: 767px) {
-  .detail-grid {
+  .detailGrid {
     grid-template-columns: 1fr;
     gap: 24px;
   }
-  .service-detail-photo {
+  .serviceDetailPhoto {
     order: 1;
   }
-  .service-detail-photo img {
+  .serviceDetailPhoto img {
     aspect-ratio: 4/3;
   }
-  .check-list li {
+  .checkList li {
     font-size: 0.875rem;
   }
-  .service-detail .button {
+  .serviceDetail :global(.button) {
     width: 100%;
   }
-  .service-detail .section-intro {
+  .serviceDetail :global(.section-intro) {
     margin-top: 16px;
   }
 }

@@ -1,22 +1,26 @@
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import reviewsStyles from '../styles/reviews.module.css';
 
 export function ReviewsSectionSkeleton() {
   return (
     <>
-      <div className="reviews-controls" aria-hidden="true">
-        <div className="reviews-navigation">
-          <Skeleton className="reviews-counter h-3.5 w-14" />
+      <div className={reviewsStyles.reviewsControls} aria-hidden="true">
+        <div className={reviewsStyles.reviewsNavigation}>
+          <Skeleton className={`${reviewsStyles.reviewsCounter} h-3.5 w-14`} />
           <Skeleton className="size-11" />
           <Skeleton className="size-11" />
         </div>
       </div>
-      <div className="reviews-track reviews-track-skeleton" aria-hidden="true">
+      <div
+        className={`${reviewsStyles.reviewsTrack} ${reviewsStyles.reviewsTrackSkeleton}`}
+        aria-hidden="true"
+      >
         {[0, 1, 2].map((index) => (
-          <div className="review-slide" key={index}>
-            <div className="review-card">
-              <div className="review-card-top">
-                <div className="review-card-author w-full">
-                  <Skeleton className="review-avatar" />
+          <div className={reviewsStyles.reviewSlide} key={index}>
+            <div className={reviewsStyles.reviewCard}>
+              <div className={reviewsStyles.reviewCardTop}>
+                <div className={`${reviewsStyles.reviewCardAuthor} w-full`}>
+                  <Skeleton className={reviewsStyles.reviewAvatar} />
                   <div className="grid h-13 min-w-0 flex-1 content-center gap-2">
                     <Skeleton className="h-4 w-28" />
                     <Skeleton className="h-3 w-20" />

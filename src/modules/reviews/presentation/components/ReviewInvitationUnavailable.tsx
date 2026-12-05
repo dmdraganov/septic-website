@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReviewInviteUnavailable } from '../../domain/review-invite';
+import reviewInviteStyles from '../styles/review-invite.module.css';
 
 export function ReviewInvitationUnavailable({
   state,
@@ -15,7 +16,7 @@ export function ReviewInvitationUnavailable({
           ? 'Не удалось проверить приглашение'
           : 'Ссылка для отзыва недействительна';
   return (
-    <div className="review-invitation-status">
+    <div className={reviewInviteStyles.reviewInvitationStatus}>
       <h1>{stateText}</h1>
       <p className="muted">
         Свяжитесь с нами, чтобы уточнить возможность оставить отзыв.

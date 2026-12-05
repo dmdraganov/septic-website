@@ -4,13 +4,14 @@ import { services, type Service } from '../data/services';
 import { ArrowRight } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import servicesStyles from '../styles/services.module.css';
 
 export function ServicesSection() {
   return (
     <section className="section white-section" aria-labelledby="services-title">
       <div className="container">
         <h2 id="services-title">От установки до обслуживания</h2>
-        <div className="services-grid">
+        <div className={servicesStyles.servicesGrid}>
           {services.map((service) => (
             <ServiceCard key={service.id} service={service} />
           ))}
@@ -22,7 +23,7 @@ export function ServicesSection() {
 
 function ServiceCard({ service }: { service: Service }) {
   return (
-    <article className="service-preview">
+    <article className={servicesStyles.servicePreview}>
       <Image
         sizes="(max-width: 767px) 100vw, 50vw"
         src={service.image}

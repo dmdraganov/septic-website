@@ -1,8 +1,8 @@
-.contacts-page > *,
-.contact-item > div {
+.contactsPage > *,
+:where(.contactsPage) :global(.contact-item) > div {
   min-width: 0;
 }
-.contacts-page {
+.contactsPage {
   --contacts-columns: minmax(0, 5fr) minmax(0, 7fr);
   --contacts-column-gap: 96px;
 
@@ -11,26 +11,26 @@
   gap: 48px var(--contacts-column-gap);
   padding-block: 16px 96px;
 }
-.contacts-page .contact-form-link {
+.contactsPage .contactFormLink {
   display: none;
 }
-.contact-visit {
+.contactVisit {
   margin-top: 48px;
   padding: 24px;
   background: var(--surface-muted);
   border-radius: var(--radius-card);
 }
-.contact-visit h2 {
+.contactVisit h2 {
   font-size: 1.125rem;
   line-height: 1.333;
   font-weight: 600;
   margin-bottom: 8px;
 }
-.contact-visit p {
+.contactVisit p {
   font-size: 0.875rem;
   margin: 0;
 }
-.contact-requisites {
+.contactRequisites {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: var(--contacts-columns);
@@ -40,78 +40,59 @@
   border-top: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
-.contact-requisites dl {
+.contactRequisites dl {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 24px;
 }
-.contact-requisites dt {
+.contactRequisites dt {
   margin-bottom: 4px;
 }
-.contact-requisites dd {
+.contactRequisites dd {
   font-weight: 500;
   line-height: 1.625;
 }
-.contact-requisites a {
+.contactRequisites a {
   text-decoration: underline;
 }
-.contact-form-panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  padding: 32px;
-}
-.contact-form-panel h2,
-.contact-requisites h2 {
+.contactRequisites h2 {
   font-size: 1.5rem;
   line-height: 1.333;
 }
-.contact-form-panel h2 {
-  margin-bottom: 12px;
-  scroll-margin-block-start: 16px;
-}
 @media (max-width: 1199px) {
-  .contacts-page {
+  .contactsPage {
     --contacts-column-gap: 64px;
   }
 }
 @media (max-width: 1023px) {
-  .contacts-page {
+  .contactsPage {
     --contacts-columns: minmax(0, 1fr) minmax(0, 1.3fr);
     --contacts-column-gap: 32px;
 
     padding-bottom: 64px;
   }
-  .contact-form-panel {
-    padding: 24px;
-  }
 }
 @media (max-width: 767px) {
-  .contacts-page {
+  .contactsPage {
     --contacts-columns: minmax(0, 1fr);
 
     row-gap: 32px;
     padding-top: 8px;
     padding-bottom: 48px;
   }
-  .contact-visit {
+  .contactVisit {
     margin-top: 32px;
     padding: 16px;
   }
-  .contacts-page .contact-form-link {
+  .contactsPage .contactFormLink {
     display: inline-flex;
     margin-bottom: 16px;
     text-decoration-color: currentColor;
   }
-  .contact-form-panel {
-    padding: 24px 16px;
-    border-radius: var(--radius-card);
-  }
-  .contact-requisites {
+  .contactRequisites {
     padding-top: 24px;
   }
-  .contact-form-panel h2,
-  .contact-requisites h2 {
+  .contactRequisites h2 {
     font-size: 1.375rem;
     line-height: 1.364;
   }

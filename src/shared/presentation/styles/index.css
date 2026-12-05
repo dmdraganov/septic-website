@@ -5,18 +5,15 @@
 @import './base.css';
 @import './controls.css';
 @import './steps.css';
-@import '../../../modules/legal-documents/presentation/styles/document-links.css';
 @import './messengers.css';
 @import './breadcrumbs.css';
 @import './page-title.css';
 @import './contact-details.css';
 @import './forms.css';
 @import '../components/forms/action-form.css';
-@import '../../../modules/legal-documents/presentation/styles/consent-field.css';
 @import './modal.css';
 @import './utility.css';
 @import './data-skeleton.css';
-@import '../../../modules/legal-documents/presentation/styles/document.css';
 @import './motion.css';
 
 @source '../../../../node_modules/streamdown/dist/*.js';

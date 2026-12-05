@@ -1,93 +1,93 @@
-.about-main {
+.aboutMain {
   display: grid;
   grid-template-columns: 7fr 5fr;
   gap: 48px;
   align-items: center;
   padding-block: 16px 96px;
 }
-.about-photo {
+.aboutPhoto {
   width: 100%;
   aspect-ratio: 4/3;
   object-fit: cover;
   border-radius: var(--radius-panel);
 }
-.about-copy h2 {
+.aboutCopy h2 {
   margin-bottom: 24px;
 }
-.about-copy > p:not(.section-label) {
+.aboutCopy > p:not(:global(.section-label)) {
   color: var(--muted);
 }
-.about-principles {
+.aboutPrinciples {
   display: grid;
   grid-template-columns: 4fr 8fr;
   gap: 64px;
 }
-.principles-list article {
+.principlesList article {
   display: flex;
   gap: 24px;
   border-top: 1px solid var(--border);
   padding: 24px 0;
 }
-.principles-list article > span {
+.principlesList article > span {
   font-size: 1.25rem;
   color: var(--primary);
   font-weight: 600;
 }
-.principles-list h3 {
+.principlesList h3 {
   font-size: 1.25rem;
   margin-bottom: 8px;
 }
-.principles-list p {
+.principlesList p {
   color: var(--muted);
   margin: 0;
 }
-.about-contacts {
+.aboutContacts {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 64px;
 }
 @media (max-width: 1023px) {
-  .about-main {
+  .aboutMain {
     gap: 32px;
     padding-bottom: 64px;
   }
-  .about-copy h2 {
+  .aboutCopy h2 {
     font-size: 1.75rem;
   }
-  .about-principles,
-  .about-contacts {
+  .aboutPrinciples,
+  .aboutContacts {
     gap: 32px;
   }
-  .about-principles {
+  .aboutPrinciples {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 767px) {
-  .about-main {
+  .aboutMain {
     grid-template-columns: 1fr;
     padding-top: 8px;
     padding-bottom: 48px;
     gap: 24px;
   }
-  .about-copy h2 {
+  .aboutCopy h2 {
     font-size: 1.75rem;
   }
-  .about-copy p {
+  .aboutCopy p {
     font-size: 1rem;
   }
-  .about-principles {
+  .aboutPrinciples {
     gap: 24px;
   }
-  .principles-list article {
+  .principlesList article {
     gap: 16px;
   }
-  .principles-list h3 {
+  .principlesList h3 {
     font-size: 1.125rem;
   }
-  .principles-list p {
+  .principlesList p {
     font-size: 0.875rem;
   }
-  .about-contacts {
+  .aboutContacts {
     grid-template-columns: 1fr;
     gap: 32px;
   }

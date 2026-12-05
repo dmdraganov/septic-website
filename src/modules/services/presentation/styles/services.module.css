@@ -1,42 +1,42 @@
-.services-grid {
+.servicesGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 24px;
   margin-top: 32px;
 }
-.service-preview img {
+.servicePreview img {
   width: 100%;
   aspect-ratio: 16/9;
   object-fit: cover;
   border-radius: var(--radius-card);
 }
-.service-preview:first-child img {
+.servicePreview:first-child img {
   object-position: 70% center;
 }
-.service-preview h3 {
+.servicePreview h3 {
   margin-top: 24px;
   margin-bottom: 12px;
 }
-.service-preview p {
+.servicePreview p {
   max-width: 530px;
   color: var(--muted);
   margin-bottom: 16px;
 }
 @media (max-width: 1023px) {
-  .services-grid {
+  .servicesGrid {
     gap: 24px;
   }
 }
 @media (max-width: 767px) {
-  .services-grid {
+  .servicesGrid {
     grid-template-columns: 1fr;
     gap: 32px;
     margin-top: 24px;
   }
-  .service-preview h3 {
+  .servicePreview h3 {
     margin-top: 16px;
   }
-  .service-preview p {
+  .servicePreview p {
     margin-bottom: 8px;
   }
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import productDetailsStyles from '../styles/product-details.module.css';
+
 export function ProductDescription({
   description,
 }: {
@@ -8,11 +10,11 @@ export function ProductDescription({
   if (!description?.trim()) return null;
   return (
     <section
-      className="product-description"
+      className={productDetailsStyles.productDescription}
       aria-labelledby="description-title"
     >
       <h2 id="description-title">О модели</h2>
-      <div className="product-description-content">
+      <div className={productDetailsStyles.productDescriptionContent}>
         {description
           .split(/\r?\n\s*\r?\n/)
           .map((paragraph) => paragraph.trim())

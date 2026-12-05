@@ -18,7 +18,7 @@ import { authPageHref } from '../return-to';
 
 export function RegisterForm({ returnTo }: { returnTo: string }) {
   const [challenge, setChallenge] = useEmailCodeChallenge('registration');
-  const { consentVersionId, setConsentVersionId, failed, retry } =
+  const { consentVersionId, setConsentVersionId, consentStatus, retry } =
     useConsentVersion();
   const {
     register,
@@ -152,24 +152,10 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
       <ConsentField
         purpose="для создания и ведения кабинета"
         {...register('consent')}
-        disabled={consentVersionId === null}
+        loadStatus={consentStatus}
+        onRetry={retry}
         error={errors.consent?.message}
       />
-      {consentVersionId === null && !failed && (
-        <p className="caption" role="status">
-          Загружаем согласие…
-        </p>
-      )}
-      {failed && (
-        <div>
-          <p className="field-error" role="alert">
-            Не удалось загрузить согласие.
-          </p>
-          <button className="text-button" type="button" onClick={retry}>
-            Повторить загрузку
-          </button>
-        </div>
-      )}
     </AuthForm>
   );
 }

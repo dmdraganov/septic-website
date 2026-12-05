@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
 import { SkeletonStatus } from './Skeleton';
 import { unstable_rethrow } from 'next/navigation';
+import { after } from 'next/server';
 import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
 import { ReloadDataNotice } from './ReloadDataNotice';
 
@@ -11,19 +12,24 @@ type Props<T> = {
   label?: string | null;
   resetKey?: string;
   errorFallback?: ReactNode;
+  errorOperation?: string;
 };
 
 async function Resolved<T>({
   value,
   children,
   errorFallback,
-}: Pick<Props<T>, 'value' | 'children' | 'errorFallback'>) {
+  errorOperation,
+}: Pick<Props<T>, 'value' | 'children' | 'errorFallback' | 'errorOperation'>) {
   let resolved: T;
   try {
     resolved = await value;
   } catch (error) {
     unstable_rethrow(error);
-    logUnexpectedError('ui.load_region', error);
+    // React can forward console output during rendering to the browser in dev.
+    after(() => {
+      logUnexpectedError(errorOperation ?? 'ui.load_region', error);
+    });
     return errorFallback === undefined ? (
       <ReloadDataNotice message="Не удалось загрузить данные." />
     ) : (
@@ -41,6 +47,7 @@ export function AsyncRegion<T>({
   label = 'Загружаем данные…',
   resetKey,
   errorFallback,
+  errorOperation,
 }: Props<T>) {
   return (
     <Suspense
@@ -52,7 +59,11 @@ export function AsyncRegion<T>({
         </>
       }
     >
-      <Resolved value={value} errorFallback={errorFallback}>
+      <Resolved
+        value={value}
+        errorFallback={errorFallback}
+        errorOperation={errorOperation}
+      >
         {children}
       </Resolved>
     </Suspense>

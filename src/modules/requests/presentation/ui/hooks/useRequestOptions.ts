@@ -5,16 +5,24 @@ import type { CatalogOption } from '@/modules/products/presentation/ui/model/cat
 import type { RequestTopic } from '../../../infra/models/request-topic';
 
 type Options = { products: CatalogOption[]; topics: RequestTopic[] };
+type OptionsState =
+  | { status: 'loading' | 'retrying' | 'error'; options: null }
+  | { status: 'ready'; options: Options };
 
 export function useRequestOptions() {
-  const [options, setOptions] = useState<Options | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState<OptionsState>({
+    status: 'loading',
+    options: null,
+  });
+  const { options } = state;
   const pending = useRef<Promise<Options | null> | null>(null);
 
   const load = useCallback(() => {
     if (options) return Promise.resolve(options);
     if (pending.current) return pending.current;
-    setFailed(false);
+    setState((current) =>
+      current.status === 'error' ? { ...current, status: 'retrying' } : current
+    );
     pending.current = fetch('/api/requests/options', {
       signal: AbortSignal.timeout(10_000),
     })
@@ -27,11 +35,11 @@ export function useRequestOptions() {
           !Array.isArray(data.products)
         )
           throw new Error('Invalid request options');
-        setOptions(data);
+        setState({ status: 'ready', options: data });
         return data;
       })
       .catch(() => {
-        setFailed(true);
+        setState({ status: 'error', options: null });
         return null;
       })
       .finally(() => {
@@ -40,5 +48,5 @@ export function useRequestOptions() {
     return pending.current;
   }, [options]);
 
-  return { options, failed, load };
+  return { ...state, load };
 }

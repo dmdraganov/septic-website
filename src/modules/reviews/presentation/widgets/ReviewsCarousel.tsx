@@ -4,6 +4,7 @@ import { type Review } from '../../domain/review';
 import { ReviewCard } from '../components/ReviewCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import reviewsStyles from '../styles/reviews.module.css';
 
 export function ReviewsCarousel({
   reviews,
@@ -90,15 +91,15 @@ export function ReviewsCarousel({
 
   return (
     <>
-      <div className="reviews-controls">
+      <div className={reviewsStyles.reviewsControls}>
         {canScroll ? (
           <div
-            className="reviews-navigation"
+            className={reviewsStyles.reviewsNavigation}
             role="group"
             aria-label="Навигация по отзывам"
           >
             <span
-              className="reviews-counter"
+              className={reviewsStyles.reviewsCounter}
               role="status"
               aria-live="polite"
               aria-atomic="true"
@@ -108,7 +109,7 @@ export function ReviewsCarousel({
               {reviews.length}
             </span>
             <button
-              className="icon-button reviews-arrow"
+              className={`icon-button ${reviewsStyles.reviewsArrow}`}
               aria-label="Предыдущие отзывы"
               aria-controls={trackId}
               aria-disabled={range.first === 0}
@@ -120,7 +121,7 @@ export function ReviewsCarousel({
               <ChevronLeft aria-hidden="true" />
             </button>
             <button
-              className="icon-button reviews-arrow"
+              className={`icon-button ${reviewsStyles.reviewsArrow}`}
               aria-label="Следующие отзывы"
               aria-controls={trackId}
               aria-disabled={last === reviews.length}
@@ -141,7 +142,7 @@ export function ReviewsCarousel({
       <div
         ref={trackRef}
         id={trackId}
-        className="reviews-track"
+        className={reviewsStyles.reviewsTrack}
         role="group"
         aria-roledescription={canScroll ? 'слайдер' : undefined}
         aria-labelledby={titleId}
@@ -171,7 +172,7 @@ export function ReviewsCarousel({
         {reviews.map((review, index) => (
           <div
             key={review.id}
-            className="review-slide"
+            className={reviewsStyles.reviewSlide}
             role="group"
             aria-label={`Отзыв ${index + 1} из ${reviews.length}`}
             inert={index < range.first || index >= last}

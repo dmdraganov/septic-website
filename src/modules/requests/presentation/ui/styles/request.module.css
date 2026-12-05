@@ -1,11 +1,11 @@
-.request-form-modal[open] {
+.requestFormModal[open] {
   display: flex;
   flex-direction: column;
   padding: 0;
   overflow: hidden;
 }
 
-.request-form-modal .modal-header {
+.requestFormModal :global(.modal-header) {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -15,17 +15,17 @@
   border-bottom: 1px solid var(--border);
 }
 
-.request-form-modal .modal-header h2 {
+.requestFormModal :global(.modal-header) h2 {
   margin: 0;
   padding: 0;
 }
 
-.request-form-modal .modal-close {
+.requestFormModal :global(.modal-close) {
   position: static;
   flex-shrink: 0;
 }
 
-.request-modal-body {
+.requestModalBody {
   min-height: 0;
   padding: 16px 32px 32px;
   overflow-y: auto;
@@ -33,25 +33,25 @@
   scroll-padding-block: 12px;
 }
 
-.request-modal-description {
+.requestModalDescription {
   margin: 0;
   font-size: 0.875rem;
 }
 
 @media (max-width: 767px) {
-  .request-form-modal .modal-header {
+  .requestFormModal :global(.modal-header) {
     padding: calc(12px + env(safe-area-inset-top))
       calc(8px + env(safe-area-inset-right)) 8px
       calc(16px + env(safe-area-inset-left));
   }
 
-  .request-modal-body {
+  .requestModalBody {
     padding: 16px calc(16px + env(safe-area-inset-right))
       calc(24px + env(safe-area-inset-bottom))
       calc(16px + env(safe-area-inset-left));
   }
 
-  .request-success-modal {
+  .requestSuccessModal {
     height: fit-content;
     width: min(
       560px,
@@ -67,7 +67,7 @@
     padding: 24px 16px;
     box-shadow: var(--shadow-dialog);
   }
-  .request-success-modal .modal-close {
+  .requestSuccessModal :global(.modal-close) {
     top: 8px;
     right: 8px;
   }

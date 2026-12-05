@@ -17,6 +17,7 @@ import { getSiteOrigin } from '@/shared/config/site-origin';
 import { breadcrumbList } from '@/shared/presentation/structured-data/breadcrumbs';
 import { JsonLd } from '@/shared/presentation/structured-data/JsonLd';
 import { PageTitle } from '@/shared/presentation/widgets/PageTitle';
+import productDetailsStyles from '@/modules/products/presentation/ui/styles/product-details.module.css';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -81,11 +82,11 @@ export default async function Product({ params }: Props) {
           ]}
         />
       )}
-      <div className="product-page container">
+      <div className={`${productDetailsStyles.productPage} container`}>
         <ProductNavigation name={product.name} />
-        <div className="product-detail-grid">
+        <div className={productDetailsStyles.productDetailGrid}>
           <ProductGallery name={product.name} images={product.images} />
-          <div className="product-primary">
+          <div className={productDetailsStyles.productPrimary}>
             <ProductOverview product={product} />
             <ProductAssistantButton product={product} />
           </div>

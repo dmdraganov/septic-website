@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useAssistantChat } from '../hooks/useAssistantChat';
+import toolbarStyles from '../styles/toolbar.module.css';
 
 export function AssistantChatToolbar() {
   const { model, messageForm, hasMessages, reset, isPreparingHandoff } =
@@ -23,7 +24,7 @@ export function AssistantChatToolbar() {
   if (confirmReset) {
     return (
       <div
-        className="assistant-chat-reset-confirm"
+        className={toolbarStyles.assistantChatResetConfirm}
         role="group"
         aria-label="Начать новый диалог?"
       >
@@ -53,11 +54,11 @@ export function AssistantChatToolbar() {
   if (!model && !canReset) return null;
 
   return (
-    <div className="assistant-chat-toolbar">
+    <div className={toolbarStyles.assistantChatToolbar}>
       {model && <span>О модели {model.name}</span>}
       <button
         ref={resetTrigger}
-        className="assistant-chat-reset"
+        className={toolbarStyles.assistantChatReset}
         aria-hidden={!canReset}
         disabled={!canReset || isPreparingHandoff}
         onClick={() => setConfirmReset(true)}

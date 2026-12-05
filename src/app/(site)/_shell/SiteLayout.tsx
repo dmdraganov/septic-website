@@ -6,6 +6,8 @@ import { Header } from './Header';
 import Link from 'next/link';
 import { useOpenRequest } from '@/modules/requests/presentation/ui/hooks/useRequest';
 import { type ReactNode } from 'react';
+import headerStyles from './header.module.css';
+import styles from './site-layout.module.css';
 
 export function SiteLayout({
   children,
@@ -26,16 +28,16 @@ export function SiteLayout({
 }) {
   const openRequest = useOpenRequest();
   return (
-    <>
+    <div className={styles.layout}>
       <a className="skip-link" href="#main-content">
         Перейти к содержимому
       </a>
       {invitation ? (
-        <header className="site-header">
-          <div className="header-inner container">
+        <header className={headerStyles.siteHeader}>
+          <div className={`${headerStyles.headerInner} container`}>
             <Brand />
             <Link
-              className="invitation-contact"
+              className={headerStyles.invitationContact}
               href="/contacts"
               referrerPolicy="no-referrer"
             >
@@ -53,10 +55,10 @@ export function SiteLayout({
           retrySession={retrySession}
         />
       )}
-      <main id="main-content" tabIndex={-1}>
+      <main className={styles.main} id="main-content" tabIndex={-1}>
         {children}
       </main>
       {invitation ? null : <Footer />}
-    </>
+    </div>
   );
 }

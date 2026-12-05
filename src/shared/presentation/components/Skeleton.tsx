@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import clsx from 'clsx';
+import styles from './skeleton.module.css';
 
 export function Skeleton({ className }: { className: string }) {
   return (
@@ -7,6 +8,7 @@ export function Skeleton({ className }: { className: string }) {
       aria-hidden="true"
       className={clsx(
         'block max-w-full rounded-(--radius-control) bg-[var(--skeleton-fill,var(--surface-muted))]',
+        styles.skeleton,
         className
       )}
     />

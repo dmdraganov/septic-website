@@ -1,0 +1,27 @@
+.contactFormPanel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 32px;
+}
+.contactFormPanel h2 {
+  font-size: 1.5rem;
+  line-height: 1.333;
+  margin-bottom: 12px;
+  scroll-margin-block-start: 16px;
+}
+@media (max-width: 1023px) {
+  .contactFormPanel {
+    padding: 24px;
+  }
+}
+@media (max-width: 767px) {
+  .contactFormPanel {
+    padding: 24px 16px;
+    border-radius: var(--radius-card);
+  }
+  .contactFormPanel h2 {
+    font-size: 1.375rem;
+    line-height: 1.364;
+  }
+}

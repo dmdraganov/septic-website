@@ -15,6 +15,7 @@ import type { ReviewPublicationTerms } from '../../domain/review-consent';
 import { ReviewPublicationFields } from '../components/ReviewPublicationFields';
 
 import type { ReviewSource } from '../../domain/review-source';
+import reviewInviteStyles from '../styles/review-invite.module.css';
 
 export function ReviewForm({
   source,
@@ -44,7 +45,7 @@ export function ReviewForm({
     submissionError,
     isSubmitting,
     consentVersionId,
-    consentFailed,
+    consentStatus,
     retryConsent,
     resultHeading,
     submit,
@@ -123,7 +124,7 @@ export function ReviewForm({
             />
           </FormField>
           {profileAvatar ? (
-            <div className="avatar-upload">
+            <div className={reviewInviteStyles.avatarUpload}>
               <Image
                 src={profileAvatar}
                 alt="Фото из вашего профиля"
@@ -145,7 +146,7 @@ export function ReviewForm({
               <span className="caption" id="avatar-help">
                 JPG, PNG или WebP, до 2 МБ.
               </span>
-              <div className="avatar-upload">
+              <div className={reviewInviteStyles.avatarUpload}>
                 {avatar ? (
                   <Image
                     sizes="64px"
@@ -157,7 +158,11 @@ export function ReviewForm({
                 ) : (
                   <ImagePlus aria-hidden="true" />
                 )}
-                <div className={accountReview ? 'avatar-picker' : undefined}>
+                <div
+                  className={
+                    accountReview ? reviewInviteStyles.avatarPicker : undefined
+                  }
+                >
                   <input
                     id="review-avatar"
                     {...photoInput}
@@ -207,7 +212,8 @@ export function ReviewForm({
           <ConsentField
             purpose="для рассмотрения отзыва"
             {...register('consent')}
-            disabled={consentVersionId === null}
+            loadStatus={consentStatus}
+            onRetry={retryConsent}
             error={errors.consent?.message}
           />
           {publicationTerms && (
@@ -217,20 +223,6 @@ export function ReviewForm({
               expanded={wantsPublication}
               errors={errors.publication}
             />
-          )}
-          {consentFailed && (
-            <div>
-              <p className="field-error" role="alert">
-                Не удалось загрузить согласие.
-              </p>
-              <button
-                className="text-button"
-                type="button"
-                onClick={retryConsent}
-              >
-                Повторить загрузку
-              </button>
-            </div>
           )}
           <SubmitButton
             submitting={isSubmitting}

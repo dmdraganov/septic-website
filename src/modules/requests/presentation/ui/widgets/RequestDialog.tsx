@@ -12,6 +12,7 @@ import { REQUEST_TOPICS } from '../../../domain/request-topic';
 import type { RequestTopic } from '../../../infra/models/request-topic';
 import type { RequestDraft } from '../model/request';
 import { RequestForm } from './RequestForm';
+import requestStyles from '../styles/request.module.css';
 
 function getRequestTitle(
   topicId: RequestDraft['topicId'],
@@ -42,13 +43,20 @@ export function RequestDialog() {
       title={isSuccess ? 'Заявка отправлена' : title}
       showHeading={!isSuccess}
       descriptionId={isSuccess ? undefined : descriptionId}
-      className={isSuccess ? 'request-success-modal' : 'request-form-modal'}
+      className={
+        isSuccess
+          ? requestStyles.requestSuccessModal
+          : requestStyles.requestFormModal
+      }
     >
       {isSuccess ? (
         <RequestForm inDialog />
       ) : (
-        <div className="request-modal-body">
-          <p className="muted request-modal-description" id={descriptionId}>
+        <div className={requestStyles.requestModalBody}>
+          <p
+            className={`muted ${requestStyles.requestModalDescription}`}
+            id={descriptionId}
+          >
             Расскажите немного о задаче — это поможет подобрать решение.
           </p>
           <RequestForm inDialog />

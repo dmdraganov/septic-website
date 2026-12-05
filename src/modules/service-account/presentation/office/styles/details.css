@@ -43,7 +43,7 @@
   align-items: center;
   gap: 0.375rem;
 }
-#request-account {
+:where(.office) #request-account {
   scroll-margin-block-start: 4.75rem;
 }
 .office-request-account {
@@ -200,10 +200,10 @@
 .office-detail-list li + li {
   border-top: 1px solid var(--border);
 }
-#visits li[id] {
+:where(.office) #visits li[id] {
   scroll-margin-block-start: 1rem;
 }
-#visits li[id]:target {
+:where(.office) #visits li[id]:target {
   background: var(--primary-subtle);
 }
 .office-history {
@@ -395,10 +395,6 @@
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.office-product-preview .product-purchase span.button {
-  cursor: default;
-  justify-content: center;
-}
 .office-pre-wrap {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -471,8 +467,7 @@
 .office-service-summary .action-form {
   max-width: 30rem;
 }
-[id^='calendar-visit-'],
-[id^='today-visit-'] {
+:where(.office) :is([id^='calendar-visit-'], [id^='today-visit-']) {
   scroll-margin-block: 1.5rem;
 }
 

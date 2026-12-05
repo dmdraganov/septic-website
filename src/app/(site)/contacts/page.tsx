@@ -1,4 +1,3 @@
-import './contacts.css';
 import { publicPageMetadata } from '@/shared/config/public-page-metadata';
 import { getSiteOrigin } from '@/shared/config/site-origin';
 import { legalDetails } from '@/shared/config/legal-details';
@@ -9,6 +8,7 @@ import { ContactDetails } from '@/shared/presentation/widgets/ContactDetails';
 import { ContactVisit } from '@/app/(site)/contacts/_components/ContactVisit';
 import { PageTitle } from '@/shared/presentation/widgets/PageTitle';
 import { ArrowDown } from 'lucide-react';
+import contactsStyles from './contacts.module.css';
 
 const path = '/contacts';
 const title = 'Контакты';
@@ -45,9 +45,12 @@ export default function Contacts() {
         title={title}
         intro="Обсудим подбор, монтаж или обслуживание. Выберите удобный способ связи."
       />
-      <div className="contacts-page container">
+      <div className={`${contactsStyles.contactsPage} container`}>
         <div>
-          <a className="arrow-link contact-form-link" href="#contact-request">
+          <a
+            className={`arrow-link ${contactsStyles.contactFormLink}`}
+            href="#contact-request"
+          >
             Оставить заявку
             <ArrowDown size={20} aria-hidden="true" />
           </a>
@@ -57,7 +60,7 @@ export default function Contacts() {
         <ContactRequest />
         {companyRows.length > 0 && (
           <section
-            className="contact-requisites"
+            className={contactsStyles.contactRequisites}
             aria-labelledby="contact-requisites-title"
           >
             <h2 id="contact-requisites-title">Реквизиты компании</h2>

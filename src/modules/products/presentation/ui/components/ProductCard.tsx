@@ -11,6 +11,8 @@ import {
 import { ArrowRight } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import catalogStyles from '../styles/catalog.module.css';
+import priceStyles from '../styles/price.module.css';
 
 export function ProductCard({
   product,
@@ -31,9 +33,9 @@ export function ProductCard({
     previewImageSrc ??
     product.images.find(({ path }) => mediaFilename('products', path))?.path;
   return (
-    <article className="product-card">
+    <article className={catalogStyles.productCard}>
       <Link
-        className="product-photo"
+        className={catalogStyles.productPhoto}
         href={href}
         tabIndex={-1}
         aria-hidden="true"
@@ -56,9 +58,11 @@ export function ProductCard({
         <h3>
           <Link href={href}>{product.name}</Link>
         </h3>
-        {users ? <p className="product-users">Для {users}</p> : null}
+        {users ? (
+          <p className={catalogStyles.productUsers}>Для {users}</p>
+        ) : null}
         {capacity || drainage ? (
-          <dl className="card-specs">
+          <dl className={catalogStyles.cardSpecs}>
             {capacity ? (
               <div>
                 <dt>Производительность</dt>
@@ -74,9 +78,13 @@ export function ProductCard({
           </dl>
         ) : null}
       </div>
-      {product.summary && <p className="product-summary">{product.summary}</p>}
-      <div className="card-bottom">
-        <p className="price">{formatPrice(Number(product.price))}</p>
+      {product.summary && (
+        <p className={catalogStyles.productSummary}>{product.summary}</p>
+      )}
+      <div className={catalogStyles.cardBottom}>
+        <p className={priceStyles.price}>
+          {formatPrice(Number(product.price))}
+        </p>
         <p className="caption">Оборудование, без монтажа</p>
         <Link
           className="button secondary wide"

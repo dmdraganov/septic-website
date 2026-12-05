@@ -6,6 +6,7 @@ import { ReviewDate } from './ReviewDate';
 import { Modal } from '@/shared/presentation/components/Modal';
 import Link from 'next/link';
 import { useLayoutEffect, useRef, useState } from 'react';
+import reviewsStyles from '../styles/reviews.module.css';
 
 export function ReviewCard({ review }: { review: Review }) {
   const { productName, productSlug } = review;
@@ -25,17 +26,20 @@ export function ReviewCard({ review }: { review: Review }) {
   }, [review.text]);
 
   return (
-    <article className="review-card" aria-label={`Отзыв: ${review.author}`}>
-      <header className="review-card-top">
-        <div className="review-card-author">
+    <article
+      className={reviewsStyles.reviewCard}
+      aria-label={`Отзыв: ${review.author}`}
+    >
+      <header className={reviewsStyles.reviewCardTop}>
+        <div className={reviewsStyles.reviewCardAuthor}>
           <ReviewAvatar review={review} lazy />
           <div>
             <h3>{review.author}</h3>
-            <div className="review-card-meta">
+            <div className={reviewsStyles.reviewCardMeta}>
               <ReviewDate date={review.date} />
               {productName && productSlug ? (
                 <Link
-                  className="review-model"
+                  className={reviewsStyles.reviewModel}
                   href={`/products/${productSlug}`}
                 >
                   {productName}
@@ -45,16 +49,16 @@ export function ReviewCard({ review }: { review: Review }) {
           </div>
         </div>
       </header>
-      <p ref={textRef} className="review-card-text">
+      <p ref={textRef} className={reviewsStyles.reviewCardText}>
         {review.text}
       </p>
       {review.publicationConditions && (
         <p className="caption">{review.publicationConditions}</p>
       )}
       {truncated ? (
-        <div className="review-card-actions">
+        <div className={reviewsStyles.reviewCardActions}>
           <button
-            className="text-button review-expand"
+            className={`text-button ${reviewsStyles.reviewExpand}`}
             aria-haspopup="dialog"
             aria-label={`Читать отзыв полностью: ${review.author}`}
             onClick={() => setOpen(true)}
@@ -67,19 +71,19 @@ export function ReviewCard({ review }: { review: Review }) {
         open={open}
         onClose={() => setOpen(false)}
         title={`Отзыв: ${review.author}`}
-        className="review-modal"
+        className={reviewsStyles.reviewModal}
       >
         <h2 data-initial-focus tabIndex={-1}>
           Отзыв: {review.author}
         </h2>
-        <div className="review-dialog-meta">
+        <div className={reviewsStyles.reviewDialogMeta}>
           <ReviewAvatar review={review} />
           <div>
             <ReviewDate date={review.date} />
             {productName ? <p className="caption">{productName}</p> : null}
           </div>
         </div>
-        <p className="review-full-text">{review.text}</p>
+        <p className={reviewsStyles.reviewFullText}>{review.text}</p>
         {review.publicationConditions && (
           <p className="caption">{review.publicationConditions}</p>
         )}

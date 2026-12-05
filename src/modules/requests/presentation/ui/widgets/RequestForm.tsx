@@ -3,8 +3,10 @@
 import { ModelSelect } from '@/modules/products/presentation/ui/components/ModelSelect';
 import { useRequestSelector, useRequestTopics } from '../hooks/useRequest';
 import { ConsentField } from '@/modules/legal-documents/presentation/components/ConsentField';
+import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { FormFeedback } from '@/shared/presentation/components/forms/FormFeedback';
 import { FormField } from '@/shared/presentation/components/forms/FormField';
+import { FormLoadFeedback } from '@/shared/presentation/components/forms/FormLoadFeedback';
 import { PhoneInput } from '@/shared/presentation/components/forms/PhoneInput';
 import { SubmitButton } from '@/shared/presentation/components/forms/SubmitButton';
 import { useConsentVersion } from '@/modules/legal-documents/presentation/hooks/useConsentVersion';
@@ -22,12 +24,14 @@ export function RequestForm({ inDialog = false }: { inDialog?: boolean }) {
 
 function RequestFields() {
   const topics = useRequestTopics();
-  const { options, failed: optionsFailed, load } = usePublicRequestOptions();
+  const { options, status: optionsStatus, load } = usePublicRequestOptions();
+  const optionsLoading =
+    optionsStatus === 'loading' || optionsStatus === 'retrying';
   useEffect(() => {
     void load();
   }, [load]);
   const submissionError = useRequestSelector((state) => state.submissionError);
-  const { consentVersionId, setConsentVersionId, failed, retry } =
+  const { consentVersionId, setConsentVersionId, consentStatus, retry } =
     useConsentVersion();
   const {
     id,
@@ -39,35 +43,26 @@ function RequestFields() {
     getInputProps,
     submit,
   } = useRequestForm(consentVersionId, setConsentVersionId);
+  const optionsErrorId = `${id}-options-error`;
+  const topicField = getFormFieldProps('topicId');
+  const modelField = getFormFieldProps('productId');
+  const canSubmit = consentVersionId !== null && options !== null;
 
   return (
     <form
       className="request-form"
       noValidate
       aria-busy={isSubmitting}
-      onSubmit={submit}
+      onSubmit={(event) => {
+        if (canSubmit) void submit(event);
+        else event.preventDefault();
+      }}
     >
       <FormFeedback message={validationMessage} />
       {submissionError && (
         <p className="field-error" role="alert">
           {submissionError}
         </p>
-      )}
-      {optionsFailed ? (
-        <div>
-          <p className="field-error" role="alert">
-            Не удалось загрузить темы обращения и модели.
-          </p>
-          <button
-            className="text-button"
-            type="button"
-            onClick={() => void load()}
-          >
-            Повторить загрузку
-          </button>
-        </div>
-      ) : (
-        !options && <p role="status">Загружаем параметры заявки…</p>
       )}
       <fieldset className="request-fields" disabled={isSubmitting}>
         <div className="form-grid">
@@ -97,26 +92,52 @@ function RequestFields() {
             Укажите ближайший населённый пункт или СНТ. До 50 символов.
           </span>
         </FormField>
-        <FormField {...getFormFieldProps('topicId')} label="Тема обращения *">
-          <select
-            key={options ? 'ready' : 'loading'}
-            {...getInputProps('topicId')}
-            disabled={!options}
-            required
-          >
-            {topics.map((topic) => (
-              <option key={topic.id} value={topic.id}>
-                {topic.name}
-              </option>
-            ))}
-          </select>
+        <FormField {...topicField} label="Тема обращения *">
+          {optionsLoading ? (
+            <Skeleton className="h-12 w-full" />
+          ) : (
+            <select
+              key={options ? 'ready' : 'unavailable'}
+              {...(options
+                ? getInputProps('topicId')
+                : { id: topicField.id, 'aria-describedby': optionsErrorId })}
+              disabled={!options}
+              required
+            >
+              {options ? (
+                topics.map((topic) => (
+                  <option key={topic.id} value={topic.id}>
+                    {topic.name}
+                  </option>
+                ))
+              ) : (
+                <option value="">Темы недоступны</option>
+              )}
+            </select>
+          )}
         </FormField>
-        <FormField {...getFormFieldProps('productId')} label="Модель">
-          <ModelSelect
-            key={options ? 'ready' : 'loading'}
-            valueKey="id"
-            {...getInputProps('productId')}
-            disabled={!options}
+        <FormField {...modelField} label="Модель">
+          {optionsLoading ? (
+            <Skeleton className="h-12 w-full" />
+          ) : (
+            <ModelSelect
+              key={options ? 'ready' : 'unavailable'}
+              valueKey="id"
+              emptyLabel={options ? undefined : 'Модели недоступны'}
+              {...(options
+                ? getInputProps('productId')
+                : { id: modelField.id, 'aria-describedby': optionsErrorId })}
+              disabled={!options}
+            />
+          )}
+          <FormLoadFeedback
+            status={optionsStatus}
+            loadingMessage="Загружаем темы и модели…"
+            errorMessage="Не удалось загрузить темы обращения и модели."
+            retryLabel="Повторить загрузку тем и моделей"
+            onRetry={() => void load()}
+            controlId={topicField.id}
+            errorId={optionsErrorId}
           />
         </FormField>
         <FormField {...getFormFieldProps('text')} label="Комментарий">
@@ -133,23 +154,11 @@ function RequestFields() {
         <ConsentField
           purpose="для ответа на заявку"
           {...register('consent')}
-          disabled={consentVersionId === null}
+          loadStatus={consentStatus}
+          onRetry={retry}
           error={errors.consent?.message}
         />
-        {failed && (
-          <div>
-            <p className="field-error" role="alert">
-              Не удалось загрузить согласие.
-            </p>
-            <button className="text-button" type="button" onClick={retry}>
-              Повторить загрузку
-            </button>
-          </div>
-        )}
-        <SubmitButton
-          submitting={isSubmitting}
-          disabled={consentVersionId === null || !options}
-        >
+        <SubmitButton submitting={isSubmitting} disabled={!canSubmit}>
           Отправить заявку
         </SubmitButton>
       </fieldset>

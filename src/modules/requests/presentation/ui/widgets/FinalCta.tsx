@@ -1,11 +1,15 @@
 'use client';
 
 import { RequestButton } from '../components/RequestButton';
+import finalCtaStyles from '../styles/final-cta.module.css';
 
 export function FinalCta() {
   return (
-    <section className="cta-section container" aria-labelledby="cta-title">
-      <div className="cta-panel">
+    <section
+      className={`${finalCtaStyles.ctaSection} container`}
+      aria-labelledby="cta-title"
+    >
+      <div className={finalCtaStyles.ctaPanel}>
         <div>
           <h2 id="cta-title">
             Поможем выбрать септик

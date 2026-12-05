@@ -3,6 +3,7 @@
 import { type Review } from '../../domain/review';
 import { mediaFilename } from '@/shared/domain/media/image';
 import Image from 'next/image';
+import reviewsStyles from '../styles/reviews.module.css';
 
 export function ReviewAvatar({
   review,
@@ -16,7 +17,7 @@ export function ReviewAvatar({
   return (
     <Image
       sizes="48px"
-      className="review-avatar"
+      className={reviewsStyles.reviewAvatar}
       src={review.avatar}
       alt={`Фото автора: ${review.author}`}
       width={48}

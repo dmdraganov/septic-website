@@ -1,10 +1,10 @@
-.product-page {
+.productPage {
   padding-block: 48px 64px;
 }
-.product-catalog-navigation {
+.productCatalogNavigation {
   display: none;
 }
-.product-detail-grid {
+.productDetailGrid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-areas:
@@ -12,37 +12,37 @@
     'gallery-details gallery-details gallery-details gallery-details gallery-details gallery-details gallery-details primary primary primary primary primary';
   gap: 16px 24px;
 }
-.product-primary,
-.product-detail-grid > .product-overview {
+.productPrimary,
+.productDetailGrid > .productOverview {
   grid-area: primary;
 }
-.product-primary {
+.productPrimary {
   align-self: start;
 }
-.product-gallery {
+.productGallery {
   grid-area: gallery;
   align-self: start;
 }
-.product-gallery-details {
+.productGalleryDetails {
   grid-area: gallery-details;
 }
-.product-overview {
+.productOverview {
   display: flex;
   flex-direction: column;
 }
-.product-gallery,
-.product-gallery-details,
-.product-overview,
-.product-description > * {
+.productGallery,
+.productGalleryDetails,
+.productOverview,
+.productDescription > * {
   min-width: 0;
 }
-.product-overview .section-label {
+.productOverview :global(.section-label) {
   margin-bottom: 8px;
 }
-.product-overview .intro {
+.productOverview :global(.intro) {
   margin: 16px 0 24px;
 }
-.product-highlights {
+.productHighlights {
   display: grid;
   gap: 16px;
   padding-block: 24px;
@@ -50,13 +50,13 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.571;
 }
-.product-highlights > div {
+.productHighlights > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
-.product-highlights dt {
+.productHighlights dt {
   min-width: 0;
   overflow-wrap: anywhere;
   display: flex;
@@ -65,56 +65,60 @@
   font-size: 0.875rem;
   color: var(--muted);
 }
-.product-highlights dt svg {
+.productHighlights dt svg {
   width: 20px;
   height: 20px;
   color: var(--primary);
 }
-.product-highlights dd {
+.productHighlights dd {
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 0.875rem;
   font-weight: 600;
   text-align: right;
 }
-.product-price {
+.productPrice {
   font-size: 2rem;
   margin-top: 0;
 }
-.product-purchase {
+.productPurchase {
   margin-top: auto;
   padding-top: 24px;
 }
-.product-price-note {
+.productPriceNote {
   margin-bottom: 0;
 }
-.product-purchase-action > .button {
+.productPurchaseAction > :global(.button) {
   margin-top: 24px;
 }
-.overview-note {
+.productPurchase .productPreviewButton:global(.button) {
+  cursor: default;
+  justify-content: center;
+}
+.overviewNote {
   margin: 12px 0 0;
 }
-.product-assistant-trigger {
+.productAssistantTrigger {
   margin-top: 16px;
   max-width: 100%;
   line-height: 1.5;
   text-align: left;
 }
-.product-assistant-trigger svg {
+.productAssistantTrigger svg {
   flex-shrink: 0;
 }
-.product-description {
+.productDescription {
   padding-top: 64px;
   display: grid;
   gap: 32px;
 }
-.product-description-content {
+.productDescriptionContent {
   display: grid;
   gap: 24px;
   max-width: 56rem;
   color: var(--text);
 }
-.product-description-content p {
+.productDescriptionContent p {
   margin: 0;
   font-size: 1rem;
   line-height: 1.625;
@@ -123,14 +127,14 @@
 .characteristics {
   padding-top: 64px;
 }
-.spec-table {
+.specTable {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 64px;
   margin-top: 32px;
   font-variant-numeric: tabular-nums;
 }
-.spec-table > div {
+.specTable > div {
   display: flex;
   justify-content: space-between;
   gap: 24px;
@@ -139,58 +143,58 @@
   font-size: 0.875rem;
   line-height: 1.571;
 }
-.spec-table dt {
+.specTable dt {
   color: var(--muted);
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.spec-table dd {
+.specTable dd {
   font-weight: 600;
   text-align: right;
   flex-shrink: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.spec-notes {
+.specNotes {
   margin-top: 24px;
   max-width: 850px;
   color: var(--muted);
   font-size: 0.875rem;
 }
-.spec-notes p {
+.specNotes p {
   margin-bottom: 8px;
   line-height: 1.571;
 }
-.spec-notes p:last-child {
+.specNotes p:last-child {
   margin-bottom: 0;
 }
 @media (min-width: 1024px) and (max-width: 1279px) {
-  .product-overview .intro {
+  .productOverview :global(.intro) {
     margin: 8px 0 16px;
   }
-  .product-highlights {
+  .productHighlights {
     gap: 12px;
     padding-block: 16px;
   }
-  .product-purchase {
+  .productPurchase {
     padding-top: 16px;
   }
-  .product-purchase-action > .button {
+  .productPurchaseAction > :global(.button) {
     margin-top: 16px;
   }
-  .overview-note {
+  .overviewNote {
     margin-top: 8px;
   }
 }
 @media (max-width: 1023px) {
-  .product-detail-grid {
+  .productDetailGrid {
     grid-template-columns: 1fr;
     grid-template-areas:
       'gallery'
       'gallery-details'
       'primary';
   }
-  html:has(.product-purchase-bar) {
+  html:has(.productPurchaseBar) {
     --product-purchase-space: var(
       --product-purchase-height,
       calc(96px + env(safe-area-inset-bottom))
@@ -198,10 +202,7 @@
     scroll-behavior: auto;
     scroll-padding-block-end: calc(var(--product-purchase-space) + 12px);
   }
-  body:has(.product-purchase-bar) {
-    padding-block-end: var(--product-purchase-space);
-  }
-  .product-purchase-bar {
+  .productPurchaseBar {
     position: fixed;
     z-index: 10;
     inset: auto 0 0;
@@ -218,106 +219,106 @@
     border-block-start: 1px solid var(--border);
     background: var(--surface);
   }
-  .product-purchase-bar .product-price {
+  .productPurchaseBar .productPrice {
     grid-area: price;
     margin: 0;
   }
-  .product-purchase-bar .product-price-note {
+  .productPurchaseBar .productPriceNote {
     grid-area: note;
   }
-  .product-overview .product-purchase-bar > .button {
+  .productOverview .productPurchaseBar > :global(.button) {
     grid-area: apply;
     max-width: none;
     margin: 0;
     padding: 8px 12px;
     text-wrap: balance;
   }
-  .product-purchase-bar .button svg {
+  .productPurchaseBar :global(.button) svg {
     display: none;
   }
-  .product-purchase:has(> .product-purchase-bar) {
+  .productPurchase:has(> .productPurchaseBar) {
     padding-top: 0;
   }
-  .product-primary,
-  .product-overview,
-  .product-gallery,
-  .product-gallery-details {
+  .productPrimary,
+  .productOverview,
+  .productGallery,
+  .productGalleryDetails {
     max-width: 720px;
   }
-  .product-gallery {
+  .productGallery {
     margin-top: 8px;
   }
-  .product-overview .button {
+  .productOverview :global(.button) {
     max-width: 420px;
   }
-  .product-highlights {
+  .productHighlights {
     max-width: 600px;
   }
-  .spec-table {
+  .specTable {
     gap: 0 32px;
   }
 }
 @media (max-width: 767px) {
-  .product-page {
+  .productPage {
     padding-top: 24px;
     padding-bottom: 48px;
   }
-  .product-page > .breadcrumbs {
+  .productPage > :global(.breadcrumbs) {
     display: none;
   }
-  .product-catalog-navigation {
+  .productCatalogNavigation {
     display: block;
     margin-bottom: 24px;
   }
-  .product-catalog-navigation .arrow-link {
+  .productCatalogNavigation :global(.arrow-link) {
     gap: 8px;
     font-size: 1rem;
     line-height: 1.5;
     font-weight: 500;
   }
-  .product-overview .section-label {
+  .productOverview :global(.section-label) {
     margin-bottom: 8px;
   }
-  .product-overview h1 {
+  .productOverview h1 {
     font-size: 2rem;
   }
-  .product-overview .intro {
+  .productOverview :global(.intro) {
     margin: 8px 0 16px;
   }
-  .product-highlights {
+  .productHighlights {
     gap: 12px;
     padding-block: 16px;
   }
-  .product-purchase {
+  .productPurchase {
     padding-top: 16px;
   }
-  .product-purchase-action > .button {
+  .productPurchaseAction > :global(.button) {
     margin-top: 16px;
   }
-  .product-highlights > div {
+  .productHighlights > div {
     gap: 12px;
   }
-  .product-price {
+  .productPrice {
     font-size: 1.75rem;
   }
-  .product-description {
+  .productDescription {
     gap: 24px;
     padding-top: 48px;
   }
-  .product-description-content {
+  .productDescriptionContent {
     gap: 16px;
   }
   .characteristics {
     padding-top: 48px;
   }
-  .spec-table {
+  .specTable {
     grid-template-columns: 1fr;
     margin-top: 24px;
   }
-  .spec-table > div {
+  .specTable > div {
     gap: 16px;
   }
-  .spec-table dd {
+  .specTable dd {
     white-space: normal;
     flex-shrink: 1;
     min-width: 75px;

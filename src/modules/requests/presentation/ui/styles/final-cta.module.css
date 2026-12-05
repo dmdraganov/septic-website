@@ -1,7 +1,7 @@
-.cta-section {
+.ctaSection {
   padding-block: 64px;
 }
-.cta-panel {
+.ctaPanel {
   background: var(--dark);
   color: var(--inverse);
   border-radius: var(--radius-panel);
@@ -11,54 +11,54 @@
   justify-content: space-between;
   gap: 48px;
 }
-.cta-panel h2 {
+.ctaPanel h2 {
   max-width: 730px;
 }
-.cta-panel p {
+.ctaPanel p {
   color: var(--inverse-muted);
   max-width: 590px;
   margin: 16px 0 0;
 }
-.cta-panel .button {
+.ctaPanel :global(.button) {
   flex-shrink: 0;
 }
-.cta-panel :focus-visible {
+.ctaPanel :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
 @media (max-width: 1199px) {
-  .cta-panel {
+  .ctaPanel {
     padding: 32px;
     gap: 32px;
   }
-  .cta-panel h2 {
+  .ctaPanel h2 {
     font-size: 2rem;
   }
 }
 @media (max-width: 1023px) {
-  .cta-panel {
+  .ctaPanel {
     flex-direction: column;
     align-items: flex-start;
     gap: 24px;
   }
 }
 @media (max-width: 767px) {
-  .cta-section {
+  .ctaSection {
     padding-block: 32px;
   }
-  .cta-panel {
+  .ctaPanel {
     padding: 24px;
     border-radius: var(--radius-card);
     gap: 24px;
   }
-  .cta-panel h2 {
+  .ctaPanel h2 {
     font-size: 1.75rem;
     line-height: 1.2857;
   }
-  .cta-panel p {
+  .ctaPanel p {
     font-size: 1rem;
   }
-  .cta-panel .button {
+  .ctaPanel :global(.button) {
     width: 100%;
   }
 }

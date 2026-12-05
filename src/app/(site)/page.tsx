@@ -1,5 +1,3 @@
-import './_home/hero.css';
-import './_home/faq.css';
 import { HomeHero } from './_home/HomeHero';
 import { ProductsSection } from '@/modules/products/presentation/ui/widgets/ProductsSection';
 import { FinalCta } from '@/modules/requests/presentation/ui/widgets/FinalCta';

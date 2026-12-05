@@ -11,6 +11,9 @@ import Lightbox, {
   useMotionPreference,
 } from 'yet-another-react-lightbox';
 import Zoom from 'yet-another-react-lightbox/plugins/zoom';
+import 'yet-another-react-lightbox/styles.css';
+import galleryStyles from '../styles/gallery.module.css';
+import productDetailsStyles from '../styles/product-details.module.css';
 
 const galleryPlugins = [Zoom];
 
@@ -56,7 +59,7 @@ function GalleryThumbnails({
 }) {
   return (
     <div
-      className="gallery-thumbnails"
+      className={galleryStyles.galleryThumbnails}
       role="group"
       aria-label="Выбрать фотографию"
     >
@@ -87,7 +90,7 @@ function GalleryNavigation() {
   const { prev, next } = useController();
 
   return (
-    <div className="product-lightbox-navigation">
+    <div className={galleryStyles.productLightboxNavigation}>
       <button
         type="button"
         className="yarl__button"
@@ -96,7 +99,7 @@ function GalleryNavigation() {
       >
         <ChevronLeft size={20} aria-hidden="true" />
       </button>
-      <span className="product-lightbox-count" aria-hidden="true">
+      <span className={galleryStyles.productLightboxCount} aria-hidden="true">
         {currentIndex + 1} из {slides.length}
       </span>
       <button
@@ -138,17 +141,17 @@ export function ProductGallery({
   const hasMultiplePhotos = gallery.length > 1;
   if (!currentImage) {
     return (
-      <div className="product-gallery">
+      <div className={productDetailsStyles.productGallery}>
         <p className="caption">Фото готовится</p>
       </div>
     );
   }
   return (
     <>
-      <div className="product-gallery">
+      <div className={productDetailsStyles.productGallery}>
         <button
           type="button"
-          className="gallery-main"
+          className={galleryStyles.galleryMain}
           onClick={(event) => {
             event.currentTarget.focus({ preventScroll: true });
             setExpanded(true);
@@ -166,12 +169,12 @@ export function ProductGallery({
             loading="eager"
             fetchPriority="high"
           />
-          <span className="gallery-open" aria-hidden="true">
+          <span className={galleryStyles.galleryOpen} aria-hidden="true">
             <ZoomIn size={20} />
           </span>
         </button>
       </div>
-      <div className="product-gallery-details">
+      <div className={productDetailsStyles.productGalleryDetails}>
         {hasMultiplePhotos && (
           <GalleryThumbnails
             photos={gallery}
@@ -179,15 +182,15 @@ export function ProductGallery({
             onSelect={setSelected}
           />
         )}
-        <p className="caption gallery-caption">
+        <p className={`caption ${galleryStyles.galleryCaption}`}>
           Комплектацию, доставку и монтаж согласуем при подборе.
         </p>
       </div>
       <Lightbox
         className={
           hasMultiplePhotos
-            ? 'product-lightbox product-lightbox-multiple'
-            : 'product-lightbox'
+            ? `${galleryStyles.productLightbox} ${galleryStyles.productLightboxMultiple}`
+            : galleryStyles.productLightbox
         }
         open={expanded}
         close={() => setExpanded(false)}

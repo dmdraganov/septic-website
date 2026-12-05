@@ -1,35 +1,32 @@
-import { Suspense } from 'react';
-import { SkeletonStatus } from '@/shared/presentation/components/Skeleton';
+import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { ReloadDataNotice } from '@/shared/presentation/components/ReloadDataNotice';
 import { ProductsSectionHeading } from './ProductsSectionHeading';
 import { ProductsSectionSkeleton } from './ProductsSectionSkeleton';
 import { CatalogHelp } from './CatalogHelp';
 import { productCatalogController } from '../../controllers/catalog.controller';
 import { ProductsSectionContent } from './ProductsSectionContent';
-
-async function ProductsData() {
-  const products = await productCatalogController.getAllProducts();
-  return <ProductsSectionContent products={products} />;
-}
+import catalogStyles from '../styles/catalog.module.css';
 
 export function ProductsSection() {
   return (
     <section
-      className="section products-section"
+      className={`section ${catalogStyles.productsSection}`}
       id="products"
       aria-labelledby="products-title"
     >
       <div className="container">
         <ProductsSectionHeading />
-        <Suspense
-          fallback={
-            <>
-              <SkeletonStatus>Загружаем каталог…</SkeletonStatus>
-              <ProductsSectionSkeleton />
-            </>
+        <AsyncRegion
+          value={productCatalogController.getAllProducts()}
+          label="Загружаем каталог…"
+          fallback={<ProductsSectionSkeleton />}
+          errorOperation="products.load_catalog"
+          errorFallback={
+            <ReloadDataNotice message="Не удалось загрузить каталог." />
           }
         >
-          <ProductsData />
-        </Suspense>
+          {(products) => <ProductsSectionContent products={products} />}
+        </AsyncRegion>
         <CatalogHelp />
       </div>
     </section>

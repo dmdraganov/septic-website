@@ -1,7 +1,7 @@
-.review-page {
+.reviewPage {
   padding-block: 32px 96px;
 }
-.review-panel {
+.reviewPanel {
   max-width: 640px;
   margin: auto;
   background: var(--surface);
@@ -9,51 +9,51 @@
   border-radius: var(--radius-panel);
   padding: 32px;
 }
-.review-form-frame:has(.form-result) > .review-static-heading {
+.reviewFormFrame:has(:global(.form-result)) > .reviewStaticHeading {
   display: none;
 }
-.review-panel h1 {
+.reviewPanel h1 {
   font-size: 2rem;
   line-height: 1.25;
   margin: 24px 0 16px;
 }
-.review-invitation-status h1 {
+.reviewInvitationStatus h1 {
   margin-block-start: 0;
 }
-.review-panel > .form-result {
+.reviewPanel > :global(.form-result) {
   margin-top: 0;
 }
-.review-panel .form-result h1 {
+.reviewPanel :global(.form-result) h1 {
   margin: 0;
 }
-.review-panel > .button {
+.reviewPanel > :global(.button) {
   margin-top: 24px;
 }
-.avatar-upload {
+.avatarUpload {
   display: flex;
   align-items: center;
   gap: 16px;
 }
-.avatar-upload img {
+.avatarUpload img {
   width: 64px;
   height: 64px;
   border-radius: 50%;
   object-fit: cover;
 }
-.avatar-upload > svg {
+.avatarUpload > svg {
   color: var(--primary);
   width: 24px;
   height: 24px;
 }
-.avatar-upload > div {
+.avatarUpload > div {
   min-width: 0;
 }
-.avatar-upload input {
+.avatarUpload input {
   font-size: 0.75rem;
   padding: 8px;
   min-width: 0;
 }
-.avatar-upload input::file-selector-button {
+.avatarUpload input::file-selector-button {
   border: 0;
   background: var(--surface-muted);
   border-radius: 4px;
@@ -62,45 +62,42 @@
   font: inherit;
   cursor: pointer;
 }
-.avatar-picker {
+.avatarPicker {
   position: relative;
 }
-.avatar-picker input {
+.avatarPicker input {
   position: absolute;
   inset: 0;
   height: 100%;
   opacity: 0;
   cursor: pointer;
 }
-.avatar-picker input:hover:not(:disabled) + span {
+.avatarPicker input:hover:not(:disabled) + span {
   background: var(--primary-subtle);
 }
-.avatar-picker input:focus-visible + span {
+.avatarPicker input:focus-visible + span {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
-.avatar-picker input[aria-invalid='true'] + span {
+.avatarPicker input[aria-invalid='true'] + span {
   border-color: var(--danger);
   background: var(--danger-bg);
 }
-.avatar-picker input:disabled + span {
+.avatarPicker input:disabled + span {
   background: var(--disabled-bg);
   color: var(--disabled-text);
   border-color: transparent;
 }
 @media (max-width: 767px) {
-  .review-page {
+  .reviewPage {
     padding-block: 24px 48px;
   }
-  .review-panel {
+  .reviewPanel {
     padding: 24px 16px;
     border-radius: var(--radius-card);
   }
-  .review-panel h1 {
+  .reviewPanel h1 {
     font-size: 1.75rem;
     line-height: 1.2857;
-  }
-  .review-panel .demo-note {
-    margin-bottom: 24px;
   }
 }

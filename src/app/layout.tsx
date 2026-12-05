@@ -1,12 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { HistoryTraversalListener } from '@/shared/presentation/components/forms/HistoryTraversalListener';
-import 'yet-another-react-lightbox/styles.css';
 import '@/shared/presentation/styles/index.css';
-import '@/modules/products/presentation/ui/styles/index.css';
-import '@/modules/reviews/presentation/styles/index.css';
-import '@/modules/requests/presentation/ui/styles/index.css';
-import '@/modules/services/presentation/styles/index.css';
 
 export const metadata: Metadata = {
   title: {

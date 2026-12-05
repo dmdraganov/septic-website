@@ -1,8 +1,8 @@
-:root {
+:root:has(.siteHeader) {
   --site-header-min-height: 80px;
 }
 
-.site-header {
+.siteHeader {
   min-height: var(--site-header-min-height);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -10,7 +10,7 @@
   top: 0;
   z-index: 20;
 }
-.header-inner {
+.headerInner {
   min-height: inherit;
   display: flex;
   flex-wrap: wrap;
@@ -18,50 +18,29 @@
   gap: 24px;
   padding-block: 8px;
 }
-.header-main {
+.headerMain {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: clamp(24px, 3vw, 48px);
 }
-.header-main > .brand {
+.headerMain > [data-site-brand] {
   justify-self: start;
 }
-.header-actions {
+.headerActions {
   display: flex;
   align-items: center;
   justify-self: end;
   gap: 8px;
 }
-.header-actions .icon-button > svg {
+.headerActions :global(.icon-button) > svg {
   width: 20px;
   height: 20px;
 }
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  white-space: nowrap;
-  font-size: 1.75rem;
-  line-height: 1.25;
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  color: var(--text);
-  text-decoration: none;
-}
-.brand svg {
-  width: 36px;
-  height: 36px;
-  color: var(--primary);
-  stroke-width: 2;
-}
-.brand:hover {
-  color: var(--primary);
-}
-.desktop-nav {
+.desktopNav {
   display: flex;
   gap: clamp(16px, 2vw, 24px);
 }
-.desktop-nav a {
+.desktopNav a {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -71,75 +50,75 @@
   font-size: 1rem;
   white-space: nowrap;
 }
-.desktop-nav a:hover,
-.desktop-nav a[aria-current='page'] {
+.desktopNav a:hover,
+.desktopNav a[aria-current='page'] {
   color: var(--primary);
 }
-.desktop-nav a[aria-current='page'] {
+.desktopNav a[aria-current='page'] {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 10px;
 }
-.header-cta {
+.headerCta {
   font-size: 1rem;
   padding-inline: 16px;
 }
-.header-account {
+.headerAccount {
   position: relative;
 }
-.account-login {
+.accountLogin {
   padding: 0;
   text-decoration: none;
 }
-.account-login-label {
+.accountLoginLabel {
   display: none;
 }
 @media (min-width: 1024px) {
-  :root:has(.site-header) {
+  :root:has(.siteHeader) {
     scroll-padding-top: calc(var(--site-header-min-height) + 1px);
   }
-  .header-actions {
+  .headerActions {
     padding-inline-start: 16px;
     border-inline-start: 1px solid var(--border);
   }
-  .header-cta {
+  .headerCta {
     margin-inline-start: 8px;
   }
-  .header-account {
+  .headerAccount {
     display: grid;
     justify-items: center;
     min-width: 64px;
   }
-  .account-login {
+  .accountLogin {
     width: auto;
     padding-inline: 8px;
   }
-  .account-login:hover,
-  .account-login[aria-current='page'] {
+  .accountLogin:hover,
+  .accountLogin[aria-current='page'] {
     background: transparent;
     color: var(--primary);
   }
-  .account-login:hover {
+  .accountLogin:hover {
     text-decoration: underline;
   }
-  .account-login-icon {
+  .accountLoginIcon {
     display: none;
   }
-  .account-login-label {
+  .accountLoginLabel {
     display: inline;
     font-weight: 500;
   }
 }
-.account-avatar {
+.accountAvatar {
   border-radius: 50%;
   background: var(--primary-subtle);
   color: var(--primary);
 }
-.account-avatar:hover,
-.account-avatar[data-open='true'] {
+.accountAvatar:hover,
+.accountAvatar[data-open='true'] {
   background: var(--surface-muted);
 }
-.account-navigation {
+.accountNavigation {
   position: absolute;
   inset-block-start: 100%;
   inset-inline-end: 0;
@@ -152,11 +131,11 @@
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-raised);
 }
-.account-avatar:focus-visible {
+.accountAvatar:focus-visible {
   position: relative;
   z-index: 1;
 }
-.account-menu-item {
+.accountMenuItem {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -172,54 +151,54 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.account-menu-item:hover:not(:disabled),
-.account-menu-item[aria-current] {
+.accountMenuItem:hover:not(:disabled),
+.accountMenuItem[aria-current] {
   background: var(--primary-subtle);
   color: var(--primary);
 }
-.account-menu-item[aria-current] {
+.accountMenuItem[aria-current] {
   text-decoration: underline;
 }
-.account-navigation form {
+.accountNavigation form {
   margin-top: 4px;
   padding-top: 4px;
   border-top: 1px solid var(--border);
 }
-.account-navigation .field-error {
+.accountNavigation :global(.field-error) {
   margin: 4px 12px 8px;
 }
-.invitation-contact {
+.invitationContact {
   margin-left: auto;
   font-weight: 500;
 }
-.menu-toggle {
+.menuToggle {
   display: none;
 }
-.mobile-navigation {
+.mobileNavigation {
   display: none;
 }
 @media (max-width: 1023px) {
-  .site-header {
+  .siteHeader {
     position: relative;
   }
-  .desktop-nav,
-  .header-cta {
+  .desktopNav,
+  .headerCta {
     display: none;
   }
-  .menu-toggle {
+  .menuToggle {
     display: inline-flex;
   }
-  .header-main {
+  .headerMain {
     display: flex;
   }
-  .header-main,
-  .header-actions {
+  .headerMain,
+  .headerActions {
     gap: 8px;
   }
-  .header-actions {
+  .headerActions {
     margin-inline-start: auto;
   }
-  .mobile-navigation {
+  .mobileNavigation {
     display: grid;
     position: absolute;
     top: 100%;
@@ -237,42 +216,34 @@
     gap: 12px;
     z-index: 20;
   }
-  .mobile-navigation a {
+  .mobileNavigation a {
     min-height: 44px;
     display: flex;
     align-items: center;
     text-decoration: none;
     font-weight: 500;
   }
-  .mobile-navigation a[aria-current='page'] {
+  .mobileNavigation a[aria-current='page'] {
     color: var(--primary);
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: 6px;
   }
-  .mobile-navigation .button {
+  .mobileNavigation :global(.button) {
     margin-top: 8px;
   }
 }
 @media (max-width: 359px) {
-  .header-main,
-  .header-actions {
+  .headerMain,
+  .headerActions {
     gap: 4px;
   }
 }
 @media (max-width: 767px) {
-  .site-header {
+  .siteHeader {
     min-height: 64px;
   }
-  .brand {
-    font-size: 1.5rem;
-    gap: 8px;
-  }
-  .brand svg {
-    width: 28px;
-    height: 28px;
-  }
-  .mobile-navigation {
+  .mobileNavigation {
     left: 16px;
     right: 16px;
     padding: 16px;

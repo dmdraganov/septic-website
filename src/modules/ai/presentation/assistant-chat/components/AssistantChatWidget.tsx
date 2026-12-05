@@ -5,6 +5,7 @@ import { useChatViewport } from '../hooks/chat-view';
 import { AssistantChatComposer } from './AssistantChatComposer';
 import { AssistantChatHistory } from './AssistantChatHistory';
 import { AssistantChatToolbar } from './AssistantChatToolbar';
+import shellStyles from '../styles/shell.module.css';
 
 export function AssistantChatWidget() {
   const { open, close, panel, announcement, openAssistantChat } =
@@ -15,7 +16,8 @@ export function AssistantChatWidget() {
     <>
       <button
         type="button"
-        className="icon-button assistant-chat-launcher"
+        className={`icon-button ${shellStyles.assistantChatLauncher}`}
+        data-assistant-chat-launcher
         aria-label="ИИ-консультант"
         title="ИИ-консультант"
         aria-haspopup="dialog"
@@ -29,11 +31,11 @@ export function AssistantChatWidget() {
         onClose={close}
         title="Консультант по септикам"
         descriptionId="assistant-chat-description"
-        className="assistant-chat-modal"
+        className={shellStyles.assistantChatModal}
       >
-        <div className="assistant-chat-panel" ref={panel}>
-          <header className="assistant-chat-header">
-            <span className="assistant-chat-mark">
+        <div className={shellStyles.assistantChatPanel} ref={panel}>
+          <header className={shellStyles.assistantChatHeader}>
+            <span className={shellStyles.assistantChatMark}>
               <Waves aria-hidden="true" />
             </span>
             <div>

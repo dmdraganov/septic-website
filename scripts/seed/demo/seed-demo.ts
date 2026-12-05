@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { hashPassword } from '@/modules/auth/infra/password';
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
 import { PrivacyDocumentRepository } from '@/modules/legal-documents/infra/repositories/privacy-document.repo';
@@ -25,25 +25,25 @@ export const demoAccounts = [
     role: 'admin',
     name: 'Алексей',
     email: 'admin@septima-demo.test',
-    phone: '+70000000001',
+    phone: '+7 (000) 000-00-01',
   },
   {
     role: 'manager',
     name: 'Мария',
     email: 'manager@septima-demo.test',
-    phone: '+70000000002',
+    phone: '+7 (000) 000-00-02',
   },
   {
     role: 'user',
     name: 'Анна',
     email: 'client@septima-demo.test',
-    phone: '+70000000003',
+    phone: '+7 (000) 000-00-03',
   },
   {
     role: 'user',
     name: 'Илья',
     email: 'client2@septima-demo.test',
-    phone: '+70000000004',
+    phone: '+7 (000) 000-00-04',
   },
 ] as const;
 
@@ -65,7 +65,20 @@ export async function seedDemo(
     await seedLegalDocuments(tx);
   }
   await seedProducts(tx, writeImage);
-  if (seeded) return;
+  if (seeded) {
+    for (const { email, phone } of demoAccounts) {
+      await tx
+        .update(usersTable)
+        .set({ phone })
+        .where(
+          and(
+            eq(usersTable.email, email),
+            eq(usersTable.phone, phone.replace(/[ ()-]/g, ''))
+          )
+        );
+    }
+    return;
+  }
   return seedInitialDemo(tx, password);
 }
 

@@ -2,18 +2,19 @@ import { RequestButton } from '@/modules/requests/presentation/ui/components/Req
 import { Check } from 'lucide-react';
 import Image from 'next/image';
 import { services } from '../data/services';
+import serviceDetailsStyles from '../styles/service-details.module.css';
 
 export function ServiceDetails() {
   return (
     <>
       {services.map((service) => (
         <section
-          className={`section service-detail ${service.id === 'maintenance' ? 'white-section' : ''}`}
+          className={`section ${serviceDetailsStyles.serviceDetail} ${service.id === 'maintenance' ? 'white-section' : ''}`}
           id={service.id}
           key={service.id}
         >
-          <div className="detail-grid container">
-            <div className="service-detail-photo">
+          <div className={`${serviceDetailsStyles.detailGrid} container`}>
+            <div className={serviceDetailsStyles.serviceDetailPhoto}>
               <Image
                 sizes="(max-width: 767px) 100vw, 50vw"
                 src={service.image}
@@ -26,8 +27,8 @@ export function ServiceDetails() {
             <div>
               <h2>{service.title}</h2>
               <p className="section-intro">{service.description}</p>
-              <h3 className="small-heading">Что входит</h3>
-              <ul className="check-list">
+              <h3 className={serviceDetailsStyles.smallHeading}>Что входит</h3>
+              <ul className={serviceDetailsStyles.checkList}>
                 {service.includes.map((item) => (
                   <li key={item}>
                     <Check size={20} aria-hidden="true" />
@@ -35,8 +36,10 @@ export function ServiceDetails() {
                   </li>
                 ))}
               </ul>
-              <p className="muted service-inputs">{service.needed}</p>
-              <p className="cost-note">
+              <p className={`muted ${serviceDetailsStyles.serviceInputs}`}>
+                {service.needed}
+              </p>
+              <p className={serviceDetailsStyles.costNote}>
                 Стоимость рассчитывается по условиям участка
               </p>
               <RequestButton topicCode={service.topic}>

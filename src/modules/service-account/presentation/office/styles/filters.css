@@ -1,4 +1,4 @@
-.action-row > a {
+:where(.office, .office-panel) .action-row > a {
   min-height: 2.75rem;
   align-content: center;
 }

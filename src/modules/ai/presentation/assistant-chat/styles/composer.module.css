@@ -1,10 +1,10 @@
-.assistant-chat-footer {
+.assistantChatFooter {
   flex-shrink: 0;
   padding: 16px 24px;
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
-.assistant-chat-handoff {
+.assistantChatHandoff {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -21,26 +21,26 @@
   line-height: 1.57;
   font-weight: 600;
 }
-.assistant-chat-handoff:hover {
+.assistantChatHandoff:hover {
   background: var(--primary-subtle);
 }
-.assistant-chat-handoff:disabled {
+.assistantChatHandoff:disabled {
   opacity: 0.6;
   cursor: default;
 }
-.assistant-chat-footer form {
+.assistantChatFooter form {
   margin: 0;
 }
-.assistant-chat-footer label {
+.assistantChatFooter label {
   display: block;
   margin-bottom: 8px;
   font-size: 0.875rem;
   font-weight: 600;
 }
-.assistant-chat-composer {
+.assistantChatComposer {
   position: relative;
 }
-.assistant-chat-composer textarea {
+.assistantChatComposer textarea {
   display: block;
   width: 100%;
   min-height: 80px;
@@ -54,10 +54,10 @@
   font-size: 1rem;
   line-height: 1.5;
 }
-.assistant-chat-composer textarea::placeholder {
+.assistantChatComposer textarea::placeholder {
   color: var(--muted);
 }
-.assistant-chat-composer button {
+.assistantChatComposer button {
   position: absolute;
   bottom: 8px;
   right: 8px;
@@ -70,40 +70,40 @@
   background: var(--primary);
   color: var(--inverse);
 }
-.assistant-chat-composer button:hover {
+.assistantChatComposer button:hover {
   background: var(--primary-hover);
 }
-.assistant-chat-composer button:disabled {
+.assistantChatComposer button:disabled {
   background: var(--disabled-bg);
   color: var(--disabled-text);
   cursor: default;
 }
-.assistant-chat-privacy {
+.assistantChatPrivacy {
   margin: 0 0 8px;
   font-size: 0.75rem;
   line-height: 1.5;
   color: var(--muted);
 }
-.assistant-chat-privacy a {
+.assistantChatPrivacy a {
   color: var(--primary);
   text-decoration: underline;
 }
 @media (max-width: 767px) {
-  .assistant-chat-footer {
+  .assistantChatFooter {
     padding: 12px calc(16px + env(safe-area-inset-right))
       calc(12px + env(safe-area-inset-bottom))
       calc(16px + env(safe-area-inset-left));
   }
-  .assistant-chat-composer textarea {
+  .assistantChatComposer textarea {
     min-height: 72px;
   }
 }
 @container (max-height: 480px) {
-  .assistant-chat-footer {
+  .assistantChatFooter {
     padding-top: 8px;
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
   }
-  .assistant-chat-composer textarea {
+  .assistantChatComposer textarea {
     min-height: 56px;
     max-height: 80px;
   }

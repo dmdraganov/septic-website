@@ -1,13 +1,13 @@
 .hero {
   padding-top: 48px;
 }
-.hero-grid {
+.heroGrid {
   display: grid;
   grid-template-columns: 5fr 7fr;
   gap: 24px;
   align-items: center;
 }
-.hero-content {
+.heroContent {
   padding-right: 16px;
 }
 .hero h1 {
@@ -15,18 +15,18 @@
   line-height: 1.1154;
   font-weight: 700;
 }
-.hero .intro {
+.hero :global(.intro) {
   max-width: 445px;
   margin-top: 24px;
   margin-bottom: 32px;
 }
-.hero-actions {
+.heroActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 24px;
 }
-.hero-catalog-link {
+.heroCatalogLink {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -35,12 +35,12 @@
   line-height: 1.5;
   text-decoration: underline;
 }
-.hero-photo {
+.heroPhoto {
   aspect-ratio: 4/3;
   border-radius: var(--radius-panel);
   overflow: hidden;
 }
-.hero-photo img {
+.heroPhoto img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -69,7 +69,7 @@
   color: var(--primary);
   margin-top: 3px;
 }
-.benefit .benefit-title {
+.benefit .benefitTitle {
   color: var(--text);
   font-size: 1.125rem;
   line-height: 1.5;
@@ -96,7 +96,7 @@
     font-size: 3rem;
     line-height: 1.125;
   }
-  .hero-photo {
+  .heroPhoto {
     aspect-ratio: 3/2;
   }
   .benefits {
@@ -108,7 +108,7 @@
   .hero {
     padding-top: 32px;
   }
-  .hero-grid {
+  .heroGrid {
     grid-template-columns: 1fr 1fr;
     gap: 24px;
   }
@@ -116,10 +116,10 @@
     font-size: 2.5rem;
     line-height: 1.2;
   }
-  .hero-content {
+  .heroContent {
     padding-right: 0;
   }
-  .hero .intro {
+  .hero :global(.intro) {
     font-size: 1.125rem;
   }
   .benefits {
@@ -134,7 +134,7 @@
     width: 24px;
     height: 24px;
   }
-  .benefit .benefit-title {
+  .benefit .benefitTitle {
     font-size: 1rem;
   }
 }
@@ -142,7 +142,7 @@
   .hero {
     padding-top: 24px;
   }
-  .hero-grid {
+  .heroGrid {
     grid-template-columns: 1fr;
     gap: 24px;
   }
@@ -151,14 +151,14 @@
     line-height: 1.1667;
     max-width: 450px;
   }
-  .hero .intro {
+  .hero :global(.intro) {
     margin: 12px 0 16px;
     max-width: 430px;
   }
-  .hero-actions {
+  .heroActions {
     gap: 4px 16px;
   }
-  .hero-photo {
+  .heroPhoto {
     aspect-ratio: 3/2;
   }
   .benefits {
@@ -178,7 +178,7 @@
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
-  .benefit .benefit-title {
+  .benefit .benefitTitle {
     margin-bottom: 4px;
   }
   .benefit p {
@@ -186,7 +186,7 @@
   }
 }
 @media (max-width: 383px) {
-  .hero-actions > .button {
+  .heroActions > :global(.button) {
     width: 100%;
   }
 }

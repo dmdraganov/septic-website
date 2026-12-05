@@ -30,7 +30,7 @@ export function useReviewForm(
 ) {
   const dispatch = useRequestDispatch();
   const [profileAvatar, setProfileAvatar] = useState(initialAvatarPath);
-  const { consentVersionId, setConsentVersionId, failed, retry } =
+  const { consentVersionId, setConsentVersionId, consentStatus, retry } =
     useConsentVersion();
   const {
     register,
@@ -210,7 +210,7 @@ export function useReviewForm(
     submissionError,
     isSubmitting,
     consentVersionId,
-    consentFailed: failed,
+    consentStatus,
     retryConsent: retry,
     resultHeading,
     submit,

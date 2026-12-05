@@ -59,7 +59,7 @@ export function RepeatRequestForm({
   const id = useId();
   const router = useRouter();
   const dispatch = useRequestDispatch();
-  const { consentVersionId, setConsentVersionId, failed, retry } =
+  const { consentVersionId, setConsentVersionId, consentStatus, retry } =
     useConsentVersion();
   const [created, setCreated] = useState<number | null>(null);
   const [failure, setFailure] = useState('');
@@ -348,18 +348,9 @@ export function RepeatRequestForm({
           purpose="для обработки заявки на обслуживание"
           {...register('consent')}
           error={errors.consent?.message}
-          disabled={consentVersionId === null}
+          loadStatus={consentStatus}
+          onRetry={retry}
         />
-        {failed && (
-          <div>
-            <p className="field-error" role="alert">
-              Не удалось загрузить согласие.
-            </p>
-            <button className="text-button" type="button" onClick={retry}>
-              Повторить загрузку
-            </button>
-          </div>
-        )}
         {needsSignIn ? (
           <button className="button" type="button" onClick={signInAgain}>
             {draftUnavailable ? 'Войти без черновика' : 'Войти снова'}

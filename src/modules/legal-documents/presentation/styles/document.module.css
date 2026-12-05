@@ -1,0 +1,24 @@
+.layout > :global(.page-title),
+.page {
+  max-width: 900px;
+}
+.page {
+  padding-bottom: 96px;
+}
+.page h2 {
+  font-size: 1.5rem;
+  line-height: 1.333;
+  margin: 32px 0 16px;
+}
+.page p {
+  color: var(--muted);
+  max-width: 720px;
+}
+@media (max-width: 767px) {
+  .page {
+    padding-bottom: 48px;
+  }
+  .page h2 {
+    font-size: 1.375rem;
+  }
+}

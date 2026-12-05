@@ -1,11 +1,11 @@
-html:has(.assistant-chat-launcher) {
+html:has(.assistantChatLauncher) {
   --assistant-launcher-size: 48px;
   --assistant-launcher-gap: 24px;
   --assistant-launcher-bottom: calc(
     var(--assistant-launcher-gap) + env(safe-area-inset-bottom)
   );
 }
-html:has(.assistant-chat-launcher):has(:focus-visible) {
+html:has(.assistantChatLauncher):has(:focus-visible) {
   scroll-behavior: auto;
   scroll-padding-block-end: max(
     calc(
@@ -14,7 +14,7 @@ html:has(.assistant-chat-launcher):has(:focus-visible) {
     calc(var(--product-purchase-space, 0px) + 12px)
   );
 }
-.assistant-chat-launcher.icon-button {
+.assistantChatLauncher:global(.icon-button) {
   position: fixed;
   inset: auto calc(var(--assistant-launcher-gap) + env(safe-area-inset-right))
     var(--assistant-launcher-bottom) auto;
@@ -27,18 +27,18 @@ html:has(.assistant-chat-launcher):has(:focus-visible) {
   color: var(--inverse);
   box-shadow: var(--shadow-raised);
 }
-.assistant-chat-launcher.icon-button:hover {
+.assistantChatLauncher:global(.icon-button):hover {
   background: var(--primary-hover);
 }
 @media (max-width: 1023px) {
-  html:has(.assistant-chat-launcher) {
+  html:has(.assistantChatLauncher) {
     --assistant-launcher-gap: 16px;
   }
-  html:has(.assistant-chat-launcher):has(.product-purchase-bar) {
+  html:has(.assistantChatLauncher):has([data-product-purchase-bar]) {
     --assistant-launcher-bottom: calc(var(--product-purchase-space) + 8px);
   }
 }
-.assistant-chat-mark {
+.assistantChatMark {
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -48,7 +48,7 @@ html:has(.assistant-chat-launcher):has(:focus-visible) {
   color: var(--primary);
   background: var(--primary-subtle);
 }
-.modal.assistant-chat-modal {
+:global(.modal).assistantChatModal {
   inset: auto 24px 24px auto;
   margin: 0;
   width: min(440px, calc(100% - 48px));
@@ -58,22 +58,22 @@ html:has(.assistant-chat-launcher):has(:focus-visible) {
   padding: 0;
   overflow: hidden;
 }
-.modal.assistant-chat-modal::backdrop {
+:global(.modal).assistantChatModal::backdrop {
   background: rgb(14 30 18 / 24%);
 }
-.assistant-chat-modal .modal-close {
+.assistantChatModal :global(.modal-close) {
   top: 16px;
   right: 12px;
   z-index: 2;
 }
-.assistant-chat-panel {
+.assistantChatPanel {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
   container-type: size;
 }
-.assistant-chat-header {
+.assistantChatHeader {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -81,47 +81,47 @@ html:has(.assistant-chat-launcher):has(:focus-visible) {
   padding: 24px 56px 16px 24px;
   border-bottom: 1px solid var(--border);
 }
-.assistant-chat-modal .assistant-chat-header h2 {
+.assistantChatModal .assistantChatHeader h2 {
   margin: 0 0 4px;
   padding: 0;
   font-size: 1rem;
   line-height: 1.5;
   letter-spacing: -0.02em;
 }
-.assistant-chat-header p {
+.assistantChatHeader p {
   margin: 0;
   color: var(--muted);
   font-size: 0.875rem;
   line-height: 1.5;
 }
 @media (max-width: 767px) {
-  .modal.assistant-chat-modal {
+  :global(.modal).assistantChatModal {
     inset: var(--chat-offset, 0px) 0 auto;
     width: 100%;
     height: var(--chat-viewport, 100dvh);
     max-height: 100dvh;
     border-radius: 0;
   }
-  .assistant-chat-modal .modal-close {
+  .assistantChatModal :global(.modal-close) {
     top: calc(16px + env(safe-area-inset-top));
     right: calc(8px + env(safe-area-inset-right));
   }
-  .assistant-chat-header {
+  .assistantChatHeader {
     padding: calc(16px + env(safe-area-inset-top))
       calc(56px + env(safe-area-inset-right)) 16px
       calc(16px + env(safe-area-inset-left));
   }
 }
 @media (max-width: 359px) {
-  .assistant-chat-header {
+  .assistantChatHeader {
     gap: 8px;
   }
-  .assistant-chat-mark {
+  .assistantChatMark {
     display: none;
   }
 }
 @container (max-height: 480px) {
-  .assistant-chat-header {
+  .assistantChatHeader {
     padding-top: calc(8px + env(safe-area-inset-top));
     padding-bottom: 8px;
   }

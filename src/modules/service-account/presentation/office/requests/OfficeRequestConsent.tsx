@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getRequestConsentDocument } from '@/modules/legal-documents/application/read-legal-documents';
 import { LegalDocumentContent } from '@/modules/legal-documents/presentation/widgets/LegalDocumentContent';
+import documentStyles from '@/modules/legal-documents/presentation/styles/document.module.css';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
@@ -36,7 +37,10 @@ export function OfficeRequestConsent({
           label: 'К заявке',
         }}
       />
-      <article className="document-page office-document-preview">
+      <article
+        className={`office-document-preview ${documentStyles.page}`}
+        data-legal-document
+      >
         <AsyncRegion value={document} fallback={<LinesSkeleton lines={6} />}>
           {({ text }) => (
             <LegalDocumentContent

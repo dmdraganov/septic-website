@@ -5,24 +5,28 @@ import { images } from '@/shared/presentation/data/images';
 import { Factory, Headset, MapPin } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import heroStyles from './hero.module.css';
 
 export function HomeHero() {
   return (
-    <section className="hero container" aria-labelledby="hero-title">
-      <div className="hero-grid">
-        <div className="hero-content">
+    <section
+      className={`${heroStyles.hero} container`}
+      aria-labelledby="hero-title"
+    >
+      <div className={heroStyles.heroGrid}>
+        <div className={heroStyles.heroContent}>
           <h1 id="hero-title">Септики для загородного дома</h1>
           <p className="intro">
             Производство, монтаж и обслуживание в Москве и Московской области
           </p>
-          <div className="hero-actions">
+          <div className={heroStyles.heroActions}>
             <RequestButton id="home-request-action" arrow={false} />
-            <Link className="hero-catalog-link" href="/#products">
+            <Link className={heroStyles.heroCatalogLink} href="/#products">
               Смотреть модели
             </Link>
           </div>
         </div>
-        <div className="hero-photo">
+        <div className={heroStyles.heroPhoto}>
           <Image
             sizes="(max-width: 767px) 100vw, 50vw"
             src={images.installation}
@@ -34,25 +38,25 @@ export function HomeHero() {
           />
         </div>
       </div>
-      <div className="benefits">
-        <div className="benefit">
+      <div className={heroStyles.benefits}>
+        <div className={heroStyles.benefit}>
           <Factory aria-hidden="true" />
           <div>
-            <p className="benefit-title">Производим</p>
+            <p className={heroStyles.benefitTitle}>Производим</p>
             <p>Собственное оборудование для загородных домов.</p>
           </div>
         </div>
-        <div className="benefit">
+        <div className={heroStyles.benefit}>
           <MapPin aria-hidden="true" />
           <div>
-            <p className="benefit-title">Подбираем под участок</p>
+            <p className={heroStyles.benefitTitle}>Подбираем под участок</p>
             <p>Учитываем грунт, уровень воды и потребности семьи.</p>
           </div>
         </div>
-        <div className="benefit">
+        <div className={heroStyles.benefit}>
           <Headset aria-hidden="true" />
           <div>
-            <p className="benefit-title">Остаёмся на связи</p>
+            <p className={heroStyles.benefitTitle}>Остаёмся на связи</p>
             <p>Помогаем с эксплуатацией и обслуживанием.</p>
           </div>
         </div>

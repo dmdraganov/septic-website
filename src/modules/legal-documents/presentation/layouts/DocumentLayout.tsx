@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { PageTitle } from '@/shared/presentation/widgets/PageTitle';
+import styles from '../styles/document.module.css';
 
 export function DocumentLayout({
   title,
@@ -9,9 +10,11 @@ export function DocumentLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="document-layout">
+    <div className={styles.layout}>
       <PageTitle title={title} />
-      <article className="document-page container">{children}</article>
+      <article className={`container ${styles.page}`} data-legal-document>
+        {children}
+      </article>
     </div>
   );
 }

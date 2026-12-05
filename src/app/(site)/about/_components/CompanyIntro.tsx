@@ -1,12 +1,13 @@
 import { images } from '@/shared/presentation/data/images';
 import Image from 'next/image';
+import aboutStyles from '../about.module.css';
 
 export function CompanyIntro() {
   return (
-    <section className="about-main container">
+    <section className={`${aboutStyles.aboutMain} container`}>
       <Image
         sizes="(max-width: 767px) 100vw, 50vw"
-        className="about-photo"
+        className={aboutStyles.aboutPhoto}
         src={images.production}
         alt="Команда в производственной мастерской проверяет септик"
         width={1600}
@@ -14,7 +15,7 @@ export function CompanyIntro() {
         loading="eager"
         fetchPriority="high"
       />
-      <div className="about-copy">
+      <div className={aboutStyles.aboutCopy}>
         <h2>
           Своё производство.
           <br />
