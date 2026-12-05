@@ -10,10 +10,13 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
-import { useController, useForm } from 'react-hook-form';
+import { useController, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createReviewFormSchema } from '../model/review-schema';
-import { reviewConsentVersion } from '../../domain/review-consent';
+import {
+  initialReviewPublicationAuthor,
+  reviewConsentVersion,
+} from '../../domain/review-consent';
 
 import type { ReviewSource } from '../../domain/review-source';
 
@@ -22,7 +25,8 @@ const submissionFailure = 'Не удалось отправить отзыв. П
 export function useReviewForm(
   source: ReviewSource,
   name: string,
-  initialAvatarPath: string | null
+  initialAvatarPath: string | null,
+  publicationRevision: string | undefined
 ) {
   const dispatch = useRequestDispatch();
   const [profileAvatar, setProfileAvatar] = useState(initialAvatarPath);
@@ -46,10 +50,13 @@ export function useReviewForm(
       text: '',
       consent: false,
       publicationConsent: false,
+      publication: initialReviewPublicationAuthor,
     },
     mode: 'onTouched',
   });
   const nameInput = register('name');
+  const wantsPublication =
+    useWatch({ control, name: 'publicationConsent' }) ?? false;
   const { field: photoField } = useController({ control, name: 'avatar' });
   const [avatar, setAvatar] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -93,8 +100,18 @@ export function useReviewForm(
       body.set('text', input.text);
       body.set('consent', String(input.consent));
       body.set('consentVersionId', String(consentVersionId));
-      if (input.publicationConsent) {
+      if (input.publicationConsent && publicationRevision) {
         body.set('publicationConsentVersion', reviewConsentVersion);
+        body.set('publicationRevision', publicationRevision);
+        body.set('publicationFullName', input.publication.fullName);
+        body.set('publicationEmail', input.publication.email);
+        body.set('publicationShowName', String(input.publication.showName));
+        body.set('publicationShowPhoto', String(input.publication.showPhoto));
+        body.set(
+          'publicationRestrictReuse',
+          String(input.publication.restrictReuse)
+        );
+        body.set('publicationConditions', input.publication.conditions);
       }
       const file = !profileAvatar && input.avatar ? input.avatar : undefined;
       const fields = JSON.stringify([
@@ -103,7 +120,9 @@ export function useReviewForm(
         input.text,
         profileAvatar,
         consentVersionId,
-        input.publicationConsent,
+        input.publicationConsent
+          ? [publicationRevision, input.publication]
+          : null,
       ]);
       if (
         submission.current?.fields !== fields ||
@@ -173,6 +192,7 @@ export function useReviewForm(
 
   return {
     register,
+    wantsPublication,
     nameInput,
     avatar,
     profileAvatar,

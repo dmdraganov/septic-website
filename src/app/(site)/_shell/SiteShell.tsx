@@ -29,6 +29,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <AssistantChatProvider key={invitation ? 'invitation' : 'site'}>
         <SiteLayout
           signedIn={session.contact !== null}
+          showOfficeLink={session.contact?.showOfficeLink ?? false}
           sessionStatus={session.status}
           retrySession={session.retry}
           pathname={pathname}

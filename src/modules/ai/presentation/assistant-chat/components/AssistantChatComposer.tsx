@@ -1,4 +1,5 @@
 import { ArrowUp, Headset, Square } from 'lucide-react';
+import Link from 'next/link';
 import { useAssistantChat } from '../hooks/useAssistantChat';
 
 export function AssistantChatComposer() {
@@ -17,6 +18,14 @@ export function AssistantChatComposer() {
 
   return (
     <footer className="assistant-chat-footer">
+      <p className="assistant-chat-privacy" id="assistant-chat-privacy">
+        Историю диалога получает поставщик ИИ. Для черновика опишите задачу и
+        укажите населённый пункт или СНТ без точного адреса. Имя и телефон
+        укажите в форме заявки.{' '}
+        <Link href="/privacy" target="_blank" rel="noopener noreferrer">
+          Политика обработки данных
+        </Link>
+      </p>
       {hasMessages && (
         <button
           className="assistant-chat-handoff"
@@ -40,6 +49,7 @@ export function AssistantChatComposer() {
               fieldRef.current = element;
             }}
             id="assistant-chat-question"
+            aria-describedby="assistant-chat-privacy"
             autoComplete="off"
             rows={2}
             disabled={isPreparingHandoff}
@@ -74,10 +84,6 @@ export function AssistantChatComposer() {
           )}
         </div>
       </form>
-      <p>
-        Не указывайте личные данные в чате.{' '}
-        <span>Ответы не заменяют консультацию специалиста.</span>
-      </p>
     </footer>
   );
 }

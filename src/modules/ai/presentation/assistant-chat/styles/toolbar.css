@@ -22,6 +22,7 @@
   color: var(--primary);
   font-size: 0.75rem;
   padding: 0;
+  margin-inline-start: auto;
   text-decoration: underline;
   text-underline-offset: 3px;
 }

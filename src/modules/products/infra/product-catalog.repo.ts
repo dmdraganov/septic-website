@@ -24,8 +24,15 @@ export class ProductCatalogRepository {
     return product;
   }
 
-  async findBySlug(slug: string): Promise<Product | undefined> {
+  async findBySlug(
+    slug: string,
+    { includeArchived = false }: { includeArchived?: boolean } = {}
+  ): Promise<Product | undefined> {
     return db.query.products.findFirst({
+      columns: {
+        publishedAt: false,
+        officeRevision: false,
+      },
       with: {
         images: {
           orderBy: { sortOrder: 'asc', id: 'asc' },
@@ -37,9 +44,7 @@ export class ProductCatalogRepository {
       where: {
         slug,
         publishedAt: { isNotNull: true },
-        deletedAt: {
-          isNull: true,
-        },
+        ...(includeArchived ? {} : { deletedAt: { isNull: true } }),
       },
     });
   }

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { AccountOverview } from '@/modules/auth/presentation/widgets/AccountOverview';
 import { accountSections } from '@/shared/presentation/data/account-sections';
 import { profileAvatarPath } from '@/shared/domain/media/image';
@@ -27,11 +26,6 @@ export default async function AccountPage({
           Ваша роль изменена на «Клиент». Рабочая панель закрыта. Личный кабинет
           доступен.
         </p>
-      )}
-      {(user.role.name === 'admin' || user.role.name === 'manager') && (
-        <Link href="/admin" className="arrow-link">
-          Открыть рабочую панель
-        </Link>
       )}
       <AccountOverview
         name={user.name}

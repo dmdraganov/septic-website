@@ -12,7 +12,7 @@ import {
 
 const reviewFormSchema = createReviewFormSchema(false);
 
-test('publication consent is optional and records only the version shown to the author', () => {
+test('publication consent is optional and requires the author details and current version', () => {
   const submission = {
     name: 'Александр',
     text: 'Спасибо!',
@@ -28,8 +28,24 @@ test('publication consent is optional and records only the version shown to the 
     reviewSubmissionSchema.parse({
       ...submission,
       publicationConsentVersion: reviewConsentVersion,
+      publication: {
+        fullName: 'Александр Иванов',
+        email: 'alex@example.test',
+        showName: false,
+        showPhoto: false,
+        restrictReuse: true,
+        conditions: '',
+        revision: 'a'.repeat(64),
+      },
     }).publicationConsentVersion,
     reviewConsentVersion
+  );
+  assert.equal(
+    reviewSubmissionSchema.safeParse({
+      ...submission,
+      publicationConsentVersion: reviewConsentVersion,
+    }).success,
+    false
   );
   assert.equal(
     reviewSubmissionSchema.safeParse({

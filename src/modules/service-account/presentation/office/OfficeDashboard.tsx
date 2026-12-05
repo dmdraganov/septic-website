@@ -327,7 +327,7 @@ export function DashboardContent({
         </OfficeFilterBar>
         {!dateError && (
           <>
-            <Panel title="Поступление заявок">
+            <Panel title="Поступление заявок" heading="h3">
               {slot('arrivals', ['arrivals'], <ChartSkeleton />)}
             </Panel>
             <div className="office-indicators">
@@ -350,7 +350,7 @@ export function DashboardContent({
                 )}
               </div>
             </div>
-            <Panel title="Причины закрытия">
+            <Panel title="Причины закрытия" heading="h3">
               {slot('reasons', ['reasons'], <ChartSkeleton />)}
             </Panel>
           </>
@@ -361,10 +361,10 @@ export function DashboardContent({
           <h2 id="planning-heading">Планирование работ</h2>
         </div>
         <div className="office-grid office-grid-two">
-          <Panel title="Загрузка бригад на 7 дней">
+          <Panel title="Загрузка бригад на 7 дней" heading="h3">
             {slot('load', ['loadVisits', 'crewDirectory'], <ChartSkeleton />)}
           </Panel>
-          <Panel title="Обслуживание на 4 недели">
+          <Panel title="Обслуживание на 4 недели" heading="h3">
             {slot('services', ['services'], <ChartSkeleton />)}
           </Panel>
         </div>

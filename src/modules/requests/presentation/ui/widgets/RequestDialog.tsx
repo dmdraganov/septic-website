@@ -40,20 +40,20 @@ export function RequestDialog() {
       open={open}
       onClose={() => dispatch(requestActions.closed())}
       title={isSuccess ? 'Заявка отправлена' : title}
+      showHeading={!isSuccess}
       descriptionId={isSuccess ? undefined : descriptionId}
-      className={isSuccess ? 'request-success-modal' : ''}
+      className={isSuccess ? 'request-success-modal' : 'request-form-modal'}
     >
-      {!isSuccess && (
-        <>
-          <h2 tabIndex={-1} data-initial-focus>
-            {title}
-          </h2>
-          <p className="muted" id={descriptionId}>
+      {isSuccess ? (
+        <RequestForm inDialog />
+      ) : (
+        <div className="request-modal-body">
+          <p className="muted request-modal-description" id={descriptionId}>
             Расскажите немного о задаче — это поможет подобрать решение.
           </p>
-        </>
+          <RequestForm inDialog />
+        </div>
       )}
-      <RequestForm inDialog />
     </Modal>
   );
 }

@@ -173,11 +173,11 @@
   overflow-wrap: anywhere;
 }
 .account-menu-item:hover:not(:disabled),
-.account-menu-item[aria-current='page'] {
+.account-menu-item[aria-current] {
   background: var(--primary-subtle);
   color: var(--primary);
 }
-.account-menu-item[aria-current='page'] {
+.account-menu-item[aria-current] {
   text-decoration: underline;
 }
 .account-navigation form {
@@ -226,6 +226,8 @@
     left: 24px;
     right: 24px;
     width: auto;
+    max-height: calc(100dvh - var(--site-header-min-height) - 1px);
+    overflow-y: auto;
     margin: 0;
     padding: 24px;
     background: var(--surface);

@@ -2,12 +2,18 @@ import type { CreateProductDto } from '@/modules/products/infra/models/product';
 import { PRODUCT_DISCHARGE_TYPES } from '@/modules/products/domain/discharge-type';
 
 type CreateProductWithImages = CreateProductDto & {
-  images: { file: string; alt: string; legacyFile?: string }[];
+  images: { file: string; alt: string }[];
 };
+
+export const PRODUCT_SLUGS = {
+  tanos3: 'tanos-3',
+  tanos5: 'tanos-5',
+  tanos8: 'tanos-8',
+} as const;
 
 export const PRODUCTS: CreateProductWithImages[] = [
   {
-    slug: 'septima-3',
+    slug: PRODUCT_SLUGS.tanos3,
     name: 'ТАНОС 3',
     summary: 'Компактное решение для дачи',
     description:
@@ -26,7 +32,7 @@ export const PRODUCTS: CreateProductWithImages[] = [
     depthInflowCm: 60,
     images: [
       {
-        file: 'septic-product.webp',
+        file: 'bff37832-ee78-47bf-a612-720ebf1ab931.webp',
         alt: 'Септик ТАНОС 3',
       },
       {
@@ -40,7 +46,7 @@ export const PRODUCTS: CreateProductWithImages[] = [
     ],
   },
   {
-    slug: 'septima-5',
+    slug: PRODUCT_SLUGS.tanos5,
     name: 'ТАНОС 5',
     summary: 'Для повседневной жизни за городом',
     description:
@@ -59,14 +65,13 @@ export const PRODUCTS: CreateProductWithImages[] = [
     depthInflowCm: 60,
     images: [
       {
-        file: 'septic-product.webp',
-        legacyFile: 'septic-product-2.webp',
+        file: 'bff37832-ee78-47bf-a612-720ebf1ab931.webp',
         alt: 'Септик ТАНОС 5',
       },
     ],
   },
   {
-    slug: 'septima-8',
+    slug: PRODUCT_SLUGS.tanos8,
     name: 'ТАНОС 8',
     // summary: 'Для большой семьи и гостей'
     description:
@@ -85,8 +90,7 @@ export const PRODUCTS: CreateProductWithImages[] = [
     depthInflowCm: 60,
     images: [
       {
-        file: 'septic-product.webp',
-        legacyFile: 'septic-product-3.webp',
+        file: 'bff37832-ee78-47bf-a612-720ebf1ab931.webp',
         alt: 'Септик ТАНОС 8',
       },
     ],

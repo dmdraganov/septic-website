@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { reviewRepository } from '../../infra/repositories/review.repo';
 import { ReviewForm } from './ReviewForm';
 import { ReviewFormFrame } from './ReviewFormFrame';
+import { getReviewPublicationTerms } from '../../application/review-publication-terms';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { profileAvatarPath } from '@/shared/domain/media/image';
@@ -44,6 +45,7 @@ export function AccountRequestReview({
                 <ReviewForm
                   showHeading={false}
                   source={{ requestId }}
+                  publicationTerms={getReviewPublicationTerms()}
                   name={user.name}
                   avatarPath={profileAvatarPath(user.avatarPath)}
                 />

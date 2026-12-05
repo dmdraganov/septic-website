@@ -2,14 +2,7 @@
 
 import type { Product } from '@/modules/products/infra/models/product';
 import { mediaFilename } from '@/shared/domain/media/image';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Maximize,
-  X,
-  ZoomIn,
-  ZoomOut,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import Image from 'next/image';
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import Lightbox, {
@@ -173,9 +166,8 @@ export function ProductGallery({
             loading="eager"
             fetchPriority="high"
           />
-          <span className="gallery-open button secondary">
-            <Maximize size={20} aria-hidden="true" />
-            Открыть фото
+          <span className="gallery-open" aria-hidden="true">
+            <ZoomIn size={20} />
           </span>
         </button>
       </div>

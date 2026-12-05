@@ -14,6 +14,7 @@
 .product-card {
   display: flex;
   flex-direction: column;
+  gap: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -32,6 +33,7 @@
   background: var(--surface-muted);
   border-radius: var(--radius-card);
   overflow: hidden;
+  align-items: center;
   justify-content: center;
 }
 
@@ -48,12 +50,6 @@
   width: 100%;
   height: 100%;
 }
-.product-card-content {
-  padding: 24px 0 0;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
 .product-card h3 a {
   color: var(--text);
   text-decoration: none;
@@ -62,50 +58,41 @@
   color: var(--primary);
 }
 .product-users {
-  margin: 8px 0;
-  color: var(--muted);
+  margin: 4px 0 0;
+  color: var(--primary);
+  font-weight: 650;
 }
 .product-summary {
+  margin: 0;
   font-size: 0.875rem;
   line-height: 1.571;
   color: var(--muted);
-  min-height: 44px;
-  margin: 0 0 16px;
 }
 .card-specs {
-  display: flex;
-  align-items: center;
-  border-block: 1px solid var(--border);
-  padding-block: 16px;
-  margin-top: auto;
-  margin-bottom: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
   gap: 12px;
-  font-size: 0.8125rem;
-  line-height: 1.5;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 .card-specs > div {
-  flex: 1;
   min-width: 0;
-}
-.card-specs > div + div {
-  border-left: 1px solid var(--border);
-  padding-left: 12px;
-}
-.card-specs dd {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   overflow-wrap: anywhere;
 }
-.card-specs svg {
-  color: var(--primary);
-  width: 20px;
+.card-specs dt {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.card-specs dd {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 .card-bottom {
   margin-top: auto;
-}
-.card-specs + .card-bottom {
-  margin-top: 0;
 }
 .card-bottom .caption {
   margin-bottom: 24px;
@@ -129,11 +116,6 @@
 .empty-catalog p {
   margin-top: 16px;
 }
-@media (max-width: 1023px) {
-  .product-summary {
-    min-height: 22px;
-  }
-}
 @media (max-width: 767px) {
   .product-grid {
     gap: 16px;
@@ -142,16 +124,11 @@
   .product-card {
     padding: 16px;
   }
-  .product-card-content {
-    padding: 16px 0 0;
+  .product-photo {
+    aspect-ratio: 16/9;
   }
-  .product-summary {
-    min-height: 0;
-  }
-  .card-specs {
-    font-size: 0.875rem;
-    margin-bottom: 24px;
-    padding-block: 16px;
+  .product-photo img {
+    object-fit: contain;
   }
   .card-bottom .caption {
     margin-bottom: 16px;

@@ -1,7 +1,6 @@
 import { LegalDocumentRepository } from '@/modules/legal-documents/infra/repositories/legal-document.repo';
 import { sql } from 'drizzle-orm';
-import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
-import { PrivacyDocumentRepository } from '@/modules/legal-documents/infra/repositories/privacy-document.repo';
+import { hasMissingDocumentDetails } from '@/modules/legal-documents/domain/assert-document-text';
 import {
   consentDocumentsTable,
   privacyDocumentsTable,
@@ -19,17 +18,22 @@ export async function seedLegalDocuments(db: DbClient) {
     sql`lock table ${consentDocumentsTable}, ${privacyDocumentsTable} in share row exclusive mode`
   );
 
-  const consent = new ConsentDocumentRepository(db);
-  if (!(await consent.findCurrent())) {
-    await new LegalDocumentRepository(db, 'consent').createPublished(
-      INITIAL_CONSENT_MARKDOWN
-    );
-  }
-
-  const privacy = new PrivacyDocumentRepository(db);
-  if (!(await privacy.findCurrent())) {
-    await new LegalDocumentRepository(db, 'privacy').createPublished(
-      INITIAL_PRIVACY_MARKDOWN
-    );
+  const templates = {
+    consent: INITIAL_CONSENT_MARKDOWN,
+    privacy: INITIAL_PRIVACY_MARKDOWN,
+  } as const;
+  for (const kind of ['consent', 'privacy'] as const) {
+    const documents = new LegalDocumentRepository(db, kind);
+    const rows = await documents.list();
+    const published = rows.find(({ document }) => document.publishedAt);
+    const template = templates[kind];
+    if (process.env.NODE_ENV !== 'production' && !published) {
+      await documents.createPublished(template);
+      continue;
+    }
+    if (published && !hasMissingDocumentDetails(published.document.text))
+      continue;
+    if (!rows.some(({ document }) => document.text === template))
+      await documents.createDraft(template);
   }
 }

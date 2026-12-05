@@ -140,6 +140,7 @@ export function OfficeRequestList({
         action={path}
         label="Поиск и фильтры заявок"
         search={search}
+        compact
         sort={
           view === 'overdue'
             ? [
@@ -162,6 +163,7 @@ export function OfficeRequestList({
           {
             name: 'status',
             label: 'Статус',
+            advanced: true,
             value:
               search.status === 'open'
                 ? 'Открытые'
@@ -170,6 +172,7 @@ export function OfficeRequestList({
           {
             name: 'assignee',
             label: 'Ответственный',
+            advanced: true,
             value: search.assignee && (
               <OfficeFilterOption id={search.assignee} options={staffPromise} />
             ),
@@ -213,6 +216,55 @@ export function OfficeRequestList({
         openAdvanced={Boolean(dateError)}
         advanced={
           <>
+            <Field
+              name="status"
+              label="Статус"
+              initial={search.status}
+              options={[
+                {
+                  value: '',
+                  label: openQueue ? 'Все открытые статусы' : 'Все статусы',
+                },
+                ...(openQueue ? [] : [{ value: 'open', label: 'Открытые' }]),
+                ...Object.entries(requestLabels)
+                  .filter(
+                    ([key]) =>
+                      key !== 'scheduled' &&
+                      (!openQueue || !isClosedRequest(key))
+                  )
+                  .map(([value, label]) => ({ value, label })),
+              ]}
+            />
+            {view !== 'mine' && view !== 'unassigned' && (
+              <AsyncRegion
+                value={staffPromise}
+                resetKey={JSON.stringify(search)}
+                fallback={
+                  <FieldSkeleton
+                    label="Ответственный"
+                    name="assignee"
+                    value={search.assignee}
+                  />
+                }
+              >
+                {(staff) => (
+                  <>
+                    <Field
+                      name="assignee"
+                      label="Ответственный"
+                      initial={search.assignee}
+                      options={[
+                        { value: '', label: 'Все сотрудники' },
+                        ...staff.map((item) => ({
+                          value: item.id,
+                          label: item.name ?? item.email,
+                        })),
+                      ]}
+                    />
+                  </>
+                )}
+              </AsyncRegion>
+            )}
             <AsyncRegion
               value={topicsPromise}
               resetKey={JSON.stringify(search)}
@@ -292,54 +344,6 @@ export function OfficeRequestList({
           placeholder="Номер, телефон или адрес"
           initial={search.q}
         />
-        <Field
-          name="status"
-          label="Статус"
-          initial={search.status}
-          options={[
-            {
-              value: '',
-              label: openQueue ? 'Все открытые статусы' : 'Все статусы',
-            },
-            ...(openQueue ? [] : [{ value: 'open', label: 'Открытые' }]),
-            ...Object.entries(requestLabels)
-              .filter(
-                ([key]) =>
-                  key !== 'scheduled' && (!openQueue || !isClosedRequest(key))
-              )
-              .map(([value, label]) => ({ value, label })),
-          ]}
-        />
-        {view !== 'mine' && view !== 'unassigned' && (
-          <AsyncRegion
-            value={staffPromise}
-            resetKey={JSON.stringify(search)}
-            fallback={
-              <FieldSkeleton
-                label="Ответственный"
-                name="assignee"
-                value={search.assignee}
-              />
-            }
-          >
-            {(staff) => (
-              <>
-                <Field
-                  name="assignee"
-                  label="Ответственный"
-                  initial={search.assignee}
-                  options={[
-                    { value: '', label: 'Все сотрудники' },
-                    ...staff.map((item) => ({
-                      value: item.id,
-                      label: item.name ?? item.email,
-                    })),
-                  ]}
-                />
-              </>
-            )}
-          </AsyncRegion>
-        )}
       </OfficeFilterBar>
       <Panel
         title="Заявки"

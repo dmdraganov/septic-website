@@ -76,6 +76,16 @@
 .office-filter-actions {
   align-items: center;
 }
+.office-filter-bar--compact .office-filter-actions {
+  margin: 0;
+}
+.office-filter-bar--compact > .office-disclosure {
+  border-top: 0;
+}
+.office-filter-bar--compact:not(:has(> .office-filters)) {
+  padding-block: 0.5rem;
+  gap: 0.625rem;
+}
 .office .office-applied-filters {
   display: flex;
   flex-wrap: wrap;
@@ -131,5 +141,22 @@
   .office-filter-bar .office-filters .action-field {
     flex-basis: 100%;
     max-width: 100%;
+  }
+  .office-filter-bar--compact:has(> .office-filters) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem 0.75rem;
+  }
+  .office-filter-bar--compact
+    > :is(
+      .office-filters,
+      .office-disclosure[open],
+      .office-applied-filters,
+      .action-alert
+    ),
+  .office-filter-bar--compact:has(
+      > :is(.office-disclosure[open], .office-applied-filters)
+    )
+    > .office-filter-actions {
+    grid-column: 1 / -1;
   }
 }

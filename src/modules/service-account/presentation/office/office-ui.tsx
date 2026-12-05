@@ -159,6 +159,7 @@ export function Heading({
 export function Panel({
   id,
   title,
+  heading: PanelHeading = 'h2',
   count,
   action,
   children,
@@ -166,6 +167,7 @@ export function Panel({
 }: {
   id?: string;
   title: string;
+  heading?: 'h2' | 'h3';
   count?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
@@ -174,7 +176,7 @@ export function Panel({
   return (
     <section id={id} className={'office-panel ' + className}>
       <div className="office-panel-heading">
-        <h2
+        <PanelHeading
           className={count === undefined ? undefined : 'office-count-heading'}
         >
           {title}
@@ -184,7 +186,7 @@ export function Panel({
               {count}
             </span>
           )}
-        </h2>
+        </PanelHeading>
         {action}
       </div>
       {children}

@@ -10,6 +10,7 @@ import { type ReactNode } from 'react';
 export function SiteLayout({
   children,
   signedIn,
+  showOfficeLink,
   sessionStatus,
   retrySession,
   pathname,
@@ -17,6 +18,7 @@ export function SiteLayout({
 }: {
   children: ReactNode;
   signedIn: boolean;
+  showOfficeLink: boolean;
   sessionStatus: 'loading' | 'unavailable' | 'ready';
   retrySession: () => void;
   pathname: string;
@@ -46,6 +48,7 @@ export function SiteLayout({
           key={`${pathname}:${signedIn}:${sessionStatus}`}
           onRequest={() => openRequest()}
           signedIn={signedIn}
+          showOfficeLink={showOfficeLink}
           sessionStatus={sessionStatus}
           retrySession={retrySession}
         />

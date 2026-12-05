@@ -1,5 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { getAiConfig } from '@/shared/config/env-config';
+import { getCurrentPrivacyDocument } from '@/modules/legal-documents/application/read-legal-documents';
 import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
 import { getClientIpPrefix } from '@/shared/presentation/http/client-ip';
 import { readRequestBody } from '@/shared/presentation/http/read-request-body';
@@ -126,6 +127,15 @@ export async function withAiRequest(
   };
 
   try {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      !(await getCurrentPrivacyDocument())
+    )
+      throw new AiRequestError(
+        503,
+        'CHAT_PRIVACY_UNAVAILABLE',
+        'Консультант пока недоступен. Вы можете связаться со специалистом через раздел «Контакты».'
+      );
     const session = getSession(request);
     cookie = session.cookie;
     signal.throwIfAborted();

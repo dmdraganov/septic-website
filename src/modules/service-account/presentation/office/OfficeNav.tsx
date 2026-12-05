@@ -104,18 +104,19 @@ function OfficeNavigationContent({
         )}
       </nav>
       <div className="office-profile">
-        <strong>{name}</strong>
-        <span>{admin ? 'Администратор' : 'Менеджер'}</span>
         <Link
           href="/account"
-          aria-label="Личный кабинет"
-          title="Личный кабинет"
+          title={`Личный кабинет. ${name}`}
           onNavigate={() => onSelect?.('/account')}
         >
           <CircleUserRound size={20} aria-hidden />
-          <span className="office-nav-label">Личный кабинет</span>
+          <span className="sr-only">Личный кабинет. </span>
+          <span className="office-profile-label">
+            <strong>{name}</strong>
+            <span>{admin ? 'Администратор' : 'Менеджер'}</span>
+          </span>
         </Link>
-        <LogoutForm buttonClassName="office-logout" />
+        <LogoutForm buttonClassName="icon-button office-logout" iconOnly />
       </div>
     </>
   );
@@ -273,7 +274,7 @@ export function OfficeNav({
         className="office-sidebar"
         data-collapsed={sidebarCollapsed}
       >
-        <div className="office-sidebar-scroll">
+        <div className="office-sidebar-frame">
           <div className="office-brand">
             <Link
               href="/admin"
@@ -281,11 +282,7 @@ export function OfficeNav({
               title="Рабочая панель"
             >
               <span className="office-brand-mark" aria-hidden>
-                <BrandMark size={21} />
-              </span>
-              <span className="office-brand-label">
-                <strong translate="no">{brandName}</strong>
-                <small>Рабочая панель</small>
+                <BrandMark size={20} />
               </span>
             </Link>
             <button

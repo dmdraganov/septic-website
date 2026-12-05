@@ -45,6 +45,14 @@ function reviewResponse(result: ReviewSubmissionResult) {
         },
         { status: 503 }
       );
+    case 'publication-changed':
+      return Response.json(
+        {
+          error:
+            'Условия публикации изменились. Обновите страницу или отправьте отзыв без публикации.',
+        },
+        { status: 409 }
+      );
     case 'invitation-unavailable':
       return Response.json(
         {
@@ -70,9 +78,22 @@ export async function POST(request: NextRequest) {
       );
 
     const form = await readImageForm(request, avatarMaxBytes);
+    const revision = form.get('publicationRevision');
     const parsed = reviewSubmissionSchema.safeParse({
       ...Object.fromEntries(form),
       consent: form.get('consent') === 'true',
+      publication:
+        revision === null
+          ? undefined
+          : {
+              revision,
+              fullName: form.get('publicationFullName'),
+              email: form.get('publicationEmail'),
+              showName: form.get('publicationShowName') === 'true',
+              showPhoto: form.get('publicationShowPhoto') === 'true',
+              restrictReuse: form.get('publicationRestrictReuse') === 'true',
+              conditions: form.get('publicationConditions'),
+            },
     });
     if (!parsed.success) {
       return Response.json(

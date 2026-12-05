@@ -17,6 +17,9 @@
   line-height: 1.25;
   margin: 24px 0 16px;
 }
+.review-invitation-status h1 {
+  margin-block-start: 0;
+}
 .review-panel > .form-result {
   margin-top: 0;
 }

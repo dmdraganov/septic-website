@@ -57,57 +57,21 @@
   border-right: 1px solid var(--border);
   background: var(--surface);
 }
-.office-sidebar-scroll {
-  /* Keep absolutely positioned accessibility text inside the scroll area. */
+.office-sidebar-frame {
   position: relative;
   display: flex;
   height: 100%;
   flex-direction: column;
   padding: 1rem 0.75rem;
-  overflow: auto;
 }
 .office-brand {
-  container-type: inline-size;
   display: flex;
-  min-height: 3rem;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem;
 }
-.office-brand a {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  min-height: 3rem;
-  text-decoration: none;
-  color: var(--text);
-}
-.office-brand-label {
-  overflow-wrap: normal;
-}
-.office-brand strong {
-  display: block;
-  font-size: 1.15rem;
-  font-weight: 800;
-  line-height: 1.3;
-}
-.office-brand small {
-  display: block;
-}
-.office-brand-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: var(--radius-control);
-  background: var(--dark);
-  color: var(--accent);
-}
-.office-menu {
-  display: none;
-  border: 1px solid var(--control-border);
-}
+.office-brand a,
 .office-menu,
 .office-sidebar-toggle {
   width: 2.75rem;
@@ -116,19 +80,38 @@
   place-items: center;
   border-radius: var(--radius-control);
 }
+.office-brand a,
 .office-sidebar-toggle {
   display: grid;
+}
+.office-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-control);
+  background: var(--dark);
+  color: var(--accent);
+}
+.office-brand a:hover {
+  background: var(--surface-muted);
+}
+.office-menu {
+  display: none;
+}
+.office-menu,
+.office-sidebar-toggle {
   appearance: none;
   border: 0;
   padding: 0;
-  background: var(--surface-muted);
-  color: var(--primary);
+  background: transparent;
+  color: var(--muted);
 }
-.office-sidebar-toggle:hover {
+.office-brand button:hover {
   background: var(--primary-subtle);
   color: var(--primary-hover);
 }
-.office-sidebar-toggle:active {
+.office-brand button:active {
   background: var(--primary-pressed);
   color: var(--inverse);
 }
@@ -167,7 +150,7 @@
 .office-sidebar-content {
   display: flex;
   flex: 1;
-  min-height: min-content;
+  min-height: 0;
   flex-direction: column;
   padding-top: 1rem;
   gap: 1rem;
@@ -194,6 +177,7 @@
 }
 .office-menu-dialog .office-menu-title {
   display: flex;
+  flex: none;
   align-items: center;
   min-height: calc(4rem + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) calc(4.5rem + env(safe-area-inset-right)) 0
@@ -202,17 +186,24 @@
   font-weight: 750;
 }
 .office-menu-dialog .office-sidebar-content {
-  min-height: 0;
   padding: 0.75rem calc(1rem + env(safe-area-inset-right))
     calc(1rem + env(safe-area-inset-bottom))
     calc(1rem + env(safe-area-inset-left));
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .office-nav,
 .office-nav-group {
   display: grid;
   gap: 0.25rem;
+}
+.office-nav {
+  flex: 1 1 0;
+  min-height: 0;
+  align-content: start;
+  margin-inline: -0.375rem;
+  padding: 0.375rem;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 0.375rem;
 }
 .office-nav a {
   display: flex;
@@ -249,46 +240,83 @@
   color: var(--muted);
 }
 .office-profile {
-  display: grid;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.25rem;
-  margin-top: auto;
-  padding: 1rem 0.5rem 0;
+  padding-top: 0.5rem;
   border-top: 1px solid var(--border);
   font-size: 0.875rem;
 }
-.office-profile > span {
+.office-profile a {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-control);
+  color: var(--text);
+  text-decoration: none;
+}
+.office-profile a:hover {
+  background: var(--background);
+}
+.office-profile-label {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+.office-profile-label strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.office-profile-label > span {
   color: var(--muted);
+  font-size: 0.75rem;
 }
 .office-profile a > svg {
   display: none;
 }
-.office-profile a,
-.office-logout {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  width: fit-content;
-  text-align: left;
+.office-profile > form:has(.field-error) {
+  flex-basis: 100%;
 }
 .office-logout {
-  border: 0;
-  padding: 0;
-  background: transparent;
   color: var(--muted);
 }
 .office-logout:hover {
   color: var(--primary);
-  text-decoration: underline;
+}
+
+@media (height < 24rem) {
+  .office-sidebar-frame {
+    padding-block: 0.5rem;
+  }
+  .office-sidebar-content {
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+  }
+}
+
+@media (height < 16rem) {
+  .office-sidebar-frame,
+  .office-menu-dialog .office-sidebar-content {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .office-sidebar-frame .office-sidebar-content,
+  .office-nav {
+    flex: none;
+  }
+  .office-nav {
+    overflow: visible;
+  }
 }
 
 @media (width >= 48rem) {
-  @container (width < 11.5rem) {
-    .office-brand-mark {
-      display: none;
-    }
-  }
-  .office-sidebar[data-collapsed='true'] .office-sidebar-scroll {
+  .office-sidebar[data-collapsed='true'] .office-sidebar-frame {
     padding-inline: 0.375rem;
   }
   .office-sidebar[data-collapsed='true'] .office-brand {
@@ -299,6 +327,7 @@
       .office-brand a,
       .office-nav-label,
       .office-nav-group > p,
+      .office-profile-label,
       .office-profile > :not(a)
     ) {
     display: none;
@@ -313,15 +342,11 @@
     border-right-width: 3px;
   }
   .office-sidebar[data-collapsed='true'] .office-profile {
-    justify-items: center;
-    padding-inline: 0;
+    justify-content: center;
   }
   .office-sidebar[data-collapsed='true'] .office-profile a {
-    border-radius: var(--radius-control);
+    flex: none;
     color: var(--muted);
-  }
-  .office-sidebar[data-collapsed='true'] .office-profile a:hover {
-    background: var(--background);
   }
   .office-sidebar[data-collapsed='true'] .office-profile a > svg {
     display: block;
@@ -419,7 +444,7 @@
   gap: 0.75rem;
   min-width: 0;
 }
-.office-panel h2 {
+.office-panel :is(h2, .office-panel-heading > h3) {
   font-size: clamp(1.125rem, 2vw, 1.4rem);
   font-weight: 700;
   line-height: 1.3;

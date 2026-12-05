@@ -8,7 +8,7 @@ import {
   formatProductDischarge,
   formatProductUsers,
 } from '../lib/format';
-import { ArrowRight, Droplets } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -52,45 +52,40 @@ export function ProductCard({
           <span className="caption">Фото скоро появится</span>
         )}
       </Link>
-      <div className="product-card-content">
+      <div className="product-card-lead">
         <h3>
           <Link href={href}>{product.name}</Link>
         </h3>
         {users ? <p className="product-users">Для {users}</p> : null}
-        {product.summary && (
-          <p className="product-summary">{product.summary}</p>
-        )}
         {capacity || drainage ? (
           <dl className="card-specs">
             {capacity ? (
               <div>
-                <dt className="sr-only">Производительность</dt>
-                <dd>
-                  <Droplets size={20} aria-hidden="true" />
-                  {capacity}
-                </dd>
+                <dt>Производительность</dt>
+                <dd>{capacity}</dd>
               </div>
             ) : null}
             {drainage ? (
               <div>
-                <dt className="sr-only">Тип отвода</dt>
+                <dt>Отвод</dt>
                 <dd>{drainage}</dd>
               </div>
             ) : null}
           </dl>
         ) : null}
-        <div className="card-bottom">
-          <p className="price">{formatPrice(Number(product.price))}</p>
-          <p className="caption">Оборудование, без монтажа</p>
-          <Link
-            className="button secondary wide"
-            href={href}
-            aria-label={`Подробнее о ${product.name}`}
-          >
-            Подробнее
-            <ArrowRight size={20} aria-hidden="true" />
-          </Link>
-        </div>
+      </div>
+      {product.summary && <p className="product-summary">{product.summary}</p>}
+      <div className="card-bottom">
+        <p className="price">{formatPrice(Number(product.price))}</p>
+        <p className="caption">Оборудование, без монтажа</p>
+        <Link
+          className="button secondary wide"
+          href={href}
+          aria-label={`Подробнее о ${product.name}`}
+        >
+          Подробнее
+          <ArrowRight size={20} aria-hidden="true" />
+        </Link>
       </div>
     </article>
   );

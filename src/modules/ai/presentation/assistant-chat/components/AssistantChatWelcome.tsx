@@ -1,9 +1,4 @@
-import {
-  ChevronRight,
-  ClipboardList,
-  Waves,
-  type LucideIcon,
-} from 'lucide-react';
+import { ChevronRight, ClipboardList, type LucideIcon } from 'lucide-react';
 import { startChoices } from '../data/start-choices';
 import { useAssistantChat } from '../hooks/useAssistantChat';
 
@@ -17,7 +12,7 @@ function StarterButton({
   onClick: () => void;
 }) {
   return (
-    <button onClick={onClick}>
+    <button type="button" onClick={onClick}>
       <Icon size={20} aria-hidden="true" />
       <span>{label}</span>
       <ChevronRight size={20} aria-hidden="true" />
@@ -30,14 +25,7 @@ export function AssistantChatWelcome() {
 
   return (
     <div className="assistant-chat-welcome">
-      <span className="assistant-chat-welcome-icon">
-        <Waves size={24} aria-hidden="true" />
-      </span>
-      <h3>
-        Помогу разобраться
-        <br />с выбором септика
-      </h3>
-      <p>Расскажите о доме и участке или выберите тему. Телефон не нужен.</p>
+      <h3>Выберите тему или задайте вопрос</h3>
       <div className="assistant-chat-starters">
         {currentProduct && (
           <StarterButton

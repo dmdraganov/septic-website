@@ -12,6 +12,7 @@ export function Modal({
   open,
   onClose,
   title,
+  showHeading = false,
   descriptionId,
   children,
   className = '',
@@ -20,6 +21,7 @@ export function Modal({
   open: boolean;
   onClose: () => void;
   title: string;
+  showHeading?: boolean;
   descriptionId?: string;
   children: ReactNode;
   className?: string;
@@ -54,6 +56,16 @@ export function Modal({
       if (trigger?.isConnected) trigger.focus();
     };
   }, [open]);
+  const closeButton = (
+    <button
+      type="button"
+      className="icon-button modal-close"
+      onClick={onClose}
+      aria-label="Закрыть диалог"
+    >
+      <X aria-hidden="true" />
+    </button>
+  );
   return (
     <dialog
       ref={ref}
@@ -79,16 +91,21 @@ export function Modal({
         }
       }}
     >
-      <span id={titleId} className="sr-only">
-        {title}
-      </span>
-      <button
-        className="icon-button modal-close"
-        onClick={onClose}
-        aria-label="Закрыть диалог"
-      >
-        <X aria-hidden="true" />
-      </button>
+      {showHeading ? (
+        <header className="modal-header">
+          <h2 id={titleId} tabIndex={-1} data-initial-focus>
+            {title}
+          </h2>
+          {closeButton}
+        </header>
+      ) : (
+        <>
+          <span id={titleId} className="sr-only">
+            {title}
+          </span>
+          {closeButton}
+        </>
+      )}
       {open ? children : null}
     </dialog>
   );

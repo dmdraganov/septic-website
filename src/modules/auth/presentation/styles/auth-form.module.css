@@ -9,7 +9,20 @@
 }
 
 .heading h1 {
+  position: relative;
   text-wrap: balance;
+}
+
+.heading h1:focus-visible {
+  outline: none;
+}
+
+.heading h1:focus-visible::before {
+  position: absolute;
+  inset-block: 0.125em;
+  inset-inline-start: -8px;
+  border-inline-start: 3px solid var(--focus);
+  content: '';
 }
 
 .fields {

@@ -1,15 +1,19 @@
 import './contacts.css';
 import { publicPageMetadata } from '@/shared/config/public-page-metadata';
 import { getSiteOrigin } from '@/shared/config/site-origin';
+import { legalDetails } from '@/shared/config/legal-details';
 import { breadcrumbList } from '@/shared/presentation/structured-data/breadcrumbs';
 import { JsonLd } from '@/shared/presentation/structured-data/JsonLd';
 import { ContactRequest } from '@/modules/requests/presentation/ui/widgets/ContactRequest';
 import { ContactDetails } from '@/shared/presentation/widgets/ContactDetails';
 import { ContactVisit } from '@/app/(site)/contacts/_components/ContactVisit';
 import { PageTitle } from '@/shared/presentation/widgets/PageTitle';
+import { ArrowDown } from 'lucide-react';
 
 const path = '/contacts';
 const title = 'Контакты';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = publicPageMetadata(path, {
   title,
@@ -19,6 +23,18 @@ export const metadata = publicPageMetadata(path, {
 
 export default function Contacts() {
   const origin = getSiteOrigin();
+  const { name, address, inn, ogrn, email } = legalDetails.company;
+  const companyRows = [
+    { label: 'Изготовитель', value: name },
+    { label: 'Юридический адрес', value: address },
+    { label: 'ИНН', value: inn },
+    { label: ogrn.trim().length === 15 ? 'ОГРНИП' : 'ОГРН', value: ogrn },
+    {
+      label: 'По вопросам персональных данных',
+      value: email,
+      href: 'mailto:' + email.trim(),
+    },
+  ].filter(({ value }) => value.trim());
 
   return (
     <>
@@ -29,13 +45,33 @@ export default function Contacts() {
         title={title}
         intro="Обсудим подбор, монтаж или обслуживание. Выберите удобный способ связи."
       />
-      <section className="contacts-page container">
+      <div className="contacts-page container">
         <div>
-          <ContactDetails />
+          <a className="arrow-link contact-form-link" href="#contact-request">
+            Оставить заявку
+            <ArrowDown size={20} aria-hidden="true" />
+          </a>
+          <ContactDetails heading="h2" />
           <ContactVisit />
         </div>
         <ContactRequest />
-      </section>
+        {companyRows.length > 0 && (
+          <section
+            className="contact-requisites"
+            aria-labelledby="contact-requisites-title"
+          >
+            <h2 id="contact-requisites-title">Реквизиты компании</h2>
+            <dl>
+              {companyRows.map(({ label, value, href }) => (
+                <div key={label}>
+                  <dt className="caption">{label}</dt>
+                  <dd>{href ? <a href={href}>{value}</a> : value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+      </div>
     </>
   );
 }

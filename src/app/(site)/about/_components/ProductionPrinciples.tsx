@@ -3,11 +3,7 @@ export function ProductionPrinciples() {
     <section className="section white-section">
       <div className="about-principles container">
         <div>
-          <h2>
-            От корпуса
-            <br />
-            до подключения
-          </h2>
+          <h2>От корпуса до подключения</h2>
           <p className="section-intro">Одна команда на всех этапах.</p>
         </div>
         <div className="principles-list">

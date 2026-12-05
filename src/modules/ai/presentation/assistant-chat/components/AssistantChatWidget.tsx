@@ -7,38 +7,23 @@ import { AssistantChatHistory } from './AssistantChatHistory';
 import { AssistantChatToolbar } from './AssistantChatToolbar';
 
 export function AssistantChatWidget() {
-  const {
-    open,
-    close,
-    hasMessages,
-    launcher,
-    panel,
-    announcement,
-    openAssistantChat,
-  } = useAssistantChat();
+  const { open, close, panel, announcement, openAssistantChat } =
+    useAssistantChat();
   useChatViewport(open, panel);
 
   return (
     <>
-      <div className="assistant-chat-dock">
-        <button
-          ref={launcher}
-          className="assistant-chat-launcher"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={(event) => openAssistantChat(undefined, event.currentTarget)}
-        >
-          <span className="assistant-chat-launcher-icon">
-            <MessageCircle size={24} aria-hidden="true" />
-          </span>
-          <span>
-            <strong>ИИ-консультант</strong>
-            <span>
-              {hasMessages ? 'Продолжить диалог' : 'Помощь с выбором септика'}
-            </span>
-          </span>
-        </button>
-      </div>
+      <button
+        type="button"
+        className="icon-button assistant-chat-launcher"
+        aria-label="ИИ-консультант"
+        title="ИИ-консультант"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={(event) => openAssistantChat(undefined, event.currentTarget)}
+      >
+        <MessageCircle size={22} aria-hidden="true" />
+      </button>
       <Modal
         open={open}
         onClose={close}

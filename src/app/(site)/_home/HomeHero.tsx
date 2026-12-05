@@ -11,17 +11,13 @@ export function HomeHero() {
     <section className="hero container" aria-labelledby="hero-title">
       <div className="hero-grid">
         <div className="hero-content">
-          <h1 id="hero-title">
-            Септики для
-            <br className="desktop-break" /> загородного
-            <br className="desktop-break" /> дома
-          </h1>
+          <h1 id="hero-title">Септики для загородного дома</h1>
           <p className="intro">
             Производство, монтаж и обслуживание в Москве и Московской области
           </p>
           <div className="hero-actions">
-            <RequestButton arrow={false} />
-            <Link className="button secondary" href="/#products">
+            <RequestButton id="home-request-action" arrow={false} />
+            <Link className="hero-catalog-link" href="/#products">
               Смотреть модели
             </Link>
           </div>

@@ -45,10 +45,13 @@ export function FaqSection() {
   return (
     <section className="section" id="faq" aria-labelledby="faq-title">
       <div className="faq-grid container">
-        <div>
-          <h2 id="faq-title">
-            Разберёмся <br />в деталях
-          </h2>
+        <h2 id="faq-title">Разберёмся в деталях</h2>
+        <div className="faq-list">
+          {faq.map((item, index) => (
+            <FaqItem key={item.question} {...item} initialOpen={index === 0} />
+          ))}
+        </div>
+        <div className="faq-support">
           <p className="section-intro">
             Не нашли ответ? Обсудим ваш участок по телефону.
           </p>
@@ -58,11 +61,6 @@ export function FaqSection() {
               {phone.label}
             </span>
           </a>
-        </div>
-        <div className="faq-list">
-          {faq.map((item, index) => (
-            <FaqItem key={item.question} {...item} initialOpen={index === 0} />
-          ))}
         </div>
       </div>
     </section>

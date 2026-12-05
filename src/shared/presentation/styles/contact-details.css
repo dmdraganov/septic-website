@@ -35,8 +35,10 @@
   border-top: 1px solid var(--border);
   padding-top: 32px;
 }
-.contact-messengers h3 {
+.contact-messengers-heading {
   font-size: 1.125rem;
+  line-height: 1.333;
+  font-weight: 600;
   margin-bottom: 8px;
 }
 .contact-messengers > p {

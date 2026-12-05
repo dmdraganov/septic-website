@@ -345,6 +345,7 @@ export function RepeatRequestForm({
           </span>
         </FormField>
         <ConsentField
+          purpose="для обработки заявки на обслуживание"
           {...register('consent')}
           error={errors.consent?.message}
           disabled={consentVersionId === null}

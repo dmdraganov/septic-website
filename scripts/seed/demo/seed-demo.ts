@@ -2,24 +2,22 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { hashPassword } from '@/modules/auth/infra/password';
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
 import { PrivacyDocumentRepository } from '@/modules/legal-documents/infra/repositories/privacy-document.repo';
+import { reviewRepository } from '@/modules/reviews/infra/repositories/review.repo';
 import type { DbClient } from '@/shared/infra/db/db';
 import {
+  productsTable,
   requestsTable,
   requestTopicsTable,
   rolesTable,
   usersTable,
 } from '@/shared/infra/db/schema';
+import { PRODUCT_SLUGS } from '../data/products';
 import { seedLegalDocuments } from '../tasks/seed-legal-documents';
 import { seedProducts } from '../tasks/seed-products';
 import { seedRequestTopics } from '../tasks/seed-request-topics';
 import { seedRoles } from '../tasks/seed-roles';
 import type { WriteSeedImage } from '../seed-images';
-import {
-  seedDemoCatalog,
-  seedDemoDocuments,
-  seedDemoReviews,
-  seedPublishedReviewExamples,
-} from './content';
+import { seedDemoDocuments, seedDemoProductDraft } from './content';
 import { seedDemoRequests, demoSubmissionId } from './requests';
 
 export const demoAccounts = [
@@ -61,28 +59,17 @@ export async function seedDemo(
     .select({ id: requestsTable.id })
     .from(requestsTable)
     .where(eq(requestsTable.publicSubmissionId, demoSubmissionId));
+  if (!seeded) {
+    await seedRoles(tx);
+    await seedRequestTopics(tx, { updateNames: false });
+    await seedLegalDocuments(tx);
+  }
   await seedProducts(tx, writeImage);
-  const invitation = seeded
-    ? undefined
-    : await seedInitialDemo(tx, password, writeImage);
-  const [admin, manager] = demoAccounts;
-  const addedReviews = await seedPublishedReviewExamples(
-    tx,
-    { adminEmail: admin.email, managerEmail: manager.email },
-    writeImage
-  );
-  return { invitation, addedReviews };
+  if (seeded) return;
+  return seedInitialDemo(tx, password);
 }
 
-async function seedInitialDemo(
-  tx: DbClient,
-  password: string,
-  writeImage: WriteSeedImage
-) {
-  await seedRoles(tx);
-  await seedRequestTopics(tx, { updateNames: false });
-  await seedLegalDocuments(tx);
-
+async function seedInitialDemo(tx: DbClient, password: string) {
   const now = new Date();
   const consent = await new ConsentDocumentRepository(tx).findCurrent();
   const privacy = await new PrivacyDocumentRepository(tx).findCurrent();
@@ -136,22 +123,39 @@ async function seedInitialDemo(
   }
   const [admin, manager, client, client2] = accounts;
 
-  const productId = await seedDemoCatalog(tx, admin.id, now, writeImage);
-  const reviewRequests = await seedDemoRequests(tx, {
+  const products = await tx
+    .select({ id: productsTable.id, slug: productsTable.slug })
+    .from(productsTable)
+    .where(
+      inArray(productsTable.slug, [PRODUCT_SLUGS.tanos3, PRODUCT_SLUGS.tanos5])
+    );
+  const tanos3Id = products.find(
+    ({ slug }) => slug === PRODUCT_SLUGS.tanos3
+  )?.id;
+  const tanos5Id = products.find(
+    ({ slug }) => slug === PRODUCT_SLUGS.tanos5
+  )?.id;
+  if (!tanos3Id || !tanos5Id)
+    throw new Error('В каталоге отсутствует ТАНОС 3 или ТАНОС 5.');
+
+  await seedDemoProductDraft(tx, admin.id, tanos3Id);
+  const guestRequestId = await seedDemoRequests(tx, {
     now,
     topics,
     consentId: consent.id,
-    productId,
+    tanos3Id,
+    tanos5Id,
     managerId: manager.id,
     client,
     client2,
   });
   await seedDemoDocuments(tx, admin.id, consent.text, privacy.text);
-  return seedDemoReviews(tx, {
-    ...reviewRequests,
-    now,
-    adminId: admin.id,
-    consentId: consent.id,
-    writeImage,
-  });
+  const invitation = await reviewRepository.createForCompletedRequest(
+    tx,
+    guestRequestId,
+    0
+  );
+  if (!invitation)
+    throw new Error('Не удалось создать приглашение для отзыва.');
+  return invitation.token;
 }

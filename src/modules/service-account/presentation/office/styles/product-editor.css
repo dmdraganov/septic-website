@@ -22,7 +22,8 @@
   border-top: 1px solid var(--border);
 }
 .office-product-fields h3 {
-  font-size: 1.125rem;
+  font-size: 1rem;
+  font-weight: 650;
   line-height: 1.5;
 }
 .office-gallery {

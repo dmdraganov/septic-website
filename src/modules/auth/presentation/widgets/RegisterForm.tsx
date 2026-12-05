@@ -150,6 +150,7 @@ export function RegisterForm({ returnTo }: { returnTo: string }) {
         passwordHint={`Не менее ${credentialLimits.passwordMin} символов.`}
       />
       <ConsentField
+        purpose="для создания и ведения кабинета"
         {...register('consent')}
         disabled={consentVersionId === null}
         error={errors.consent?.message}

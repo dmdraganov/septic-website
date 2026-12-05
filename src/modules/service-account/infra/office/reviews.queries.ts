@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import {
   productsTable,
@@ -12,6 +12,7 @@ import {
 import { totalRows, paginateOffice, rowTotal } from './pagination';
 
 import { escapeSearch } from './search-sql';
+import { publicReview } from '@/modules/reviews/infra/repositories/public-review.queries';
 
 export const pendingReview = eq(reviewsTable.status, 'new');
 
@@ -35,9 +36,14 @@ export function reviewRows(search: Search, id?: string) {
         consentAt: reviewsTable.publicationConsentAt,
         revokedAt: reviewsTable.publicationRevokedAt,
         consentVersion: reviewsTable.publicationConsentVersion,
+        publicationConsent: reviewsTable.publicationConsent,
         model: productsTable.name,
         total: totalRows,
         publishedAt: reviewsTable.publishedAt,
+        publicPublishedAt:
+          sql`case when ${publicReview} then ${reviewsTable.publishedAt} end`.mapWith(
+            reviewsTable.publishedAt
+          ),
       })
       .from(reviewsTable)
       .innerJoin(requestsTable, eq(requestsTable.id, reviewsTable.requestId))
@@ -52,9 +58,9 @@ export function reviewRows(search: Search, id?: string) {
                 ? eq(reviewsTable.status, moderation)
                 : undefined,
               search.publication === 'published'
-                ? isNotNull(reviewsTable.publishedAt)
+                ? publicReview
                 : search.publication === 'unpublished'
-                  ? isNull(reviewsTable.publishedAt)
+                  ? sql`(${publicReview}) is not true`
                   : undefined,
               needle
                 ? or(

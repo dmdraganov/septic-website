@@ -23,6 +23,7 @@ type NewReview = Pick<
   | 'consentDocumentId'
   | 'publicationConsentAt'
   | 'publicationConsentVersion'
+  | 'publicationConsent'
   | 'avatarPath'
   | 'submissionId'
 >;

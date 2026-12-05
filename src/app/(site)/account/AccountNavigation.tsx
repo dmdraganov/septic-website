@@ -1,35 +1,25 @@
 'use client';
 
-import { accountSections } from '@/shared/presentation/data/account-sections';
+import { getAccountNavigationLinks } from '@/shared/presentation/data/account-sections';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import styles from './account-shell.module.css';
 
-export function AccountNavigation() {
+export function AccountNavigation({
+  showOfficeLink,
+}: {
+  showOfficeLink: boolean;
+}) {
   const pathname = usePathname();
-  const currentHref =
-    pathname === '/account/service'
-      ? accountSections.equipment.href
-      : pathname.startsWith(`${accountSections.reviews.href}/`)
-        ? accountSections.requests.href
-        : pathname;
+  const links = getAccountNavigationLinks(pathname, showOfficeLink);
 
   return (
     <nav className={styles.navigation} aria-label="Разделы личного кабинета">
       <p>Личный кабинет</p>
       <ul>
-        {Object.values(accountSections).map(({ href, label }) => (
+        {links.map(({ href, label, current }) => (
           <li key={href}>
-            <Link
-              href={href}
-              aria-current={
-                href === pathname
-                  ? 'page'
-                  : href === currentHref
-                    ? 'location'
-                    : undefined
-              }
-            >
+            <Link href={href} aria-current={current}>
               {label}
             </Link>
           </li>

@@ -6,8 +6,11 @@
   font-size: 0.8125rem;
   line-height: 1.538;
 }
+.document-layout > .page-title,
 .document-page {
   max-width: 900px;
+}
+.document-page {
   padding-bottom: 96px;
 }
 .document-page h2 {

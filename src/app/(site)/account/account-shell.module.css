@@ -78,10 +78,22 @@
 
 @media (max-width: 767px) {
   .layout {
-    padding-block: 24px 48px;
+    gap: 16px;
+    padding-block: 16px 48px;
+  }
+
+  .navigation > p {
+    display: none;
+  }
+
+  .navigation ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
   }
 
   .navigation a {
+    padding-inline: 8px;
     font-size: 0.875rem;
   }
 }

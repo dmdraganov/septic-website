@@ -1,7 +1,10 @@
 'use client';
 
 import { phone } from '@/shared/presentation/data/contacts';
-import { accountSections } from '@/shared/presentation/data/account-sections';
+import {
+  accountSections,
+  getAccountNavigationLinks,
+} from '@/shared/presentation/data/account-sections';
 import { Brand } from '@/shared/presentation/components/Brand';
 import { LogoutForm } from '@/modules/auth/presentation/components/LogoutForm';
 import {
@@ -17,6 +20,7 @@ import { NavigationLinks } from '@/shared/presentation/components/navigation/Nav
 type HeaderProps = {
   onRequest: () => void;
   signedIn: boolean;
+  showOfficeLink: boolean;
   sessionStatus: 'loading' | 'unavailable' | 'ready';
   retrySession: () => void;
 };
@@ -24,20 +28,36 @@ type HeaderProps = {
 export function Header({
   onRequest,
   signedIn,
+  showOfficeLink,
   sessionStatus,
   retrySession,
 }: HeaderProps) {
   const [openMenu, setOpenMenu] = useState<'account' | 'navigation' | null>(
     null
   );
+  const [homeActionVisible, setHomeActionVisible] = useState(true);
+  const header = useRef<HTMLElement>(null);
   const account = useRef<HTMLDivElement>(null);
   const accountLink = useRef<HTMLAnchorElement>(null);
   const navigationToggle = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const sessionReady = sessionStatus === 'ready';
   const accountOpen = sessionReady && openMenu === 'account';
-  const accountLinks = Object.values(accountSections);
+  const accountLinks = getAccountNavigationLinks(pathname, showOfficeLink);
   const navigationOpen = openMenu === 'navigation';
+
+  useEffect(() => {
+    if (pathname !== '/') return;
+    const homeAction = document.getElementById('home-request-action');
+    if (!homeAction || !header.current) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setHomeActionVisible(entry.intersectionRatio > 0),
+      { rootMargin: `-${header.current.offsetHeight}px 0px 0px` }
+    );
+    observer.observe(homeAction);
+    return () => observer.disconnect();
+  }, [pathname]);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -69,7 +89,7 @@ export function Header({
   }, [openMenu]);
 
   return (
-    <header className="site-header">
+    <header className="site-header" ref={header}>
       <div className="header-inner header-main container">
         <Brand />
         <nav className="desktop-nav" aria-label="Основная навигация">
@@ -185,12 +205,12 @@ export function Header({
               hidden={!accountOpen}
             >
               {signedIn ? (
-                accountLinks.map(({ href, label }) => (
+                accountLinks.map(({ href, label, current }) => (
                   <Link
                     key={href}
                     className="account-menu-item"
                     href={href}
-                    aria-current={pathname === href ? 'page' : undefined}
+                    aria-current={current}
                     onClick={(event) => {
                       if (event.defaultPrevented) return;
                       setOpenMenu(null);
@@ -217,7 +237,11 @@ export function Header({
           </div>
           <button
             type="button"
-            className="button header-cta"
+            className={
+              pathname === '/' && homeActionVisible
+                ? 'button header-cta secondary'
+                : 'button header-cta'
+            }
             onClick={onRequest}
           >
             Подобрать септик
@@ -252,6 +276,8 @@ export function Header({
             type="button"
             className="button"
             onClick={() => {
+              // The menu item unmounts before the dialog captures focus.
+              navigationToggle.current?.focus({ preventScroll: true });
               setOpenMenu(null);
               onRequest();
             }}

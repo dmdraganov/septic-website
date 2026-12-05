@@ -15,14 +15,14 @@ export function ReviewInvitationUnavailable({
           ? 'Не удалось проверить приглашение'
           : 'Ссылка для отзыва недействительна';
   return (
-    <>
-      <h2>{stateText}</h2>
+    <div className="review-invitation-status">
+      <h1>{stateText}</h1>
       <p className="muted">
         Свяжитесь с нами, чтобы уточнить возможность оставить отзыв.
       </p>
       <Link className="button" href="/contacts" referrerPolicy="no-referrer">
         Связаться с нами
       </Link>
-    </>
+    </div>
   );
 }

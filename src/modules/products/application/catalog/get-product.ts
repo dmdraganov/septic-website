@@ -1,5 +1,11 @@
 import { productCatalogRepository } from '../../infra/product-catalog.repo';
 
 export async function getProduct(slug: string) {
-  return productCatalogRepository.findBySlug(slug);
+  const product = await productCatalogRepository.findBySlug(slug, {
+    includeArchived: true,
+  });
+  if (!product) return undefined;
+  if (product.deletedAt)
+    return { status: 'archived', slug: product.slug } as const;
+  return { status: 'published', slug: product.slug, product } as const;
 }

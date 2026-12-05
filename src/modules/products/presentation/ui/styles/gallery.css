@@ -20,8 +20,14 @@
   position: absolute;
   inset-inline-end: 12px;
   inset-block-end: 12px;
-  max-inline-size: calc(100% - 24px);
-  padding: 8px 12px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--primary);
 }
 .gallery-main:hover .gallery-open {
   background: var(--primary-subtle);

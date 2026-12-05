@@ -17,17 +17,17 @@ export async function LegalDocumentPage({
   const title = privacy
     ? 'Политика обработки персональных данных'
     : 'Согласие на обработку персональных данных';
-  const markdown =
-    previewText ??
-    (
-      await (privacy
-        ? getCurrentPrivacyDocument()
-        : getCurrentConsentDocument())
-    )?.text;
+  const document =
+    previewText === undefined
+      ? await (privacy
+          ? getCurrentPrivacyDocument()
+          : getCurrentConsentDocument())
+      : undefined;
   return (
     <DocumentLayout title={title}>
       <LegalDocumentContent
-        markdown={markdown}
+        markdown={previewText ?? document?.text}
+        publishedAt={document?.publishedAt ?? undefined}
         relatedHref={privacy ? '/consent' : '/privacy'}
         relatedTitle={
           privacy

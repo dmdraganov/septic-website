@@ -12,6 +12,7 @@ import {
   type Search,
 } from '@/modules/service-account/domain/office-search';
 import { reviewModerationSnapshot } from '@/modules/reviews/application/review-publication';
+import { hasReviewPublicationConsent } from '@/modules/reviews/domain/review-consent';
 import { HiddenFields as Hidden } from '@/shared/presentation/components/forms/ActionForm';
 import {
   OfficeReviewAction,
@@ -167,7 +168,7 @@ export function OfficeReviews({ search }: { search: Search }) {
                       />,
                       <PublicationStatus
                         key="publication"
-                        publishedAt={review.publishedAt}
+                        publishedAt={review.publicPublishedAt}
                       />,
                       <time
                         key="date"
@@ -263,9 +264,16 @@ function ReviewModeration({
   requestBack?: string;
   reviewBack?: string;
 }) {
-  const consent = Boolean(
+  const canRevoke = Boolean(
     review.consentAt && review.consentVersion && !review.revokedAt
   );
+  const consent =
+    canRevoke &&
+    hasReviewPublicationConsent(
+      review.consentVersion,
+      review.publicationConsent
+    );
+  const publication = review.publicationConsent?.author;
   const expectedState = reviewModerationSnapshot(review);
   return (
     <Panel
@@ -274,7 +282,7 @@ function ReviewModeration({
       action={
         <div className="office-meta">
           <ModerationStatus status={review.status} />
-          <PublicationStatus publishedAt={review.publishedAt} />
+          <PublicationStatus publishedAt={review.publicPublishedAt} />
         </div>
       }
     >
@@ -321,9 +329,30 @@ function ReviewModeration({
                 ? 'Согласие подтверждено'
                 : review.revokedAt
                   ? 'Согласие отозвано'
-                  : 'Нет согласия на публикацию'}
+                  : canRevoke
+                    ? 'Согласие требует обновления'
+                    : 'Нет согласия на публикацию'}
             </Status>
           </p>
+          {publication && (
+            <div className="office-muted">
+              <p>
+                Подтверждение автора · {publication.fullName} ·{' '}
+                {publication.email}
+              </p>
+              <p>
+                Разрешено показать текст, дату и модель
+                {publication.showName ? ', имя' : ''}
+                {publication.showPhoto ? ', фото' : ''}.
+              </p>
+              {publication.restrictReuse && (
+                <p>{review.publicationConsent?.restriction}</p>
+              )}
+              {publication.conditions && (
+                <p className="office-pre-wrap">{publication.conditions}</p>
+              )}
+            </div>
+          )}
         </div>
       </div>
       {review.status === 'accepted' && consent && !review.publishedAt && (
@@ -349,6 +378,7 @@ function ReviewModeration({
               consent &&
               !review.publishedAt && ['publish', 'Опубликовать'],
             admin && review.publishedAt && ['unpublish', 'Снять с публикации'],
+            canRevoke && ['revokeConsent', 'Зафиксировать отзыв согласия'],
           ] as const
         )
           .filter((item): item is string[] => Array.isArray(item))
@@ -357,26 +387,30 @@ function ReviewModeration({
               key={action}
               submit={label}
               pendingLabel={
-                action === 'publish'
-                  ? 'Публикуем…'
-                  : action === 'accept'
-                    ? 'Одобряем…'
-                    : action === 'reject'
-                      ? 'Отклоняем…'
-                      : 'Снимаем с публикации…'
+                action === 'revokeConsent'
+                  ? 'Фиксируем отзыв…'
+                  : action === 'publish'
+                    ? 'Публикуем…'
+                    : action === 'accept'
+                      ? 'Одобряем…'
+                      : action === 'reject'
+                        ? 'Отклоняем…'
+                        : 'Снимаем с публикации…'
               }
               secondary={action !== 'accept' && action !== 'publish'}
               inline
               confirmation={
-                action === 'publish'
-                  ? 'Текст и фото будут доступны посетителям сайта.'
-                  : action === 'unpublish'
-                    ? 'Текст и фото будут скрыты с сайта.'
-                    : action === 'reject'
-                      ? review.publishedAt
-                        ? 'Текст и фото будут скрыты с сайта. Отзыв получит статус «Отклонён».'
-                        : 'Отзыв получит статус «Отклонён» и уйдёт из очереди модерации.'
-                      : undefined
+                action === 'revokeConsent'
+                  ? 'Зафиксируйте отзыв согласия, если автор потребовал прекратить публикацию. Отзыв и фото будут скрыты, разрешение на публикацию прекратит действовать.'
+                  : action === 'publish'
+                    ? 'Посетителям станут видны разрешённые автором сведения. Проверьте текст отзыва, выбор автора и возможность выполнить указанные условия.'
+                    : action === 'unpublish'
+                      ? 'Текст и фото будут скрыты с сайта.'
+                      : action === 'reject'
+                        ? review.publishedAt
+                          ? 'Текст и фото будут скрыты с сайта. Отзыв получит статус «Отклонён».'
+                          : 'Отзыв получит статус «Отклонён» и уйдёт из очереди модерации.'
+                        : undefined
               }
             >
               <Hidden

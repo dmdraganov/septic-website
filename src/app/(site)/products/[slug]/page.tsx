@@ -16,18 +16,21 @@ import { publicPageMetadata } from '@/shared/config/public-page-metadata';
 import { getSiteOrigin } from '@/shared/config/site-origin';
 import { breadcrumbList } from '@/shared/presentation/structured-data/breadcrumbs';
 import { JsonLd } from '@/shared/presentation/structured-data/JsonLd';
+import { PageTitle } from '@/shared/presentation/widgets/PageTitle';
 
 type Props = { params: Promise<{ slug: string }> };
+
+const unavailableTitle = 'Модель сейчас недоступна в каталоге';
 
 export const revalidate = 3600;
 
 const getProduct = cache(async (slug: string) => {
   const parsed = slugSchema.safeParse(slug);
   if (!parsed.success) notFound();
-  const product = await productCatalogController.getProduct(parsed.data);
-  if (!product) notFound();
-  if (slug !== product.slug) permanentRedirect(`/products/${product.slug}`);
-  return product;
+  const result = await productCatalogController.getProduct(parsed.data);
+  if (!result) notFound();
+  if (slug !== result.slug) permanentRedirect(`/products/${result.slug}`);
+  return result;
 });
 
 export function generateStaticParams() {
@@ -36,7 +39,14 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProduct(slug);
+  const result = await getProduct(slug);
+  if (result.status === 'archived') {
+    return publicPageMetadata(`/products/${result.slug}`, {
+      title: unavailableTitle,
+      robots: { index: false, follow: true },
+    });
+  }
+  const { product } = result;
   return publicPageMetadata(`/products/${product.slug}`, {
     title: product.name,
     description: product.description,
@@ -45,7 +55,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Product({ params }: Props) {
   const { slug } = await params;
-  const product = await getProduct(slug);
+  const result = await getProduct(slug);
+  if (result.status === 'archived') {
+    return (
+      <>
+        <PageTitle
+          title={unavailableTitle}
+          parent={{ href: '/#products', label: 'Продукция' }}
+        />
+        <FinalCta />
+      </>
+    );
+  }
+  const { product } = result;
   const origin = getSiteOrigin();
   const url = origin && new URL(`/products/${product.slug}`, origin);
 
@@ -63,11 +85,13 @@ export default async function Product({ params }: Props) {
         <ProductNavigation name={product.name} />
         <div className="product-detail-grid">
           <ProductGallery name={product.name} images={product.images} />
-          <ProductOverview product={product} />
-          <ProductAssistantButton product={product} />
+          <div className="product-primary">
+            <ProductOverview product={product} />
+            <ProductAssistantButton product={product} />
+          </div>
         </div>
-        <ProductCharacteristics product={product} />
         <ProductDescription description={product.description} />
+        <ProductCharacteristics product={product} />
       </div>
       <ReviewsSection productSlug={product.slug} productName={product.name} />
       <FinalCta />

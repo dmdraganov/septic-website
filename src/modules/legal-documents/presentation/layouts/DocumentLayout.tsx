@@ -9,9 +9,9 @@ export function DocumentLayout({
   children: ReactNode;
 }) {
   return (
-    <>
+    <div className="document-layout">
       <PageTitle title={title} />
       <article className="document-page container">{children}</article>
-    </>
+    </div>
   );
 }

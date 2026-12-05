@@ -1139,6 +1139,19 @@ test(
             assert.deepEqual(await localMedia.read('reviews', snapshot), webp);
           }
         );
+        await mediaTest.test(
+          'recording withdrawal blocks republication',
+          async () => {
+            await manageReview(adminToken, purchaseReview.id, 'publish');
+            await manageReview(adminToken, purchaseReview.id, 'revokeConsent');
+            assert.equal((await getMedia(snapshot)).status, 404);
+            assert.deepEqual(await publishedReviewRows('test-model'), []);
+            await assert.rejects(
+              manageReview(adminToken, purchaseReview.id, 'publish'),
+              /действующее согласие/
+            );
+          }
+        );
         const { saveOfficeDocument, publishOfficeDocument } =
           await import('@/modules/legal-documents/application/office-documents');
         const draft = await saveOfficeDocument('consent', 'Текст черновика');

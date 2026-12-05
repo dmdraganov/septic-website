@@ -5,6 +5,7 @@ import { consentDocumentsTable } from '../legal-documents/consent-documents';
 import { usersTable } from '../users/users.table';
 
 import { requestsTable } from '../requests/requests.table';
+import type { ReviewPublicationConsent } from '@/modules/reviews/domain/review-consent';
 
 export const REVIEW_STATUSES = {
   new: 'new',
@@ -27,6 +28,7 @@ export const reviewsTable = snakeCase.table(
     avatarPath: t.varchar({ length: 200 }).notNull().unique(),
     publicationConsentAt: t.timestamp({ withTimezone: true }),
     publicationConsentVersion: t.varchar({ length: 40 }),
+    publicationConsent: t.jsonb().$type<ReviewPublicationConsent>(),
     publicationRevokedAt: t.timestamp({ withTimezone: true }),
     publishedAt: t.timestamp({ withTimezone: true }),
     consentTokenHash: t.varchar({ length: 64 }).unique(),

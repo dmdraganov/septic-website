@@ -39,6 +39,7 @@ const kinds = {
   consent: 'Согласие на обработку персональных данных',
   privacy: 'Политика конфиденциальности',
 } as const;
+const saveFormId = 'office-publication-save-document';
 
 type DocumentProps = {
   kind?: LegalDocumentKind;
@@ -159,7 +160,6 @@ function DocumentDetails({
     );
   }
 
-  const saveFormId = 'office-publication-save-document';
   const editorKey =
     id + ':' + createHash('sha256').update(text).digest('base64url');
   return (
@@ -214,36 +214,51 @@ export function OfficeLegalDocuments(props: DocumentProps) {
             label: auditBack ? 'К журналу' : 'К редакциям',
           }}
         />
-        <Panel title="Редактор">
-          <AsyncRegion
-            value={officeDocumentRows(kind)}
-            label="Загружаем текст действующей редакции…"
-            fallback={<OfficeMarkdownSkeleton />}
-          >
-            {(rows) => (
-              <OfficeForm
-                key="new"
-                action={saveDocumentEdit.bind(
-                  null,
-                  kind,
-                  undefined,
-                  undefined,
-                  auditBack
-                )}
-                submit="Сохранить черновик"
-                document
-              >
-                <Hidden fields={{ key: randomUUID() }} />
-                <OfficeMarkdown
-                  initial={
-                    rows.find(({ document }) => document.publishedAt)?.document
-                      .text ?? ''
-                  }
-                />
-              </OfficeForm>
-            )}
-          </AsyncRegion>
-        </Panel>
+        <AsyncRegion
+          value={officeDocumentRows(kind)}
+          label="Загружаем текст действующей редакции…"
+          fallback={
+            <Panel title="Редактор">
+              <OfficeMarkdownSkeleton />
+            </Panel>
+          }
+        >
+          {(rows) => (
+            <>
+              <Panel title="Редактор">
+                <OfficeForm
+                  id={saveFormId}
+                  key="new"
+                  action={saveDocumentEdit.bind(
+                    null,
+                    kind,
+                    undefined,
+                    undefined,
+                    auditBack
+                  )}
+                  submit="Сохранить черновик"
+                  externalSubmit
+                  document
+                >
+                  <Hidden fields={{ key: randomUUID() }} />
+                  <OfficeMarkdown
+                    initial={
+                      rows.find(({ document }) => document.publishedAt)
+                        ?.document.text ?? ''
+                    }
+                  />
+                </OfficeForm>
+              </Panel>
+              <OfficePublicationBar
+                label="Сохранение документа"
+                status={<Status>Новый черновик</Status>}
+                canPublish={false}
+                needsInitialSave
+                saveFormId={saveFormId}
+              />
+            </>
+          )}
+        </AsyncRegion>
       </>
     );
   }

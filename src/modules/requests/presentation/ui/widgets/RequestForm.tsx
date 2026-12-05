@@ -85,24 +85,17 @@ function RequestFields() {
         </div>
         <FormField
           {...getFormFieldProps('locality')}
-          label="Населённый пункт *"
+          label="Где находится участок? *"
         >
           <input
             {...getInputProps('locality', `${id}-locality-help`)}
             autoComplete="address-level2"
-            placeholder="Например, Истра…"
+            placeholder="Например, под Истрой, СНТ «Ромашка»"
             required
           />
           <span id={`${id}-locality-help`} className="caption">
-            Где планируется установка или обслуживание
+            Укажите ближайший населённый пункт или СНТ. До 50 символов.
           </span>
-        </FormField>
-        <FormField {...getFormFieldProps('address')} label="Адрес объекта">
-          <input
-            {...getInputProps('address')}
-            maxLength={255}
-            autoComplete="street-address"
-          />
         </FormField>
         <FormField {...getFormFieldProps('topicId')} label="Тема обращения *">
           <select
@@ -138,6 +131,7 @@ function RequestFields() {
           </span>
         </FormField>
         <ConsentField
+          purpose="для ответа на заявку"
           {...register('consent')}
           disabled={consentVersionId === null}
           error={errors.consent?.message}

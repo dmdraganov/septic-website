@@ -64,13 +64,11 @@ export function useAssistantChatState(currentProduct?: CatalogOption) {
   );
   const panel = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const launcher = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const request = pendingHandoff.current;
     if (open || !request) return;
     // Open the next native dialog after the chat has released its focus lock.
     const frame = requestAnimationFrame(() => {
-      launcher.current?.focus({ preventScroll: true });
       dispatch(requestActions.assistantApplied(request));
       pendingHandoff.current = null;
     });
@@ -102,7 +100,7 @@ export function useAssistantChatState(currentProduct?: CatalogOption) {
     trigger?: HTMLElement
   ) => {
     // Modal restores focus to the element focused before it opens.
-    if (!open) (trigger ?? launcher.current)?.focus({ preventScroll: true });
+    if (!open) trigger?.focus({ preventScroll: true });
     setOpen(true);
     void load();
     if (product && !isBusy && !handoffRequest.current) {
@@ -191,7 +189,6 @@ export function useAssistantChatState(currentProduct?: CatalogOption) {
     onHistoryScroll,
     panel,
     field,
-    launcher,
     openAssistantChat,
     close: () => {
       clearHandoff();

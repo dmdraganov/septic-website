@@ -7,6 +7,7 @@ import { getReviewInviteState } from '../../application/get-review-invite-state'
 import { ReviewInvitationUnavailable } from '../components/ReviewInvitationUnavailable';
 import { ReviewForm } from './ReviewForm';
 import { ReviewFormFrame } from './ReviewFormFrame';
+import { getReviewPublicationTerms } from '../../application/review-publication-terms';
 
 async function invitationState(token: string) {
   const state = await getReviewInviteState(token);
@@ -19,26 +20,28 @@ async function invitationState(token: string) {
 
 export function ReviewInvitation({ token }: { token: string }) {
   return (
-    <ReviewFormFrame>
-      <AsyncRegion
-        value={invitationState(token)}
-        resetKey={token}
-        label="Проверяем приглашение…"
-        fallback={
-          <>
-            {['Ваше имя', 'Фото автора', 'Отзыв'].map((label) => (
-              <FieldSkeleton key={label} label={label} />
-            ))}
-          </>
-        }
-      >
-        {(result) =>
-          result.state !== 'available' ? (
-            <ReviewInvitationUnavailable state={result.state} />
-          ) : (
+    <AsyncRegion
+      value={invitationState(token)}
+      resetKey={token}
+      label="Проверяем приглашение…"
+      errorFallback={<ReviewInvitationUnavailable state="error" />}
+      fallback={
+        <ReviewFormFrame>
+          {['Ваше имя', 'Фото автора', 'Отзыв'].map((label) => (
+            <FieldSkeleton key={label} label={label} />
+          ))}
+        </ReviewFormFrame>
+      }
+    >
+      {(result) =>
+        result.state !== 'available' ? (
+          <ReviewInvitationUnavailable state={result.state} />
+        ) : (
+          <ReviewFormFrame>
             <ReviewForm
               showHeading={false}
               source={{ token }}
+              publicationTerms={getReviewPublicationTerms()}
               name={result.user?.name ?? ''}
               avatarPath={profileAvatarPath(result.user?.avatarPath)}
               loginHref={
@@ -47,9 +50,9 @@ export function ReviewInvitation({ token }: { token: string }) {
                   : authPageHref('/login', `/reviews/invite/${token}`)
               }
             />
-          )
-        }
-      </AsyncRegion>
-    </ReviewFormFrame>
+          </ReviewFormFrame>
+        )
+      }
+    </AsyncRegion>
   );
 }

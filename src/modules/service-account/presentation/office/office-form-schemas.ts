@@ -32,7 +32,13 @@ export const reviewOfficeFormSchema = z.discriminatedUnion('operation', [
     operation: z.literal('review'),
     reviewId: z.uuid(),
     expectedState: z.hash('sha256'),
-    action: z.enum(['accept', 'reject', 'publish', 'unpublish']),
+    action: z.enum([
+      'accept',
+      'reject',
+      'publish',
+      'unpublish',
+      'revokeConsent',
+    ]),
   }),
 ]);
 

@@ -1,9 +1,10 @@
 import { consentDocumentRepository } from '../infra/repositories/consent-document.repo';
 import { privacyDocumentRepository } from '../infra/repositories/privacy-document.repo';
 import { assertConsentRevision } from '../domain/consent-revision';
+import { hasMissingDocumentDetails } from '../domain/assert-document-text';
 
 export function getCurrentConsentDocument() {
-  return consentDocumentRepository.findCurrent();
+  return consentDocumentRepository.findAvailable();
 }
 
 export async function checkCurrentConsentRevision(id: number) {
@@ -14,6 +15,13 @@ export function getRequestConsentDocument(requestId: number) {
   return consentDocumentRepository.findByRequest(requestId);
 }
 
-export function getCurrentPrivacyDocument() {
-  return privacyDocumentRepository.findCurrent();
+export async function getCurrentPrivacyDocument() {
+  const document = await privacyDocumentRepository.findCurrent();
+  if (
+    process.env.NODE_ENV === 'production' &&
+    document &&
+    hasMissingDocumentDetails(document.text)
+  )
+    return undefined;
+  return document;
 }

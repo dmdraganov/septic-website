@@ -12,6 +12,7 @@ import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
 import { officeAudit } from '@/shared/infra/db/office-operation';
 import type { Review } from '../domain/review';
 import { publicReview } from '../infra/repositories/public-review.queries';
+import { hasReviewPublicationConsent } from '../domain/review-consent';
 
 export function reviewModerationSnapshot(state: {
   status: string;
@@ -35,6 +36,7 @@ export async function publishedReviewRows(
       name: reviewsTable.name,
       text: reviewsTable.text,
       avatar: reviewsTable.avatarPath,
+      publication: reviewsTable.publicationConsent,
       createdAt: reviewsTable.createdAt,
       slug: productsTable.slug,
       productName: productsTable.name,
@@ -59,9 +61,22 @@ export async function publishedReviewRows(
     .limit(60);
   return rows.map((row) => ({
     id: row.id,
-    author: row.name || 'Клиент «Септимы»',
+    author:
+      (!row.publication || row.publication.author.showName ? row.name : null) ||
+      'Клиент «Септимы»',
     text: row.text ?? '',
-    avatar: row.avatar,
+    avatar:
+      !row.publication || row.publication.author.showPhoto ? row.avatar : '',
+    publicationConditions: row.publication
+      ? [
+          row.publication.author.restrictReuse
+            ? row.publication.restriction
+            : '',
+          row.publication.author.conditions,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : undefined,
     date: row.createdAt.toISOString(),
     productSlug: row.slug ?? undefined,
     productName: row.productName ?? undefined,
@@ -72,7 +87,7 @@ export async function publishedReviewRows(
 export async function manageReview(
   token: string | undefined,
   id: string,
-  operation: 'accept' | 'reject' | 'publish' | 'unpublish',
+  operation: 'accept' | 'reject' | 'publish' | 'unpublish' | 'revokeConsent',
   expectedState?: string
 ) {
   const actor = await requireRole(
@@ -105,7 +120,10 @@ export async function manageReview(
       operation === 'publish' &&
       (review.status !== 'accepted' ||
         !review.publicationConsentAt ||
-        !review.publicationConsentVersion ||
+        !hasReviewPublicationConsent(
+          review.publicationConsentVersion,
+          review.publicationConsent
+        ) ||
         review.publicationRevokedAt)
     ) {
       throw new OfficeError(
@@ -120,6 +138,22 @@ export async function manageReview(
       throw new OfficeError(
         'Администратор должен снять отзыв с публикации перед отклонением.'
       );
+    }
+    if (operation === 'revokeConsent') {
+      if (review.publicationRevokedAt) return;
+      if (!review.publicationConsentAt || !review.publicationConsentVersion)
+        throw new OfficeError('У отзыва нет согласия на публикацию.');
+
+      const revokedAt = new Date();
+      await tx
+        .update(reviewsTable)
+        .set({ publicationRevokedAt: revokedAt, publishedAt: null })
+        .where(eq(reviewsTable.id, id));
+      await officeAudit(tx, actor.id, 'revokeReviewConsent', id, {
+        from: { status: review.status, publishedAt: review.publishedAt },
+        to: { status: review.status, publishedAt: null, revokedAt },
+      });
+      return;
     }
     const status =
       operation === 'accept'

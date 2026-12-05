@@ -11,7 +11,8 @@ import { imageMimeTypes } from '@/shared/domain/media/image';
 import { ImagePlus } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { reviewConsentText } from '../../domain/review-consent';
+import type { ReviewPublicationTerms } from '../../domain/review-consent';
+import { ReviewPublicationFields } from '../components/ReviewPublicationFields';
 
 import type { ReviewSource } from '../../domain/review-source';
 
@@ -20,16 +21,19 @@ export function ReviewForm({
   name,
   avatarPath = null,
   loginHref,
+  publicationTerms,
   showHeading = true,
 }: {
   source: ReviewSource;
   name: string;
   avatarPath?: string | null;
   loginHref?: string;
+  publicationTerms?: ReviewPublicationTerms | null;
   showHeading?: boolean;
 }) {
   const {
     register,
+    wantsPublication,
     nameInput,
     avatar,
     profileAvatar,
@@ -44,7 +48,7 @@ export function ReviewForm({
     retryConsent,
     resultHeading,
     submit,
-  } = useReviewForm(source, name, avatarPath);
+  } = useReviewForm(source, name, avatarPath, publicationTerms?.revision);
   const accountReview = 'requestId' in source;
   return submitted ? (
     <FormResult
@@ -201,20 +205,19 @@ export function ReviewForm({
             </span>
           </FormField>
           <ConsentField
+            purpose="для рассмотрения отзыва"
             {...register('consent')}
             disabled={consentVersionId === null}
             error={errors.consent?.message}
           />
-          <div className="consent-field">
-            <label className="consent-control">
-              <input type="checkbox" {...register('publicationConsent')} />
-              <span>{reviewConsentText}</span>
-            </label>
-            <p className="caption">
-              Для отзыва согласия свяжитесь с нами через раздел{' '}
-              <Link href="/contacts">«Контакты»</Link>.
-            </p>
-          </div>
+          {publicationTerms && (
+            <ReviewPublicationFields
+              terms={publicationTerms}
+              register={register}
+              expanded={wantsPublication}
+              errors={errors.publication}
+            />
+          )}
           {consentFailed && (
             <div>
               <p className="field-error" role="alert">

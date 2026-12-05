@@ -50,11 +50,11 @@ export function AssistantChatToolbar() {
     );
   }
 
+  if (!model && !canReset) return null;
+
   return (
     <div className="assistant-chat-toolbar">
-      <span>
-        {model ? `О модели ${model.name}` : 'Для вашего дома и участка'}
-      </span>
+      {model && <span>О модели {model.name}</span>}
       <button
         ref={resetTrigger}
         className="assistant-chat-reset"

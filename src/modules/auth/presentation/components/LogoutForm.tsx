@@ -6,14 +6,17 @@ import { logoutAction } from '../actions/auth';
 
 export function LogoutForm({
   buttonClassName = 'text-button',
+  iconOnly = false,
 }: {
   buttonClassName?: string;
+  iconOnly?: boolean;
 }) {
   const [error, submit, pending] = useActionState(async () => {
     const failure = await logoutAction();
     if (!failure) window.location.replace('/');
     return failure;
   }, null);
+  const label = 'Выйти из аккаунта';
 
   return (
     <form action={submit} data-confirm-navigation>
@@ -22,6 +25,8 @@ export function LogoutForm({
         type="submit"
         disabled={pending}
         aria-busy={pending}
+        aria-label={iconOnly ? label : undefined}
+        title={iconOnly ? label : undefined}
       >
         {pending ? (
           <LoaderCircle
@@ -32,7 +37,7 @@ export function LogoutForm({
         ) : (
           <LogOut size={20} aria-hidden="true" />
         )}
-        Выйти из аккаунта
+        {!iconOnly && label}
       </button>
       <span className="sr-only" role="status">
         {pending ? 'Выходим из аккаунта…' : ''}

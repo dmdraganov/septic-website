@@ -5,7 +5,11 @@ import { serviceArea } from '../data/company';
 import { phone } from '../data/contacts';
 import { Clock3, MapPin, Phone } from 'lucide-react';
 
-export function ContactDetails() {
+export function ContactDetails({
+  heading: Heading = 'h3',
+}: {
+  heading?: 'h2' | 'h3';
+}) {
   return (
     <div className="contact-details">
       <div className="contact-item">
@@ -32,7 +36,9 @@ export function ContactDetails() {
         </div>
       </div>
       <div className="contact-messengers">
-        <h3>Удобнее написать?</h3>
+        <Heading className="contact-messengers-heading">
+          Удобнее написать?
+        </Heading>
         <p className="muted">Расскажите о задаче в мессенджере.</p>
         <MessengerLinks />
       </div>

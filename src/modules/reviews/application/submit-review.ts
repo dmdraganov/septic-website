@@ -5,14 +5,19 @@ import { localMedia } from '@/shared/infra/media/local-media';
 import { storeBoundImage } from '@/shared/infra/media/media-bindings';
 import { reviewRepository } from '../infra/repositories/review.repo';
 import type { ReviewSubmissionSource } from '../domain/review';
-import type { reviewConsentVersion } from '../domain/review-consent';
+import type {
+  ReviewPublicationAuthor,
+  reviewConsentVersion,
+} from '../domain/review-consent';
 import { getReviewInviteState } from './get-review-invite-state';
+import { getReviewPublicationTerms } from './review-publication-terms';
 
 type ReviewSubmission = {
   name: string;
   text: string;
   consentVersionId: number;
   publicationConsentVersion?: typeof reviewConsentVersion;
+  publication?: ReviewPublicationAuthor & { revision: string };
   expectedAvatarPath?: string;
   submissionId?: string;
 } & (
@@ -26,6 +31,7 @@ export type ReviewSubmissionResult =
   | { kind: 'session-required' }
   | { kind: 'avatar-changed'; currentAvatarPath: string | null }
   | { kind: 'avatar-unavailable' }
+  | { kind: 'publication-changed' }
   | { kind: 'invitation-unavailable' }
   | { kind: 'request-unavailable' };
 
@@ -37,6 +43,7 @@ export async function submitReview(
     text,
     consentVersionId,
     publicationConsentVersion,
+    publication,
     expectedAvatarPath,
     submissionId,
   }: ReviewSubmission,
@@ -71,6 +78,26 @@ export async function submitReview(
   }
 
   const consentDocument = await checkCurrentConsentRevision(consentVersionId);
+  const terms = publication ? getReviewPublicationTerms() : null;
+  if (
+    (publication && terms?.revision !== publication.revision) ||
+    Boolean(publication) !== Boolean(publicationConsentVersion)
+  )
+    return { kind: 'publication-changed' };
+  const publicationConsent =
+    terms && publication
+      ? {
+          ...terms,
+          author: {
+            fullName: publication.fullName,
+            email: publication.email,
+            showName: publication.showName,
+            showPhoto: publication.showPhoto,
+            restrictReuse: publication.restrictReuse,
+            conditions: publication.conditions,
+          },
+        }
+      : null;
 
   const currentAvatar = profileAvatarPath(user?.avatarPath);
   if (
@@ -99,8 +126,9 @@ export async function submitReview(
         avatarPath,
         userId: user?.id ?? null,
         consentDocumentId: consentDocument.id,
-        publicationConsentAt: publicationConsentVersion ? new Date() : null,
+        publicationConsentAt: publicationConsent ? new Date() : null,
         publicationConsentVersion,
+        publicationConsent,
         submissionId,
       };
       return 'token' in source

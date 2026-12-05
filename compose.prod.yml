@@ -52,7 +52,7 @@ services:
       MEDIA_STORAGE_DIR: /app/var/media
       MODEL_CACHE_DIR: /app/var/models
       MODEL_OFFLINE: '1'
-      TRUSTED_CLIENT_IP_HEADER: ${TRUSTED_CLIENT_IP_HEADER:-X-Real-IP}
+      TRUSTED_CLIENT_IP_HEADER: X-Real-IP
       REDIS_HOST: redis
       REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -85,14 +85,15 @@ services:
       migrate: { condition: service_completed_successfully }
 
   nginx:
-    build: ./infra/nginx
+    image: nginx:1.30.8-alpine
     restart: unless-stopped
     environment:
-      APP_BASE_URL: ${APP_BASE_URL}
-      TRUSTED_CLIENT_IP_HEADER: ${TRUSTED_CLIENT_IP_HEADER:-X-Real-IP}
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN}
+      NGINX_ENVSUBST_FILTER: '^SITE_DOMAIN$$'
     ports: ['80:80', '443:443']
     networks: [frontend]
     volumes:
+      - ./infra/nginx:/etc/nginx/templates:ro
       - letsencrypt:/etc/letsencrypt:ro
       - acme_webroot:/var/www/acme:ro
     healthcheck:
@@ -108,8 +109,6 @@ services:
     volumes:
       - letsencrypt:/etc/letsencrypt
       - acme_webroot:/var/www/acme
-    environment:
-      ACME_EMAIL: ${ACME_EMAIL:-}
 
 networks:
   frontend:

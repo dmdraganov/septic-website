@@ -67,6 +67,7 @@ export function OfficeFilterBar({
   sort,
   advanced,
   openAdvanced,
+  compact = false,
   hidden,
   children,
 }: {
@@ -78,6 +79,7 @@ export function OfficeFilterBar({
   sort?: { value: string; label: string }[];
   advanced?: ReactNode;
   openAdvanced?: boolean;
+  compact?: boolean;
   hidden?: ReactNode;
   children?: ReactNode;
 }) {
@@ -85,55 +87,69 @@ export function OfficeFilterBar({
     Boolean(search[name] || related?.some((key) => search[key]))
   );
   const advancedCount = applied.filter(({ advanced }) => advanced).length;
+  const disclosureLabel = compact ? 'Фильтры' : 'Дополнительные фильтры';
+  const sortField = sort && (
+    <ActionField
+      name="sort"
+      label="Сортировка"
+      initial={search.sort}
+      options={sort}
+    />
+  );
+  const actions = (
+    <div className="action-row office-filter-actions">
+      <OfficeFilterSubmit>Применить</OfficeFilterSubmit>
+      {applied.length > 0 && (
+        <Link
+          className="office-text-link"
+          href={officeHref(action, {
+            ...(reset ?? {}),
+            sort: sort ? search.sort : undefined,
+          })}
+          scroll={false}
+        >
+          Сбросить фильтры
+        </Link>
+      )}
+    </div>
+  );
+  const hasQuickFields = Boolean(children || (sortField && !compact));
   return (
     <OfficeFilterForm
       key={officeHref(action, search)}
-      className="office-panel office-filter-bar"
+      className={
+        compact
+          ? 'office-panel office-filter-bar office-filter-bar--compact'
+          : 'office-panel office-filter-bar'
+      }
       aria-label={label}
       action={action}
       preserveScroll
     >
       {hidden}
-      {(children || sort) && (
+      {hasQuickFields && (
         <div className="office-filters">
           {children}
-          {sort && (
-            <ActionField
-              name="sort"
-              label="Сортировка"
-              initial={search.sort}
-              options={sort}
-            />
-          )}
+          {!compact && sortField}
         </div>
       )}
-      {advanced && (
+      {(advanced || (compact && sortField)) && (
         <Disclosure
           title={
             advancedCount
-              ? `Дополнительные фильтры (${advancedCount})`
-              : 'Дополнительные фильтры'
+              ? `${disclosureLabel} (${advancedCount})`
+              : disclosureLabel
           }
-          open={openAdvanced || advancedCount > 0}
+          open={openAdvanced || (!compact && advancedCount > 0)}
         >
-          <div className="office-filters">{advanced}</div>
+          <div className="office-filters">
+            {advanced}
+            {compact && sortField}
+          </div>
+          {compact && !hasQuickFields && actions}
         </Disclosure>
       )}
-      <div className="action-row office-filter-actions">
-        <OfficeFilterSubmit>Применить</OfficeFilterSubmit>
-        {applied.length > 0 && (
-          <Link
-            className="office-text-link"
-            href={officeHref(action, {
-              ...(reset ?? {}),
-              sort: sort ? search.sort : undefined,
-            })}
-            scroll={false}
-          >
-            Сбросить фильтры
-          </Link>
-        )}
-      </div>
+      {(!compact || hasQuickFields) && actions}
       {applied.length > 0 && (
         <ul className="office-applied-filters" aria-label="Применённые условия">
           {applied.map(({ name, label, value, related = [] }) => {

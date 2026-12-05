@@ -204,6 +204,8 @@ export function OfficeVisits({
         action="/admin/visits"
         label="Фильтры выездов"
         search={search}
+        compact
+        openAdvanced={Boolean(dateError)}
         reset={clearFilters}
         hidden={
           <Hidden
@@ -218,65 +220,83 @@ export function OfficeVisits({
           {
             name: 'crew',
             label: 'Бригада',
+            advanced: true,
             value: search.crew && (
               <OfficeFilterOption id={search.crew} options={crewsPromise} />
             ),
           },
           ...(!allClarifications
-            ? [{ name: 'view', label: 'Статус', value: statusLabel }]
+            ? [
+                {
+                  name: 'view',
+                  label: 'Статус',
+                  advanced: true,
+                  value: statusLabel,
+                },
+              ]
             : []),
         ]}
-      >
-        {!allClarifications && (
+        advanced={
           <>
-            <OfficeDateField
-              name="from"
-              label={single ? 'Дата выездов' : 'Начало периода'}
-              initial={search.from || from}
-              error={
-                dateError?.field === 'from' ? dateError.message : undefined
+            {!allClarifications && (
+              <>
+                <OfficeDateField
+                  name="from"
+                  label={single ? 'Дата выездов' : 'Начало периода'}
+                  initial={search.from || from}
+                  error={
+                    dateError?.field === 'from' ? dateError.message : undefined
+                  }
+                />
+                {!single && (
+                  <OfficeDateField
+                    name="to"
+                    label="Конец периода"
+                    initial={search.to || to}
+                    error={
+                      dateError?.field === 'to' ? dateError.message : undefined
+                    }
+                  />
+                )}
+              </>
+            )}
+            <AsyncRegion
+              value={crewsPromise}
+              resetKey={search.crew}
+              fallback={
+                <FieldSkeleton
+                  name="crew"
+                  label="Бригада"
+                  value={search.crew}
+                />
               }
-            />
-            {!single && (
-              <OfficeDateField
-                name="to"
-                label="Конец периода"
-                initial={search.to || to}
-                error={
-                  dateError?.field === 'to' ? dateError.message : undefined
-                }
+            >
+              {(crews) => (
+                <Field
+                  name="crew"
+                  label="Бригада"
+                  initial={crew}
+                  options={[
+                    { value: '', label: 'Все бригады' },
+                    ...crews.map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    })),
+                  ]}
+                />
+              )}
+            </AsyncRegion>
+            {!allClarifications && (
+              <Field
+                name="view"
+                label="Статус"
+                initial={filter}
+                options={statusOptions}
               />
             )}
           </>
-        )}
-        <AsyncRegion
-          value={crewsPromise}
-          resetKey={search.crew}
-          fallback={
-            <FieldSkeleton name="crew" label="Бригада" value={search.crew} />
-          }
-        >
-          {(crews) => (
-            <Field
-              name="crew"
-              label="Бригада"
-              initial={crew}
-              options={[
-                { value: '', label: 'Все бригады' },
-                ...crews.map((item) => ({ value: item.id, label: item.name })),
-              ]}
-            />
-          )}
-        </AsyncRegion>
-        {!allClarifications && (
-          <Field
-            name="view"
-            label="Статус"
-            initial={filter}
-            options={statusOptions}
-          />
-        )}
-      </OfficeFilterBar>
+        }
+      />
       {!dateError && (
         <Panel
           className="office-visit-schedule"

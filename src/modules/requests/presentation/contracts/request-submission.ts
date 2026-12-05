@@ -13,8 +13,8 @@ export const requestDraftSchema = z.object({
   locality: z
     .string()
     .trim()
-    .min(1, 'Укажите населённый пункт')
-    .max(50, 'Населённый пункт — не более 50 символов'),
+    .min(1, 'Укажите, где находится участок')
+    .max(50, 'Местоположение участка — не более 50 символов'),
   address: z
     .string()
     .trim()

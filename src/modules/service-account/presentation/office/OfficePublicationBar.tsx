@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Eye, LoaderCircle } from 'lucide-react';
 import { useHasUnsavedActionChanges } from '@/shared/presentation/components/forms/ActionForm';
@@ -40,9 +40,27 @@ export function OfficePublicationBar({
     : dirty
       ? 'Сохраните или отмените изменения в открытой форме.'
       : notice;
+  const barRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    const heightProperty = '--office-publication-height';
+    const updateHeight = () =>
+      root.style.setProperty(heightProperty, `${bar.offsetHeight}px`);
+
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(bar, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty(heightProperty);
+    };
+  }, []);
 
   return (
-    <section className="office-publication" aria-label={label}>
+    <section ref={barRef} className="office-publication" aria-label={label}>
       <div className="office-publication-status" aria-live="polite">
         {status}
         {message && <span className="caption">{message}</span>}

@@ -58,6 +58,9 @@
   .about-contacts {
     gap: 32px;
   }
+  .about-principles {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 767px) {
   .about-main {
@@ -73,11 +76,7 @@
     font-size: 1rem;
   }
   .about-principles {
-    grid-template-columns: 1fr;
     gap: 24px;
-  }
-  .about-principles h2 br {
-    display: none;
   }
   .principles-list article {
     gap: 16px;

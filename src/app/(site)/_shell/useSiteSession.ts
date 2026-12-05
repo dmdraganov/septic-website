@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { siteSessionChanged } from '@/modules/auth/presentation/session-events';
 import type { RequestContact } from '@/modules/requests/presentation/ui/model/request-contact-context';
 
+type SessionContact = RequestContact & { id: number; showOfficeLink: boolean };
+
 type Session =
   | { status: 'loading' | 'unavailable'; contact: null }
-  | { status: 'ready'; contact: (RequestContact & { id: number }) | null };
+  | { status: 'ready'; contact: SessionContact | null };
 
 export function useSiteSession() {
   const [session, setSession] = useState<Session>({
@@ -36,8 +38,7 @@ export function useSiteSession() {
           signal: controller.signal,
         });
         if (!response.ok) throw new Error('Session lookup failed');
-        const contact: (RequestContact & { id: number }) | null =
-          await response.json();
+        const contact: SessionContact | null = await response.json();
         if (!controller.signal.aborted)
           setSession({ status: 'ready', contact });
       } catch {

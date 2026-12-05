@@ -4,7 +4,7 @@ import { authPageHref, getAuthReturnTo } from './return-to';
 
 test('keeps a local page, including its query and fragment', () => {
   const target =
-    '/products/septima-5?ref=catalog&search=%D0%B4%D0%BE%D0%BC#reviews';
+    '/products/tanos-5?ref=catalog&search=%D0%B4%D0%BE%D0%BC#reviews';
   assert.equal(getAuthReturnTo(target), target);
   assert.equal(getAuthReturnTo('/account'), '/account');
   assert.equal(getAuthReturnTo('/#products'), '/#products');

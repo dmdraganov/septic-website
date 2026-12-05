@@ -115,6 +115,7 @@ export async function officeAction(data: FormData): Promise<FormActionResult> {
           reject: 'Отзыв отклонён и скрыт с сайта.',
           publish: 'Отзыв опубликован на сайте.',
           unpublish: 'Отзыв снят с публикации.',
+          revokeConsent: 'Отзыв согласия зафиксирован. Публикация прекращена.',
         }[review.action],
       };
     }

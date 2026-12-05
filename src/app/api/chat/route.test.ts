@@ -54,6 +54,32 @@ function request(body: string, headers?: HeadersInit) {
   });
 }
 
+test('production chat rejects input before admission if policy details are missing', async (t) => {
+  const env: Record<string, string | undefined> = process.env;
+  const previous = env.NODE_ENV;
+  env.NODE_ENV = 'production';
+  t.after(() => {
+    if (previous === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = previous;
+  });
+  const { db } = await import('@/shared/infra/db/db');
+  t.mock.method(db.query.privacyDocuments, 'findFirst', async () => ({
+    text: 'Оператор: [Полное наименование оператора].',
+  }));
+
+  const { POST } = await import('./route');
+  const { POST: handoff } = await import('./handoff/route');
+  for (const submit of [POST, handoff]) {
+    const response = await submit(request('not JSON'));
+    assert.equal(response.status, 503);
+    assert.equal(
+      (await response.json()).error.code,
+      'CHAT_PRIVACY_UNAVAILABLE'
+    );
+  }
+  assert.equal(admissions.length, 0);
+});
+
 const question = JSON.stringify({
   messages: [
     {

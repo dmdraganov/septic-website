@@ -1,5 +1,8 @@
 import z from 'zod';
-import { reviewConsentVersion } from '../../domain/review-consent';
+import {
+  reviewConsentVersion,
+  reviewPublicationAuthorSchema,
+} from '../../domain/review-consent';
 import { reviewInviteTokenPattern } from '../../domain/review-invite';
 import { reviewFieldsSchema } from './review-fields';
 
@@ -13,8 +16,16 @@ export const reviewSubmissionSchema = reviewFieldsSchema
         error: 'Разрешение на публикацию обновилось. Перезагрузите страницу.',
       })
       .optional(),
+    publication: reviewPublicationAuthorSchema
+      .extend({ revision: z.hash('sha256') })
+      .optional(),
     expectedAvatarPath: z.string().max(200).optional(),
   })
+  .refine(
+    ({ publicationConsentVersion, publication }) =>
+      Boolean(publicationConsentVersion) === Boolean(publication),
+    'Укажите данные для отдельного согласия на публикацию отзыва.'
+  )
   .and(
     z.union(
       [

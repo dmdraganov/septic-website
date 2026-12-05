@@ -274,6 +274,7 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
         action={deliveriesPath}
         label="Фильтры истории отправок"
         search={state}
+        compact
         sort={
           delivery === 'overdue'
             ? [
@@ -287,18 +288,20 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
           {
             name: 'delivery',
             label: 'Состояние',
+            advanced: true,
             value: deliveryStates.find(({ value }) => value === delivery)
               ?.label,
           },
         ]}
-      >
-        <Field
-          name="delivery"
-          label="Состояние"
-          initial={delivery}
-          options={deliveryStates}
-        />
-      </OfficeFilterBar>
+        advanced={
+          <Field
+            name="delivery"
+            label="Состояние"
+            initial={delivery}
+            options={deliveryStates}
+          />
+        }
+      />
       <Panel
         title="Отправки"
         id="notification-deliveries"

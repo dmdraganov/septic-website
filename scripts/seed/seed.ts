@@ -28,7 +28,13 @@ const seedGroups: {
     name: 'products',
     load: async () => (await import('./tasks/seed-products')).seedProducts,
   },
+  {
+    name: 'reviews',
+    load: async () => (await import('./tasks/seed-reviews')).seedReviews,
+  },
 ];
+
+const reviewDependencies = ['request-topics', 'legal-documents', 'products'];
 
 async function main(args: string[]) {
   const groupNames = seedGroups.map(({ name }) => name);
@@ -41,6 +47,7 @@ async function main(args: string[]) {
         '  npm run db:seed -- --help           Show this help',
         '',
         `Groups: ${groupNames.join(', ')}`,
+        'The reviews group seeds examples in development and includes request-topics, legal-documents and products.',
       ].join('\n')
     );
     return;
@@ -55,8 +62,11 @@ async function main(args: string[]) {
     return;
   }
 
+  const groups = args.includes('reviews')
+    ? [...args, ...reviewDependencies]
+    : args;
   const selectedGroups = seedGroups.filter(
-    ({ name }) => args.length === 0 || args.includes(name)
+    ({ name }) => groups.length === 0 || groups.includes(name)
   );
   loadProjectEnv();
   const { db } = await import('@/shared/infra/db/db');

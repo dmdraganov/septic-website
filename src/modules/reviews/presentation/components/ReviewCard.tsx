@@ -48,6 +48,9 @@ export function ReviewCard({ review }: { review: Review }) {
       <p ref={textRef} className="review-card-text">
         {review.text}
       </p>
+      {review.publicationConditions && (
+        <p className="caption">{review.publicationConditions}</p>
+      )}
       {truncated ? (
         <div className="review-card-actions">
           <button
@@ -77,6 +80,9 @@ export function ReviewCard({ review }: { review: Review }) {
           </div>
         </div>
         <p className="review-full-text">{review.text}</p>
+        {review.publicationConditions && (
+          <p className="caption">{review.publicationConditions}</p>
+        )}
       </Modal>
     </article>
   );

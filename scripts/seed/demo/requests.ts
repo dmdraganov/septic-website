@@ -1,9 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { publicSubmissionFor } from '@/modules/requests/application/create-request';
-import {
-  REQUEST_TOPICS as topic,
-  type RequestTopicCode,
-} from '@/modules/requests/domain/request-topic';
+import { REQUEST_TOPICS as topic } from '@/modules/requests/domain/request-topic';
 import { addDays } from '@/modules/service-account/domain/office-date';
 import { moscowDate } from '@/modules/service-account/domain/service-account';
 import type { DbClient } from '@/shared/infra/db/db';
@@ -17,87 +13,36 @@ import {
   requestEventsTable,
   requestLinksTable,
   requestsTable,
-  requestStatusHistoryTable,
   serviceRecordsTable,
   visitsTable,
 } from '@/shared/infra/db/schema';
+import { createSeedRequestWriter, type SeedContact } from '../seed-request';
 
 export const demoSubmissionId = '7936c994-8300-49c3-85cc-f3bd8cff77a5';
 
-type Contact = { id?: number; name: string; phone: string };
 type DemoRequests = {
   now: Date;
   topics: ReadonlyMap<string, number>;
   consentId: number;
-  productId: number;
+  tanos3Id: number;
+  tanos5Id: number;
   managerId: number;
-  client: Contact & { id: number };
-  client2: Contact & { id: number };
+  client: SeedContact & { id: number };
+  client2: SeedContact & { id: number };
 };
 
-type RequestValues = typeof requestsTable.$inferInsert;
 type Request = typeof requestsTable.$inferSelect;
 type Crew = typeof crewsTable.$inferSelect;
 
-export function createDemoRequestWriter(
-  tx: DbClient,
-  {
-    topics,
-    consentId,
-    managerId,
-  }: Pick<DemoRequests, 'topics' | 'consentId' | 'managerId'>
-) {
-  return async function request(
-    code: RequestTopicCode,
-    contact: Contact,
-    text: string,
-    createdAt: Date,
-    values: Partial<RequestValues> = {}
-  ) {
-    const topicId = topics.get(code);
-    if (!topicId) throw new Error(`Не найдена тема заявки ${code}.`);
-    const input = {
-      topicId,
-      userId: contact.id,
-      name: contact.name,
-      phone: contact.phone,
-      consentDocumentId: consentId,
-      locality: values.locality ?? 'Истра',
-      address: values.address,
-      text: `Демо · ${text}`,
-    };
-    const submission = values.publicSubmissionId
-      ? publicSubmissionFor(values.publicSubmissionId, input)
-      : undefined;
-    const [row] = await tx
-      .insert(requestsTable)
-      .values({
-        ...input,
-        createdAt,
-        ...values,
-        publicSubmissionHash: submission?.hash,
-      })
-      .returning();
-    await tx.insert(requestStatusHistoryTable).values({
-      requestId: row.id,
-      status: 'new',
-      changedAt: createdAt,
-    });
-    if (row.status !== 'new') {
-      await tx.insert(requestStatusHistoryTable).values({
-        requestId: row.id,
-        status: row.status,
-        scheduledAt: row.scheduledAt,
-        changedAt: row.closedAt ?? row.updatedAt ?? createdAt,
-        changedBy: managerId,
-      });
-    }
-    return row;
-  };
-}
-
 export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
-  const { now, productId, managerId, client, client2 } = demo;
+  const {
+    now,
+    tanos3Id: productId,
+    tanos5Id,
+    managerId,
+    client,
+    client2,
+  } = demo;
   const today = moscowDate(now);
   const day = (offset: number) => addDays(today, offset);
   const at = (offset: number, time = '12:00') =>
@@ -106,7 +51,10 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
   const address = 'Демонстрационная улица, 10';
   const address2 = 'Демонстрационная улица, 12';
   const guest = { name: 'Вера', phone: client.phone };
-  const request = createDemoRequestWriter(tx, demo);
+  const request = createSeedRequestWriter(tx, {
+    ...demo,
+    textPrefix: 'Демо · ',
+  });
 
   const crewNames = ['Демо · Север', 'Демо · Юг'];
   const crews = await tx
@@ -175,7 +123,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
       },
       {
         userId: client2.id,
-        externalModel: 'ТАНОС 5 · демо',
+        productId: tanos5Id,
         locality,
         address: address2,
         serialNumber: 'DEMO-002',
@@ -218,6 +166,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
       performedOn: day(-12),
       outcome: 'Выполнена очистка и проверка оборудования.',
       equipmentId: equipment2.id,
+      productId: tanos5Id,
       address: address2,
     }
   );
@@ -262,6 +211,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
       updatedAt: at(-2),
       scheduledAt: at(1, '11:00'),
       equipmentId: equipment2.id,
+      productId: tanos5Id,
       address: address2,
     }
   );
@@ -423,5 +373,5 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
     reason: 'duplicate',
   });
 
-  return { purchase, installation, maintenance, guestReview };
+  return guestReview.id;
 }

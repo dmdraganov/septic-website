@@ -65,7 +65,7 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
       return {
         message:
           operation === 'archive'
-            ? 'Модель скрыта, прямая ссылка отключена.'
+            ? 'Модель скрыта из каталога. По прежней ссылке доступен подбор.'
             : 'Модель снова доступна на сайте.',
       };
     }

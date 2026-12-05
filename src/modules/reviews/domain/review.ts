@@ -4,6 +4,7 @@ export interface Review {
   avatar: string;
   date: string;
   text: string;
+  publicationConditions?: string;
   productSlug?: string;
   productName?: string;
   status: 'new' | 'accepted' | 'rejected';

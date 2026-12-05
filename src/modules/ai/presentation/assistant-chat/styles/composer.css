@@ -78,20 +78,21 @@
   color: var(--disabled-text);
   cursor: default;
 }
-.assistant-chat-footer > p {
-  margin: 8px 0 0;
+.assistant-chat-privacy {
+  margin: 0 0 8px;
   font-size: 0.75rem;
   line-height: 1.5;
   color: var(--muted);
+}
+.assistant-chat-privacy a {
+  color: var(--primary);
+  text-decoration: underline;
 }
 @media (max-width: 767px) {
   .assistant-chat-footer {
     padding: 12px calc(16px + env(safe-area-inset-right))
       calc(12px + env(safe-area-inset-bottom))
       calc(16px + env(safe-area-inset-left));
-  }
-  .assistant-chat-footer > p span {
-    display: none;
   }
   .assistant-chat-composer textarea {
     min-height: 72px;
@@ -101,9 +102,6 @@
   .assistant-chat-footer {
     padding-top: 8px;
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
-  }
-  .assistant-chat-footer > p {
-    display: none;
   }
   .assistant-chat-composer textarea {
     min-height: 56px;

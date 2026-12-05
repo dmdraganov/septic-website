@@ -1,8 +1,11 @@
 html:has(.office-publication) {
-  scroll-padding-block-end: calc(7rem + env(safe-area-inset-bottom));
+  --publication-inset: calc(0.75rem + env(safe-area-inset-bottom));
+  scroll-behavior: auto;
+  scroll-padding-block-end: calc(
+    var(--office-publication-height, 7rem) + var(--publication-inset) + 1rem
+  );
 }
 .office-content:has(> .office-publication) {
-  --publication-inset: calc(0.75rem + env(safe-area-inset-bottom));
   padding-block-end: var(--publication-inset);
 }
 .office-publication,
