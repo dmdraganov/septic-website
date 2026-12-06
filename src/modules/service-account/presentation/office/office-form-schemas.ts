@@ -29,6 +29,21 @@ export const reviewOfficeFormSchema = z.discriminatedUnion('operation', [
   }),
   z.object({ operation: z.literal('revokeReviewInvite'), inviteId: id }),
   z.object({
+    operation: z.literal('recordReviewPublicationConditions'),
+    reviewId: z.uuid(),
+    expectedState: z.hash('sha256'),
+    conditions: z
+      .string()
+      .trim()
+      .min(1, 'Укажите согласованные условия.')
+      .max(400, 'Сократите условия до 400 символов.'),
+    confirmationReference: z
+      .string()
+      .trim()
+      .min(1, 'Укажите, где найти подтверждение автора.')
+      .max(200, 'Сократите ссылку или описание до 200 символов.'),
+  }),
+  z.object({
     operation: z.literal('review'),
     reviewId: z.uuid(),
     expectedState: z.hash('sha256'),
@@ -58,6 +73,7 @@ export function officeFormSchema(data: FormData) {
       return undefined;
     case 'issueReviewInvite':
     case 'revokeReviewInvite':
+    case 'recordReviewPublicationConditions':
     case 'review':
       return reviewOfficeFormSchema;
     case 'save':

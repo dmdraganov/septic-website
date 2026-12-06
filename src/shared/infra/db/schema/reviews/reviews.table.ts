@@ -2,6 +2,7 @@ import { index, pgEnum, snakeCase } from 'drizzle-orm/pg-core';
 import { ids, timestamps } from '../../columns';
 import { reviewInvitesTable } from '@/shared/infra/db/schema/reviews/review-invites.table';
 import { consentDocumentsTable } from '../legal-documents/consent-documents';
+import { reviewPublicationDocumentsTable } from '../legal-documents/review-publication-documents';
 import { usersTable } from '../users/users.table';
 
 import { requestsTable } from '../requests/requests.table';
@@ -29,6 +30,9 @@ export const reviewsTable = snakeCase.table(
     avatarPath: t.varchar({ length: 200 }).notNull().unique(),
     publicationConsentAt: t.timestamp({ withTimezone: true }),
     publicationConsentVersion: t.varchar({ length: 40 }),
+    publicationConsentDocumentId: t
+      .integer()
+      .references(() => reviewPublicationDocumentsTable.id),
     publicationConsent: t.jsonb().$type<ReviewPublicationConsent>(),
     publicationRevokedAt: t.timestamp({ withTimezone: true }),
     publishedAt: t.timestamp({ withTimezone: true }),
@@ -49,5 +53,8 @@ export const reviewsTable = snakeCase.table(
   (t) => [
     index('reviews_user_id_idx').on(t.userId),
     index('reviews_consent_document_id_idx').on(t.consentDocumentId),
+    index('reviews_publication_consent_document_id_idx').on(
+      t.publicationConsentDocumentId
+    ),
   ]
 );

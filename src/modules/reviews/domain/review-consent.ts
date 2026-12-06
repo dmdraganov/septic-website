@@ -3,56 +3,35 @@ import z from 'zod';
 export const legacyReviewConsentVersion = '1';
 export const reviewConsentVersion = '2';
 
-export const reviewPublicationScope =
-  'Публикация текста отзыва, даты и модели на сайте для ознакомления посетителей с опытом клиентов.';
-export const reviewPublicationTerm =
-  'Согласие действует до отзыва или прекращения работы сайта.';
-export const reviewPublicationRestriction =
-  'Посетителям разрешён просмотр. Дальнейшее распространение и иная обработка запрещены.';
-
-export const reviewPublicationAuthorSchema = z.object({
+export const reviewPublicationIdentitySchema = z.object({
   fullName: z
     .string()
     .trim()
     .min(1, 'Укажите фамилию, имя и отчество при наличии')
     .max(150, 'Введите не более 150 символов'),
   email: z.string().trim().max(254).pipe(z.email('Введите электронную почту')),
-  showName: z.boolean(),
-  showPhoto: z.boolean(),
-  restrictReuse: z.boolean(),
-  conditions: z.string().trim().max(400, 'Введите не более 400 символов'),
 });
 
-export type ReviewPublicationAuthor = z.infer<
-  typeof reviewPublicationAuthorSchema
+export type ReviewPublicationIdentity = z.infer<
+  typeof reviewPublicationIdentitySchema
 >;
 
-export const initialReviewPublicationAuthor: ReviewPublicationAuthor = {
-  fullName: '',
-  email: '',
-  showName: false,
-  showPhoto: false,
-  restrictReuse: false,
+export const standardReviewPublication = {
+  showName: true,
+  showPhoto: true,
   conditions: '',
+} as const;
+
+export type ReviewPublicationAuthor = ReviewPublicationIdentity & {
+  showName: boolean;
+  showPhoto: boolean;
+  restrictReuse?: boolean;
+  conditions: string;
 };
 
-export type ReviewPublicationTerms = {
-  operator: {
-    name: string;
-    address: string;
-    inn: string;
-    ogrn: string;
-    email: string;
-  };
-  site: string;
-  scope: string;
-  term: string;
-  restriction: string;
-  revision: string;
-};
-
-export type ReviewPublicationConsent = ReviewPublicationTerms & {
+export type ReviewPublicationConsent = {
   author: ReviewPublicationAuthor;
+  restriction?: string;
 };
 
 export function hasReviewPublicationConsent(
@@ -67,4 +46,15 @@ export function hasReviewPublicationConsent(
   )
     return true;
   return version === reviewConsentVersion && consent !== null;
+}
+
+export function hasNamedReviewConsent(
+  version: string | null,
+  consent: ReviewPublicationConsent | null
+) {
+  return (
+    hasReviewPublicationConsent(version, consent) &&
+    consent?.author?.showName === true &&
+    consent.author.showPhoto === true
+  );
 }

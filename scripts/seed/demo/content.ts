@@ -35,11 +35,13 @@ export async function seedDemoDocuments(
   tx: DbClient,
   adminId: number,
   consent: string,
-  privacy: string
+  privacy: string,
+  reviewPublication: string
 ) {
   for (const [kind, published] of [
     ['consent', consent],
     ['privacy', privacy],
+    ['review-publication', reviewPublication],
   ] as const) {
     const text =
       published + '\n\n## Демо-редакция\n\nТекст для проверки редактора.';

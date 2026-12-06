@@ -10,13 +10,10 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
-import { useController, useForm, useWatch } from 'react-hook-form';
+import { useController, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createReviewFormSchema } from '../model/review-schema';
-import {
-  initialReviewPublicationAuthor,
-  reviewConsentVersion,
-} from '../../domain/review-consent';
+import { reviewConsentVersion } from '../../domain/review-consent';
 
 import type { ReviewSource } from '../../domain/review-source';
 
@@ -24,12 +21,24 @@ const submissionFailure = 'Не удалось отправить отзыв. П
 
 export function useReviewForm(
   source: ReviewSource,
-  name: string,
-  initialAvatarPath: string | null,
-  publicationRevision: string | undefined
+  {
+    name,
+    email,
+    fullName,
+    avatarPath,
+  }: {
+    name: string;
+    email: string;
+    fullName: string;
+    avatarPath: string | null;
+  },
+  initialPublicationDocumentId: number | null
 ) {
   const dispatch = useRequestDispatch();
-  const [profileAvatar, setProfileAvatar] = useState(initialAvatarPath);
+  const [profileAvatar, setProfileAvatar] = useState(avatarPath);
+  const [publicationDocumentId, setPublicationDocumentId] = useState(
+    initialPublicationDocumentId
+  );
   const { consentVersionId, setConsentVersionId, consentStatus, retry } =
     useConsentVersion();
   const {
@@ -50,13 +59,11 @@ export function useReviewForm(
       text: '',
       consent: false,
       publicationConsent: false,
-      publication: initialReviewPublicationAuthor,
+      publication: { fullName, email },
     },
     mode: 'onTouched',
   });
   const nameInput = register('name');
-  const wantsPublication =
-    useWatch({ control, name: 'publicationConsent' }) ?? false;
   const { field: photoField } = useController({ control, name: 'avatar' });
   const [avatar, setAvatar] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -87,7 +94,13 @@ export function useReviewForm(
 
   function submit(event: FormEvent<HTMLFormElement>) {
     return handleSubmit(async (input) => {
-      if (submitted || pending.current || consentVersionId === null) return;
+      if (
+        submitted ||
+        pending.current ||
+        consentVersionId === null ||
+        publicationDocumentId === null
+      )
+        return;
       pending.current = true;
       setSubmissionError('');
 
@@ -100,19 +113,11 @@ export function useReviewForm(
       body.set('text', input.text);
       body.set('consent', String(input.consent));
       body.set('consentVersionId', String(consentVersionId));
-      if (input.publicationConsent && publicationRevision) {
-        body.set('publicationConsentVersion', reviewConsentVersion);
-        body.set('publicationRevision', publicationRevision);
-        body.set('publicationFullName', input.publication.fullName);
-        body.set('publicationEmail', input.publication.email);
-        body.set('publicationShowName', String(input.publication.showName));
-        body.set('publicationShowPhoto', String(input.publication.showPhoto));
-        body.set(
-          'publicationRestrictReuse',
-          String(input.publication.restrictReuse)
-        );
-        body.set('publicationConditions', input.publication.conditions);
-      }
+      body.set('publicationConsent', String(input.publicationConsent));
+      body.set('publicationConsentVersion', reviewConsentVersion);
+      body.set('publicationConsentDocumentId', String(publicationDocumentId));
+      body.set('publicationFullName', input.publication.fullName);
+      body.set('publicationEmail', input.publication.email);
       const file = !profileAvatar && input.avatar ? input.avatar : undefined;
       const fields = JSON.stringify([
         source,
@@ -120,9 +125,8 @@ export function useReviewForm(
         input.text,
         profileAvatar,
         consentVersionId,
-        input.publicationConsent
-          ? [publicationRevision, input.publication]
-          : null,
+        publicationDocumentId,
+        input.publication,
       ]);
       if (
         submission.current?.fields !== fields ||
@@ -138,14 +142,27 @@ export function useReviewForm(
           signal: AbortSignal.timeout(15_000),
         });
         if (response.status !== 201) {
-          const { error, currentConsentVersionId, currentAvatarPath } =
-            await response.json();
+          const {
+            error,
+            currentConsentVersionId,
+            currentPublicationConsentDocumentId,
+            currentAvatarPath,
+          } = await response.json();
           if (
             response.status === 409 &&
             Number.isSafeInteger(currentConsentVersionId)
           ) {
             setConsentVersionId(currentConsentVersionId);
             setValue('consent', false);
+          }
+          if (
+            (response.status === 409 &&
+              Number.isSafeInteger(currentPublicationConsentDocumentId)) ||
+            (response.status === 503 &&
+              currentPublicationConsentDocumentId === null)
+          ) {
+            setPublicationDocumentId(currentPublicationConsentDocumentId);
+            setValue('publicationConsent', false);
           }
           if (
             response.status === 409 &&
@@ -192,7 +209,6 @@ export function useReviewForm(
 
   return {
     register,
-    wantsPublication,
     nameInput,
     avatar,
     profileAvatar,
@@ -211,6 +227,7 @@ export function useReviewForm(
     isSubmitting,
     consentVersionId,
     consentStatus,
+    publicationDocumentId,
     retryConsent: retry,
     resultHeading,
     submit,

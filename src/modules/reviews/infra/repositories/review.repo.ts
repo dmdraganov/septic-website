@@ -1,4 +1,5 @@
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
+import { assertReviewPublicationRevision } from '@/modules/legal-documents/infra/repositories/review-publication-document.repo';
 import { createHash, randomBytes } from 'node:crypto';
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { db, type DbClient } from '@/shared/infra/db/db';
@@ -23,6 +24,7 @@ type NewReview = Pick<
   | 'consentDocumentId'
   | 'publicationConsentAt'
   | 'publicationConsentVersion'
+  | 'publicationConsentDocumentId'
   | 'publicationConsent'
   | 'avatarPath'
   | 'submissionId'
@@ -163,6 +165,11 @@ class ReviewRepository {
       await new ConsentDocumentRepository(tx).assertCurrentRevision(
         review.consentDocumentId
       );
+      if (review.publicationConsentDocumentId != null)
+        await assertReviewPublicationRevision(
+          review.publicationConsentDocumentId,
+          tx
+        );
       const [request] = await requestForReview(tx, requestId).for('update', {
         of: requestsTable,
       });
@@ -197,6 +204,11 @@ class ReviewRepository {
       await new ConsentDocumentRepository(tx).assertCurrentRevision(
         review.consentDocumentId
       );
+      if (review.publicationConsentDocumentId != null)
+        await assertReviewPublicationRevision(
+          review.publicationConsentDocumentId,
+          tx
+        );
       const tokenHash = hashToken(token);
       const [candidate] = await tx
         .select({ requestId: reviewInvitesTable.requestId })

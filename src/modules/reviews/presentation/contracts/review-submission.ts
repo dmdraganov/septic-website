@@ -1,7 +1,7 @@
 import z from 'zod';
 import {
   reviewConsentVersion,
-  reviewPublicationAuthorSchema,
+  reviewPublicationIdentitySchema,
 } from '../../domain/review-consent';
 import { reviewInviteTokenPattern } from '../../domain/review-invite';
 import { reviewFieldsSchema } from './review-fields';
@@ -11,21 +11,13 @@ export const reviewSubmissionSchema = reviewFieldsSchema
   .extend({
     submissionId: z.uuid().optional(),
     consentVersionId: positiveId,
-    publicationConsentVersion: z
-      .literal(reviewConsentVersion, {
-        error: 'Разрешение на публикацию обновилось. Перезагрузите страницу.',
-      })
-      .optional(),
-    publication: reviewPublicationAuthorSchema
-      .extend({ revision: z.hash('sha256') })
-      .optional(),
+    publicationConsentDocumentId: positiveId,
+    publicationConsentVersion: z.literal(reviewConsentVersion, {
+      error: 'Разрешение на публикацию обновилось. Перезагрузите страницу.',
+    }),
+    publication: reviewPublicationIdentitySchema,
     expectedAvatarPath: z.string().max(200).optional(),
   })
-  .refine(
-    ({ publicationConsentVersion, publication }) =>
-      Boolean(publicationConsentVersion) === Boolean(publication),
-    'Укажите данные для отдельного согласия на публикацию отзыва.'
-  )
   .and(
     z.union(
       [

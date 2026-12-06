@@ -37,6 +37,7 @@ export function reviewRows(search: Search, id?: string) {
         revokedAt: reviewsTable.publicationRevokedAt,
         consentVersion: reviewsTable.publicationConsentVersion,
         publicationConsent: reviewsTable.publicationConsent,
+        publicationDocumentId: reviewsTable.publicationConsentDocumentId,
         model: productsTable.name,
         total: totalRows,
         publishedAt: reviewsTable.publishedAt,

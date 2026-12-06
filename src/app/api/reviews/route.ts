@@ -1,4 +1,7 @@
-import { ConsentRevisionChanged } from '@/modules/legal-documents/domain/consent-revision';
+import {
+  ConsentRevisionChanged,
+  ReviewPublicationRevisionChanged,
+} from '@/modules/legal-documents/domain/consent-revision';
 import { consentRevisionResponse } from '@/modules/legal-documents/presentation/consent-revision-response';
 import { getRequestUser } from '@/modules/auth/presentation/http-session';
 import { isSessionStoreUnavailable } from '@/modules/auth/domain/auth-error';
@@ -49,7 +52,7 @@ function reviewResponse(result: ReviewSubmissionResult) {
       return Response.json(
         {
           error:
-            'Условия публикации изменились. Обновите страницу или отправьте отзыв без публикации.',
+            'Условия публикации изменились. Обновите страницу и подтвердите согласие ещё раз.',
         },
         { status: 409 }
       );
@@ -78,22 +81,25 @@ export async function POST(request: NextRequest) {
       );
 
     const form = await readImageForm(request, avatarMaxBytes);
-    const revision = form.get('publicationRevision');
+    if (
+      [
+        'publicationRevision',
+        'publicationShowName',
+        'publicationShowPhoto',
+        'publicationRestrictReuse',
+        'publicationConditions',
+      ].some((field) => form.has(field))
+    )
+      return reviewResponse({ kind: 'publication-changed' });
+
     const parsed = reviewSubmissionSchema.safeParse({
       ...Object.fromEntries(form),
       consent: form.get('consent') === 'true',
-      publication:
-        revision === null
-          ? undefined
-          : {
-              revision,
-              fullName: form.get('publicationFullName'),
-              email: form.get('publicationEmail'),
-              showName: form.get('publicationShowName') === 'true',
-              showPhoto: form.get('publicationShowPhoto') === 'true',
-              restrictReuse: form.get('publicationRestrictReuse') === 'true',
-              conditions: form.get('publicationConditions'),
-            },
+      publicationConsent: form.get('publicationConsent') === 'true',
+      publication: {
+        fullName: form.get('publicationFullName'),
+        email: form.get('publicationEmail'),
+      },
     });
     if (!parsed.success) {
       return Response.json(
@@ -112,6 +118,19 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (isSessionStoreUnavailable(error))
       return sessionUnavailableResponse('reviews.submit', error);
+    if (error instanceof ReviewPublicationRevisionChanged) {
+      const currentPublicationConsentDocumentId = error.currentVersionId;
+      return Response.json(
+        {
+          error:
+            currentPublicationConsentDocumentId === null
+              ? 'Согласие на публикацию отзыва временно недоступно.'
+              : 'Согласие на публикацию отзыва обновилось. Прочитайте новую редакцию и подтвердите её.',
+          currentPublicationConsentDocumentId,
+        },
+        { status: currentPublicationConsentDocumentId === null ? 503 : 409 }
+      );
+    }
     if (error instanceof ConsentRevisionChanged)
       return consentRevisionResponse(
         error,

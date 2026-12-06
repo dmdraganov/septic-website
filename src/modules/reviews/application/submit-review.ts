@@ -1,23 +1,25 @@
 import { checkCurrentConsentRevision } from '@/modules/legal-documents/application/read-legal-documents';
+import { assertReviewPublicationRevision } from '@/modules/legal-documents/infra/repositories/review-publication-document.repo';
 import { profileAvatarPath } from '@/shared/domain/media/image';
 import { encodeImage } from '@/shared/infra/media/encode-image';
 import { localMedia } from '@/shared/infra/media/local-media';
 import { storeBoundImage } from '@/shared/infra/media/media-bindings';
 import { reviewRepository } from '../infra/repositories/review.repo';
 import type { ReviewSubmissionSource } from '../domain/review';
-import type {
-  ReviewPublicationAuthor,
-  reviewConsentVersion,
+import {
+  standardReviewPublication,
+  type ReviewPublicationIdentity,
+  type reviewConsentVersion,
 } from '../domain/review-consent';
 import { getReviewInviteState } from './get-review-invite-state';
-import { getReviewPublicationTerms } from './review-publication-terms';
 
 type ReviewSubmission = {
   name: string;
   text: string;
   consentVersionId: number;
-  publicationConsentVersion?: typeof reviewConsentVersion;
-  publication?: ReviewPublicationAuthor & { revision: string };
+  publicationConsentDocumentId: number;
+  publicationConsentVersion: typeof reviewConsentVersion;
+  publication: ReviewPublicationIdentity;
   expectedAvatarPath?: string;
   submissionId?: string;
 } & (
@@ -42,6 +44,7 @@ export async function submitReview(
     name,
     text,
     consentVersionId,
+    publicationConsentDocumentId,
     publicationConsentVersion,
     publication,
     expectedAvatarPath,
@@ -78,26 +81,7 @@ export async function submitReview(
   }
 
   const consentDocument = await checkCurrentConsentRevision(consentVersionId);
-  const terms = publication ? getReviewPublicationTerms() : null;
-  if (
-    (publication && terms?.revision !== publication.revision) ||
-    Boolean(publication) !== Boolean(publicationConsentVersion)
-  )
-    return { kind: 'publication-changed' };
-  const publicationConsent =
-    terms && publication
-      ? {
-          ...terms,
-          author: {
-            fullName: publication.fullName,
-            email: publication.email,
-            showName: publication.showName,
-            showPhoto: publication.showPhoto,
-            restrictReuse: publication.restrictReuse,
-            conditions: publication.conditions,
-          },
-        }
-      : null;
+  await assertReviewPublicationRevision(publicationConsentDocumentId);
 
   const currentAvatar = profileAvatarPath(user?.avatarPath);
   if (
@@ -126,9 +110,12 @@ export async function submitReview(
         avatarPath,
         userId: user?.id ?? null,
         consentDocumentId: consentDocument.id,
-        publicationConsentAt: publicationConsent ? new Date() : null,
+        publicationConsentAt: new Date(),
         publicationConsentVersion,
-        publicationConsent,
+        publicationConsentDocumentId,
+        publicationConsent: {
+          author: { ...publication, ...standardReviewPublication },
+        },
         submissionId,
       };
       return 'token' in source

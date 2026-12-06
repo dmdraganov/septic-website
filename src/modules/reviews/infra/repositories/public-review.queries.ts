@@ -9,12 +9,10 @@ export const publicReview = and(
     eq(reviewsTable.isExample, true),
     and(
       isNotNull(reviewsTable.publicationConsentAt),
-      process.env.NODE_ENV === 'production'
-        ? and(
-            eq(reviewsTable.publicationConsentVersion, reviewConsentVersion),
-            isNotNull(reviewsTable.publicationConsent)
-          )
-        : isNotNull(reviewsTable.publicationConsentVersion)
+      eq(reviewsTable.publicationConsentVersion, reviewConsentVersion),
+      sql`btrim(${reviewsTable.name}) <> ''`,
+      sql`${reviewsTable.publicationConsent}->'author'->'showName' = 'true'::jsonb`,
+      sql`${reviewsTable.publicationConsent}->'author'->'showPhoto' = 'true'::jsonb`
     )
   ),
   isNull(reviewsTable.publicationRevokedAt),

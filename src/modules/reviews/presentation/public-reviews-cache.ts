@@ -5,7 +5,7 @@ const tag = 'public-reviews';
 
 export const readPublicReviews = unstable_cache(
   (productSlug?: string) => publishedReviewRows(productSlug),
-  ['public-reviews'],
+  ['public-reviews-with-author'],
   { tags: [tag] }
 );
 

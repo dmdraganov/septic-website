@@ -1,11 +1,19 @@
 import Link from 'next/link';
+import { legalDocuments } from '../../domain/legal-document-kind';
 import styles from '../styles/document-links.module.css';
 
 export function LegalDocumentLinks() {
   return (
     <div className={styles.links}>
-      <Link href="/privacy">Политика обработки персональных данных</Link>
-      <Link href="/consent">Согласие на обработку персональных данных</Link>
+      {[
+        legalDocuments.privacy,
+        legalDocuments.consent,
+        legalDocuments['review-publication'],
+      ].map(({ href, title }) => (
+        <Link key={href} href={href}>
+          {title}
+        </Link>
+      ))}
     </div>
   );
 }

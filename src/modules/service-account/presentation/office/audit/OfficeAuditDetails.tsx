@@ -68,6 +68,7 @@ const scalarLabels: Record<string, string> = {
   linkEquipmentAccount: 'Кабинет установки',
   issueReviewInvite: 'Приглашение',
   revokeReviewInvite: 'Приглашение',
+  recordReviewPublicationConditions: 'Условия публикации',
   resolveServiceContact: 'Результат контакта',
 };
 

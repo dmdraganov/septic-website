@@ -6,6 +6,12 @@ export class ConsentRevisionChanged extends Error {
   }
 }
 
+export class ReviewPublicationRevisionChanged extends Error {
+  constructor(readonly currentVersionId: number | null) {
+    super('Согласие на публикацию отзыва обновилось.');
+  }
+}
+
 export function assertConsentRevision<Document extends { id: number }>(
   current: Document | null | undefined,
   id: number | null | undefined

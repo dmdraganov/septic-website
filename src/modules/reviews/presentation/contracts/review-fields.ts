@@ -13,4 +13,7 @@ export const reviewFieldsSchema = z.object({
     .min(1, 'Напишите текст отзыва')
     .max(400, 'Отзыв — не более 400 символов'),
   consent: z.boolean().pipe(consentSchema),
+  publicationConsent: z
+    .boolean()
+    .pipe(z.literal(true, { error: 'Дайте согласие на публикацию отзыва' })),
 });

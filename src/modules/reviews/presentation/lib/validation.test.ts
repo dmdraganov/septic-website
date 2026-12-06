@@ -11,45 +11,36 @@ import {
 } from '../model/review-schema';
 
 const reviewFormSchema = createReviewFormSchema(false);
+const publication = {
+  fullName: 'Александр Иванов',
+  email: 'alex@example.test',
+};
 
-test('publication consent is optional and requires the author details and current version', () => {
+test('the submission requires publication consent, author details and current version', () => {
   const submission = {
     name: 'Александр',
     text: 'Спасибо!',
     consent: true,
     consentVersionId: 1,
+    publicationConsentDocumentId: 2,
     token: 'a'.repeat(43),
+    publicationConsentVersion: reviewConsentVersion,
+    publication,
   };
-  assert.equal(
-    reviewSubmissionSchema.parse(submission).publicationConsentVersion,
-    undefined
-  );
-  assert.equal(
-    reviewSubmissionSchema.parse({
-      ...submission,
-      publicationConsentVersion: reviewConsentVersion,
-      publication: {
-        fullName: 'Александр Иванов',
-        email: 'alex@example.test',
-        showName: false,
-        showPhoto: false,
-        restrictReuse: true,
-        conditions: '',
-        revision: 'a'.repeat(64),
-      },
-    }).publicationConsentVersion,
-    reviewConsentVersion
-  );
+  assert.equal(reviewSubmissionSchema.safeParse(submission).success, false);
+
+  const consented = { ...submission, publicationConsent: true };
+  assert.equal(reviewSubmissionSchema.safeParse(consented).success, true);
   assert.equal(
     reviewSubmissionSchema.safeParse({
-      ...submission,
-      publicationConsentVersion: reviewConsentVersion,
+      ...consented,
+      publication: undefined,
     }).success,
     false
   );
   assert.equal(
     reviewSubmissionSchema.safeParse({
-      ...submission,
+      ...consented,
       publicationConsentVersion: 'old',
     }).success,
     false
@@ -66,6 +57,8 @@ test('a valid review keeps its photo and normalizes text without modifying the d
     text: '  Спасибо за установку!  ',
     avatar: photo(),
     consent: true,
+    publicationConsent: true,
+    publication,
   };
   const original = { ...draft };
   const parsed = reviewFormSchema.parse(draft);
@@ -76,12 +69,13 @@ test('a valid review keeps its photo and normalizes text without modifying the d
   assert.deepEqual(draft, original);
 });
 
-test('a review requires a nonblank name, photo, nonblank text and consent', () => {
+test('a review requires a nonblank name and text, a photo and both consents', () => {
   const result = reviewFormSchema.safeParse({
     name: ' \t ',
     avatar: null,
     text: '\n ',
     consent: false,
+    publicationConsent: false,
   });
   if (result.success) assert.fail('Expected required-field errors');
   assert.deepEqual(z.flattenError(result.error).fieldErrors, {
@@ -89,6 +83,11 @@ test('a review requires a nonblank name, photo, nonblank text and consent', () =
     avatar: ['Добавьте фото автора отзыва'],
     text: ['Напишите текст отзыва'],
     consent: ['Дайте согласие на обработку персональных данных'],
+    publicationConsent: ['Дайте согласие на публикацию отзыва'],
+    publication: [
+      'Укажите фамилию, имя и отчество при наличии',
+      'Введите электронную почту',
+    ],
   });
 });
 
@@ -98,6 +97,8 @@ test('a profile avatar allows the form to submit without a separate file', () =>
     avatar: null,
     text: 'Спасибо!',
     consent: true,
+    publicationConsent: true,
+    publication,
   });
   assert.equal(result.success, true);
 });
@@ -149,6 +150,8 @@ test('react-hook-form rejects invalid photos on submit and accepts a corrected f
       avatar: photo('image/gif'),
       text: 'Спасибо!',
       consent: true,
+      publicationConsent: true,
+      publication,
     },
   });
   await form.handleSubmit(
@@ -166,6 +169,43 @@ test('react-hook-form rejects invalid photos on submit and accepts a corrected f
   await form.handleSubmit((data) => {
     submitted = true;
     assert.strictEqual(data.avatar, validPhoto);
+  })();
+  assert.equal(submitted, true);
+});
+
+test('react-hook-form requires a checked publication consent and its author details', async () => {
+  const form = createFormControl({
+    resolver: zodResolver(createReviewFormSchema(true)),
+    defaultValues: {
+      name: 'Александр',
+      text: 'Спасибо!',
+      avatar: null,
+      consent: true,
+      publicationConsent: false,
+    },
+  });
+  await form.handleSubmit(
+    () => assert.fail('Unchecked publication consent must block submission'),
+    (errors) =>
+      assert.equal(
+        errors.publicationConsent?.message,
+        'Дайте согласие на публикацию отзыва'
+      )
+  )();
+
+  form.setValue('publicationConsent', true);
+  await form.handleSubmit(
+    () => assert.fail('Incomplete publication consent must block submission'),
+    (errors) => {
+      assert.ok(errors.publication?.fullName);
+      assert.ok(errors.publication?.email);
+    }
+  )();
+
+  form.setValue('publication', publication);
+  let submitted = false;
+  await form.handleSubmit(() => {
+    submitted = true;
   })();
   assert.equal(submitted, true);
 });

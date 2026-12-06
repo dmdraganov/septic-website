@@ -1,38 +1,32 @@
-import {
-  getCurrentConsentDocument,
-  getCurrentPrivacyDocument,
-} from '../../application/read-legal-documents';
+import { getCurrentLegalDocument } from '../../application/read-legal-documents';
 import { LegalDocumentContent } from './LegalDocumentContent';
 import { DocumentLayout } from '../layouts/DocumentLayout';
-import type { LegalDocumentKind } from '../../domain/legal-document-kind';
-
-const documentTitles: Record<LegalDocumentKind, string> = {
-  consent: 'Согласие на обработку персональных данных',
-  privacy: 'Политика обработки персональных данных',
-};
+import {
+  legalDocuments,
+  type LegalDocumentKind,
+} from '../../domain/legal-document-kind';
 
 export async function LegalDocumentPage({
   kind,
   previewText,
+  revision,
 }: {
   kind: LegalDocumentKind;
   previewText?: string;
+  revision?: { text: string; publishedAt: Date | null };
 }) {
-  const privacy = kind === 'privacy';
-  const relatedKind = privacy ? 'consent' : 'privacy';
+  const related = legalDocuments[kind === 'consent' ? 'privacy' : 'consent'];
   const document =
     previewText === undefined
-      ? await (privacy
-          ? getCurrentPrivacyDocument()
-          : getCurrentConsentDocument())
+      ? (revision ?? (await getCurrentLegalDocument[kind]()))
       : undefined;
   return (
-    <DocumentLayout title={documentTitles[kind]}>
+    <DocumentLayout title={legalDocuments[kind].title}>
       <LegalDocumentContent
         markdown={previewText ?? document?.text}
         publishedAt={document?.publishedAt ?? undefined}
-        relatedHref={`/${relatedKind}`}
-        relatedTitle={documentTitles[relatedKind]}
+        relatedHref={related.href}
+        relatedTitle={related.title}
       />
     </DocumentLayout>
   );

@@ -11,7 +11,6 @@ import { imageMimeTypes } from '@/shared/domain/media/image';
 import { ImagePlus } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import type { ReviewPublicationTerms } from '../../domain/review-consent';
 import { ReviewPublicationFields } from '../components/ReviewPublicationFields';
 
 import type { ReviewSource } from '../../domain/review-source';
@@ -20,21 +19,29 @@ import reviewInviteStyles from '../styles/review-invite.module.css';
 export function ReviewForm({
   source,
   name,
+  surname,
+  patronymic,
+  email,
   avatarPath = null,
   loginHref,
-  publicationTerms,
+  publicationDocumentId: initialPublicationDocumentId,
   showHeading = true,
 }: {
   source: ReviewSource;
   name: string;
+  surname?: string | null;
+  patronymic?: string | null;
+  email: string;
   avatarPath?: string | null;
   loginHref?: string;
-  publicationTerms?: ReviewPublicationTerms | null;
+  publicationDocumentId: number | null;
   showHeading?: boolean;
 }) {
+  const fullName = surname
+    ? [surname, name, patronymic].filter(Boolean).join(' ')
+    : '';
   const {
     register,
-    wantsPublication,
     nameInput,
     avatar,
     profileAvatar,
@@ -46,10 +53,15 @@ export function ReviewForm({
     isSubmitting,
     consentVersionId,
     consentStatus,
+    publicationDocumentId,
     retryConsent,
     resultHeading,
     submit,
-  } = useReviewForm(source, name, avatarPath, publicationTerms?.revision);
+  } = useReviewForm(
+    source,
+    { name, email, fullName, avatarPath },
+    initialPublicationDocumentId
+  );
   const accountReview = 'requestId' in source;
   return submitted ? (
     <FormResult
@@ -110,7 +122,7 @@ export function ReviewForm({
         <fieldset className="request-fields" disabled={isSubmitting}>
           <FormField
             id="review-name"
-            label="Ваше имя *"
+            label="Имя в отзыве *"
             error={errors.name?.message}
           >
             <input
@@ -122,6 +134,48 @@ export function ReviewForm({
               aria-invalid={Boolean(errors.name)}
               aria-describedby={errors.name ? 'review-name-error' : undefined}
             />
+          </FormField>
+          <FormField
+            id="review-publication-full-name"
+            label="Фамилия, имя и отчество при наличии *"
+            error={errors.publication?.fullName?.message}
+          >
+            <input
+              id="review-publication-full-name"
+              autoComplete="name"
+              required
+              maxLength={150}
+              aria-invalid={Boolean(errors.publication?.fullName)}
+              aria-describedby={
+                errors.publication?.fullName
+                  ? 'review-publication-full-name-error'
+                  : undefined
+              }
+              {...register('publication.fullName')}
+            />
+          </FormField>
+          <FormField
+            id="review-publication-email"
+            label="Почта для связи *"
+            error={errors.publication?.email?.message}
+          >
+            <input
+              id="review-publication-email"
+              type="email"
+              autoComplete="email"
+              required
+              maxLength={254}
+              aria-invalid={Boolean(errors.publication?.email)}
+              aria-describedby={
+                errors.publication?.email
+                  ? 'review-publication-contact review-publication-email-error'
+                  : 'review-publication-contact'
+              }
+              {...register('publication.email')}
+            />
+            <p className="caption" id="review-publication-contact">
+              ФИО и почта используются для подтверждения согласия.
+            </p>
           </FormField>
           {profileAvatar ? (
             <div className={reviewInviteStyles.avatarUpload}>
@@ -216,17 +270,16 @@ export function ReviewForm({
             onRetry={retryConsent}
             error={errors.consent?.message}
           />
-          {publicationTerms && (
-            <ReviewPublicationFields
-              terms={publicationTerms}
-              register={register}
-              expanded={wantsPublication}
-              errors={errors.publication}
-            />
-          )}
+          <ReviewPublicationFields
+            register={register}
+            consentError={errors.publicationConsent?.message}
+            documentId={publicationDocumentId}
+          />
           <SubmitButton
             submitting={isSubmitting}
-            disabled={consentVersionId === null}
+            disabled={
+              consentVersionId === null || publicationDocumentId === null
+            }
           >
             Отправить отзыв
           </SubmitButton>

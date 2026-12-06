@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { hashPassword } from '@/modules/auth/infra/password';
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
 import { PrivacyDocumentRepository } from '@/modules/legal-documents/infra/repositories/privacy-document.repo';
+import { LegalDocumentRepository } from '@/modules/legal-documents/infra/repositories/legal-document.repo';
 import { reviewRepository } from '@/modules/reviews/infra/repositories/review.repo';
 import type { DbClient } from '@/shared/infra/db/db';
 import {
@@ -62,8 +63,8 @@ export async function seedDemo(
   if (!seeded) {
     await seedRoles(tx);
     await seedRequestTopics(tx, { updateNames: false });
-    await seedLegalDocuments(tx);
   }
+  await seedLegalDocuments(tx);
   await seedProducts(tx, writeImage);
   if (seeded) {
     for (const { email, phone } of demoAccounts) {
@@ -86,7 +87,11 @@ async function seedInitialDemo(tx: DbClient, password: string) {
   const now = new Date();
   const consent = await new ConsentDocumentRepository(tx).findCurrent();
   const privacy = await new PrivacyDocumentRepository(tx).findCurrent();
-  if (!consent || !privacy)
+  const reviewPublication = await new LegalDocumentRepository(
+    tx,
+    'review-publication'
+  ).findCurrent();
+  if (!consent || !privacy || !reviewPublication)
     throw new Error('Не найдены действующие документы.');
 
   const roles = new Map(
@@ -162,7 +167,13 @@ async function seedInitialDemo(tx: DbClient, password: string) {
     client,
     client2,
   });
-  await seedDemoDocuments(tx, admin.id, consent.text, privacy.text);
+  await seedDemoDocuments(
+    tx,
+    admin.id,
+    consent.text,
+    privacy.text,
+    reviewPublication.text
+  );
   const invitation = await reviewRepository.createForCompletedRequest(
     tx,
     guestRequestId,

@@ -14,6 +14,7 @@ import {
   type Search,
 } from '@/modules/service-account/domain/office-search';
 import { auditEntities, auditOperations } from '../../../domain/office-audit';
+import { isLegalDocumentKind } from '@/modules/legal-documents/domain/legal-document-kind';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import {
   officeDateRangeError,
@@ -236,7 +237,7 @@ function auditTarget(
   } else if (
     entity === 'document' &&
     numericId &&
-    (change.kind === 'consent' || change.kind === 'privacy')
+    isLegalDocumentKind(change.kind)
   ) {
     href = officeHref('/admin/documents/' + change.kind + '/' + numericId, {
       back,

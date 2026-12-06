@@ -1,11 +1,18 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { DbClient } from '@/shared/infra/db/db';
 import {
   consentDocumentsTable,
   privacyDocumentsTable,
+  reviewPublicationDocumentsTable,
   usersTable,
 } from '@/shared/infra/db/schema';
 import type { LegalDocumentKind } from '../../domain/legal-document-kind';
+
+const documentTables = {
+  consent: consentDocumentsTable,
+  privacy: privacyDocumentsTable,
+  'review-publication': reviewPublicationDocumentsTable,
+};
 
 export class LegalDocumentRepository {
   private readonly table;
@@ -14,8 +21,19 @@ export class LegalDocumentRepository {
     private readonly client: DbClient,
     kind: LegalDocumentKind
   ) {
-    this.table =
-      kind === 'consent' ? consentDocumentsTable : privacyDocumentsTable;
+    this.table = documentTables[kind];
+  }
+
+  async findCurrent(lock = false) {
+    const table = this.table;
+    if (lock) await this.client.execute(sql`lock table ${table} in share mode`);
+    const documents = await this.client
+      .select()
+      .from(table)
+      .where(isNotNull(table.publishedAt))
+      .orderBy(desc(table.publishedAt), desc(table.id))
+      .limit(1);
+    return documents.at(0);
   }
 
   list() {

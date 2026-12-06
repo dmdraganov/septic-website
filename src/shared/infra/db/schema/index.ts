@@ -14,6 +14,7 @@ export * from './service/service-audit.table';
 export * from './service/reminders.table';
 export * from './legal-documents/consent-documents';
 export * from './legal-documents/privacy-documents';
+export * from './legal-documents/review-publication-documents';
 export * from './knowledge/knowledge-chunks';
 export * from './knowledge/knowledge-documents';
 export * from './service/office.table';

@@ -99,6 +99,18 @@ test(
         (NULL,'Гость','+7 999 123 45 67',1,'Истра',1,'new'),
         (1,'Клиент','+7 999 123 45 67',2,'Истра',1,'cancelled');
   `);
+    const { seedLegalDocuments } =
+      await import('../../../../scripts/seed/tasks/seed-legal-documents');
+    await db.transaction((tx) => seedLegalDocuments(tx));
+    const { getCurrentReviewPublicationDocument } =
+      await import('@/modules/legal-documents/application/read-legal-documents');
+    const initialPublicationDocument =
+      await getCurrentReviewPublicationDocument();
+    assert.equal(initialPublicationDocument?.id, 1);
+    assert.match(
+      initialPublicationDocument?.text ?? '',
+      /Что будет опубликовано/
+    );
     const actor = 'a'.repeat(43);
     const customer = 'c'.repeat(43);
     const adminToken = 'd'.repeat(43);
@@ -576,17 +588,34 @@ test(
     );
     assert.equal(await getReviewInviteState(token), 'used');
     assert.equal(await reviewRepository.create(token, review), false);
-    const { reviewConsentVersion } =
+    const { reviewConsentVersion, standardReviewPublication } =
       await import('@/modules/reviews/domain/review-consent');
+    const publicationConsent = {
+      author: {
+        fullName: 'Анна Иванова',
+        email: 'reviewer@example.test',
+        ...standardReviewPublication,
+      },
+    };
     const publicationConsentAt = new Date();
-    assert.equal(
-      await reviewRepository.createFromAccount(1, {
-        ...review,
-        userId: 1,
-        publicationConsentAt,
-        publicationConsentVersion: reviewConsentVersion,
-        avatarPath: '/media/reviews/930fc816-8784-46be-911c-e535e1f68a7f.webp',
+    const purchaseReviewData = {
+      ...review,
+      userId: 1,
+      publicationConsentAt,
+      publicationConsentVersion: reviewConsentVersion,
+      publicationConsentDocumentId: 1,
+      publicationConsent,
+      avatarPath: '/media/reviews/930fc816-8784-46be-911c-e535e1f68a7f.webp',
+    };
+    await assert.rejects(
+      reviewRepository.createFromAccount(1, {
+        ...purchaseReviewData,
+        publicationConsentDocumentId: 2,
       }),
+      { currentVersionId: 1 }
+    );
+    assert.equal(
+      await reviewRepository.createFromAccount(1, purchaseReviewData),
       true
     );
     const [purchaseReview] = (
@@ -1109,7 +1138,7 @@ test(
         );
         const [savedConsent] = (
           await sql(
-            'SELECT publication_consent_at, publication_consent_version FROM reviews WHERE id = $1',
+            'SELECT publication_consent_at, publication_consent_version, publication_consent_document_id FROM reviews WHERE id = $1',
             [purchaseReview.id]
           )
         ).rows;
@@ -1121,11 +1150,28 @@ test(
           savedConsent.publication_consent_at,
           publicationConsentAt
         );
+        assert.equal(savedConsent.publication_consent_document_id, 1);
+        const conditions = {
+          conditions: 'Показывать на странице отзыва.',
+          confirmationReference: 'Письмо автора о согласии',
+        };
+        await assert.rejects(
+          manageReview(actor, purchaseReview.id, conditions)
+        );
+        await manageReview(adminToken, purchaseReview.id, conditions);
         await manageReview(adminToken, purchaseReview.id, 'publish');
+        await assert.rejects(
+          manageReview(adminToken, purchaseReview.id, conditions),
+          /до публикации/
+        );
         assert.equal((await getMedia(snapshot)).status, 200);
-        assert.equal(
-          (await publishedReviewRows('test-model'))[0]?.id,
-          purchaseReview.id
+        const [publicReview] = await publishedReviewRows('test-model');
+        assert.equal(publicReview?.id, purchaseReview.id);
+        assert.equal(publicReview?.author, review.name);
+        assert.equal(publicReview?.avatar, snapshot);
+        assert.match(
+          publicReview?.publicationConditions ?? '',
+          /Показывать на странице отзыва/
         );
         await mediaTest.test(
           'unpublishing a review hides its photo and keeps it for moderation',
@@ -1191,8 +1237,11 @@ test(
           true
         );
         assert.notEqual(published.id, restored.id);
-        for (const table of ['consent_documents', 'privacy_documents']) {
-          const kind = table === 'consent_documents' ? 'consent' : 'privacy';
+        for (const [kind, table] of [
+          ['consent', 'consent_documents'],
+          ['privacy', 'privacy_documents'],
+          ['review-publication', 'review_publication_documents'],
+        ] as const) {
           const draft = await saveOfficeDocument(kind, 'Проверка публикации');
           await sql(`update ${table} set text = $1 where id = $2`, [
             'Исправленный черновик',
@@ -1218,6 +1267,21 @@ test(
             { code: '23514' }
           );
         }
+        const currentPublication = await getCurrentReviewPublicationDocument();
+        assert.equal(currentPublication?.text, 'Исправленный черновик');
+        await db.transaction((tx) => seedLegalDocuments(tx));
+        assert.equal(
+          (await getCurrentReviewPublicationDocument())?.id,
+          currentPublication?.id
+        );
+        assert.equal(
+          (
+            await sql(
+              'SELECT text FROM review_publication_documents WHERE id = 1'
+            )
+          ).rows[0].text,
+          initialPublicationDocument?.text
+        );
         assert.equal(
           (await sql('SELECT consent_document_id FROM requests WHERE id = 1'))
             .rows[0].consent_document_id,
@@ -2224,16 +2288,42 @@ test(
           requestId,
         ]);
         assert.ok(review);
+        const { publishedReviewRows } =
+          await import('@/modules/reviews/application/review-publication');
         await sql(
           `
         update reviews set status = 'accepted', publication_consent_at = now(),
-          publication_consent_version = '1', published_at = now()
+          publication_consent_version = $2, publication_consent = $3,
+          published_at = now()
         where id = $1
       `,
+          [
+            review.id,
+            reviewConsentVersion,
+            {
+              ...publicationConsent,
+              author: { ...publicationConsent.author, showPhoto: false },
+            },
+          ]
+        );
+        assert.ok(
+          !(await publishedReviewRows('test-model')).some(
+            ({ id }) => id === review.id
+          )
+        );
+        await sql(
+          'update reviews set is_example = true, publication_consent = null where id = $1',
           [review.id]
         );
-        const { publishedReviewRows } =
-          await import('@/modules/reviews/application/review-publication');
+        assert.ok(
+          (await publishedReviewRows('test-model')).some(
+            ({ id }) => id === review.id
+          )
+        );
+        await sql(
+          'update reviews set is_example = false, publication_consent = $2 where id = $1',
+          [review.id, publicationConsent]
+        );
         assert.ok(
           (await publishedReviewRows('test-model')).some(
             ({ id }) => id === review.id

@@ -73,6 +73,7 @@ export async function officeAction(data: FormData): Promise<FormActionResult> {
     if (
       operation === 'issueReviewInvite' ||
       operation === 'revokeReviewInvite' ||
+      operation === 'recordReviewPublicationConditions' ||
       operation === 'review'
     ) {
       const review = reviewOfficeFormSchema.parse(input);
@@ -101,6 +102,18 @@ export async function officeAction(data: FormData): Promise<FormActionResult> {
       if (review.operation === 'revokeReviewInvite') {
         await revokeReviewInvite(session, review.inviteId);
         return { message: 'Приглашение отозвано.' };
+      }
+      if (review.operation === 'recordReviewPublicationConditions') {
+        await manageReview(
+          session,
+          review.reviewId,
+          {
+            conditions: review.conditions,
+            confirmationReference: review.confirmationReference,
+          },
+          review.expectedState
+        );
+        return { message: 'Условия публикации сохранены.' };
       }
       await manageReview(
         session,

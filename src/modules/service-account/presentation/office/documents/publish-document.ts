@@ -1,7 +1,10 @@
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '@/modules/auth/application/require-role';
 import { publishOfficeDocument } from '@/modules/legal-documents/application/office-documents';
-import type { LegalDocumentKind } from '@/modules/legal-documents/domain/legal-document-kind';
+import {
+  legalDocuments,
+  type LegalDocumentKind,
+} from '@/modules/legal-documents/domain/legal-document-kind';
 import type { FormActionResult } from '@/shared/presentation/components/forms/form-action';
 import { failure, token } from '../office-action-support';
 import { officeHref } from '../office-ui';
@@ -24,7 +27,7 @@ export async function publishDocument(
       restore,
       key
     );
-    revalidatePath(`/${kind}`);
+    revalidatePath(legalDocuments[kind].href);
     return {
       href: officeHref('/admin/documents/' + kind + '/' + document.id, {
         documentResult: restore ? 'restored' : 'published',

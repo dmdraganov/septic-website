@@ -408,6 +408,8 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .office-markdown-field .mdxeditor {
+  /* Match the containing block MDXEditor uses for its fixed popover anchor. */
+  contain: layout;
   min-width: 0;
   max-width: 100%;
 }

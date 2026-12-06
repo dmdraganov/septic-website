@@ -5,11 +5,17 @@ import { ReviewAvatar } from './ReviewAvatar';
 import { ReviewDate } from './ReviewDate';
 import { Modal } from '@/shared/presentation/components/Modal';
 import Link from 'next/link';
+import { reviewPublicationDocumentHref } from '@/modules/legal-documents/domain/legal-document-kind';
 import { useLayoutEffect, useRef, useState } from 'react';
 import reviewsStyles from '../styles/reviews.module.css';
 
 export function ReviewCard({ review }: { review: Review }) {
-  const { productName, productSlug } = review;
+  const {
+    productName,
+    productSlug,
+    publicationConditions,
+    publicationDocumentId,
+  } = review;
   const [open, setOpen] = useState(false);
   const [truncated, setTruncated] = useState(false);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -24,6 +30,23 @@ export function ReviewCard({ review }: { review: Review }) {
     observer.observe(element);
     return () => observer.disconnect();
   }, [review.text]);
+
+  const publicationNotice =
+    publicationConditions || publicationDocumentId ? (
+      <p className="caption">
+        {publicationConditions}
+        {publicationConditions && publicationDocumentId ? ' ' : null}
+        {publicationDocumentId ? (
+          <Link
+            href={reviewPublicationDocumentHref(publicationDocumentId)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Условия публикации
+          </Link>
+        ) : null}
+      </p>
+    ) : null;
 
   return (
     <article
@@ -52,9 +75,6 @@ export function ReviewCard({ review }: { review: Review }) {
       <p ref={textRef} className={reviewsStyles.reviewCardText}>
         {review.text}
       </p>
-      {review.publicationConditions && (
-        <p className="caption">{review.publicationConditions}</p>
-      )}
       {truncated ? (
         <div className={reviewsStyles.reviewCardActions}>
           <button
@@ -67,6 +87,7 @@ export function ReviewCard({ review }: { review: Review }) {
           </button>
         </div>
       ) : null}
+      {publicationNotice}
       <Modal
         open={open}
         onClose={() => setOpen(false)}
@@ -84,9 +105,7 @@ export function ReviewCard({ review }: { review: Review }) {
           </div>
         </div>
         <p className={reviewsStyles.reviewFullText}>{review.text}</p>
-        {review.publicationConditions && (
-          <p className="caption">{review.publicationConditions}</p>
-        )}
+        {publicationNotice}
       </Modal>
     </article>
   );

@@ -3,25 +3,24 @@ import { sql } from 'drizzle-orm';
 import {
   consentDocumentsTable,
   privacyDocumentsTable,
+  reviewPublicationDocumentsTable,
 } from '@/shared/infra/db/schema';
 import type { DbClient } from '@/shared/infra/db/db';
+import { initialLegalDocumentTemplates } from '../data/legal-documents';
 import {
-  INITIAL_CONSENT_MARKDOWN,
-  INITIAL_PRIVACY_MARKDOWN,
-} from '../data/legal-documents';
+  legalDocuments,
+  type LegalDocumentKind,
+} from '@/modules/legal-documents/domain/legal-document-kind';
 
 export async function seedLegalDocuments(db: DbClient) {
   // The seed runner wraps all tasks in a transaction. Lock before checking
   // the latest versions so a concurrent publication cannot race initialization.
   await db.execute(
-    sql`lock table ${consentDocumentsTable}, ${privacyDocumentsTable} in share row exclusive mode`
+    sql`lock table ${consentDocumentsTable}, ${privacyDocumentsTable}, ${reviewPublicationDocumentsTable} in share row exclusive mode`
   );
 
-  const templates = {
-    consent: INITIAL_CONSENT_MARKDOWN,
-    privacy: INITIAL_PRIVACY_MARKDOWN,
-  } as const;
-  for (const kind of ['consent', 'privacy'] as const) {
+  const templates = initialLegalDocumentTemplates();
+  for (const kind of Object.keys(legalDocuments) as LegalDocumentKind[]) {
     const documents = new LegalDocumentRepository(db, kind);
     const rows = await documents.list();
     if (rows.some(({ document }) => document.publishedAt)) continue;

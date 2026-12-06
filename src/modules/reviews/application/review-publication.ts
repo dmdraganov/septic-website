@@ -12,7 +12,10 @@ import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
 import { officeAudit } from '@/shared/infra/db/office-operation';
 import type { Review } from '../domain/review';
 import { publicReview } from '../infra/repositories/public-review.queries';
-import { hasReviewPublicationConsent } from '../domain/review-consent';
+import {
+  hasNamedReviewConsent,
+  type ReviewPublicationConsent,
+} from '../domain/review-consent';
 
 export function reviewModerationSnapshot(state: {
   status: string;
@@ -20,10 +23,27 @@ export function reviewModerationSnapshot(state: {
   consentAt: Date | null;
   revokedAt: Date | null;
   userId: number | null;
+  publicationConsent: ReviewPublicationConsent | null;
 }) {
-  const { status, publishedAt, consentAt, revokedAt, userId } = state;
+  const {
+    status,
+    publishedAt,
+    consentAt,
+    revokedAt,
+    userId,
+    publicationConsent,
+  } = state;
   return createHash('sha256')
-    .update(JSON.stringify([status, publishedAt, consentAt, revokedAt, userId]))
+    .update(
+      JSON.stringify([
+        status,
+        publishedAt,
+        consentAt,
+        revokedAt,
+        userId,
+        publicationConsent?.author?.conditions,
+      ])
+    )
     .digest('hex');
 }
 
@@ -38,6 +58,7 @@ export async function publishedReviewRows(
       text: reviewsTable.text,
       avatar: reviewsTable.avatarPath,
       publication: reviewsTable.publicationConsent,
+      publicationDocumentId: reviewsTable.publicationConsentDocumentId,
       createdAt: reviewsTable.createdAt,
       slug: productsTable.slug,
       productName: productsTable.name,
@@ -68,6 +89,7 @@ export async function publishedReviewRows(
     text: (row.isExample ? row.text?.replace(/^Демо · /u, '') : row.text) ?? '',
     avatar:
       !row.publication || row.publication.author.showPhoto ? row.avatar : '',
+    publicationDocumentId: row.publicationDocumentId ?? undefined,
     publicationConditions: row.publication
       ? [
           row.publication.author.restrictReuse
@@ -88,12 +110,20 @@ export async function publishedReviewRows(
 export async function manageReview(
   token: string | undefined,
   id: string,
-  operation: 'accept' | 'reject' | 'publish' | 'unpublish' | 'revokeConsent',
+  operation:
+    | 'accept'
+    | 'reject'
+    | 'publish'
+    | 'unpublish'
+    | 'revokeConsent'
+    | { conditions: string; confirmationReference: string },
   expectedState?: string
 ) {
   const actor = await requireRole(
     token,
-    operation === 'publish' || operation === 'unpublish'
+    operation === 'publish' ||
+      operation === 'unpublish' ||
+      typeof operation === 'object'
       ? ['admin']
       : staffRoles
   );
@@ -117,18 +147,40 @@ export async function manageReview(
         'Отзыв изменился. Загрузите актуальные данные перед повторным действием.',
         true
       );
+    const consent = review.publicationConsent;
+    const canPublish = Boolean(
+      review.publicationConsentAt &&
+      !review.publicationRevokedAt &&
+      review.name?.trim() &&
+      hasNamedReviewConsent(review.publicationConsentVersion, consent)
+    );
+    if (typeof operation === 'object') {
+      if (!canPublish || !consent || review.publishedAt)
+        throw new OfficeError(
+          'Условия можно зафиксировать для отзыва с действующим согласием до публикации.'
+        );
+      await tx
+        .update(reviewsTable)
+        .set({
+          publicationConsent: {
+            ...consent,
+            author: { ...consent.author, conditions: operation.conditions },
+          },
+        })
+        .where(eq(reviewsTable.id, id));
+      await officeAudit(tx, actor.id, 'recordReviewPublicationConditions', id, {
+        from: consent.author.conditions,
+        to: operation.conditions,
+        reason: `Подтверждение автора · ${operation.confirmationReference}`,
+      });
+      return;
+    }
     if (
       operation === 'publish' &&
-      (review.status !== 'accepted' ||
-        !review.publicationConsentAt ||
-        !hasReviewPublicationConsent(
-          review.publicationConsentVersion,
-          review.publicationConsent
-        ) ||
-        review.publicationRevokedAt)
+      (review.status !== 'accepted' || !canPublish)
     ) {
       throw new OfficeError(
-        'Для публикации нужны одобрение и действующее согласие автора.'
+        'Для публикации нужны одобрение и действующее согласие на показ имени и фото автора.'
       );
     }
     if (

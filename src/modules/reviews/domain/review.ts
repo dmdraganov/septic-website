@@ -5,6 +5,7 @@ export interface Review {
   date: string;
   text: string;
   publicationConditions?: string;
+  publicationDocumentId?: number;
   productSlug?: string;
   productName?: string;
   status: 'new' | 'accepted' | 'rejected';

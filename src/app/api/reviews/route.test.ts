@@ -5,11 +5,13 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { NextRequest } from 'next/server';
 import sharp from 'sharp';
+import { reviewConsentVersion } from '@/modules/reviews/domain/review-consent';
 import { getMediaConfig } from '@/shared/config/env-config';
 import { localMedia } from '@/shared/infra/media/local-media';
 
 const invite = 'a'.repeat(43);
 const sessionToken = 'b'.repeat(43);
+const publicationDocumentId = 27;
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAECAYAAACzzX7wAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWP4b8yQhg8z0F4BAEcnMwHPZsFKAAAAAElFTkSuQmCC',
   'base64'
@@ -40,6 +42,20 @@ async function setup(t: TestContext) {
   t.mock.method(db.query.consentDocuments, 'findFirst', async () => ({
     id: 23,
   }));
+  const { reviewPublicationDocumentRepository } =
+    await import('@/modules/legal-documents/infra/repositories/review-publication-document.repo');
+  const currentPublication = t.mock.method(
+    reviewPublicationDocumentRepository,
+    'findCurrent',
+    async () => ({
+      id: publicationDocumentId,
+      text: 'Условия публикации',
+      createdAt: new Date(),
+      updatedAt: null,
+      publishedAt: new Date(),
+      publisherId: null,
+    })
+  );
   const user = { id: 7, authVersion: 1, avatarPath: null as string | null };
   t.mock.method(db.query.users, 'findFirst', async () => user);
   t.mock.method(db.query.reviews, 'findFirst', async () => undefined);
@@ -78,6 +94,7 @@ async function setup(t: TestContext) {
     reviewRepository,
     findInvite,
     canReview,
+    currentPublication,
   };
 }
 
@@ -95,6 +112,11 @@ function request(
     }),
     consent: 'true',
     consentVersionId: '23',
+    publicationConsent: 'true',
+    publicationConsentVersion: reviewConsentVersion,
+    publicationConsentDocumentId: String(publicationDocumentId),
+    publicationFullName: 'Анна Иванова',
+    publicationEmail: 'anna@example.test',
     userId: '999',
     ...overrides,
   };
@@ -126,6 +148,76 @@ test('reviews use the signed-in account and ignore client-supplied ownership', a
   assert.ok(bytes);
   assert.equal((await sharp(bytes).metadata()).format, 'webp');
   assert.equal(guestReview.userId, null);
+});
+
+test('both review sources require publication consent before saving the review', async (t) => {
+  const { POST, create, createFromAccount, directory } = await setup(t);
+  for (const [source, signedIn] of [
+    [{}, false],
+    [{ token: undefined, requestId: '12' }, true],
+  ] as const) {
+    for (const publicationConsent of [undefined, 'false']) {
+      const response = await POST(
+        request({ ...source, publicationConsent }, signedIn)
+      );
+      assert.equal(response.status, 400);
+      assert.equal(
+        (await response.json()).error,
+        'Дайте согласие на публикацию отзыва'
+      );
+    }
+  }
+  assert.equal(create.mock.callCount(), 0);
+  assert.equal(createFromAccount.mock.callCount(), 0);
+  assert.deepEqual(await readdir(directory), []);
+});
+
+test('publication consent is bound to the current document revision', async (t) => {
+  const { POST, create } = await setup(t);
+  const stale = await POST(request({ publicationConsentDocumentId: '26' }));
+  assert.equal(stale.status, 409);
+  assert.equal(
+    (await stale.json()).currentPublicationConsentDocumentId,
+    publicationDocumentId
+  );
+  assert.equal(create.mock.callCount(), 0);
+
+  assert.equal((await POST(request())).status, 201);
+  const [, review] = create.mock.calls[0].arguments;
+  assert.ok(review?.publicationConsentAt instanceof Date);
+  assert.equal(review.publicationConsentVersion, reviewConsentVersion);
+  assert.equal(review.publicationConsentDocumentId, publicationDocumentId);
+  assert.deepEqual(review.publicationConsent, {
+    author: {
+      fullName: 'Анна Иванова',
+      email: 'anna@example.test',
+      showName: true,
+      showPhoto: true,
+      conditions: '',
+    },
+  });
+});
+
+test('a missing publication document blocks submission without writing a photo', async (t) => {
+  const { POST, create, directory, currentPublication } = await setup(t);
+  currentPublication.mock.mockImplementation(async () => undefined);
+  const response = await POST(request());
+  assert.equal(response.status, 503);
+  assert.equal(
+    (await response.json()).currentPublicationConsentDocumentId,
+    null
+  );
+  assert.equal(create.mock.callCount(), 0);
+  assert.deepEqual(await readdir(directory), []);
+});
+
+test('obsolete publication choices cannot be converted into standard consent', async (t) => {
+  const { POST, create } = await setup(t);
+  const response = await POST(
+    request({ publicationShowPhoto: 'false', publicationRestrictReuse: 'true' })
+  );
+  assert.equal(response.status, 409);
+  assert.equal(create.mock.callCount(), 0);
 });
 
 test('invalid invitations, oversized photos and stale consent cannot consume an invitation', async (t) => {
@@ -221,6 +313,7 @@ test('account reviews require a session and a single submission source', async (
   const [requestId, review] = createFromAccount.mock.calls[0].arguments;
   assert.equal(requestId, 12);
   assert.equal(review?.userId, 7);
+  assert.equal(review?.publicationConsentDocumentId, publicationDocumentId);
   assert.equal(createFromAccount.mock.callCount(), 1);
   assert.equal(create.mock.callCount(), 0);
 });

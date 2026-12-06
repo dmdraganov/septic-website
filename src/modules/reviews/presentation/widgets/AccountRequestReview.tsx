@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { reviewRepository } from '../../infra/repositories/review.repo';
 import { ReviewForm } from './ReviewForm';
 import { ReviewFormFrame } from './ReviewFormFrame';
-import { getReviewPublicationTerms } from '../../application/review-publication-terms';
+import { getCurrentReviewPublicationDocument } from '@/modules/legal-documents/application/read-legal-documents';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { profileAvatarPath } from '@/shared/domain/media/image';
@@ -15,9 +15,19 @@ export function AccountRequestReview({
   user,
 }: {
   requestId: number;
-  user: { id: number; name: string; avatarPath: string | null };
+  user: {
+    id: number;
+    name: string;
+    surname: string | null;
+    patronymic: string | null;
+    email: string;
+    avatarPath: string | null;
+  };
 }) {
-  const available = reviewRepository.canReview(requestId, user.id);
+  const review = Promise.all([
+    reviewRepository.canReview(requestId, user.id),
+    getCurrentReviewPublicationDocument(),
+  ]);
   return (
     <div className={styles.subpage}>
       <Link
@@ -29,24 +39,29 @@ export function AccountRequestReview({
       <div className={styles.formPanel}>
         <ReviewFormFrame accountReview>
           <AsyncRegion
-            value={available}
+            value={review}
             resetKey={String(requestId)}
             label="Проверяем возможность оставить отзыв…"
             fallback={
               <>
-                {['Ваше имя', 'Фото автора', 'Отзыв'].map((label) => (
-                  <FieldSkeleton key={label} label={label} />
-                ))}
+                {['Имя в отзыве', 'ФИО', 'Почта', 'Фото автора', 'Отзыв'].map(
+                  (label) => (
+                    <FieldSkeleton key={label} label={label} />
+                  )
+                )}
               </>
             }
           >
-            {(available) =>
+            {([available, document]) =>
               available ? (
                 <ReviewForm
                   showHeading={false}
                   source={{ requestId }}
-                  publicationTerms={getReviewPublicationTerms()}
+                  publicationDocumentId={document?.id ?? null}
                   name={user.name}
+                  surname={user.surname}
+                  patronymic={user.patronymic}
+                  email={user.email}
                   avatarPath={profileAvatarPath(user.avatarPath)}
                 />
               ) : (

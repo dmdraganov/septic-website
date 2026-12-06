@@ -57,6 +57,10 @@ export const auditOperations: Record<
   restoreDocument: { entity: 'document', label: 'Восстановлена редакция' },
   grantReviewConsent: { entity: 'review', label: 'Получено согласие автора' },
   revokeReviewConsent: { entity: 'review', label: 'Автор отозвал согласие' },
+  recordReviewPublicationConditions: {
+    entity: 'review',
+    label: 'Условия публикации отзыва',
+  },
   issueReviewInvite: { entity: 'request', label: 'Выдано приглашение' },
   revokeReviewInvite: { entity: 'invitation', label: 'Приглашение отозвано' },
   publish: { entity: 'review', label: 'Отзыв опубликован' },

@@ -38,6 +38,7 @@ import { OfficeCrews } from '@/modules/service-account/presentation/office/visit
 import { OfficeVisits } from '@/modules/service-account/presentation/office/visits/OfficeVisits';
 import { OfficeCatalog } from '@/modules/service-account/presentation/office/catalog/OfficeCatalog';
 import { OfficeLegalDocuments } from '@/modules/service-account/presentation/office/documents/OfficeLegalDocuments';
+import { isLegalDocumentKind } from '@/modules/legal-documents/domain/legal-document-kind';
 import { OfficeProductEditor } from '@/modules/service-account/presentation/office/catalog/OfficeProductEditor';
 
 const adminSections = new Set(['catalog', 'documents', 'access', 'audit']);
@@ -172,12 +173,13 @@ function OfficeContent({
       ) : null;
   } else if (
     section === 'documents' &&
-    (!item || item === 'consent' || item === 'privacy') &&
     (!fourth || (integer(third) && fourth === 'preview'))
   ) {
+    const kind = isLegalDocumentKind(item) ? item : undefined;
+    if (item && !kind) notFound();
     content = (
       <OfficeLegalDocuments
-        kind={item as 'consent' | 'privacy' | undefined}
+        kind={kind}
         version={third}
         preview={fourth === 'preview'}
         search={search}

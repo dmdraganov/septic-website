@@ -10,7 +10,10 @@ import { ArrowLeft, FilePlus2 } from 'lucide-react';
 import { LegalDocumentPage } from '@/modules/legal-documents/presentation/widgets/LegalDocumentPage';
 import { officeDocumentRows } from '@/modules/legal-documents/application/office-documents';
 import { compareMarkdown } from '@/modules/legal-documents/domain/compare-markdown';
-import type { LegalDocumentKind } from '@/modules/legal-documents/domain/legal-document-kind';
+import {
+  legalDocuments,
+  type LegalDocumentKind,
+} from '@/modules/legal-documents/domain/legal-document-kind';
 import {
   integer,
   officeReturnHref,
@@ -35,11 +38,12 @@ import {
   when,
 } from '../office-ui';
 
-const kinds = {
-  consent: 'Согласие на обработку персональных данных',
-  privacy: 'Политика конфиденциальности',
-} as const;
 const saveFormId = 'office-publication-save-document';
+const titles: Record<LegalDocumentKind, string> = {
+  consent: legalDocuments.consent.title,
+  privacy: 'Политика конфиденциальности',
+  'review-publication': legalDocuments['review-publication'].title,
+};
 
 type DocumentProps = {
   kind?: LegalDocumentKind;
@@ -56,10 +60,10 @@ function DocumentOverview() {
         description="Подготовка черновиков, публикация и история редакций."
       />
       <div className="office-grid office-grid-two">
-        {Object.entries(kinds).map(([key, label]) => (
-          <Panel title={label} key={key}>
+        {Object.entries(titles).map(([key, title]) => (
+          <Panel title={title} key={key}>
             <Link className="office-text-link" href={'/admin/documents/' + key}>
-              {key === 'consent' ? 'Редакции согласия' : 'Редакции политики'}
+              Редакции документа
             </Link>
           </Panel>
         ))}
@@ -166,7 +170,7 @@ function DocumentDetails({
     <>
       <Heading
         title={'Черновик №' + id}
-        description={kinds[kind]}
+        description={titles[kind]}
         back={{ href: listHref, label: listLabel }}
       />
       <Panel title="Редактор">
@@ -208,7 +212,7 @@ export function OfficeLegalDocuments(props: DocumentProps) {
       <>
         <Heading
           title="Новый черновик"
-          description={kinds[kind]}
+          description={titles[kind]}
           back={{
             href: auditBack ?? path,
             label: auditBack ? 'К журналу' : 'К редакциям',
@@ -273,7 +277,7 @@ export function OfficeLegalDocuments(props: DocumentProps) {
         fallback={
           <>
             <Heading
-              title={kinds[kind]}
+              title={titles[kind]}
               description={'Редакция №' + id}
               back={{
                 href: auditBack ?? path,
@@ -294,7 +298,7 @@ export function OfficeLegalDocuments(props: DocumentProps) {
   return (
     <>
       <Heading
-        title={kinds[kind]}
+        title={titles[kind]}
         back={{ href: '/admin/documents', label: 'К документам' }}
         action={
           <Link className="action-button" href={path + '/new'}>

@@ -7,15 +7,22 @@ import { getReviewInviteState } from '../../application/get-review-invite-state'
 import { ReviewInvitationUnavailable } from '../components/ReviewInvitationUnavailable';
 import { ReviewForm } from './ReviewForm';
 import { ReviewFormFrame } from './ReviewFormFrame';
-import { getReviewPublicationTerms } from '../../application/review-publication-terms';
+import { getCurrentReviewPublicationDocument } from '@/modules/legal-documents/application/read-legal-documents';
 
 async function invitationState(token: string) {
   const state = await getReviewInviteState(token);
   if (state !== 'available') return { state } as const;
-  const user = await getSessionUser().catch(() => undefined);
+  const [user, document] = await Promise.all([
+    getSessionUser().catch(() => undefined),
+    getCurrentReviewPublicationDocument(),
+  ]);
   return user === undefined
     ? { state: 'error' as const }
-    : { state: 'available' as const, user };
+    : {
+        state: 'available' as const,
+        user,
+        publicationDocumentId: document?.id ?? null,
+      };
 }
 
 export function ReviewInvitation({ token }: { token: string }) {
@@ -27,9 +34,11 @@ export function ReviewInvitation({ token }: { token: string }) {
       errorFallback={<ReviewInvitationUnavailable state="error" />}
       fallback={
         <ReviewFormFrame>
-          {['Ваше имя', 'Фото автора', 'Отзыв'].map((label) => (
-            <FieldSkeleton key={label} label={label} />
-          ))}
+          {['Имя в отзыве', 'ФИО', 'Почта', 'Фото автора', 'Отзыв'].map(
+            (label) => (
+              <FieldSkeleton key={label} label={label} />
+            )
+          )}
         </ReviewFormFrame>
       }
     >
@@ -41,8 +50,11 @@ export function ReviewInvitation({ token }: { token: string }) {
             <ReviewForm
               showHeading={false}
               source={{ token }}
-              publicationTerms={getReviewPublicationTerms()}
+              publicationDocumentId={result.publicationDocumentId}
               name={result.user?.name ?? ''}
+              surname={result.user?.surname}
+              patronymic={result.user?.patronymic}
+              email={result.user?.email ?? ''}
               avatarPath={profileAvatarPath(result.user?.avatarPath)}
               loginHref={
                 result.user

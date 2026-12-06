@@ -12,7 +12,10 @@ import {
   type Search,
 } from '@/modules/service-account/domain/office-search';
 import { reviewModerationSnapshot } from '@/modules/reviews/application/review-publication';
-import { hasReviewPublicationConsent } from '@/modules/reviews/domain/review-consent';
+import {
+  hasNamedReviewConsent,
+  hasReviewPublicationConsent,
+} from '@/modules/reviews/domain/review-consent';
 import { HiddenFields as Hidden } from '@/shared/presentation/components/forms/ActionForm';
 import {
   OfficeReviewAction,
@@ -275,6 +278,10 @@ function ReviewModeration({
     );
   const publication = review.publicationConsent?.author;
   const expectedState = reviewModerationSnapshot(review);
+  const canPublish =
+    canRevoke &&
+    Boolean(review.name?.trim()) &&
+    hasNamedReviewConsent(review.consentVersion, review.publicationConsent);
   return (
     <Panel
       title={review.name ?? 'Клиент'}
@@ -340,6 +347,19 @@ function ReviewModeration({
                 Подтверждение автора · {publication.fullName} ·{' '}
                 {publication.email}
               </p>
+              {review.publicationDocumentId && (
+                <Link
+                  className="office-text-link"
+                  href={
+                    '/admin/documents/review-publication/' +
+                    review.publicationDocumentId
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Редакция согласия №{review.publicationDocumentId}
+                </Link>
+              )}
               <p>
                 Разрешено показать текст, дату и модель
                 {publication.showName ? ', имя' : ''}
@@ -355,12 +375,46 @@ function ReviewModeration({
           )}
         </div>
       </div>
-      {review.status === 'accepted' && consent && !review.publishedAt && (
+      {review.status === 'accepted' && canPublish && !review.publishedAt && (
         <p className="office-muted">
           {admin
             ? 'Отзыв готов к публикации.'
             : 'Отзыв готов. Опубликовать его может администратор.'}
         </p>
+      )}
+      {admin && canPublish && !review.publishedAt && (
+        <details>
+          <summary>Согласованные условия публикации</summary>
+          <OfficeReviewAction
+            submit="Сохранить условия"
+            pendingLabel="Сохраняем условия…"
+            secondary
+          >
+            <Hidden
+              fields={{
+                operation: 'recordReviewPublicationConditions',
+                reviewId: review.id,
+                expectedState,
+              }}
+            />
+            <Field
+              label="Условия автора"
+              name="conditions"
+              type="textarea"
+              initial={publication?.conditions}
+              required
+              maxLength={400}
+              hint="Укажите согласованный с автором текст для публикации рядом с отзывом."
+            />
+            <Field
+              label="Подтверждение автора"
+              name="confirmationReference"
+              required
+              maxLength={200}
+              hint="Укажите дату и тему письма или ссылку на подтверждение. Это увидят только сотрудники."
+            />
+          </OfficeReviewAction>
+        </details>
       )}
       <div className="action-row">
         {(
@@ -375,7 +429,7 @@ function ReviewModeration({
               ],
             admin &&
               review.status === 'accepted' &&
-              consent &&
+              canPublish &&
               !review.publishedAt && ['publish', 'Опубликовать'],
             admin && review.publishedAt && ['unpublish', 'Снять с публикации'],
             canRevoke && ['revokeConsent', 'Зафиксировать отзыв согласия'],
@@ -403,7 +457,7 @@ function ReviewModeration({
                 action === 'revokeConsent'
                   ? 'Зафиксируйте отзыв согласия, если автор потребовал прекратить публикацию. Отзыв и фото будут скрыты, разрешение на публикацию прекратит действовать.'
                   : action === 'publish'
-                    ? 'Посетителям станут видны разрешённые автором сведения. Проверьте текст отзыва, выбор автора и возможность выполнить указанные условия.'
+                    ? 'Посетителям станут видны имя, фото, текст, дата и модель, если она указана в заявке. Проверьте согласие автора и согласованные условия.'
                     : action === 'unpublish'
                       ? 'Текст и фото будут скрыты с сайта.'
                       : action === 'reject'
