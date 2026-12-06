@@ -67,12 +67,9 @@ export function useAssistantChatState(currentProduct?: CatalogOption) {
   useEffect(() => {
     const request = pendingHandoff.current;
     if (open || !request) return;
-    // Open the next native dialog after the chat has released its focus lock.
-    const frame = requestAnimationFrame(() => {
-      dispatch(requestActions.assistantApplied(request));
-      pendingHandoff.current = null;
-    });
-    return () => cancelAnimationFrame(frame);
+    // The closed chat's dialog has released its focus lock before this effect.
+    pendingHandoff.current = null;
+    dispatch(requestActions.assistantApplied(request));
   }, [open, dispatch]);
 
   useEffect(

@@ -1,6 +1,5 @@
 import { LegalDocumentRepository } from '@/modules/legal-documents/infra/repositories/legal-document.repo';
 import { sql } from 'drizzle-orm';
-import { hasMissingDocumentDetails } from '@/modules/legal-documents/domain/assert-document-text';
 import {
   consentDocumentsTable,
   privacyDocumentsTable,
@@ -25,15 +24,11 @@ export async function seedLegalDocuments(db: DbClient) {
   for (const kind of ['consent', 'privacy'] as const) {
     const documents = new LegalDocumentRepository(db, kind);
     const rows = await documents.list();
-    const published = rows.find(({ document }) => document.publishedAt);
+    if (rows.some(({ document }) => document.publishedAt)) continue;
+
     const template = templates[kind];
-    if (process.env.NODE_ENV !== 'production' && !published) {
-      await documents.createPublished(template);
-      continue;
-    }
-    if (published && !hasMissingDocumentDetails(published.document.text))
-      continue;
-    if (!rows.some(({ document }) => document.text === template))
-      await documents.createDraft(template);
+    const draft = rows.find(({ document }) => document.text === template);
+    if (draft) await documents.publishDraft(draft.document.id, null);
+    else await documents.createPublished(template);
   }
 }

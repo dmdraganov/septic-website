@@ -10,6 +10,12 @@
 .assistantChatHistory:focus-visible {
   outline-offset: -4px;
 }
+.assistantChatContext {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
 .assistantChatHistoryNote {
   margin: 0 0 24px;
   color: var(--muted);
@@ -125,9 +131,15 @@
 }
 .assistantChatMarkdown [data-streamdown='table-wrapper'] {
   max-width: 100%;
-  overflow-x: auto;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.assistantChatMarkdown [data-streamdown='table-wrapper'] > div {
+  overscroll-behavior-x: contain;
+  border: 0;
+  border-radius: inherit;
 }
 .assistantChatMarkdown table {
   width: 100%;
@@ -138,14 +150,20 @@
 .assistantChatMarkdown :is(th, td) {
   min-width: 144px;
   padding: 10px 12px;
-  border: 1px solid var(--border);
   text-align: start;
   vertical-align: top;
-  overflow-wrap: normal;
+  overflow-wrap: anywhere;
 }
 .assistantChatMarkdown th {
+  border-bottom: 1px solid var(--border);
   background: var(--surface-muted);
   font-weight: 700;
+}
+.assistantChatMarkdown tbody tr + tr > td {
+  border-top: 1px solid var(--border);
+}
+.assistantChatMarkdown tbody td:first-child {
+  font-weight: 600;
 }
 .assistantChatMarkdown hr {
   margin: 16px 0;
@@ -153,16 +171,11 @@
   border-top: 1px solid var(--border);
 }
 .assistantChatMessageAuthor {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: block;
   margin-bottom: 8px;
   font-size: 0.75rem;
   color: var(--muted);
   font-weight: 600;
-}
-.assistantChatMessageAuthor svg {
-  color: var(--primary);
 }
 .assistantChatMessage[data-role='user'] {
   width: fit-content;

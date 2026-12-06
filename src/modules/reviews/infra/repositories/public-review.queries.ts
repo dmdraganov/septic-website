@@ -1,17 +1,22 @@
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import { reviewsTable } from '@/shared/infra/db/schema';
 import { reviewConsentVersion } from '../../domain/review-consent';
 
 export const publicReview = and(
   eq(reviewsTable.status, 'accepted'),
-  isNotNull(reviewsTable.publicationConsentAt),
-  process.env.NODE_ENV === 'production'
-    ? and(
-        eq(reviewsTable.publicationConsentVersion, reviewConsentVersion),
-        isNotNull(reviewsTable.publicationConsent)
-      )
-    : isNotNull(reviewsTable.publicationConsentVersion),
+  or(
+    eq(reviewsTable.isExample, true),
+    and(
+      isNotNull(reviewsTable.publicationConsentAt),
+      process.env.NODE_ENV === 'production'
+        ? and(
+            eq(reviewsTable.publicationConsentVersion, reviewConsentVersion),
+            isNotNull(reviewsTable.publicationConsent)
+          )
+        : isNotNull(reviewsTable.publicationConsentVersion)
+    )
+  ),
   isNull(reviewsTable.publicationRevokedAt),
   isNotNull(reviewsTable.publishedAt)
 );

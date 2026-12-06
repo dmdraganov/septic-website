@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm';
 import { db, type DbClient } from '@/shared/infra/db/db';
 import { consentDocumentsTable } from '@/shared/infra/db/schema';
 import { assertConsentRevision } from '../../domain/consent-revision';
-import { hasMissingDocumentDetails } from '../../domain/assert-document-text';
 import { PrivacyDocumentRepository } from './privacy-document.repo';
 
 export class ConsentDocumentRepository {
@@ -17,13 +16,10 @@ export class ConsentDocumentRepository {
 
   async findAvailable() {
     const current = await this.findCurrent();
-    if (process.env.NODE_ENV !== 'production') return current;
-    if (!current || hasMissingDocumentDetails(current.text)) return undefined;
+    if (!current || process.env.NODE_ENV !== 'production') return current;
 
     const privacy = await new PrivacyDocumentRepository(this.db).findCurrent();
-    return privacy && !hasMissingDocumentDetails(privacy.text)
-      ? current
-      : undefined;
+    return privacy ? current : undefined;
   }
 
   async assertCurrentRevision(id: number | null | undefined) {

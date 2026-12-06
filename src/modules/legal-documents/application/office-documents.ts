@@ -5,10 +5,7 @@ import {
   runOfficeCommandOnce,
 } from '@/shared/infra/db/office-operation';
 import type { LegalDocumentKind } from '../domain/legal-document-kind';
-import {
-  assertDocumentText,
-  hasMissingDocumentDetails,
-} from '../domain/assert-document-text';
+import { assertDocumentText } from '../domain/assert-document-text';
 import { LegalDocumentRepository } from '../infra/repositories/legal-document.repo';
 
 export function officeDocumentRows(kind: LegalDocumentKind) {
@@ -90,10 +87,6 @@ export async function publishOfficeDocument(
             true
           );
         }
-        if (hasMissingDocumentDetails(selected.text))
-          throw new OfficeError(
-            'Заполните реквизиты и остальные поля в квадратных скобках перед публикацией.'
-          );
         const document = restore
           ? await documents.createPublished(selected.text, actorId)
           : await documents.publishDraft(id, actorId);

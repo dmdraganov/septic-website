@@ -1,39 +1,39 @@
 .assistantChatFooter {
   flex-shrink: 0;
-  padding: 16px 24px;
+  padding: 12px 24px 4px;
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
-.assistantChatHandoff {
+.assistantChatActions {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 12px;
-  margin-bottom: 12px;
-  min-height: 44px;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--primary);
+  flex-wrap: wrap;
+  align-items: start;
+  column-gap: 6px;
+}
+.assistantChatActions :global(.text-button) {
+  min-width: 44px;
   font-size: 0.875rem;
-  line-height: 1.57;
-  font-weight: 600;
+  line-height: 1.4;
 }
-.assistantChatHandoff:hover {
-  background: var(--primary-subtle);
+.assistantChatHandoff {
+  text-align: start;
 }
-.assistantChatHandoff:disabled {
-  opacity: 0.6;
-  cursor: default;
+.assistantChatHandoff svg {
+  flex-shrink: 0;
+}
+.assistantChatActions .assistantChatPrivacy:global(.text-button) {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.assistantChatActions .assistantChatPrivacy:global(.text-button):hover {
+  color: var(--text);
 }
 .assistantChatFooter form {
   margin: 0;
 }
 .assistantChatFooter label {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -43,24 +43,30 @@
 .assistantChatComposer textarea {
   display: block;
   width: 100%;
-  min-height: 80px;
-  max-height: 144px;
-  resize: vertical;
-  padding: 12px 64px 12px 12px;
+  min-height: 52px;
+  max-height: calc(4.5em + 28px);
+  padding: 13px 56px 13px 12px;
   border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
   color: var(--text);
   background: var(--surface);
   font-size: 1rem;
   line-height: 1.5;
+  field-sizing: content;
+  resize: none;
+}
+@supports not (field-sizing: content) {
+  .assistantChatComposer textarea {
+    resize: vertical;
+  }
 }
 .assistantChatComposer textarea::placeholder {
   color: var(--muted);
 }
 .assistantChatComposer button {
   position: absolute;
-  bottom: 8px;
-  right: 8px;
+  bottom: 4px;
+  right: 4px;
   display: grid;
   place-items: center;
   width: 44px;
@@ -78,33 +84,18 @@
   color: var(--disabled-text);
   cursor: default;
 }
-.assistantChatPrivacy {
-  margin: 0 0 8px;
-  font-size: 0.75rem;
-  line-height: 1.5;
-  color: var(--muted);
-}
-.assistantChatPrivacy a {
-  color: var(--primary);
-  text-decoration: underline;
-}
 @media (max-width: 767px) {
   .assistantChatFooter {
-    padding: 12px calc(16px + env(safe-area-inset-right))
-      calc(12px + env(safe-area-inset-bottom))
+    padding: 10px calc(16px + env(safe-area-inset-right))
+      calc(4px + env(safe-area-inset-bottom))
       calc(16px + env(safe-area-inset-left));
   }
-  .assistantChatComposer textarea {
-    min-height: 72px;
-  }
 }
-@container (max-height: 480px) {
+@container (max-height: 360px) {
   .assistantChatFooter {
     padding-top: 8px;
-    padding-bottom: calc(8px + env(safe-area-inset-bottom));
   }
   .assistantChatComposer textarea {
-    min-height: 56px;
-    max-height: 80px;
+    max-height: calc(3em + 28px);
   }
 }

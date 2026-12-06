@@ -24,6 +24,7 @@ export const reviewsTable = snakeCase.table(
       .references(() => usersTable.id, { onDelete: 'set null' }),
     text: t.varchar({ length: 400 }),
     status: reviewStatusEnum().default(REVIEW_STATUSES.new).notNull(),
+    isExample: t.boolean().notNull().default(false),
     name: t.varchar({ length: 100 }),
     avatarPath: t.varchar({ length: 200 }).notNull().unique(),
     publicationConsentAt: t.timestamp({ withTimezone: true }),

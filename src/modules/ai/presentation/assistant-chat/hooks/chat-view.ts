@@ -10,6 +10,7 @@ export function useChatScroll(
 ) {
   const scroll = useRef<HTMLDivElement>(null);
   const followsReply = useRef(true);
+  const hasMessages = messages.length > 0;
 
   useEffect(() => {
     if (!open) {
@@ -20,6 +21,17 @@ export function useChatScroll(
     if (history && followsReply.current)
       history.scrollTop = messages.length ? history.scrollHeight : 0;
   }, [open, messages, status]);
+
+  useEffect(() => {
+    const history = scroll.current;
+    if (!open || !hasMessages || !history) return;
+
+    const observer = new ResizeObserver(() => {
+      if (followsReply.current) history.scrollTop = history.scrollHeight;
+    });
+    observer.observe(history);
+    return () => observer.disconnect();
+  }, [open, hasMessages]);
 
   const onHistoryScroll = ({ currentTarget }: UIEvent<HTMLDivElement>) => {
     const distanceFromBottom =

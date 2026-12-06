@@ -66,7 +66,7 @@ export class LegalDocumentRepository {
     return document;
   }
 
-  async publishDraft(id: number, publisherId: number) {
+  async publishDraft(id: number, publisherId: number | null) {
     const table = this.table;
     const [document] = await this.client
       .update(table)

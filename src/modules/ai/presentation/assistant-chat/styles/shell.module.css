@@ -51,7 +51,7 @@ html:has(.assistantChatLauncher):has(:focus-visible) {
 :global(.modal).assistantChatModal {
   inset: auto 24px 24px auto;
   margin: 0;
-  width: min(440px, calc(100% - 48px));
+  width: min(624px, calc(100% - 48px));
   max-width: none;
   height: min(720px, calc(var(--chat-viewport, 100dvh) - 48px));
   max-height: calc(100dvh - 48px);
@@ -61,8 +61,8 @@ html:has(.assistantChatLauncher):has(:focus-visible) {
 :global(.modal).assistantChatModal::backdrop {
   background: rgb(14 30 18 / 24%);
 }
-.assistantChatModal :global(.modal-close) {
-  top: 16px;
+.assistantChatModal > :global(.modal-close) {
+  top: 10px;
   right: 12px;
   z-index: 2;
 }
@@ -76,23 +76,29 @@ html:has(.assistantChatLauncher):has(:focus-visible) {
 .assistantChatHeader {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-shrink: 0;
-  padding: 24px 56px 16px 24px;
+  min-height: 64px;
+  padding: 8px 56px 8px 24px;
   border-bottom: 1px solid var(--border);
 }
-.assistantChatModal .assistantChatHeader h2 {
-  margin: 0 0 4px;
+.assistantChatHeading {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.assistantChatModal .assistantChatHeading h2 {
+  margin: 0;
   padding: 0;
   font-size: 1rem;
-  line-height: 1.5;
+  line-height: 1.35;
   letter-spacing: -0.02em;
 }
-.assistantChatHeader p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.5;
+.assistantChatReset:global(.icon-button) {
+  color: var(--primary);
+}
+.assistantChatReset:global(.icon-button):disabled {
+  color: var(--disabled-text);
 }
 @media (max-width: 767px) {
   :global(.modal).assistantChatModal {
@@ -102,27 +108,19 @@ html:has(.assistantChatLauncher):has(:focus-visible) {
     max-height: 100dvh;
     border-radius: 0;
   }
-  .assistantChatModal :global(.modal-close) {
-    top: calc(16px + env(safe-area-inset-top));
+  .assistantChatModal > :global(.modal-close) {
+    top: calc(10px + env(safe-area-inset-top));
     right: calc(8px + env(safe-area-inset-right));
   }
   .assistantChatHeader {
-    padding: calc(16px + env(safe-area-inset-top))
-      calc(56px + env(safe-area-inset-right)) 16px
+    min-height: calc(64px + env(safe-area-inset-top));
+    padding: calc(8px + env(safe-area-inset-top))
+      calc(52px + env(safe-area-inset-right)) 8px
       calc(16px + env(safe-area-inset-left));
   }
 }
 @media (max-width: 359px) {
-  .assistantChatHeader {
-    gap: 8px;
-  }
   .assistantChatMark {
     display: none;
-  }
-}
-@container (max-height: 480px) {
-  .assistantChatHeader {
-    padding-top: calc(8px + env(safe-area-inset-top));
-    padding-bottom: 8px;
   }
 }

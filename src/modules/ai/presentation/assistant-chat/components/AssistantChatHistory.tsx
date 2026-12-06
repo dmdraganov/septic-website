@@ -1,5 +1,4 @@
 import { type UIMessage } from 'ai';
-import { Waves } from 'lucide-react';
 import { Streamdown } from 'streamdown';
 import { useAssistantChat } from '../hooks/useAssistantChat';
 import { messageText, PREPARING_REPLY } from '../lib/messages';
@@ -25,7 +24,6 @@ function AssistantChatMessage({
     >
       {isAssistant && (
         <span className={historyStyles.assistantChatMessageAuthor}>
-          <Waves size={20} aria-hidden="true" />
           ИИ-консультант
         </span>
       )}
@@ -33,6 +31,7 @@ function AssistantChatMessage({
         <Streamdown
           className={historyStyles.assistantChatMarkdown}
           controls={false}
+          tableMaxHeight={0}
           isAnimating={isAnimating}
           skipHtml
         >
@@ -47,6 +46,7 @@ function AssistantChatMessage({
 
 export function AssistantChatHistory() {
   const {
+    model,
     messages,
     status,
     isBusy,
@@ -75,6 +75,11 @@ export function AssistantChatHistory() {
       aria-label="История диалога"
       tabIndex={0}
     >
+      {model && (
+        <p className={historyStyles.assistantChatContext}>
+          О модели {model.name}
+        </p>
+      )}
       {!messages.length ? (
         <AssistantChatWelcome />
       ) : (

@@ -302,6 +302,201 @@ test('chat checks the budget again before a tool follow-up', async (t) => {
   assert.equal(active.size, 0);
 });
 
+test('chat returns the public catalog and looks up a named model separately', async (t) => {
+  const { POST } = await import('./route');
+  const { productCatalogRepository } =
+    await import('@/modules/products/infra/product-catalog.repo');
+  const tanos5 = {
+    name: 'ТАНОС 5',
+    price: '125000.00',
+    usersMin: 3,
+    usersMax: 5,
+    performanceM3PerDay: 1,
+    peakFlowL: 220,
+    dischargeType: 'gravity',
+    depthInflowCm: 65,
+  };
+  const tanos8 = {
+    ...tanos5,
+    name: 'ТАНОС 8',
+    price: '165000.00',
+    usersMin: 6,
+    usersMax: 8,
+    performanceM3PerDay: 1.6,
+    peakFlowL: 390,
+    dischargeType: 'forced',
+  };
+  const productCard = {
+    ...tanos5,
+    slug: 'tanos-5',
+    description: 'Подробная карточка модели.',
+  };
+  const findAll = t.mock.method(
+    productCatalogRepository,
+    'findAll',
+    async () => [
+      { ...productCard, images: [] },
+      { ...tanos8, slug: 'tanos-8', images: [] },
+    ]
+  );
+  const search = t.mock.method(
+    productCatalogRepository,
+    'searchByName',
+    async () => productCard
+  );
+
+  const scenarios = [
+    {
+      question: 'Какие модели у вас есть?',
+      toolName: 'getCatalogTool',
+      input: {},
+      output: [
+        { ...tanos5, url: '/products/tanos-5' },
+        { ...tanos8, url: '/products/tanos-8' },
+      ],
+      reply: 'В каталоге есть ТАНОС 5 и ТАНОС 8.',
+    },
+    {
+      question: 'Сколько стоит ТАНОС 5?',
+      toolName: 'searchProductTool',
+      input: { productName: 'ТАНОС 5' },
+      output: productCard,
+      reply: 'ТАНОС 5 стоит 125 000 ₽.',
+    },
+  ];
+
+  for (const scenario of scenarios) {
+    await t.test(scenario.question, async (t) => {
+      const toolCall = {
+        index: 0,
+        id: 'tool-call-1',
+        type: 'function',
+        function: {
+          name: scenario.toolName,
+          arguments: JSON.stringify(scenario.input),
+        },
+      };
+      const fetch = t.mock.method(
+        globalThis,
+        'fetch',
+        async (_url: unknown, init: RequestInit) => {
+          const body = JSON.parse(String(init.body)) as {
+            messages: { role: string; content: string }[];
+            tools: { function: { name: string } }[];
+          };
+          assert.equal(
+            body.messages.find(({ role }) => role === 'user')?.content,
+            scenario.question
+          );
+          assert.ok(
+            body.messages
+              .find(({ role }) => role === 'system')
+              ?.content.includes(scenario.toolName)
+          );
+          assert.ok(
+            body.tools.some(
+              ({ function: tool }) => tool.name === scenario.toolName
+            )
+          );
+          const toolResult = body.messages.find(({ role }) => role === 'tool');
+          if (toolResult)
+            assert.deepEqual(JSON.parse(toolResult.content), scenario.output);
+
+          const delta = toolResult
+            ? { content: scenario.reply }
+            : { tool_calls: [toolCall] };
+          const chunk = { id: 'chat-tools', model: 'test-model', created: 1 };
+          return new Response(
+            [
+              `data: ${JSON.stringify({ ...chunk, choices: [{ index: 0, delta, finish_reason: null }] })}`,
+              `data: ${JSON.stringify({
+                ...chunk,
+                choices: [
+                  {
+                    index: 0,
+                    delta: {},
+                    finish_reason: toolResult ? 'stop' : 'tool_calls',
+                  },
+                ],
+                usage: {
+                  prompt_tokens: 50,
+                  completion_tokens: 20,
+                  total_tokens: 70,
+                },
+              })}`,
+              'data: [DONE]',
+              '',
+            ].join('\n\n'),
+            { headers: { 'Content-Type': 'text/event-stream' } }
+          );
+        }
+      );
+
+      const response = await POST(
+        request(
+          JSON.stringify({
+            messages: [
+              {
+                role: 'user',
+                parts: [{ type: 'text', text: scenario.question }],
+              },
+            ],
+          })
+        )
+      );
+      assert.equal(response.status, 200);
+      assert.ok(
+        (await response.text()).includes(
+          `"delta":${JSON.stringify(scenario.reply)}`
+        )
+      );
+      assert.equal(fetch.mock.callCount(), 2);
+    });
+  }
+  assert.equal(findAll.mock.callCount(), 1);
+  assert.equal(findAll.mock.calls[0].arguments[0], undefined);
+  assert.equal(search.mock.callCount(), 1);
+  assert.deepEqual(search.mock.calls[0].arguments, ['ТАНОС 5']);
+});
+
+test('catalog handles empty results, cancellation and the shared search limit', async (t) => {
+  const { createChatTools } = await import('@/modules/ai/application/tools');
+  const { productCatalogRepository } =
+    await import('@/modules/products/infra/product-catalog.repo');
+  const findAll = t.mock.method(
+    productCatalogRepository,
+    'findAll',
+    async () => []
+  );
+  t.mock.method(
+    productCatalogRepository,
+    'searchByName',
+    async () => undefined
+  );
+  const { getCatalogTool, searchProductTool } = createChatTools();
+  const options = {
+    toolCallId: 'tool-call-1',
+    messages: [],
+    context: {},
+  };
+  const abortSignal = AbortSignal.abort();
+
+  await assert.rejects(
+    async () => getCatalogTool.execute({}, { ...options, abortSignal }),
+    { name: 'AbortError' }
+  );
+  assert.equal(findAll.mock.callCount(), 0);
+
+  await searchProductTool.execute({ productName: 'ТАНОС 5' }, options);
+  for (let call = 0; call < 5; call++) {
+    assert.deepEqual(await getCatalogTool.execute({}, options), []);
+  }
+  assert.deepEqual(await getCatalogTool.execute({}, options), {
+    error: 'Лимит поисков для ответа исчерпан.',
+  });
+  assert.equal(findAll.mock.callCount(), 5);
+});
+
 test('handoff bounds the raw body before parsing it', async () => {
   const { POST } = await import('./handoff/route');
   const response = await POST(request(' '.repeat(128 * 1024 + 1)));

@@ -34,6 +34,7 @@ export async function publishedReviewRows(
     .select({
       id: reviewsTable.id,
       name: reviewsTable.name,
+      isExample: reviewsTable.isExample,
       text: reviewsTable.text,
       avatar: reviewsTable.avatarPath,
       publication: reviewsTable.publicationConsent,
@@ -61,9 +62,11 @@ export async function publishedReviewRows(
     .limit(60);
   return rows.map((row) => ({
     id: row.id,
-    author:
-      (!row.publication || row.publication.author.showName ? row.name : null) ||
-      'Клиент «Септимы»',
+    author: row.isExample
+      ? `${row.name || 'Автор'} · пример отзыва`
+      : (!row.publication || row.publication.author.showName
+          ? row.name
+          : null) || 'Клиент «Септимы»',
     text: row.text ?? '',
     avatar:
       !row.publication || row.publication.author.showPhoto ? row.avatar : '',

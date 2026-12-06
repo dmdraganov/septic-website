@@ -4,7 +4,7 @@ import { useAssistantChat } from '../hooks/useAssistantChat';
 import { useChatViewport } from '../hooks/chat-view';
 import { AssistantChatComposer } from './AssistantChatComposer';
 import { AssistantChatHistory } from './AssistantChatHistory';
-import { AssistantChatToolbar } from './AssistantChatToolbar';
+import { AssistantChatReset } from './AssistantChatReset';
 import shellStyles from '../styles/shell.module.css';
 
 export function AssistantChatWidget() {
@@ -38,16 +38,16 @@ export function AssistantChatWidget() {
             <span className={shellStyles.assistantChatMark}>
               <Waves aria-hidden="true" />
             </span>
-            <div>
+            <div className={shellStyles.assistantChatHeading}>
               <h2 tabIndex={-1} data-initial-focus>
                 Консультант по септикам
               </h2>
-              <p id="assistant-chat-description">
+              <p id="assistant-chat-description" className="sr-only">
                 ИИ-помощник по выбору септика
               </p>
             </div>
+            <AssistantChatReset />
           </header>
-          <AssistantChatToolbar />
           <AssistantChatHistory />
           <div
             className="sr-only"

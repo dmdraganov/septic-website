@@ -2,6 +2,7 @@ import { ChevronRight, ClipboardList, type LucideIcon } from 'lucide-react';
 import { startChoices } from '../data/start-choices';
 import { useAssistantChat } from '../hooks/useAssistantChat';
 import welcomeStyles from '../styles/welcome.module.css';
+import { AssistantChatPrivacyNotice } from './AssistantChatPrivacyNotice';
 
 function StarterButton({
   icon: Icon,
@@ -27,6 +28,7 @@ export function AssistantChatWelcome() {
   return (
     <div className={welcomeStyles.assistantChatWelcome}>
       <h3>Выберите тему или задайте вопрос</h3>
+      <AssistantChatPrivacyNotice />
       <div className={welcomeStyles.assistantChatStarters}>
         {currentProduct && (
           <StarterButton
