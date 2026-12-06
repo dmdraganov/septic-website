@@ -62,12 +62,10 @@ export async function publishedReviewRows(
     .limit(60);
   return rows.map((row) => ({
     id: row.id,
-    author: row.isExample
-      ? `${row.name || 'Автор'} · пример отзыва`
-      : (!row.publication || row.publication.author.showName
-          ? row.name
-          : null) || 'Клиент «Септимы»',
-    text: row.text ?? '',
+    author:
+      (!row.publication || row.publication.author.showName ? row.name : null) ||
+      'Клиент «Септимы»',
+    text: (row.isExample ? row.text?.replace(/^Демо · /u, '') : row.text) ?? '',
     avatar:
       !row.publication || row.publication.author.showPhoto ? row.avatar : '',
     publicationConditions: row.publication
