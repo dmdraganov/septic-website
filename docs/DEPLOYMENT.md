@@ -3,6 +3,7 @@
 Разверните сайт на Linux с помощью Docker Compose. Выполняйте команды из корня проекта. В примерах каталог на сервере имеет путь `/opt/septic-website`. Переменная `COMPOSE_FILE` в `.env.production` подключает `compose.yml` и `compose.prod.yml`.
 
 - [Первый запуск на VPS](#первый-запуск-на-vps)
+- [Демоданные на стенде](#демоданные-на-стенде)
 - [Проверка перед публикацией](#проверка-перед-публикацией)
 - [Продление сертификата](#продление-сертификата)
 - [Обновление и диагностика](#обновление-и-диагностика)
@@ -20,11 +21,11 @@
 
 3. Заполните настройки сайта и базы данных.
 
-   | Переменные | Значения |
-   | --- | --- |
-   | `SITE_DOMAIN`, `APP_BASE_URL` | В `SITE_DOMAIN` укажите домен без `https://`. Шаблон подставляет этот домен в HTTPS-адрес `APP_BASE_URL` |
-   | `DB_USER`, `DB_NAME` | Пользователь и база PostgreSQL. Шаблон формирует `DB_URL` для подключения внутри Compose |
-   | `DB_PASSWORD`, `REDIS_PASSWORD`, `AUTH_CODE_SECRET` | Сгенерируйте отдельное значение для каждой переменной командой `openssl rand -hex 32` |
+   | Переменные                                          | Значения                                                                                                        |
+   | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+   | `SITE_DOMAIN`, `APP_BASE_URL`                       | В `SITE_DOMAIN` укажите домен без `https://`. Шаблон подставляет этот домен в HTTPS-адрес `APP_BASE_URL`        |
+   | `DB_USER`, `DB_NAME`                                | Пользователь и база PostgreSQL. В `DB_URL` используйте `postgres:5432`, адрес сервиса PostgreSQL в сети Compose |
+   | `DB_PASSWORD`, `REDIS_PASSWORD`, `AUTH_CODE_SECRET` | Сгенерируйте отдельное значение для каждой переменной командой `openssl rand -hex 32`                           |
 
    Для регистрации и восстановления пароля заполните параметры SMTP. [Настройка почты](#почта-и-напоминания)
 
@@ -44,6 +45,19 @@
 
 6. [Создайте первого администратора](ADMIN_PANEL.md#первый-администратор) и [настройте продление сертификата](#продление-сертификата). Затем пройдите проверку перед публикацией.
 
+Чтобы загрузить примеры отзывов в `/admin/reviews`, после публикации политики и согласия без заглушек выполните `docker compose --env-file .env.production run --rm --no-deps seed npm run db:seed -- reviews`. Примеры сохраняются без публикации на сайте.
+
+## Демоданные на стенде
+
+Подготовьте `.env.demo` по шаблону `.env.production.example` с отдельным `COMPOSE_PROJECT_NAME`, базой и томами. После запуска стенда и применения миграций экспортируйте `DEMO_PASSWORD` (от 8 до 128 символов) и загрузите демоданные.
+
+```sh
+docker compose --env-file .env.demo run --rm --no-deps \
+  -e NODE_ENV=development -e DEMO_PASSWORD seed npm run db:seed:demo
+```
+
+При запуске через `sudo` используйте `sudo --preserve-env=DEMO_PASSWORD`. [Демоаккаунты и сценарии проверки](ADMIN_PANEL.md#демоданные-для-ручной-проверки)
+
 ## Проверка перед публикацией
 
 1. Убедитесь, что сайт открывается по HTTPS и сервисы Compose готовы. [Команды диагностики](#обновление-и-диагностика)
@@ -61,10 +75,6 @@
 ```cron
 17 0,12 * * * cd /opt/septic-website && export PATH=/usr/local/bin:/usr/bin:/bin && docker compose --env-file .env.production run --rm -T certbot renew --webroot -w /var/www/acme --non-interactive --no-random-sleep-on-renew && docker compose --env-file .env.production exec -T nginx nginx -s reload
 ```
-
-На работающем VPS добавьте `SITE_DOMAIN` с доменом из текущего `APP_BASE_URL` и замените прежнюю запись cron. Nginx возьмёт сертификат из существующего тома.
-
-Если переходите с версии с systemd-таймером, отключите его командой `sudo systemctl disable --now septic-tls.timer` и добавьте `COMPOSE_FILE=compose.yml:compose.prod.yml` в `.env.production`, если переменной ещё нет.
 
 ## Обновление и диагностика
 
@@ -90,7 +100,9 @@ crontab -l
 
 ## ИИ-помощник
 
-Для чата заполните `AI_API_URL` и `AI_API_KEY` перед запуском. После запуска и при изменениях в `knowledge/` или модели выполните индексацию. Для первой загрузки модели нужен доступ к Hugging Face.
+Настройте `AI_API_URL`, `AI_API_KEY`, `AI_PROVIDER` и `AI_MODEL` в `.env.production`. Чтобы применить изменения, выполните `docker compose --env-file .env.production up -d app`. [Настройки ИИ-помощника](DEVELOPMENT.md#ии-помощник)
+
+Выполните индексацию при первом запуске и после изменений в `knowledge/` или смены модели эмбеддингов. Для первой загрузки модели эмбеддингов нужен доступ к Hugging Face.
 
 ```sh
 docker compose --env-file .env.production run --rm --no-deps knowledge-sync

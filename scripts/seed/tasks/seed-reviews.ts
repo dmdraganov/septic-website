@@ -16,7 +16,7 @@ import type { WriteSeedImage } from '../seed-images';
 import { createSeedRequestWriter } from '../seed-request';
 
 export async function seedReviews(tx: DbClient, writeImage: WriteSeedImage) {
-  if (process.env.NODE_ENV === 'production') return;
+  const production = process.env.NODE_ENV === 'production';
 
   const existing = await tx
     .select({ submissionId: requestsTable.publicSubmissionId })
@@ -30,9 +30,16 @@ export async function seedReviews(tx: DbClient, writeImage: WriteSeedImage) {
   const seeded = new Set(existing.map(({ submissionId }) => submissionId));
   if (seeded.size === REVIEWS.length) return;
 
-  const consent = await new ConsentDocumentRepository(tx).findCurrent();
-  if (!consent)
+  const consent = await new ConsentDocumentRepository(tx).findAvailable();
+  if (!consent) {
+    if (production) {
+      console.info(
+        'Отзывы пропущены. Опубликуйте политику и согласие без заглушек, затем повторите сид группы reviews.'
+      );
+      return;
+    }
     throw new Error('Не найдено действующее согласие для сида отзывов.');
+  }
 
   const topics = await tx
     .select({ code: requestTopicsTable.code, id: requestTopicsTable.id })
@@ -80,18 +87,22 @@ export async function seedReviews(tx: DbClient, writeImage: WriteSeedImage) {
         productId,
       }
     );
+    const hasExampleConsent = !production && example.status !== 'rejected';
     await tx.insert(reviewsTable).values({
       requestId: request.id,
       consentDocumentId: consent.id,
       name: request.name,
       avatarPath: await writeImage('reviews', example.file),
       text: example.text,
-      status: example.status,
+      status:
+        production && example.status === 'accepted' ? 'new' : example.status,
       createdAt: closedAt,
-      publicationConsentAt: example.status === 'rejected' ? null : now,
-      publicationConsentVersion:
-        example.status === 'rejected' ? null : reviewConsentVersion,
-      publishedAt: example.status === 'accepted' ? now : null,
+      publicationConsentAt: hasExampleConsent ? now : null,
+      publicationConsentVersion: hasExampleConsent
+        ? reviewConsentVersion
+        : null,
+      publishedAt:
+        hasExampleConsent && example.status === 'accepted' ? now : null,
     });
   }
 }

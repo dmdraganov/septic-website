@@ -52,7 +52,7 @@ export async function prepareRequestHandoff(
     requestId
   );
   const { output } = await generateText({
-    model: modelProvider('deepseek-ai/DeepSeek-V4-Flash'),
+    model: modelProvider(),
     output: Output.json(),
     instructions,
     messages: transcript,

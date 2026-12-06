@@ -47,7 +47,8 @@ async function main(args: string[]) {
         '  npm run db:seed -- --help           Show this help',
         '',
         `Groups: ${groupNames.join(', ')}`,
-        'The reviews group seeds examples in development and includes request-topics, legal-documents and products.',
+        'The reviews group seeds examples and includes request-topics, legal-documents and products.',
+        'In production, it requires published legal documents and leaves the examples unpublished.',
       ].join('\n')
     );
     return;

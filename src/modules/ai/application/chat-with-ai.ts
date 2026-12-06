@@ -29,7 +29,7 @@ export async function chatWithAi(
   let settle = await reserve(messages);
 
   const result = streamText({
-    model: modelProvider('deepseek-ai/DeepSeek-V4-Flash'),
+    model: modelProvider(),
     instructions: SYSTEM_INSTRUCTION,
     messages,
     tools,

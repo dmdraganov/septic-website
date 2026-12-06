@@ -11,7 +11,20 @@ export const getDatabaseConfig = readConfig(
 );
 
 export const getAiConfig = readConfig(
-  z.object({ AI_API_KEY: z.string().trim().min(1), AI_API_URL: z.url() })
+  z.object({
+    AI_API_KEY: z.string().trim().min(1),
+    AI_API_URL: z.url(),
+    AI_PROVIDER: z
+      .string()
+      .trim()
+      .optional()
+      .transform((value) => value || 'cloudru'),
+    AI_MODEL: z
+      .string()
+      .trim()
+      .optional()
+      .transform((value) => value || 'deepseek-ai/DeepSeek-V4-Flash'),
+  })
 );
 
 export const getClientIpConfig = readConfig(

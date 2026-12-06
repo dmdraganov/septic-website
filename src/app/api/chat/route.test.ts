@@ -5,6 +5,8 @@ import { beforeEach, mock, test } from 'node:test';
 process.env.DB_URL ??= 'postgres://unused';
 process.env.AI_API_KEY = 'test-key';
 process.env.AI_API_URL = 'https://provider.invalid/v1';
+process.env.AI_PROVIDER = 'test-provider';
+process.env.AI_MODEL = 'test-model';
 process.env.TRUSTED_CLIENT_IP_HEADER = 'x-test-client-ip';
 process.env.REDIS_HOST = 'localhost';
 process.env.REDIS_PORT = '6379';
@@ -117,8 +119,14 @@ test('chat preserves the UI message stream on a successful provider response', a
   t.mock.method(
     globalThis,
     'fetch',
-    async (_url: unknown, init: RequestInit) => {
+    async (url: unknown, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
+      assert.equal(String(url), 'https://provider.invalid/v1/chat/completions');
+      assert.equal(
+        new Headers(init.headers).get('authorization'),
+        'Bearer test-key'
+      );
+      assert.equal(body.model, 'test-model');
       assert.equal(body.max_tokens, 768);
       assert.equal(body.stream_options.include_usage, true);
       return new Response(

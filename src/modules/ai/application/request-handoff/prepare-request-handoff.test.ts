@@ -29,6 +29,7 @@ async function loadPrepare(t: TestContext) {
   process.env.REDIS_PASSWORD ??= 'test-password';
   process.env.AI_API_KEY ??= 'test-key';
   process.env.AI_API_URL ??= 'https://provider.invalid/v1';
+  process.env.AI_MODEL = 'test-model';
   const { productCatalogRepository } =
     await import('@/modules/products/infra/product-catalog.repo');
   const { requestTopicRepository } =
@@ -45,6 +46,7 @@ async function loadPrepare(t: TestContext) {
 
 function mockProvider(t: TestContext, contents: string[]) {
   const requests: Array<{
+    model: string;
     response_format: { type: string };
     max_tokens: number;
     messages: Array<{ role: string; content: string }>;
@@ -57,7 +59,7 @@ function mockProvider(t: TestContext, contents: string[]) {
       return Response.json({
         id: 'test-completion',
         created: 1,
-        model: 'deepseek-ai/DeepSeek-V4-Flash',
+        model: 'test-model',
         choices: [
           {
             index: 0,
@@ -77,6 +79,7 @@ test('handoff uses JSON mode without a provider schema and requests a draft afte
   const prepare = await loadPrepare(t);
   assert.deepEqual(await prepare(messages), draft);
   assert.equal(requests.length, 1);
+  assert.equal(requests[0].model, 'test-model');
   assert.deepEqual(requests[0].response_format, { type: 'json_object' });
   assert.equal(requests[0].max_tokens, 512);
   assert.deepEqual(requests[0].messages.slice(1, -1), messages);
