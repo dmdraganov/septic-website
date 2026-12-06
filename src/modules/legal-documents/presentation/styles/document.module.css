@@ -1,24 +1,131 @@
+.layout {
+  --document-width: 47.5rem;
+}
+
 .layout > :global(.page-title),
+.layout > .page {
+  max-width: var(--document-width);
+}
+
+.layout > :global(.page-title) {
+  padding-bottom: 12px;
+}
+
 .page {
-  max-width: 900px;
+  padding-bottom: 48px;
 }
-.page {
-  padding-bottom: 96px;
-}
-.page h2 {
-  font-size: 1.5rem;
-  line-height: 1.333;
-  margin: 32px 0 16px;
-}
-.page p {
+
+.page .revision {
+  margin-bottom: 24px;
   color: var(--muted);
-  max-width: 720px;
 }
-@media (max-width: 767px) {
+
+.body {
+  font-size: 1rem;
+  line-height: 1.625;
+  overflow-wrap: anywhere;
+}
+
+.body h2 {
+  margin-block: 32px;
+}
+
+.body h3 {
+  margin-block: 24px 8px;
+}
+
+.body :is(h2, h3, h4, h5, h6)[id] {
+  scroll-margin-block-start: 16px;
+}
+
+.body p {
+  margin-block: 0 16px;
+}
+
+.body :is(ul, ol) {
+  margin-block: 0 16px;
+  padding-inline-start: 24px;
+}
+
+.body li + li {
+  margin-block-start: 8px;
+}
+
+.body > [data-document-contents] {
+  margin-block-end: 32px;
+  padding: 16px 24px;
+  border-radius: var(--radius-control);
+  background: var(--primary-subtle);
+}
+
+.body > [data-document-contents] p {
+  margin-block-end: 4px;
+  font-weight: 700;
+}
+
+.body > [data-document-contents] ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.body > [data-document-contents] li {
+  margin: 0;
+  padding: 0;
+}
+
+.body > [data-document-contents] a {
+  display: inline-block;
+  padding-block: 4px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.body > [data-document-contents] + h2 {
+  margin-block-start: 0;
+}
+
+.related {
+  margin-block-start: 32px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--border);
+}
+
+@media (min-width: 768px) {
   .page {
-    padding-bottom: 48px;
+    padding-bottom: 64px;
   }
-  .page h2 {
-    font-size: 1.375rem;
+
+  .body > [data-document-contents] ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .page {
+    padding-bottom: 96px;
+  }
+}
+
+@media (max-width: 767px) {
+  .body h2 {
+    margin-block: 24px;
+  }
+
+  .body > [data-document-contents] {
+    margin-block-end: 24px;
+    padding: 16px 16px 8px;
+  }
+
+  .body > [data-document-contents] a {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-block: 8px;
+    text-decoration: underline;
+    text-decoration-color: var(--control-border);
   }
 }

@@ -6,6 +6,11 @@ import { LegalDocumentContent } from './LegalDocumentContent';
 import { DocumentLayout } from '../layouts/DocumentLayout';
 import type { LegalDocumentKind } from '../../domain/legal-document-kind';
 
+const documentTitles: Record<LegalDocumentKind, string> = {
+  consent: 'Согласие на обработку персональных данных',
+  privacy: 'Политика обработки персональных данных',
+};
+
 export async function LegalDocumentPage({
   kind,
   previewText,
@@ -14,9 +19,7 @@ export async function LegalDocumentPage({
   previewText?: string;
 }) {
   const privacy = kind === 'privacy';
-  const title = privacy
-    ? 'Политика обработки персональных данных'
-    : 'Согласие на обработку персональных данных';
+  const relatedKind = privacy ? 'consent' : 'privacy';
   const document =
     previewText === undefined
       ? await (privacy
@@ -24,16 +27,12 @@ export async function LegalDocumentPage({
           : getCurrentConsentDocument())
       : undefined;
   return (
-    <DocumentLayout title={title}>
+    <DocumentLayout title={documentTitles[kind]}>
       <LegalDocumentContent
         markdown={previewText ?? document?.text}
         publishedAt={document?.publishedAt ?? undefined}
-        relatedHref={privacy ? '/consent' : '/privacy'}
-        relatedTitle={
-          privacy
-            ? 'Согласие на обработку персональных данных'
-            : 'Политика конфиденциальности'
-        }
+        relatedHref={`/${relatedKind}`}
+        relatedTitle={documentTitles[relatedKind]}
       />
     </DocumentLayout>
   );

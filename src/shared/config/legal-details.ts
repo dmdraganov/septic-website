@@ -2,10 +2,10 @@ import z from 'zod';
 
 const companyDetails = {
   name: '',
-  address: 'г. Москва, ул. Ленина, д. 8',
+  address: 'г. Лобня, ул. Ленина, д. 8',
   inn: '',
   ogrn: '',
-  email: 'abcd@gmail.com',
+  email: 'info@septima.ru',
 };
 
 const legalOperatorSchema = z.object({
