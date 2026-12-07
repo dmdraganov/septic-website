@@ -16,7 +16,6 @@ import Link from 'next/link';
 import { CalendarDays, ChevronRight, ClipboardPlus, Phone } from 'lucide-react';
 import { addDays, dayStart } from '../../domain/office-date';
 import { moscowDate } from '../../domain/service-account';
-import { crewRows } from '../../infra/office/visits.queries';
 import {
   officeDashboard,
   officeDashboardResources,
@@ -63,7 +62,6 @@ function loadDashboardResources(search: Search, actorId: number) {
     ...officeDashboardResources(search, actorId),
     staff: staffDirectory().catch(() => null),
     topics: requestTopics().catch(() => null),
-    crewDirectory: crewRows().catch(() => null),
   };
 }
 const weekdays = 7;
@@ -167,7 +165,6 @@ export function DashboardContent({
             data: { ...empty, ...values },
             staff: values.staff ?? null,
             topics: values.topics ?? null,
-            crewDirectory: values.crewDirectory ?? null,
           })[name]
         }
       </AsyncRegion>
@@ -361,8 +358,8 @@ export function DashboardContent({
           <h2 id="planning-heading">Планирование работ</h2>
         </div>
         <div className="office-grid office-grid-two">
-          <Panel title="Загрузка бригад на 7 дней" heading="h3">
-            {slot('load', ['loadVisits', 'crewDirectory'], <ChartSkeleton />)}
+          <Panel title="Часы выездов на 7 дней" heading="h3">
+            {slot('load', ['loadVisits'], <ChartSkeleton />)}
           </Panel>
           <Panel title="Обслуживание на 4 недели" heading="h3">
             {slot('services', ['services'], <ChartSkeleton />)}
@@ -384,25 +381,21 @@ type ResourceKey =
   | 'loadVisits'
   | 'services'
   | 'staff'
-  | 'topics'
-  | 'crewDirectory';
+  | 'topics';
 type ResolvedResources = Partial<DashboardData> & {
   staff?: Awaited<ReturnType<typeof staffDirectory>> | null;
   topics?: Awaited<ReturnType<typeof requestTopics>> | null;
-  crewDirectory?: Awaited<ReturnType<typeof crewRows>> | null;
 };
 function dashboardSlots({
   search,
   data,
   staff,
   topics,
-  crewDirectory,
 }: {
   search: Search;
   data: DashboardData;
   staff: ResolvedResources['staff'];
   topics: ResolvedResources['topics'];
-  crewDirectory: ResolvedResources['crewDirectory'];
 }) {
   const { today, from, until, visits, grouped, dateError } = data;
   const nextVisitDay = data.nextVisit && moscowDate(data.nextVisit);
@@ -464,49 +457,25 @@ function dashboardSlots({
     };
   });
   const active = data.loadVisits ?? [];
-  const crews = (crewDirectory ?? [])
-    .filter(
-      (crew) =>
-        crew.active || active.some(({ visit }) => visit.crewId === crew.id)
-    )
-    .map(({ id, name }) => [String(id), name] as const);
   const load: ChartRow[] = Array.from({ length: weekdays }, (_, offset) => {
     const day = addDays(today, offset);
     const start = dayStart(day).getTime();
+    const plannedMs = active.reduce((total, { visit }) => {
+      if (!visit.endsAt) return total;
+      const from = Math.max(start, visit.startsAt.getTime());
+      const to = Math.min(start + dayMs, visit.endsAt.getTime());
+      return total + Math.max(0, to - from);
+    }, 0);
     return {
       label: compactDay.format(start),
-      points: Object.fromEntries(
-        crews.map(([key]) => [
-          key,
-          Number(
-            (
-              active
-                .filter(({ visit }) => String(visit.crewId) === key)
-                .reduce(
-                  (total, { visit }) =>
-                    total +
-                    Math.max(
-                      0,
-                      Math.min(start + dayMs, visit.endsAt!.getTime()) -
-                        Math.max(start, visit.startsAt.getTime())
-                    ),
-                  0
-                ) / 3600000
-            ).toFixed(2)
-          ),
-        ])
-      ),
-      links: Object.fromEntries(
-        crews.map(([key]) => [
-          key,
-          officeHref('/admin/visits', {
-            from: day,
-            to: day,
-            crew: key,
-            view: 'workload',
-          }),
-        ])
-      ),
+      points: { total: Number((plannedMs / 3600000).toFixed(2)) },
+      links: {
+        total: officeHref('/admin/visits', {
+          from: day,
+          to: day,
+          view: 'workload',
+        }),
+      },
     };
   });
   const services: ChartRow[] = Array.from({ length: 4 }, (_, offset) => {
@@ -571,7 +540,7 @@ function dashboardSlots({
           </p>
         ) : visits.length ? (
           <ol className="office-timeline">
-            {visits.map(({ visit, crew, topic, customer }) => {
+            {visits.map(({ visit, topic, customer }) => {
               const status = officeVisitStatus(visit);
               const anchor = 'today-visit-' + visit.id;
               return (
@@ -597,7 +566,6 @@ function dashboardSlots({
                         {topic} №{visit.requestId}
                       </strong>
                       <span>{visit.address || customer}</span>
-                      <span>{crew ?? 'Бригада не указана'}</span>
                     </span>
                     <Status tone={status.tone}>{status.label}</Status>
                   </Link>
@@ -668,15 +636,15 @@ function dashboardSlots({
     ),
     load: (
       <>
-        {data.loadVisits === null || crewDirectory === null ? (
+        {data.loadVisits === null ? (
           <p className="action-alert" role="alert">
-            Не удалось получить расписание бригад.
+            Не удалось получить расписание.
           </p>
         ) : (
           <OfficeChart
-            title="Загрузка бригад"
+            title="Запланированное время выездов"
             rows={load}
-            series={crews.map(([key, label]) => ({ key, label }))}
+            series={[{ key: 'total', label: 'Выезды' }]}
             unit="ч"
           />
         )}

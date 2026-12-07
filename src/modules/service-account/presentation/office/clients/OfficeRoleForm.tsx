@@ -6,7 +6,7 @@ import {
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
-import { officeAction } from '../office-actions';
+import { changeOfficeRole } from './access-actions';
 import { officeRoleLabels } from '../labels';
 
 const adminSections = '«Доступ», «Журнал», каталог и документы';
@@ -67,7 +67,7 @@ export function OfficeRoleForm({
         </p>
       ) : (
         <OfficeForm
-          action={officeAction}
+          action={changeOfficeRole}
           submit={revoke ? 'Отозвать доступ' : 'Назначить роль'}
           pendingLabel={revoke ? 'Отзываем доступ…' : 'Назначаем роль…'}
           submitDisabled={selected === user.role}

@@ -11,7 +11,7 @@ import {
 import { OfficeSearchField } from '../OfficeSearchField';
 import { OfficeSearchSubmit } from '../OfficeSearchSubmit';
 import { integer } from '../../../domain/office-search';
-import { findOfficeAccounts } from '../office-actions';
+import { findOfficeAccounts } from './access-actions';
 import {
   officeAccountSearchSchema,
   requestAccountSearchSchema,

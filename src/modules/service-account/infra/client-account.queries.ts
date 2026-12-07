@@ -3,6 +3,7 @@ import {
   desc,
   eq,
   gt,
+  inArray,
   isNotNull,
   isNull,
   lte,
@@ -21,7 +22,9 @@ import {
   requestEventsTable,
   reviewsTable,
   serviceRecordsTable,
+  visitsTable,
 } from '@/shared/infra/db/schema';
+import { REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
 import { defaultReminderPreferences } from '../domain/service-account';
 
 export function getClientEquipment(userId: number) {
@@ -40,12 +43,13 @@ export function getClientEquipment(userId: number) {
     .orderBy(desc(equipmentTable.id));
 }
 
-export function getClientRequests(userId: number) {
-  return db
+export async function getClientRequests(userId: number) {
+  const rows = await db
     .select({
       id: requestsTable.id,
       status: requestsTable.status,
-      scheduledAt: requestsTable.scheduledAt,
+      legacyScheduledAt: requestsTable.scheduledAt,
+      visitStartsAt: visitsTable.startsAt,
       performedOn: requestsTable.performedOn,
       outcome: requestsTable.outcome,
       createdAt: requestsTable.createdAt,
@@ -59,8 +63,23 @@ export function getClientRequests(userId: number) {
       eq(requestTopicsTable.id, requestsTable.topicId)
     )
     .leftJoin(reviewsTable, eq(reviewsTable.requestId, requestsTable.id))
+    .leftJoin(
+      visitsTable,
+      and(
+        eq(visitsTable.requestId, requestsTable.id),
+        inArray(visitsTable.status, ['scheduled', 'confirmed'])
+      )
+    )
     .where(eq(requestsTable.userId, userId))
     .orderBy(desc(requestsTable.id));
+  return rows.map(({ visitStartsAt, legacyScheduledAt, ...request }) => ({
+    ...request,
+    scheduledAt:
+      visitStartsAt ??
+      (request.status === REQUEST_STATUSES.scheduled
+        ? legacyScheduledAt
+        : null),
+  }));
 }
 
 export function getClientRequestHistory(userId: number) {

@@ -6,7 +6,15 @@ import {
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
-import { officeAction } from '../office-actions';
+import {
+  linkDuplicateRequest,
+  unlinkDuplicateRequest,
+  unlinkRequestAccount,
+} from './request-actions';
+import {
+  issueReviewInvite,
+  revokeReviewInvite,
+} from '../reviews/review-actions';
 import { Disclosure, officeHref, Panel, Status, when } from '../office-ui';
 import { RequestAccountForm, RequestAccountRegion } from './RequestAccountForm';
 
@@ -71,7 +79,7 @@ export function RequestAccountPanel({
               {admin && (
                 <Disclosure title="Исправить привязку">
                   <OfficeForm
-                    action={officeAction}
+                    action={unlinkRequestAccount}
                     submit="Отвязать аккаунт"
                     confirmation="Прежний аккаунт потеряет доступ к заявке. При отвязке покупки доступ также закроется к установке и связанным заявкам этого аккаунта."
                   >
@@ -100,15 +108,6 @@ export function RequestAccountPanel({
   );
 }
 
-export function RelatedRequestsPanel(
-  props: Parameters<typeof RelatedRequestsPanelBody>[0]
-) {
-  return (
-    <RelatedRequestsPanelFrame>
-      <RelatedRequestsPanelBody {...props} />
-    </RelatedRequestsPanelFrame>
-  );
-}
 export function RelatedRequestsPanelFrame({
   children,
 }: {
@@ -137,7 +136,7 @@ export function RelatedRequestsPanelBody({
               {admin && (
                 <Disclosure title="Снять связь">
                   <OfficeForm
-                    action={officeAction}
+                    action={unlinkDuplicateRequest}
                     submit="Снять связь"
                     protectChanges
                   >
@@ -173,7 +172,7 @@ export function RelatedRequestsPanelBody({
         </p>
       )}
       <Disclosure title="Связать возможный дубль">
-        <OfficeForm action={officeAction} submit="Связать заявки">
+        <OfficeForm action={linkDuplicateRequest} submit="Связать заявки">
           <Hidden
             fields={{ operation: 'duplicate', requestId: snapshot.requestId }}
           />
@@ -220,7 +219,7 @@ export function ReviewInvitationPanel({
             </Link>
           ) : (
             <OfficeForm
-              action={officeAction}
+              action={issueReviewInvite}
               submit={activeInvite ? 'Перевыпустить ссылку' : 'Создать ссылку'}
               pendingLabel="Готовим ссылку…"
               confirmation={
@@ -248,7 +247,7 @@ export function ReviewInvitationPanel({
                 </div>
                 {inviteStatus(invite, Boolean(data.review)) === 'Действует' && (
                   <OfficeForm
-                    action={officeAction}
+                    action={revokeReviewInvite}
                     submit="Отозвать"
                     secondary
                     inline

@@ -111,7 +111,9 @@ test('the API saves validated backend fields, ignoring forged request IDs and st
     consentDocumentId: 23,
     userId: null,
   });
-  assert.equal(create.mock.calls[0].arguments[1]?.id, input.submissionId);
+  const submissionOptions = create.mock.calls[0].arguments[1];
+  assert.ok(submissionOptions && 'publicSubmission' in submissionOptions);
+  assert.equal(submissionOptions.publicSubmission.id, input.submissionId);
 });
 
 test('the API rejects malformed JSON, missing submission ID or consent, and values that exceed database limits', async (t) => {

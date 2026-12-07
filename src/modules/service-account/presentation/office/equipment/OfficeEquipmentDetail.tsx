@@ -26,7 +26,12 @@ import {
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
-import { officeAction } from '../office-actions';
+import {
+  clearServiceDate,
+  resolveServiceContact,
+  saveEquipment,
+  setServiceDate,
+} from './equipment-actions';
 import {
   Disclosure,
   Empty,
@@ -134,7 +139,7 @@ export function OfficeEquipmentDetail({ id, search }: EquipmentDetailProps) {
                 }
               >
                 <OfficeForm
-                  action={officeAction}
+                  action={setServiceDate}
                   submit="Сохранить дату"
                   protectChanges
                 >
@@ -161,7 +166,7 @@ export function OfficeEquipmentDetail({ id, search }: EquipmentDetailProps) {
               </Disclosure>
               {serviceDay && (
                 <OfficeForm
-                  action={officeAction}
+                  action={clearServiceDate}
                   submit="Снять дату обслуживания"
                   secondary
                   confirmation={`Дата ${calendarDate.format(new Date(serviceDay + 'T00:00:00+03:00'))} будет снята. Запланированные напоминания отменятся, а открытые задачи связи по этой дате закроются.`}
@@ -394,7 +399,7 @@ function equipmentSlots({
                   >
                     <p>{task.reason}</p>
                     <OfficeForm
-                      action={officeAction}
+                      action={resolveServiceContact}
                       submit="Записать результат"
                       protectChanges
                       resetOnSuccess
@@ -544,7 +549,7 @@ function EquipmentForm({
   const linked = Boolean(equipment?.purchaseRequestId);
   return (
     <OfficeForm
-      action={officeAction}
+      action={saveEquipment}
       submit="Сохранить установку"
       protectChanges
     >

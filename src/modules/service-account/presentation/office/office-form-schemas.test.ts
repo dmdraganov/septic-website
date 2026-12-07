@@ -3,7 +3,11 @@ import { test } from 'node:test';
 import { officeCommandSchema } from '../../domain/office-command';
 import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
 import { officeImageFormSchema } from '@/modules/products/domain/office-image-form';
-import { officeFilterSchema, parseOfficeSearch } from './search-params';
+import {
+  officeFilterSchema,
+  parseOfficeDocumentComparisonSearch,
+  parseOfficeSearch,
+} from './search-params';
 import { officeClientPath, officeReturnHref } from '../../domain/office-search';
 import {
   officeAccountSearchSchema,
@@ -34,7 +38,7 @@ test('request account lookup accepts short names and exact account numbers', () 
 
 test('office return links retain the list context and stay on allowed routes', () => {
   const allowed = ['/admin/visits', officeClientPath];
-  const calendar = '/admin/visits?crew=1#calendar-visit-2026-11-17-2';
+  const calendar = '/admin/visits?from=2026-11-17#calendar-visit-2026-11-17-2';
   assert.equal(officeReturnHref(calendar, allowed), calendar);
   const client = '/admin/clients/5?back=%2Fadmin%2Fclients%3Fq%3D5#client-work';
   assert.equal(officeReturnHref(client, allowed), client);
@@ -150,6 +154,18 @@ test('date-range filters report errors near the end and revisions use numeric ID
     parseOfficeSearch({ page: '-1', from: '31.02.2026', q: ['two', 'values'] }),
     { from: '31.02.2026' }
   );
+  assert.deepEqual(
+    parseOfficeDocumentComparisonSearch({
+      from: '2026-11-18',
+      to: '2',
+      q: 'a',
+    }),
+    { to: '2' }
+  );
+  assert.deepEqual(
+    parseOfficeSearch({ page: '2', account: '№2' }, ['account']),
+    { account: '№2' }
+  );
 });
 
 test('an empty product photo and overlong alt text have distinct field errors', () => {
@@ -163,13 +179,15 @@ test('an empty product photo and overlong alt text have distinct field errors', 
   );
 });
 
-test('an unchecked checkbox is false and malformed checkbox values are rejected', () => {
-  const input = { operation: 'crew', name: 'Бригада' };
-  const result = officeCommandSchema.parse(input);
-  assert.equal(result.operation, 'crew');
-  assert.equal(result.active, false);
-  assert.equal(
-    officeCommandSchema.safeParse({ ...input, active: 'yes' }).success,
-    false
-  );
+test('a visit can be scheduled with a time, address and site contact', () => {
+  const command = officeCommandSchema.parse({
+    operation: 'scheduleVisit',
+    requestId: '1',
+    startsAt: '2026-11-17T12:00',
+    endsAt: '2026-11-17T13:00',
+    address: 'Истра, Лесная, 10',
+    contact: '+7 999 123-45-67',
+    key: '7936c994-8300-49c3-85cc-f3bd8cff77a5',
+  });
+  assert.equal(command.operation, 'scheduleVisit');
 });

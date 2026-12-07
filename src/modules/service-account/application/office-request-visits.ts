@@ -1,11 +1,7 @@
 import { OfficeError } from '@/shared/domain/office-operation';
 import { officeAudit } from '@/shared/infra/db/office-operation';
-import { and, eq, gt, inArray, lt, ne, sql } from 'drizzle-orm';
-import {
-  crewsTable,
-  manualContactsTable,
-  visitsTable,
-} from '@/shared/infra/db/schema';
+import { and, asc, eq, gt, lt, ne, sql } from 'drizzle-orm';
+import { manualContactsTable, visitsTable } from '@/shared/infra/db/schema';
 import { queueVisitChange } from '../infra/reminder-queue';
 import { type OfficeCommand } from '../domain/office-command';
 import type { OfficeCommandResult } from '@/shared/domain/office-operation';
@@ -64,12 +60,11 @@ export async function processRequestVisitCommand(
       const startsAt = moscowTime(command.startsAt);
       const endsAt = moscowTime(command.endsAt);
       if (
-        visit?.crewId === command.crewId &&
-        visit.startsAt.getTime() === startsAt.getTime() &&
+        visit?.startsAt.getTime() === startsAt.getTime() &&
         visit.endsAt?.getTime() === endsAt.getTime()
       )
         throw new OfficeError(
-          'Дата, время и бригада не изменились. Для правки адреса или контакта выберите «Уточнить адрес и контакт».'
+          'Дата и время не изменились. Для правки адреса или контакта выберите «Уточнить адрес и контакт».'
         );
       if (startsAt <= now)
         throw new OfficeError(
@@ -86,48 +81,35 @@ export async function processRequestVisitCommand(
           false,
           'endsAt'
         );
-      const crewIds = [
-        ...new Set([command.crewId, ...(visit?.crewId ? [visit.crewId] : [])]),
-      ];
-      const crews = await tx
-        .select()
-        .from(crewsTable)
-        .where(inArray(crewsTable.id, crewIds))
-        .orderBy(crewsTable.id)
-        .for('update');
-      if (!crews.some((crew) => crew.id === command.crewId && crew.active))
-        throw new OfficeError('Выберите действующую бригаду.', false, 'crewId');
       const [busy] = await tx
         .select({
-          id: visitsTable.id,
           startsAt: visitsTable.startsAt,
           endsAt: visitsTable.endsAt,
         })
         .from(visitsTable)
         .where(
           and(
-            eq(visitsTable.crewId, command.crewId),
             openVisit,
             lt(visitsTable.startsAt, endsAt),
             gt(visitsTable.endsAt, startsAt),
             visit ? ne(visitsTable.id, visit.id) : undefined
           )
         )
+        .orderBy(asc(visitsTable.startsAt), asc(visitsTable.id))
         .limit(1);
-      if (busy) {
+      if (busy?.endsAt) {
         const format = new Intl.DateTimeFormat('ru-RU', {
           dateStyle: 'short',
           timeStyle: 'short',
           timeZone: 'Europe/Moscow',
         });
         throw new OfficeError(
-          `Бригада занята с ${format.format(busy.startsAt)} по ${format.format(busy.endsAt!)}. Выберите другое время или бригаду.`,
+          `В календаре уже есть выезд с ${format.format(busy.startsAt)} по ${format.format(busy.endsAt)}. Выберите другое время.`,
           false,
-          'crewId'
+          'startsAt'
         );
       }
       const values = {
-        crewId: command.crewId,
         startsAt,
         endsAt,
         address: command.address,
@@ -232,11 +214,9 @@ export async function processRequestVisitCommand(
         return result;
       if (
         command.status === 'confirmed' &&
-        (!visit.crewId || !visit.endsAt || !visit.address || !visit.contact)
+        (!visit.endsAt || !visit.address || !visit.contact)
       )
-        throw new OfficeError(
-          'Сначала уточните интервал, бригаду, адрес и контакт.'
-        );
+        throw new OfficeError('Сначала уточните интервал, адрес и контакт.');
       if (command.status === 'missed' && visit.startsAt > now)
         throw new OfficeError('Выезд ещё не начался.');
       if (command.status === 'confirmed' && visit.endsAt && visit.endsAt <= now)

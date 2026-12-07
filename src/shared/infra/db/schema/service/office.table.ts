@@ -21,12 +21,6 @@ export const visitStatus = pgEnum('visit_status', [
   'missed',
 ]);
 
-export const crewsTable = snakeCase.table('service_crews', (t) => ({
-  id: ids.incremental,
-  name: t.varchar({ length: 100 }).notNull().unique(),
-  active: t.boolean().notNull().default(true),
-}));
-
 export const visitsTable = snakeCase.table(
   'service_visits',
   (t) => ({
@@ -35,7 +29,6 @@ export const visitsTable = snakeCase.table(
       .integer()
       .notNull()
       .references(() => requestsTable.id),
-    crewId: t.integer().references(() => crewsTable.id),
     startsAt: t.timestamp({ withTimezone: true }).notNull(),
     endsAt: t.timestamp({ withTimezone: true }),
     address: t.text(),
@@ -50,7 +43,6 @@ export const visitsTable = snakeCase.table(
     uniqueIndex('service_visits_open_request_idx')
       .on(t.requestId)
       .where(sql`${t.status} in ('scheduled', 'confirmed')`),
-    index('service_visits_crew_start_idx').on(t.crewId, t.startsAt),
     index('service_visits_start_idx').on(t.startsAt),
     index('service_visits_request_history_idx').on(
       t.requestId,

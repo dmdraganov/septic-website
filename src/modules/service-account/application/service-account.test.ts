@@ -52,17 +52,18 @@ test(
       await import('@/modules/reviews/infra/repositories/review.repo');
     const { getReviewInviteState } =
       await import('@/modules/reviews/application/get-review-invite-state');
-    const { getClientDashboard } =
+    const { getClientDashboard, getClientRequests } =
       await import('../infra/client-account.queries');
     const { moscowDate } = await import('../domain/service-account');
-    const { crewBusyIntervals, visitRows } =
+    const { busyVisitIntervals, visitRows } =
       await import('../infra/office/visits.queries');
     const { officeDashboard } =
       await import('../infra/office/dashboard.queries');
-    const { requestDetail, requestList } =
+    const { requestOverview, requestEquipment, requestList } =
       await import('../infra/office/requests.queries');
-    const { executeManagerServiceCommand } =
-      await import('./manager-operations');
+    const { executeOfficeCommand } = await import('./office-commands');
+    const { issueReviewInvite, manageReview } =
+      await import('@/modules/reviews/application/review-publication');
     const { createRepeatRequest } = await import('./repeat-request');
     const { deliverReminders } = await import('./deliver-reminders');
     const sql = db.$client.query.bind(db.$client);
@@ -88,7 +89,6 @@ test(
       SELECT 'Менеджер', 'manager@example.test', '+7 999 123 45 69', now(), 'test', id FROM roles WHERE name = 'manager';
     INSERT INTO users(name, email, phone, email_verified_at, password_hash, role_id)
       SELECT 'Администратор', 'admin@example.test', '+7 999 123 45 60', now(), 'test', id FROM roles WHERE name = 'admin';
-    INSERT INTO service_crews(name) VALUES ('Бригада 1');
     INSERT INTO consent_documents(text, published_at) VALUES ('Test consent', now());
     INSERT INTO request_topics(name, code) VALUES ('Покупка','purchase'), ('Обслуживание','maintenance');
     INSERT INTO products(name, price, slug, height_mm, width_mm, length_mm, users_min, users_max, weight_kg,
@@ -130,15 +130,12 @@ test(
       address: 'Лесная, 10',
       performedOn: moscowDate(),
     } as const;
-    await assert.rejects(executeManagerServiceCommand(customer, purchase), {
+    await assert.rejects(executeOfficeCommand(customer, purchase), {
       code: 'forbidden',
     });
-    const confirmation = await executeManagerServiceCommand(actor, purchase);
+    const confirmation = await executeOfficeCommand(actor, purchase);
     assert.equal(confirmation.equipmentId, 1);
-    assert.equal(
-      (await executeManagerServiceCommand(actor, purchase)).equipmentId,
-      1
-    );
+    assert.equal((await executeOfficeCommand(actor, purchase)).equipmentId, 1);
     assert.deepEqual((await getClientDashboard(2)).equipment, []);
     assert.equal(await reviewRepository.canReview(3, 1), false);
 
@@ -176,21 +173,33 @@ test(
     const moscowLocal = (date: Date) =>
       new Date(date.getTime() + 3 * 3600000).toISOString().slice(0, 16);
     await sql(
+      "UPDATE requests SET status = 'scheduled', scheduled_at = $1 WHERE id = $2",
+      [scheduledAt, requestId]
+    );
+    assert.deepEqual(
+      (await getClientRequests(1)).find(({ id }) => id === requestId)
+        ?.scheduledAt,
+      scheduledAt
+    );
+    await sql(
+      "UPDATE requests SET status = 'new', scheduled_at = NULL WHERE id = $1",
+      [requestId]
+    );
+    await sql(
       'INSERT INTO reminder_preferences (user_id, account, email) VALUES (1, true, true)'
     );
     const schedule = {
       operation: 'scheduleVisit',
       requestId,
       key: randomUUID(),
-      crewId: 1,
       startsAt: moscowLocal(new Date(scheduledAt.getTime() - day)),
       endsAt: moscowLocal(new Date(scheduledAt.getTime() - day + 3600000)),
       address: 'Лесная, 12',
       contact: 'Клиент',
     };
     const overlaps = await Promise.allSettled([
-      executeManagerServiceCommand(actor, schedule),
-      executeManagerServiceCommand(actor, {
+      executeOfficeCommand(actor, schedule),
+      executeOfficeCommand(actor, {
         ...schedule,
         requestId: 2,
         key: randomUUID(),
@@ -200,11 +209,13 @@ test(
       overlaps.filter((item) => item.status === 'fulfilled').length,
       1
     );
+    const rejected = overlaps.find((item) => item.status === 'rejected');
+    assert.match(rejected?.reason.message ?? '', /В календаре уже есть выезд/);
     const [original] = (
       await sql('SELECT id, request_id, version FROM service_visits')
     ).rows;
     if (original.request_id === 2) {
-      await executeManagerServiceCommand(actor, {
+      await executeOfficeCommand(actor, {
         operation: 'visitStatus',
         requestId: 2,
         visitId: original.id,
@@ -212,7 +223,7 @@ test(
         status: 'cancelled',
         reason: 'Тест',
       });
-      await executeManagerServiceCommand(actor, schedule);
+      await executeOfficeCommand(actor, schedule);
     }
     const [visit] = (
       await sql(
@@ -229,18 +240,35 @@ test(
       startsAt: moscowLocal(scheduledAt),
       endsAt: moscowLocal(new Date(scheduledAt.getTime() + 3600000)),
     };
-    await executeManagerServiceCommand(actor, moved);
-    await executeManagerServiceCommand(actor, moved);
+    await executeOfficeCommand(actor, moved);
+    await executeOfficeCommand(actor, moved);
     await assert.rejects(
-      executeManagerServiceCommand(actor, { ...moved, key: randomUUID() }),
+      executeOfficeCommand(actor, { ...moved, key: randomUUID() }),
       /уже изменён/
     );
+    const visitStart = new Date(moved.startsAt + '+03:00');
+    await sql('UPDATE requests SET scheduled_at = $1 WHERE id = $2', [
+      new Date(visitStart.getTime() - day),
+      requestId,
+    ]);
+    assert.deepEqual(
+      (await getClientRequests(1)).find(({ id }) => id === requestId)
+        ?.scheduledAt,
+      visitStart
+    );
+    await sql('UPDATE requests SET scheduled_at = $1 WHERE id = $2', [
+      visitStart,
+      requestId,
+    ]);
     const visitDay = moscowDate(scheduledAt);
     assert.deepEqual(
-      (await crewBusyIntervals(visitDay, 1)).map(({ id }) => id),
+      (await busyVisitIntervals(visitDay, visitDay)).map(({ id }) => id),
       [visit.id]
     );
-    assert.deepEqual(await crewBusyIntervals(visitDay, 1, visit.id), []);
+    assert.deepEqual(
+      await busyVisitIntervals(visitDay, visitDay, visit.id),
+      []
+    );
     assert.equal(await reviewRepository.canReview(requestId, 1), false);
     assert.equal(
       (
@@ -345,10 +373,10 @@ test(
       manualId: task.id,
     };
     await assert.rejects(
-      executeManagerServiceCommand(actor, contactAttempt),
+      executeOfficeCommand(actor, contactAttempt),
       /Выберите, нужна ли ещё одна попытка/
     );
-    await executeManagerServiceCommand(actor, {
+    await executeOfficeCommand(actor, {
       ...contactAttempt,
       manualAction: 'retry',
     });
@@ -372,9 +400,9 @@ test(
       contact: 'Другой контакт',
       address: 'Лесная, 14',
     };
-    await executeManagerServiceCommand(actor, editDetails);
+    await executeOfficeCommand(actor, editDetails);
     await assert.rejects(
-      executeManagerServiceCommand(actor, editDetails),
+      executeOfficeCommand(actor, editDetails),
       /Выезд уже изменён/
     );
     const [afterDetails] = (
@@ -411,14 +439,14 @@ test(
       nextServiceOn,
     };
     await assert.rejects(
-      executeManagerServiceCommand(actor, {
+      executeOfficeCommand(actor, {
         ...finish,
         visitOutcome: undefined,
       }),
       /Выберите, как завершить выезд/
     );
     await assert.rejects(
-      executeManagerServiceCommand(actor, finish),
+      executeOfficeCommand(actor, finish),
       /выполненный выезд/
     );
     await sql(
@@ -427,8 +455,8 @@ test(
     );
     finish.performedOn = moscowDate(new Date(Date.now() - 120_000));
     await Promise.all([
-      executeManagerServiceCommand(actor, finish),
-      executeManagerServiceCommand(actor, finish),
+      executeOfficeCommand(actor, finish),
+      executeOfficeCommand(actor, finish),
     ]);
     assert.equal(
       (
@@ -439,13 +467,13 @@ test(
       ).rows[0].count,
       1
     );
-    const guest = await executeManagerServiceCommand(actor, {
+    const guest = await executeOfficeCommand(actor, {
       ...purchase,
       requestId: 2,
       key: randomUUID(),
     });
     assert.ok(guest.equipmentId);
-    const guestDetail = await requestDetail(2);
+    const guestDetail = await requestOverview(2);
     assert.ok(guestDetail);
     assert.equal(guestDetail.account, null);
     const link = {
@@ -455,18 +483,18 @@ test(
       userId: 2,
       key: randomUUID(),
     };
-    await assert.rejects(executeManagerServiceCommand(customer, link), {
+    await assert.rejects(executeOfficeCommand(customer, link), {
       code: 'forbidden',
     });
-    assert.deepEqual(await executeManagerServiceCommand(actor, link), {
+    assert.deepEqual(await executeOfficeCommand(actor, link), {
       id: 2,
     });
-    assert.deepEqual(await executeManagerServiceCommand(actor, link), {
+    assert.deepEqual(await executeOfficeCommand(actor, link), {
       id: 2,
       replayed: true,
     });
     await assert.rejects(
-      executeManagerServiceCommand(actor, {
+      executeOfficeCommand(actor, {
         ...link,
         revision: link.revision + 1,
         key: randomUUID(),
@@ -474,7 +502,7 @@ test(
       }),
       /Сначала отвяжите текущий аккаунт/
     );
-    assert.equal((await requestDetail(2))?.account?.id, 2);
+    assert.equal((await requestOverview(2))?.account?.id, 2);
     assert.deepEqual(
       (
         await sql(
@@ -489,10 +517,10 @@ test(
       requestId: 2,
       reason: 'Проверка исправления привязки',
     };
-    await assert.rejects(executeManagerServiceCommand(actor, unlink), {
+    await assert.rejects(executeOfficeCommand(actor, unlink), {
       code: 'forbidden',
     });
-    await executeManagerServiceCommand(adminToken, unlink);
+    await executeOfficeCommand(adminToken, unlink);
     assert.equal((await getClientDashboard(2)).equipment.length, 0);
     const dashboard = await getClientDashboard(1);
     assert.equal(dashboard.equipment[0].nextServiceOn, nextServiceOn);
@@ -508,13 +536,12 @@ test(
       )
     ).rows[0];
     const createInvite = {
-      operation: 'issueReviewInvite',
       requestId,
       expectedActiveInviteId: 0,
     };
     const initialInvites = await Promise.allSettled([
-      executeManagerServiceCommand(actor, createInvite),
-      executeManagerServiceCommand(adminToken, createInvite),
+      issueReviewInvite(actor, createInvite),
+      issueReviewInvite(adminToken, createInvite),
     ]);
     assert.equal(
       initialInvites.filter(({ status }) => status === 'fulfilled').length,
@@ -528,8 +555,7 @@ test(
     const issued = initial.value;
     assert.ok(issued.path);
     const oldToken = issued.path.split('/').at(-1)!;
-    const reissued = await executeManagerServiceCommand(actor, {
-      operation: 'issueReviewInvite',
+    const reissued = await issueReviewInvite(actor, {
       requestId,
       expectedActiveInviteId: (
         await sql(
@@ -621,11 +647,7 @@ test(
     const [purchaseReview] = (
       await sql('SELECT id FROM reviews WHERE request_id = 1')
     ).rows;
-    await executeManagerServiceCommand(actor, {
-      operation: 'moderateReview',
-      reviewId: purchaseReview.id,
-      status: 'accepted',
-    });
+    await manageReview(actor, purchaseReview.id, 'accept');
     assert.ok(
       (await getClientDashboard(1)).reviews.some(
         (item) => item.id === purchaseReview.id && item.status === 'accepted'
@@ -657,7 +679,7 @@ test(
     );
 
     await assert.rejects(
-      executeManagerServiceCommand(adminToken, {
+      executeOfficeCommand(adminToken, {
         operation: 'role',
         userId: 4,
         expectedRole: 'admin',
@@ -666,7 +688,7 @@ test(
       /остаться администратор/
     );
     await assert.rejects(
-      executeManagerServiceCommand(adminToken, {
+      executeOfficeCommand(adminToken, {
         operation: 'role',
         userId: 3,
         expectedRole: 'user',
@@ -674,14 +696,14 @@ test(
       }),
       /Роль уже изменили/
     );
-    await executeManagerServiceCommand(adminToken, {
+    await executeOfficeCommand(adminToken, {
       operation: 'role',
       userId: 3,
       expectedRole: 'manager',
       role: 'user',
     });
     await assert.rejects(
-      executeManagerServiceCommand(adminToken, {
+      executeOfficeCommand(adminToken, {
         operation: 'role',
         userId: 3,
         expectedRole: 'manager',
@@ -704,7 +726,7 @@ test(
       0
     );
     await assert.rejects(
-      executeManagerServiceCommand(actor, {
+      executeOfficeCommand(actor, {
         operation: 'assign',
         requestId,
         assigneeId: 3,
@@ -949,7 +971,7 @@ test(
         });
         const changed = await officeProduct(1);
         assert.ok(changed);
-        await executeManagerServiceCommand(adminToken, {
+        await executeOfficeCommand(adminToken, {
           operation: 'estimate',
           requestId: 1,
           equipment: '11000',
@@ -1198,16 +1220,24 @@ test(
             );
           }
         );
-        const { saveOfficeDocument, publishOfficeDocument } =
+        const {
+          saveOfficeDocument,
+          publishOfficeDocument,
+          getOfficeDocumentRevision,
+          listOfficeDocumentRevisions,
+          compareOfficeDocumentRevisions,
+        } =
           await import('@/modules/legal-documents/application/office-documents');
-        const draft = await saveOfficeDocument('consent', 'Текст черновика');
-        await saveOfficeDocument(
-          'consent',
-          'Изменённый текст',
-          draft.id,
-          draft.text,
-          4
-        );
+        const { LegalDocumentRepository } =
+          await import('@/modules/legal-documents/infra/repositories/legal-document.repo');
+        const draft = await new LegalDocumentRepository(
+          db,
+          'consent'
+        ).createDraft('Текст черновика');
+        await saveOfficeDocument(4, 'consent', 'Изменённый текст', {
+          id: draft.id,
+          previousText: draft.text,
+        });
         const draftAudit = await auditRows({
           auditEntity: 'document',
           operation: 'documentDraft',
@@ -1237,12 +1267,33 @@ test(
           true
         );
         assert.notEqual(published.id, restored.id);
+        assert.deepEqual(
+          await getOfficeDocumentRevision('consent', restored.id, 1),
+          {
+            id: restored.id,
+            text: 'Test consent',
+            publishedAt: restored.publishedAt,
+            currentId: restored.id,
+            restoredFromId: 1,
+          }
+        );
+        const revisions = await listOfficeDocumentRevisions('consent');
+        assert.equal(revisions[0]?.document.id, restored.id);
+        assert.equal('text' in revisions[0].document, false);
+        assert.equal(
+          (
+            await compareOfficeDocumentRevisions('consent', 1, published.id)
+          )?.[0]?.added,
+          'Изменённый текст'
+        );
         for (const [kind, table] of [
           ['consent', 'consent_documents'],
           ['privacy', 'privacy_documents'],
           ['review-publication', 'review_publication_documents'],
         ] as const) {
-          const draft = await saveOfficeDocument(kind, 'Проверка публикации');
+          const draft = await new LegalDocumentRepository(db, kind).createDraft(
+            'Проверка публикации'
+          );
           await sql(`update ${table} set text = $1 where id = $2`, [
             'Исправленный черновик',
             draft.id,
@@ -1301,11 +1352,10 @@ test(
             )
           ).rows;
           const start = new Date(Date.now() + (owner === null ? 7 : 9) * day);
-          await executeManagerServiceCommand(adminToken, {
+          await executeOfficeCommand(adminToken, {
             operation: 'scheduleVisit',
             key: randomUUID(),
             requestId,
-            crewId: 1,
             startsAt: moscowLocal(start),
             endsAt: moscowLocal(new Date(start.getTime() + 3600000)),
             address: 'Лесная, 10',
@@ -1317,7 +1367,7 @@ test(
               [requestId]
             )
           ).rows;
-          await executeManagerServiceCommand(adminToken, {
+          await executeOfficeCommand(adminToken, {
             operation: 'visitStatus',
             requestId,
             visitId,
@@ -1325,7 +1375,7 @@ test(
             status: 'cancelled',
             reason: 'Клиент отменил выезд',
           });
-          await executeManagerServiceCommand(adminToken, {
+          await executeOfficeCommand(adminToken, {
             operation: 'close',
             requestId,
             closeReason: 'declined',
@@ -1380,7 +1430,7 @@ test(
          values (1, 'Клиент', '+79991234567', 2, 'Истра', 1, 1, 1) returning id`
           )
         ).rows;
-        await executeManagerServiceCommand(adminToken, {
+        await executeOfficeCommand(adminToken, {
           operation: 'unlink',
           requestId: 1,
           reason: 'Исправление аккаунта',
@@ -1391,8 +1441,8 @@ test(
           null
         );
         const [purchaseDetail, workDetail] = await Promise.all([
-          requestDetail(1),
-          requestDetail(related),
+          requestOverview(1),
+          requestOverview(related),
         ]);
         assert.ok(purchaseDetail && workDetail);
         const workLink = {
@@ -1403,7 +1453,7 @@ test(
           key: randomUUID(),
         };
         await assert.rejects(
-          executeManagerServiceCommand(adminToken, workLink),
+          executeOfficeCommand(adminToken, workLink),
           /Сначала привяжите к этому аккаунту заявку на покупку №1/
         );
         const purchaseLink = {
@@ -1414,13 +1464,13 @@ test(
           key: randomUUID(),
         };
         await assert.rejects(
-          executeManagerServiceCommand(adminToken, {
+          executeOfficeCommand(adminToken, {
             ...purchaseLink,
             revision: purchaseLink.revision - 1,
           }),
           /Запись изменена/
         );
-        await executeManagerServiceCommand(adminToken, purchaseLink);
+        await executeOfficeCommand(adminToken, purchaseLink);
         assert.equal(
           (await sql('select user_id from equipment where id = 1')).rows[0]
             .user_id,
@@ -1431,8 +1481,8 @@ test(
             .rows[0].user_id,
           null
         );
-        await executeManagerServiceCommand(adminToken, workLink);
-        assert.equal((await requestDetail(related))?.account?.id, 2);
+        await executeOfficeCommand(adminToken, workLink);
+        assert.equal((await requestOverview(related))?.account?.id, 2);
       }
     );
 
@@ -1450,15 +1500,15 @@ test(
           installation: '200',
           extras: '',
         };
-        await executeManagerServiceCommand(adminToken, estimate);
+        await executeOfficeCommand(adminToken, estimate);
         await assert.rejects(
-          executeManagerServiceCommand(adminToken, {
+          executeOfficeCommand(adminToken, {
             ...estimate,
             equipment: '500',
           }),
           /Запись изменена/
         );
-        await executeManagerServiceCommand(adminToken, {
+        await executeOfficeCommand(adminToken, {
           operation: 'correct',
           requestId,
           summary: 'Уточнённый результат работ',
@@ -1484,7 +1534,7 @@ test(
     await t.test(
       'standalone installation contact, reassignment and reminder lifecycle',
       async () => {
-        const result = await executeManagerServiceCommand(adminToken, {
+        const result = await executeOfficeCommand(adminToken, {
           operation: 'editEquipment',
           key: randomUUID(),
           externalModel: 'Сторонняя модель',
@@ -1496,7 +1546,7 @@ test(
         });
         assert(typeof result.id === 'number');
         const next = moscowDate(new Date(Date.now() + day));
-        await executeManagerServiceCommand(adminToken, {
+        await executeOfficeCommand(adminToken, {
           operation: 'setService',
           equipmentId: result.id,
           nextServiceOn: next,
@@ -1509,14 +1559,14 @@ test(
         ).rows;
         assert.equal(task.service_on, next);
         await assert.rejects(
-          executeManagerServiceCommand(adminToken, {
+          executeOfficeCommand(adminToken, {
             operation: 'resolveServiceContact',
             equipmentId: result.id,
             manualId: task.id,
             summary: 'Не дозвонились',
           })
         );
-        await executeManagerServiceCommand(adminToken, {
+        await executeOfficeCommand(adminToken, {
           operation: 'resolveServiceContact',
           equipmentId: result.id,
           manualId: task.id,
@@ -1533,7 +1583,7 @@ test(
           ).rows[0].resolved_at,
           null
         );
-        await executeManagerServiceCommand(adminToken, {
+        await executeOfficeCommand(adminToken, {
           operation: 'resolveServiceContact',
           equipmentId: result.id,
           manualId: task.id,
@@ -1571,10 +1621,10 @@ test(
           revision: data?.equipment.revision,
         };
         await assert.rejects(
-          executeManagerServiceCommand(adminToken, { ...link, userId: 2 }),
+          executeOfficeCommand(adminToken, { ...link, userId: 2 }),
           /Выберите аккаунт клиента/
         );
-        await executeManagerServiceCommand(adminToken, { ...link, userId: 1 });
+        await executeOfficeCommand(adminToken, { ...link, userId: 1 });
         const [sameCustomerRequest] = (
           await sql(`
             insert into requests(user_id, name, phone, topic_id, locality, consent_document_id)
@@ -1582,11 +1632,12 @@ test(
             returning id
           `)
         ).rows;
-        assert.ok(
-          (await requestDetail(sameCustomerRequest.id))?.equipment.some(
-            ({ id }) => id === result.id
-          )
+        const relatedRequest = await requestOverview(sameCustomerRequest.id);
+        assert.ok(relatedRequest);
+        const matchingEquipment = await requestEquipment(
+          relatedRequest.request
         );
+        assert.ok(matchingEquipment.some(({ id }) => id === result.id));
         const [newAccount] = (
           await sql(`
           insert into users(name, email, phone, password_hash, role_id)
@@ -1595,13 +1646,13 @@ test(
         `)
         ).rows;
         await assert.rejects(
-          executeManagerServiceCommand(adminToken, {
+          executeOfficeCommand(adminToken, {
             ...link,
             userId: newAccount.id,
           }),
           /Загрузите актуальные данные/
         );
-        await executeManagerServiceCommand(adminToken, {
+        await executeOfficeCommand(adminToken, {
           ...link,
           revision: data!.equipment.revision + 1,
           userId: newAccount.id,
@@ -1627,7 +1678,7 @@ test(
         assert.ok(
           deliveries.rows.every((row) => row.isOverdue && !row.cancelledAt)
         );
-        await executeManagerServiceCommand(adminToken, {
+        await executeOfficeCommand(adminToken, {
           operation: 'clearService',
           equipmentId: result.id,
           revision: data!.equipment.revision + 2,
@@ -1657,11 +1708,10 @@ test(
       const command = {
         operation: 'scheduleVisit',
         requestId,
-        crewId: 1,
         address: 'Полевая, 1',
         contact: '+79991234567',
       };
-      await executeManagerServiceCommand(adminToken, {
+      await executeOfficeCommand(adminToken, {
         ...command,
         key: randomUUID(),
         startsAt: moscowLocal(start),
@@ -1710,7 +1760,7 @@ test(
           await db.execute(
             dbSql`select id from requests where id = ${requestId} for update nowait`
           );
-          await executeManagerServiceCommand(adminToken, {
+          await executeOfficeCommand(adminToken, {
             operation: 'editVisitDetails',
             requestId,
             visitId: visit.id,
@@ -1727,7 +1777,7 @@ test(
           });
           assert.equal(competingSends, 0);
 
-          await executeManagerServiceCommand(adminToken, {
+          await executeOfficeCommand(adminToken, {
             ...command,
             key: randomUUID(),
             visitId: visit.id,
@@ -1736,7 +1786,7 @@ test(
             endsAt: moscowLocal(new Date(start.getTime() + day + 3600000)),
             reason: 'Перенос по просьбе клиента',
           });
-          await executeManagerServiceCommand(adminToken, {
+          await executeOfficeCommand(adminToken, {
             operation: 'unlink',
             requestId,
             reason: 'Исправление привязки',
@@ -2119,56 +2169,43 @@ test(
         returning id
       `);
         const [first, second, third] = requests.map(({ id }) => id);
-        const {
-          rows: [crew],
-        } = await sql(
-          "insert into service_crews (name) values ('Проверка ограничений') returning id"
-        );
         const insertVisit = `
-        insert into service_visits (request_id, crew_id, starts_at, ends_at, status)
-        values ($1, $2, $3, $4, $5) returning id
+        insert into service_visits (request_id, starts_at, ends_at, status)
+        values ($1, $2, $3, $4) returning id
       `;
         const {
           rows: [visit],
         } = await sql(insertVisit, [
           first,
-          crew.id,
           '2100-01-01T10:00Z',
           '2100-01-01T12:00Z',
           'confirmed',
         ]);
-        const overlap = [
-          second,
-          crew.id,
-          '2100-01-01T11:00Z',
-          '2100-01-01T13:00Z',
-        ];
+        await assert.rejects(
+          executeOfficeCommand(adminToken, {
+            ...schedule,
+            key: randomUUID(),
+            requestId: third,
+            startsAt: '2100-01-01T14:00',
+            endsAt: '2100-01-01T16:00',
+          }),
+          /В календаре уже есть выезд/
+        );
+        const overlap = [second, '2100-01-01T11:00Z', '2100-01-01T13:00Z'];
         await assert.rejects(sql(insertVisit, [...overlap, 'scheduled']), {
           code: '23P01',
-          constraint: 'service_visits_crew_no_overlap',
+          constraint: 'service_visits_calendar_no_overlap',
         });
         await sql(insertVisit, [...overlap, 'cancelled']);
         await sql(insertVisit, [
           second,
-          crew.id,
           '2100-01-01T12:00Z',
           '2100-01-01T14:00Z',
           'scheduled',
         ]);
-        await sql(insertVisit, [
-          third,
-          crew.id,
-          '2100-01-01T11:00Z',
-          null,
-          'scheduled',
-        ]);
+        await sql(insertVisit, [third, '2100-01-01T11:00Z', null, 'scheduled']);
         const workloadDay = '2100-01-01';
-        const workload = await visitRows(
-          workloadDay,
-          workloadDay,
-          crew.id,
-          'workload'
-        );
+        const workload = await visitRows(workloadDay, workloadDay, 'workload');
         assert.deepEqual(
           workload.map(({ visit: item }) => item.requestId),
           [first, second]
@@ -2179,9 +2216,7 @@ test(
           new Date('2100-01-01T08:00Z')
         );
         assert.deepEqual(
-          dashboard.loadVisits
-            ?.filter(({ visit: item }) => item.crewId === crew.id)
-            .map(({ visit: item }) => item.requestId),
+          dashboard.loadVisits?.map(({ visit: item }) => item.requestId),
           [first, second]
         );
 
@@ -2329,7 +2364,7 @@ test(
             ({ id }) => id === review.id
           )
         );
-        await executeManagerServiceCommand(adminToken, {
+        await executeOfficeCommand(adminToken, {
           operation: 'correct',
           requestId,
           equipmentId: equipment.id,

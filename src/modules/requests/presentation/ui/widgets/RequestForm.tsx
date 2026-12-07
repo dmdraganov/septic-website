@@ -35,8 +35,7 @@ function RequestFields() {
     useConsentVersion();
   const {
     id,
-    errors,
-    register,
+    consentProps,
     validationMessage,
     isSubmitting,
     getFormFieldProps,
@@ -54,8 +53,8 @@ function RequestFields() {
       noValidate
       aria-busy={isSubmitting}
       onSubmit={(event) => {
-        if (canSubmit) void submit(event);
-        else event.preventDefault();
+        event.preventDefault();
+        if (canSubmit) void submit(event.currentTarget);
       }}
     >
       <FormFeedback message={validationMessage} />
@@ -153,10 +152,9 @@ function RequestFields() {
         </FormField>
         <ConsentField
           purpose="для ответа на заявку"
-          {...register('consent')}
+          {...consentProps}
           loadStatus={consentStatus}
           onRetry={retry}
-          error={errors.consent?.message}
         />
         <SubmitButton submitting={isSubmitting} disabled={!canSubmit}>
           Отправить заявку

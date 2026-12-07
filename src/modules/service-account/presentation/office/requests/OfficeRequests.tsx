@@ -36,7 +36,7 @@ import {
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
-import { officeAction } from '../office-actions';
+import { createManualRequest } from './request-actions';
 import { OfficeRequestSource } from './OfficeRequestSource';
 import {
   DataTable,
@@ -475,7 +475,7 @@ export function OfficeNewRequest() {
                 </p>
               )}
               <OfficeForm
-                action={officeAction}
+                action={createManualRequest}
                 submit="Создать заявку"
                 pendingLabel="Создаём заявку…"
                 protectChanges

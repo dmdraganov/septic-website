@@ -10,7 +10,7 @@ import {
   type OfficeAccount,
 } from '../clients/OfficeAccountChoice';
 import { OfficeForm } from '../OfficeForm';
-import { officeAction } from '../office-actions';
+import { linkEquipmentAccount } from './equipment-actions';
 
 export function EquipmentAccountField() {
   return <OfficeAccountChoice lookup={{ kind: 'equipment' }} optional />;
@@ -33,7 +33,7 @@ export function EquipmentAccountForm({
   const [selected, setSelected] = useState<OfficeAccount>();
   return (
     <OfficeForm
-      action={officeAction}
+      action={linkEquipmentAccount}
       submit={linked ? 'Сменить кабинет' : 'Привязать кабинет'}
       submitDisabled={!selected}
       confirmation={

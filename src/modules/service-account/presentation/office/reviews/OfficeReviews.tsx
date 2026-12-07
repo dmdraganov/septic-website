@@ -21,6 +21,7 @@ import {
   OfficeReviewAction,
   OfficeReviewFeedback,
 } from './OfficeReviewActions';
+import { saveReviewConditions, updateReview } from './review-actions';
 import {
   Empty,
   Heading,
@@ -386,6 +387,7 @@ function ReviewModeration({
         <details>
           <summary>Согласованные условия публикации</summary>
           <OfficeReviewAction
+            action={saveReviewConditions}
             submit="Сохранить условия"
             pendingLabel="Сохраняем условия…"
             secondary
@@ -439,6 +441,7 @@ function ReviewModeration({
           .map(([action, label]) => (
             <OfficeReviewAction
               key={action}
+              action={updateReview}
               submit={label}
               pendingLabel={
                 action === 'revokeConsent'

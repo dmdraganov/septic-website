@@ -50,41 +50,6 @@ async function cancelSourceReminders(
     );
 }
 
-export async function replaceVisitReminders(
-  tx: DbClient,
-  request: { id: number; userId: number | null; scheduledAt: Date | null },
-  now: Date
-) {
-  await cancelSourceReminders(
-    tx,
-    eq(remindersTable.requestId, request.id),
-    now
-  );
-  if (!request.userId || !request.scheduledAt || request.scheduledAt <= now)
-    return;
-
-  const eventAt = request.scheduledAt;
-  const reminderAt = new Date(eventAt.getTime() - dayMs);
-  const deliveries: Delivery[] = [];
-  for (const channel of channels) {
-    const source = {
-      requestId: request.id,
-      userId: request.userId,
-      eventAt,
-      channel,
-    };
-    deliveries.push({ ...source, kind: 'visit_scheduled', availableAt: now });
-    if (reminderAt > now) {
-      deliveries.push({
-        ...source,
-        kind: 'visit_due',
-        availableAt: reminderAt,
-      });
-    }
-  }
-  await tx.insert(remindersTable).values(deliveries);
-}
-
 export async function replaceServiceReminders(
   tx: DbClient,
   equipment: {

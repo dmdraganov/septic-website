@@ -109,9 +109,7 @@ export function officeDashboardResources(
         .groupBy(sql`1`, requestsTable.source)
         .orderBy(sql`1`)
     ),
-    loadVisits: settle(async () =>
-      visitRows(today, seven, undefined, 'workload')
-    ),
+    loadVisits: settle(async () => visitRows(today, seven, 'workload')),
     services: settle(async () =>
       db
         .select({ day: equipmentTable.nextServiceOn, total: count() })

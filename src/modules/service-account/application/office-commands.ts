@@ -35,7 +35,6 @@ async function processCommand(
   switch (command.operation) {
     case 'manualRequest':
       return createManualOfficeRequest(tx, actorId, command, now);
-    case 'crew':
     case 'role':
       return processStaffCommand(tx, actorId, command, now);
     case 'resolveServiceContact':
@@ -99,7 +98,6 @@ export async function executeOfficeCommand(
   const command = officeCommandSchema.parse(input);
   const admin = [
     'role',
-    'crew',
     'unlink',
     'correct',
     'unlinkDuplicate',
@@ -129,6 +127,10 @@ export async function executeOfficeCommand(
     }
     if (command.operation === 'assign' || command.operation === 'role') {
       await tx.execute(sql`select pg_advisory_xact_lock(6840117)`);
+    }
+    if (command.operation === 'scheduleVisit') {
+      // Check and reserve time in the shared calendar in one transaction.
+      await tx.execute(sql`select pg_advisory_xact_lock(6840122)`);
     }
     const [current] = await tx
       .select({ role: rolesTable.name, authVersion: usersTable.authVersion })

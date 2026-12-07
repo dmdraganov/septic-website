@@ -1,17 +1,19 @@
 'use client';
 
 import { useCallback, useContext } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import {
   REQUEST_TOPICS,
   type RequestTopicCode,
 } from '../../../domain/request-topic';
 import { requestActions, type RequestState } from '../lib/request-state';
-import type { RequestDispatch } from '../lib/request-store';
+import type { createRequestStore, RequestDispatch } from '../lib/request-store';
 import { RequestTopicsContext } from '../model/request-topics-context';
 
 export const useRequestDispatch = useDispatch.withTypes<RequestDispatch>();
 export const useRequestSelector = useSelector.withTypes<RequestState>();
+export const useRequestStore =
+  useStore.withTypes<ReturnType<typeof createRequestStore>>();
 
 export function useRequestTopics() {
   const topics = useContext(RequestTopicsContext);

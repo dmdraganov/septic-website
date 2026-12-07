@@ -1,11 +1,8 @@
 import type { ReactNode } from 'react';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import {
-  LinesSkeleton,
-  FieldSkeleton,
-} from '@/shared/presentation/components/DataSkeleton';
+import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
-import { OfficeFilterBar, OfficeFilterOption } from '../OfficeFilterBar';
+import { OfficeFilterBar } from '../OfficeFilterBar';
 import Link from 'next/link';
 import { moscowDate } from '../../../domain/service-account';
 import {
@@ -14,12 +11,9 @@ import {
   dayStart,
   officeDateRangeError,
 } from '../../../domain/office-date';
-import { crewRows, visitRows } from '../../../infra/office/visits.queries';
+import { visitRows } from '../../../infra/office/visits.queries';
 import { paginateOffice, rowTotal } from '../../../infra/office/pagination';
-import {
-  integer,
-  type Search,
-} from '@/modules/service-account/domain/office-search';
+import type { Search } from '@/modules/service-account/domain/office-search';
 import { visitLabels } from '../labels';
 import {
   ActionField as Field,
@@ -43,7 +37,7 @@ const statusOptions = [
   { value: '', label: 'Все выезды' },
   { value: 'pending', label: 'Ждут подтверждения' },
   { value: 'active', label: 'Активные выезды' },
-  { value: 'workload', label: 'Выезды в расчёте загрузки' },
+  { value: 'workload', label: 'Активные с указанным временем окончания' },
   { value: 'clarify', label: 'Требуют уточнения' },
   { value: 'confirmed', label: visitLabels.confirmed },
   { value: 'completed', label: visitLabels.completed },
@@ -71,17 +65,10 @@ function monday(day: string) {
   return addDays(day, -((weekday + 6) % 7));
 }
 
-export function OfficeVisits({
-  search,
-  admin,
-}: {
-  search: Search;
-  admin: boolean;
-}) {
+export function OfficeVisits({ search }: { search: Search }) {
   const today = moscowDate();
   const dayMode = search.period === 'day';
   const filter = search.view;
-  const crew = integer(search.crew);
   const allClarifications =
     filter === 'clarify' &&
     (search.scope === 'all' || (!search.from && !search.to));
@@ -98,7 +85,6 @@ export function OfficeVisits({
         31
       );
 
-  const crewsPromise = crewRows();
   const days: string[] = [];
   if (!allClarifications && !dateError)
     for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
@@ -111,15 +97,12 @@ export function OfficeVisits({
     officeHref('/admin/visits', {
       from: start,
       to: end,
-      crew: search.crew,
       view: allClarifications ? undefined : filter,
     });
   const resetKey = JSON.stringify(search);
   const slots = Promise.all([
-    dateError || allClarifications ? [] : visitRows(from, to, crew, filter),
-    allClarifications
-      ? paginateClarifications(search, from, to, crew, filter)
-      : null,
+    dateError || allClarifications ? [] : visitRows(from, to, filter),
+    allClarifications ? paginateClarifications(search, from, to, filter) : null,
   ]).then(([visits, clarifications]) =>
     visitSlots({ search, visits, clarifications, today, days, calendarHref })
   );
@@ -131,9 +114,7 @@ export function OfficeVisits({
     addDays(from, days.length),
     addDays(to, days.length)
   );
-  const clearFilters = allClarifications
-    ? { view: 'clarify', scope: 'all' }
-    : { from, to, period: single ? 'day' : undefined };
+  const clearFilters = { from, to, period: single ? 'day' : undefined };
   const statusLabel = statusOptions.find(
     ({ value }) => value === filter
   )?.label;
@@ -154,21 +135,14 @@ export function OfficeVisits({
     <>
       <Heading
         title="Выезды"
-        description="Расписание бригад по московскому времени"
+        description="Общий календарь по московскому времени"
         action={
-          <div className="action-row">
-            <Link
-              className="action-button action-secondary"
-              href="/admin/requests?status=open"
-            >
-              Открытые заявки
-            </Link>
-            {admin && (
-              <Link className="office-text-link" href="/admin/visits/crews">
-                Управление бригадами
-              </Link>
-            )}
-          </div>
+          <Link
+            className="action-button action-secondary"
+            href="/admin/requests?status=open"
+          >
+            Открытые заявки
+          </Link>
         }
       />
       <OfficeViewNav
@@ -193,110 +167,59 @@ export function OfficeVisits({
             href: officeHref('/admin/visits', {
               view: 'clarify',
               scope: 'all',
-              crew: search.crew,
             }),
             label: 'Требуют уточнения',
             current: allClarifications,
           },
         ]}
       />
-      <OfficeFilterBar
-        action="/admin/visits"
-        label="Фильтры выездов"
-        search={search}
-        compact
-        openAdvanced={Boolean(dateError)}
-        reset={clearFilters}
-        hidden={
-          <Hidden
-            fields={{
-              period: single ? 'day' : undefined,
-              view: allClarifications ? 'clarify' : undefined,
-              scope: allClarifications ? 'all' : undefined,
-            }}
-          />
-        }
-        filters={[
-          {
-            name: 'crew',
-            label: 'Бригада',
-            advanced: true,
-            value: search.crew && (
-              <OfficeFilterOption id={search.crew} options={crewsPromise} />
-            ),
-          },
-          ...(!allClarifications
-            ? [
-                {
-                  name: 'view',
-                  label: 'Статус',
-                  advanced: true,
-                  value: statusLabel,
-                },
-              ]
-            : []),
-        ]}
-        advanced={
-          <>
-            {!allClarifications && (
-              <>
+      {!allClarifications && (
+        <OfficeFilterBar
+          action="/admin/visits"
+          label="Фильтры выездов"
+          search={search}
+          compact
+          openAdvanced={Boolean(dateError)}
+          reset={clearFilters}
+          hidden={<Hidden fields={{ period: single ? 'day' : undefined }} />}
+          filters={[
+            {
+              name: 'view',
+              label: 'Статус',
+              advanced: true,
+              value: statusLabel,
+            },
+          ]}
+          advanced={
+            <>
+              <OfficeDateField
+                name="from"
+                label={single ? 'Дата выездов' : 'Начало периода'}
+                initial={search.from || from}
+                error={
+                  dateError?.field === 'from' ? dateError.message : undefined
+                }
+              />
+              {!single && (
                 <OfficeDateField
-                  name="from"
-                  label={single ? 'Дата выездов' : 'Начало периода'}
-                  initial={search.from || from}
+                  name="to"
+                  label="Конец периода"
+                  initial={search.to || to}
                   error={
-                    dateError?.field === 'from' ? dateError.message : undefined
+                    dateError?.field === 'to' ? dateError.message : undefined
                   }
                 />
-                {!single && (
-                  <OfficeDateField
-                    name="to"
-                    label="Конец периода"
-                    initial={search.to || to}
-                    error={
-                      dateError?.field === 'to' ? dateError.message : undefined
-                    }
-                  />
-                )}
-              </>
-            )}
-            <AsyncRegion
-              value={crewsPromise}
-              resetKey={search.crew}
-              fallback={
-                <FieldSkeleton
-                  name="crew"
-                  label="Бригада"
-                  value={search.crew}
-                />
-              }
-            >
-              {(crews) => (
-                <Field
-                  name="crew"
-                  label="Бригада"
-                  initial={crew}
-                  options={[
-                    { value: '', label: 'Все бригады' },
-                    ...crews.map((item) => ({
-                      value: item.id,
-                      label: item.name,
-                    })),
-                  ]}
-                />
               )}
-            </AsyncRegion>
-            {!allClarifications && (
               <Field
                 name="view"
                 label="Статус"
                 initial={filter}
                 options={statusOptions}
               />
-            )}
-          </>
-        }
-      />
+            </>
+          }
+        />
+      )}
       {!dateError && (
         <Panel
           className="office-visit-schedule"
@@ -460,11 +383,7 @@ function visitSlots({
             ))}
           </div>
         ) : (
-          <Empty>
-            {search.crew
-              ? 'У этой бригады нет выездов, требующих уточнения.'
-              : 'Нет выездов, требующих уточнения.'}
-          </Empty>
+          <Empty>Нет выездов, требующих уточнения.</Empty>
         )}
         <OfficePagination
           path="/admin/visits"
@@ -500,7 +419,7 @@ function VisitDayContent({
       )}
       {items.length ? (
         <ol>
-          {items.map(({ visit, crew, topic }) => {
+          {items.map(({ visit, topic }) => {
             const status = officeVisitStatus(visit);
             const anchor = `calendar-visit-${day}-${visit.id}`;
             return (
@@ -524,7 +443,6 @@ function VisitDayContent({
                   <span>
                     {topic} №{visit.requestId}
                   </span>
-                  <small>{crew ?? 'Бригада не указана'}</small>
                   {visit.address && <small>{visit.address}</small>}
                   <Status tone={status.tone}>{status.label}</Status>
                 </Link>
@@ -543,13 +461,11 @@ function paginateClarifications(
   search: Search,
   from: string,
   to: string,
-  crew: number | undefined,
   filter: string | undefined
 ) {
   return paginateOffice(
     search,
-    (limit, offset) =>
-      visitRows(from, to, crew, filter, true, { limit, offset }),
+    (limit, offset) => visitRows(from, to, filter, true, { limit, offset }),
     rowTotal
   );
 }

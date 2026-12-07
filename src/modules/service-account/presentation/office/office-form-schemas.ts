@@ -20,42 +20,34 @@ export const officeAccountSearchSchema = z.object({
   ),
 });
 
-export const reviewOfficeFormSchema = z.discriminatedUnion('operation', [
-  z.object({
-    operation: z.literal('issueReviewInvite'),
-    requestId: id,
-    expectedActiveInviteId: z.coerce.number().int().min(0).max(2147483647),
-    key: z.uuid().optional(),
-  }),
-  z.object({ operation: z.literal('revokeReviewInvite'), inviteId: id }),
-  z.object({
-    operation: z.literal('recordReviewPublicationConditions'),
-    reviewId: z.uuid(),
-    expectedState: z.hash('sha256'),
-    conditions: z
-      .string()
-      .trim()
-      .min(1, 'Укажите согласованные условия.')
-      .max(400, 'Сократите условия до 400 символов.'),
-    confirmationReference: z
-      .string()
-      .trim()
-      .min(1, 'Укажите, где найти подтверждение автора.')
-      .max(200, 'Сократите ссылку или описание до 200 символов.'),
-  }),
-  z.object({
-    operation: z.literal('review'),
-    reviewId: z.uuid(),
-    expectedState: z.hash('sha256'),
-    action: z.enum([
-      'accept',
-      'reject',
-      'publish',
-      'unpublish',
-      'revokeConsent',
-    ]),
-  }),
-]);
+export const issueReviewInviteFormSchema = z.object({
+  requestId: id,
+  expectedActiveInviteId: z.coerce.number().int().min(0).max(2147483647),
+  key: z.uuid().optional(),
+});
+
+export const revokeReviewInviteFormSchema = z.object({ inviteId: id });
+
+export const reviewConditionsFormSchema = z.object({
+  reviewId: z.uuid(),
+  expectedState: z.hash('sha256'),
+  conditions: z
+    .string()
+    .trim()
+    .min(1, 'Укажите согласованные условия.')
+    .max(400, 'Сократите условия до 400 символов.'),
+  confirmationReference: z
+    .string()
+    .trim()
+    .min(1, 'Укажите, где найти подтверждение автора.')
+    .max(200, 'Сократите ссылку или описание до 200 символов.'),
+});
+
+export const manageReviewFormSchema = z.object({
+  reviewId: z.uuid(),
+  expectedState: z.hash('sha256'),
+  action: z.enum(['accept', 'reject', 'publish', 'unpublish', 'revokeConsent']),
+});
 
 export const officeDocumentFormSchema = z.object({
   markdown: z
@@ -72,10 +64,13 @@ export function officeFormSchema(data: FormData) {
     case null:
       return undefined;
     case 'issueReviewInvite':
+      return issueReviewInviteFormSchema;
     case 'revokeReviewInvite':
+      return revokeReviewInviteFormSchema;
     case 'recordReviewPublicationConditions':
+      return reviewConditionsFormSchema;
     case 'review':
-      return reviewOfficeFormSchema;
+      return manageReviewFormSchema;
     case 'save':
     case 'archive':
     case 'restore':

@@ -9,9 +9,13 @@ import {
   reviewInvitesTable,
 } from '@/shared/infra/db/schema';
 import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
-import { officeAudit } from '@/shared/infra/db/office-operation';
+import {
+  officeAudit,
+  runOfficeCommandOnce,
+} from '@/shared/infra/db/office-operation';
 import type { Review } from '../domain/review';
 import { publicReview } from '../infra/repositories/public-review.queries';
+import { reviewRepository } from '../infra/repositories/review.repo';
 import {
   hasNamedReviewConsent,
   type ReviewPublicationConsent,
@@ -231,6 +235,42 @@ export async function manageReview(
       });
     }
   });
+}
+
+export async function issueReviewInvite(
+  token: string | null | undefined,
+  {
+    requestId,
+    expectedActiveInviteId,
+    key,
+  }: { requestId: number; expectedActiveInviteId: number; key?: string }
+) {
+  const actor = await requireRole(token, staffRoles);
+  const operation = 'issueReviewInvite';
+  return db.transaction((tx) =>
+    runOfficeCommandOnce(
+      tx,
+      actor.id,
+      key,
+      { operation, requestId, expectedActiveInviteId },
+      async () => {
+        const invite = await reviewRepository.createForCompletedRequest(
+          tx,
+          requestId,
+          expectedActiveInviteId
+        );
+        if (!invite)
+          throw new OfficeError(
+            'Приглашение доступно для завершённой заявки без отзыва.'
+          );
+        await officeAudit(tx, actor.id, operation, requestId, {
+          from: invite.replaced ?? null,
+          to: invite.id,
+        });
+        return { id: requestId, path: '/reviews/invite/' + invite.token };
+      }
+    )
+  );
 }
 
 export async function revokeReviewInvite(

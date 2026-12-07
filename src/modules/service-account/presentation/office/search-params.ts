@@ -25,7 +25,6 @@ const searchFields = z
     moderation: z.enum(['', 'new', 'accepted', 'rejected']),
     account: z.string().max(100),
     assignee: optionalId,
-    crew: optionalId,
     customer: optionalId,
     topic: optionalId,
     task: id,
@@ -74,11 +73,12 @@ const searchFields = z
     accessRole: z.enum(['', 'staff', 'admin', 'manager', 'user']),
   })
   .partial();
+const documentComparisonFields = { from: id, to: id };
 
 export function officeFilterSchema(action: string) {
   if (action.startsWith('/admin/documents/')) {
     return searchFields
-      .extend({ from: id, to: id })
+      .extend(documentComparisonFields)
       .refine(({ from, to }) => from !== to, {
         path: ['to'],
         message: 'Выберите две разные редакции.',
@@ -117,13 +117,30 @@ export function officeFilterSchema(action: string) {
   );
 }
 
-export function parseOfficeSearch(params: SearchParams): Search {
+function parseSearchFields(
+  params: SearchParams,
+  fields: ReadonlyArray<readonly [string, z.ZodType]>
+): Search {
   return Object.fromEntries(
-    Object.entries(searchFields.shape).flatMap(([key, schema]) => {
+    fields.flatMap(([key, schema]) => {
       const result = schema.safeParse(params[key]);
       return result.success && typeof result.data === 'string'
         ? [[key, result.data] as const]
         : [];
     })
   );
+}
+
+export function parseOfficeSearch(
+  params: SearchParams,
+  keys?: ReadonlyArray<keyof typeof searchFields.shape>
+): Search {
+  const fields = keys
+    ? keys.map((key) => [key, searchFields.shape[key]] as const)
+    : Object.entries(searchFields.shape);
+  return parseSearchFields(params, fields);
+}
+
+export function parseOfficeDocumentComparisonSearch(params: SearchParams) {
+  return parseSearchFields(params, Object.entries(documentComparisonFields));
 }

@@ -3,8 +3,7 @@
 import { OfficeDateField } from '../OfficeDateField';
 import { useEffect, useState } from 'react';
 import { addDays, isoDay } from '../../../domain/office-date';
-import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
-import { officeCrewAvailability } from '../office-actions';
+import { officeVisitAvailability } from './visit-actions';
 
 const dateLabel = new Intl.DateTimeFormat('ru-RU', {
   dateStyle: 'long',
@@ -18,25 +17,23 @@ const dateTime = new Intl.DateTimeFormat('ru-RU', {
   timeZone: 'Europe/Moscow',
 });
 
-function CrewAvailability({
+function VisitAvailability({
   day,
   endDay,
-  crew,
   visitId,
 }: {
   day: string;
   endDay: string;
-  crew: string;
   visitId?: number;
 }) {
   const [intervals, setIntervals] = useState<
-    Awaited<ReturnType<typeof officeCrewAvailability>> | 'error' | null
+    Awaited<ReturnType<typeof officeVisitAvailability>> | 'error' | null
   >(null);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let current = true;
-    officeCrewAvailability(day, crew, visitId, endDay).then(
+    officeVisitAvailability(day, visitId, endDay).then(
       (result) => {
         if (current) setIntervals(result);
       },
@@ -47,12 +44,12 @@ function CrewAvailability({
     return () => {
       current = false;
     };
-  }, [day, endDay, crew, visitId, retry]);
+  }, [day, endDay, visitId, retry]);
 
   return (
     <div className="office-availability" aria-live="polite">
       <strong>
-        Занятость на{' '}
+        Занятые интервалы на{' '}
         {dateLabel.formatRange(
           new Date(day + 'T12:00:00+03:00'),
           new Date(endDay + 'T12:00:00+03:00')
@@ -62,7 +59,7 @@ function CrewAvailability({
         <p>Загружаем интервалы…</p>
       ) : intervals === 'error' ? (
         <div className="action-row">
-          <p>Не удалось загрузить занятость бригады.</p>
+          <p>Не удалось загрузить расписание.</p>
           <button
             type="button"
             className="action-button action-secondary"
@@ -83,7 +80,7 @@ function CrewAvailability({
           ))}
         </ul>
       ) : (
-        <p>У бригады нет занятых интервалов в выбранные дни.</p>
+        <p>В выбранные дни нет занятых интервалов.</p>
       )}
     </div>
   );
@@ -92,19 +89,14 @@ function CrewAvailability({
 export function OfficeVisitTiming({
   startsAt,
   endsAt,
-  crew,
-  crews,
   visitId,
 }: {
   startsAt: string;
   endsAt: string;
-  crew: string;
-  crews: { value: number | string; label: string }[];
   visitId?: number;
 }) {
   const [day, setDay] = useState(isoDay(startsAt.slice(0, 10)));
   const [end, setEnd] = useState(isoDay(endsAt.slice(0, 10)));
-  const [selectedCrew, setSelectedCrew] = useState(crew);
   const endDay =
     day && end && end >= day && end <= addDays(day, 30) ? end : day;
   return (
@@ -127,28 +119,15 @@ export function OfficeVisitTiming({
           onDayChange={setEnd}
           required
         />
-        <Field
-          name="crewId"
-          label="Бригада"
-          initial={crew}
-          options={crews}
-          required
-          onChange={(event) => setSelectedCrew(event.currentTarget.value)}
-        />
       </div>
-      {day && endDay && selectedCrew ? (
-        <CrewAvailability
-          key={[day, endDay, selectedCrew].join(':')}
+      {day && endDay ? (
+        <VisitAvailability
+          key={[day, endDay].join(':')}
           day={day}
           endDay={endDay}
-          crew={selectedCrew}
           visitId={visitId}
         />
-      ) : (
-        <p className="office-muted">
-          Укажите дату начала и бригаду, чтобы увидеть занятые интервалы.
-        </p>
-      )}
+      ) : null}
     </>
   );
 }

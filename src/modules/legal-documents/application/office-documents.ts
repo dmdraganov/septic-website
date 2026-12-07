@@ -6,24 +6,58 @@ import {
 } from '@/shared/infra/db/office-operation';
 import type { LegalDocumentKind } from '../domain/legal-document-kind';
 import { assertDocumentText } from '../domain/assert-document-text';
+import { compareMarkdown } from '../domain/compare-markdown';
 import { LegalDocumentRepository } from '../infra/repositories/legal-document.repo';
 
-export function officeDocumentRows(kind: LegalDocumentKind) {
-  return new LegalDocumentRepository(db, kind).list();
+export function listOfficeDocumentRevisions(kind: LegalDocumentKind) {
+  return new LegalDocumentRepository(db, kind).listRevisions();
+}
+
+export async function getCurrentOfficeDocumentText(kind: LegalDocumentKind) {
+  const document = await new LegalDocumentRepository(db, kind).findCurrent();
+  return document?.text ?? '';
+}
+
+export function getOfficeDocumentRevision(
+  kind: LegalDocumentKind,
+  id: number,
+  restoredFromId?: number
+) {
+  return new LegalDocumentRepository(db, kind).findOfficeRevision(
+    id,
+    restoredFromId
+  );
+}
+
+export async function compareOfficeDocumentRevisions(
+  kind: LegalDocumentKind,
+  fromId: number,
+  toId: number
+) {
+  const texts = await new LegalDocumentRepository(db, kind).findPublishedTexts([
+    fromId,
+    toId,
+  ]);
+  const before = texts.find(({ id }) => id === fromId);
+  const after = texts.find(({ id }) => id === toId);
+  if (!before || !after) return undefined;
+  return compareMarkdown(before.text, after.text);
 }
 
 export async function saveOfficeDocument(
+  actorId: number,
   kind: LegalDocumentKind,
   text: string,
-  id?: number,
-  previousText?: string,
-  actorId?: number,
-  key?: string
+  {
+    id,
+    previousText,
+    key,
+  }: { id?: number; previousText?: string; key?: string }
 ) {
   assertDocumentText(text);
   return db.transaction(async (tx) => {
     const documents = new LegalDocumentRepository(tx, kind);
-    if (!id && actorId) {
+    if (!id) {
       const result = await runOfficeCommandOnce(
         tx,
         actorId,
@@ -41,15 +75,13 @@ export async function saveOfficeDocument(
       );
       return documents.find(result.id);
     }
-    const document = id
-      ? await documents.updateDraft(id, text, previousText ?? '')
-      : await documents.createDraft(text);
+    const document = await documents.updateDraft(id, text, previousText ?? '');
     if (!document)
       throw new OfficeError(
         'Редакция изменилась. Загрузите актуальный черновик.',
         true
       );
-    if (actorId && previousText !== text)
+    if (previousText !== text)
       await officeAudit(tx, actorId, 'documentDraft', document.id, {
         kind,
         from: previousText ?? null,

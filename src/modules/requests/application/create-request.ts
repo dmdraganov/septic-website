@@ -76,10 +76,9 @@ export function createPublicRequest(
       input.consentVersionId
     );
     const saved =
-      (await requests.insertWithHistory(
-        createRequestSchema.parse(dto),
-        submission
-      )) ?? (await requests.findPublicSubmission(submission));
+      (await requests.insertWithHistory(createRequestSchema.parse(dto), {
+        publicSubmission: submission,
+      })) ?? (await requests.findPublicSubmission(submission));
     if (!saved) throw new Error('Public request was not saved');
     return { kind: 'saved', ...saved } as const;
   });

@@ -3,10 +3,7 @@ import { officeAudit } from '@/shared/infra/db/office-operation';
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
 import { normalizePhone } from '@/shared/domain/phone';
 import { type DbClient } from '@/shared/infra/db/db';
-import {
-  requestsTable,
-  requestStatusHistoryTable,
-} from '@/shared/infra/db/schema';
+import { RequestRepository } from '@/modules/requests/infra/repositories/request.repo';
 import { type OfficeCommand } from '../domain/office-command';
 import type { OfficeCommandResult } from '@/shared/domain/office-operation';
 import { event, moscowTime } from './office-request-state';
@@ -43,9 +40,8 @@ export async function createManualOfficeRequest(
     throw new OfficeError(
       'Эта редакция ещё не действовала в момент подтверждения. Получите согласие заново.'
     );
-  const [request] = await tx
-    .insert(requestsTable)
-    .values({
+  const request = await new RequestRepository(tx).insertWithHistory(
+    {
       name: command.name,
       phone,
       topicId: command.topicId,
@@ -54,11 +50,10 @@ export async function createManualOfficeRequest(
       text: command.text || null,
       source: command.source,
       consentDocumentId: consent.id,
-    })
-    .returning();
-  await tx
-    .insert(requestStatusHistoryTable)
-    .values({ requestId: request.id, status: 'new', changedBy: actorId });
+    },
+    { changedBy: actorId }
+  );
+  if (!request) throw new Error('Manual request was not saved');
   await event(tx, actorId, request.id, 'consent', command.evidence, {
     channel: command.source,
     version: consent.id,

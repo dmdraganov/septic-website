@@ -10,7 +10,6 @@ import { Skeleton } from '@/shared/presentation/components/Skeleton';
 
 export function officeVisitStatus(visit: {
   status: keyof typeof visitLabels;
-  crewId: number | null;
   endsAt: Date | null;
   address: string | null;
   contact: string | null;
@@ -18,7 +17,7 @@ export function officeVisitStatus(visit: {
   return {
     label:
       visit.status === 'scheduled' &&
-      (!visit.crewId || !visit.endsAt || !visit.address || !visit.contact)
+      (!visit.endsAt || !visit.address || !visit.contact)
         ? 'Уточнить выезд'
         : visitLabels[visit.status],
     tone:

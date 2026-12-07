@@ -1,11 +1,32 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { PassThrough } from 'node:stream';
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import { isValidElement, type ReactNode, type ReactElement } from 'react';
 import { renderToPipeableStream } from 'react-dom/server';
 import { loadEnvConfig } from '@next/env';
 
 loadEnvConfig(process.cwd());
+
+const load = createRequire(import.meta.url);
+const previousCssLoader = load.extensions['.css'];
+before(() => {
+  // Node renders these components without the Next.js CSS pipeline.
+  load.extensions['.css'] = (module) => {
+    module.exports = new Proxy(
+      {},
+      {
+        get: (_, name) =>
+          typeof name === 'string' && name !== '__esModule' ? name : undefined,
+      }
+    );
+  };
+});
+
+after(() => {
+  if (previousCssLoader) load.extensions['.css'] = previousCssLoader;
+  else delete load.extensions['.css'];
+});
 
 type NodeProps = {
   children?: ReactNode;
@@ -49,7 +70,6 @@ test('dashboard exposes real headings and queue labels before any data resolves'
     services: never,
     staff: never,
     topics: never,
-    crewDirectory: never,
   };
   const elements = descendants(DashboardContent({ search: {}, resources }));
   const titles = elements.map((node) => node.props.title).filter(Boolean);
@@ -92,7 +112,6 @@ test('an analytics region resolves while the visits region is still pending', as
     services: never,
     staff: never,
     topics: never,
-    crewDirectory: never,
   };
   const elements = descendants(DashboardContent({ search: {}, resources }));
   const chart = elements.find(
@@ -130,7 +149,7 @@ test(
     const { OfficeEquipmentDetail } =
       await import('./equipment/OfficeEquipmentDetail');
     const { OfficeProductEditor } =
-      await import('./catalog/OfficeProductEditor');
+      await import('@/modules/products/presentation/office/OfficeProductEditor');
 
     const id = 123;
     const search = {};

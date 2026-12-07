@@ -12,7 +12,6 @@ import {
 } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import {
-  crewsTable,
   requestsTable,
   requestTopicsTable,
   visitStatus,
@@ -24,11 +23,10 @@ import { totalRows } from './pagination';
 
 const activeVisit = inArray(visitsTable.status, ['scheduled', 'confirmed']);
 
-export function crewBusyIntervals(
+export function busyVisitIntervals(
   day: string,
-  crewId: number,
-  visitId?: number,
-  endDay = day
+  endDay: string,
+  visitId?: number
 ) {
   return db
     .select({
@@ -39,7 +37,6 @@ export function crewBusyIntervals(
     .from(visitsTable)
     .where(
       and(
-        eq(visitsTable.crewId, crewId),
         activeVisit,
         lt(visitsTable.startsAt, dayStart(addDays(endDay, 1))),
         gt(visitsTable.endsAt, dayStart(day)),
@@ -52,7 +49,6 @@ export function crewBusyIntervals(
 export function visitRows(
   from: string,
   to: string,
-  crew?: number,
   filter?: string,
   allDays = false,
   page?: { limit: number; offset: number }
@@ -61,7 +57,6 @@ export function visitRows(
   const rows = db
     .select({
       visit: visitsTable,
-      crew: crewsTable.name,
       topic: requestTopicsTable.name,
       customer: requestsTable.name,
       total: page ? totalRows : sql<number>`0`,
@@ -72,7 +67,6 @@ export function visitRows(
       requestTopicsTable,
       eq(requestsTable.topicId, requestTopicsTable.id)
     )
-    .leftJoin(crewsTable, eq(crewsTable.id, visitsTable.crewId))
     .where(
       and(
         allDays
@@ -86,7 +80,6 @@ export function visitRows(
                 sql`coalesce(${visitsTable.endsAt} - interval '1 millisecond', ${visitsTable.startsAt})`,
                 dayStart(from)
               ),
-        crew ? eq(visitsTable.crewId, crew) : undefined,
         filter === 'pending'
           ? pendingConfirmation
           : filter === 'clarify'
@@ -94,11 +87,7 @@ export function visitRows(
             : filter === 'active'
               ? activeVisit
               : filter === 'workload'
-                ? and(
-                    activeVisit,
-                    isNotNull(visitsTable.crewId),
-                    isNotNull(visitsTable.endsAt)
-                  )
+                ? and(activeVisit, isNotNull(visitsTable.endsAt))
                 : status
                   ? eq(visitsTable.status, status)
                   : undefined
@@ -106,8 +95,4 @@ export function visitRows(
     )
     .orderBy(asc(visitsTable.startsAt), asc(visitsTable.id));
   return page ? rows.limit(page.limit).offset(page.offset) : rows;
-}
-
-export function crewRows() {
-  return db.select().from(crewsTable).orderBy(asc(crewsTable.name));
 }

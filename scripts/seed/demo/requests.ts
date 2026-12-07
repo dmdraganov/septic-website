@@ -5,7 +5,6 @@ import { moscowDate } from '@/modules/service-account/domain/service-account';
 import type { DbClient } from '@/shared/infra/db/db';
 import { officeAudit } from '@/shared/infra/db/office-operation';
 import {
-  crewsTable,
   equipmentTable,
   manualContactsTable,
   reminderPreferencesTable,
@@ -32,7 +31,6 @@ type DemoRequests = {
 };
 
 type Request = typeof requestsTable.$inferSelect;
-type Crew = typeof crewsTable.$inferSelect;
 
 export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
   const {
@@ -55,17 +53,6 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
     ...demo,
     textPrefix: 'Демо · ',
   });
-
-  const crewNames = ['Демо · Север', 'Демо · Юг'];
-  const crews = await tx
-    .insert(crewsTable)
-    .values(crewNames.map((name) => ({ name })))
-    .onConflictDoNothing({ target: crewsTable.name })
-    .returning();
-  if (crews.length !== crewNames.length) {
-    throw new Error('Одно из названий демобригад уже используется.');
-  }
-  const [north, south] = crews;
 
   const incoming = await request(
     topic.selection,
@@ -209,7 +196,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
       status: 'in_progress',
       assigneeId: managerId,
       updatedAt: at(-2),
-      scheduledAt: at(1, '11:00'),
+      scheduledAt: at(1, '13:00'),
       equipmentId: equipment2.id,
       productId: tanos5Id,
       address: address2,
@@ -259,14 +246,12 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
 
   function visit(
     row: Request,
-    crew: Crew,
     startsAt: Date,
     endsAt: Date,
     status: 'scheduled' | 'confirmed' | 'completed'
   ) {
     return {
       requestId: row.id,
-      crewId: crew.id,
       startsAt,
       endsAt,
       status,
@@ -278,15 +263,9 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
   const [firstVisit, secondVisit] = await tx
     .insert(visitsTable)
     .values([
-      visit(upcoming, north, at(1, '10:00'), at(1, '12:00'), 'scheduled'),
-      visit(confirmed, south, at(1, '11:00'), at(1, '13:00'), 'confirmed'),
-      visit(
-        installation,
-        north,
-        at(-16, '10:00'),
-        at(-16, '12:00'),
-        'completed'
-      ),
+      visit(upcoming, at(1, '10:00'), at(1, '12:00'), 'scheduled'),
+      visit(confirmed, at(1, '13:00'), at(1, '15:00'), 'confirmed'),
+      visit(installation, at(-16, '10:00'), at(-16, '12:00'), 'completed'),
     ])
     .returning();
 
@@ -358,7 +337,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
       requestId: upcoming.id,
       actorId: managerId,
       kind: 'visit',
-      text: 'Назначен выезд бригады.',
+      text: 'Назначен выезд.',
       details: { to: firstVisit },
       createdAt: at(-3),
     },

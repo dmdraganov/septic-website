@@ -7,7 +7,14 @@ import {
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
-import { officeAction } from '../office-actions';
+import {
+  closeRequest,
+  correctRequestOutcome,
+  finishRequest,
+  linkRequestEquipment,
+  reopenRequest,
+  saveRequestEstimate,
+} from './request-actions';
 import { Disclosure, money, officeHref, Panel, when } from '../office-ui';
 import { blank, reasonOptions } from './office-request-ui';
 
@@ -18,15 +25,6 @@ import type {
   ActiveVisit,
 } from './office-request-detail-types';
 
-export function RequestOutcomePanel(
-  props: Parameters<typeof RequestOutcomePanelBody>[0]
-) {
-  return (
-    <RequestOutcomePanelFrame>
-      <RequestOutcomePanelBody {...props} />
-    </RequestOutcomePanelFrame>
-  );
-}
 export function RequestOutcomePanelFrame({
   children,
 }: {
@@ -46,7 +44,6 @@ export function RequestOutcomePanelBody({
   snapshot,
   purchase,
   visit,
-  visitCrew,
   now,
   today,
   products,
@@ -60,7 +57,6 @@ export function RequestOutcomePanelBody({
   snapshot: RequestSnapshot;
   purchase: boolean;
   visit: ActiveVisit | undefined;
-  visitCrew: string | null | undefined;
   now: Date;
   today: string;
   products: Products;
@@ -86,7 +82,10 @@ export function RequestOutcomePanelBody({
             request.equipmentId ? 'Изменить установку' : 'Привязать установку'
           }
         >
-          <OfficeForm action={officeAction} submit="Привязать установку">
+          <OfficeForm
+            action={linkRequestEquipment}
+            submit="Привязать установку"
+          >
             <Hidden fields={{ ...snapshot, operation: 'linkEquipment' }} />
             <Field
               name="equipmentId"
@@ -118,7 +117,7 @@ export function RequestOutcomePanelBody({
           title={purchase ? 'Подтвердить покупку' : 'Завершить заявку'}
         >
           <OfficeForm
-            action={officeAction}
+            action={finishRequest}
             protectChanges
             submit={purchase ? 'Подтвердить покупку' : 'Завершить заявку'}
             confirmation={
@@ -143,7 +142,6 @@ export function RequestOutcomePanelBody({
                   <time dateTime={visit.startsAt.toISOString()}>
                     {when.format(visit.startsAt)}
                   </time>
-                  {visitCrew ? ' · ' + visitCrew : ' · Бригада не назначена'}
                 </p>
                 <Field
                   name="visitOutcome"
@@ -230,7 +228,7 @@ export function RequestOutcomePanelBody({
       {active && (
         <Disclosure title="Закрыть без результата">
           <OfficeForm
-            action={officeAction}
+            action={closeRequest}
             submit="Закрыть заявку"
             confirmation={
               visit
@@ -265,7 +263,7 @@ export function RequestOutcomePanelBody({
       {!active && admin && (
         <Disclosure title="Исправить записанный итог">
           <OfficeForm
-            action={officeAction}
+            action={correctRequestOutcome}
             submit="Сохранить исправление"
             protectChanges
           >
@@ -335,7 +333,7 @@ export function ReopenRequestPanel({
       {admin && request.status === 'cancelled' && (
         <Panel title="Вернуть заявку в работу">
           <OfficeForm
-            action={officeAction}
+            action={reopenRequest}
             submit="Вернуть в работу"
             protectChanges
           >
@@ -380,7 +378,7 @@ export function RequestEstimatePanel({
       </dl>
       <Disclosure title="Сохранить согласованные суммы">
         <OfficeForm
-          action={officeAction}
+          action={saveRequestEstimate}
           submit="Сохранить смету"
           protectChanges
         >

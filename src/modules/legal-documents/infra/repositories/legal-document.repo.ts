@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { DbClient } from '@/shared/infra/db/db';
 import {
   consentDocumentsTable,
@@ -36,13 +36,54 @@ export class LegalDocumentRepository {
     return documents.at(0);
   }
 
-  list() {
+  listRevisions() {
     const table = this.table;
     return this.client
-      .select({ document: table, publisher: usersTable.name })
+      .select({
+        document: { id: table.id, publishedAt: table.publishedAt },
+        publisher: usersTable.name,
+      })
       .from(table)
       .leftJoin(usersTable, eq(table.publisherId, usersTable.id))
       .orderBy(desc(table.publishedAt), desc(table.id));
+  }
+
+  async findOfficeRevision(id: number, restoredFromId?: number) {
+    const table = this.table;
+    const current = this.client
+      .select({ id: table.id })
+      .from(table)
+      .where(isNotNull(table.publishedAt))
+      .orderBy(desc(table.publishedAt), desc(table.id))
+      .limit(1);
+    const restoredFrom =
+      restoredFromId && restoredFromId !== id
+        ? this.client
+            .select({ id: table.id })
+            .from(table)
+            .where(
+              and(eq(table.id, restoredFromId), isNotNull(table.publishedAt))
+            )
+        : sql`null`;
+    const [revision] = await this.client
+      .select({
+        id: table.id,
+        text: table.text,
+        publishedAt: table.publishedAt,
+        currentId: sql<number | null>`${current}`,
+        restoredFromId: sql<number | null>`${restoredFrom}`,
+      })
+      .from(table)
+      .where(eq(table.id, id));
+    return revision;
+  }
+
+  findPublishedTexts(ids: [number, number]) {
+    const table = this.table;
+    return this.client
+      .select({ id: table.id, text: table.text })
+      .from(table)
+      .where(and(inArray(table.id, ids), isNotNull(table.publishedAt)));
   }
 
   async find(id: number, lock = false) {
@@ -50,6 +91,17 @@ export class LegalDocumentRepository {
     const query = this.client.select().from(table).where(eq(table.id, id));
     const [document] = await (lock ? query.for('update') : query);
     return document;
+  }
+
+  async findDraftByText(text: string) {
+    const table = this.table;
+    const [draft] = await this.client
+      .select({ id: table.id })
+      .from(table)
+      .where(and(isNull(table.publishedAt), eq(table.text, text)))
+      .orderBy(desc(table.id))
+      .limit(1);
+    return draft;
   }
 
   async createDraft(text: string) {

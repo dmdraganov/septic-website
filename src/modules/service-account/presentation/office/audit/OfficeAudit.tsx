@@ -263,8 +263,6 @@ function auditTarget(
   } else if (entity === 'request' && numericId) {
     href = officeHref('/admin/requests/' + numericId, { back });
     if (operation === 'issueReviewInvite') href += '#review-invitation';
-  } else if (entity === 'crew' && numericId) {
-    href = '/admin/visits/crews#crew-' + numericId;
   }
   return href ? <Link href={href}>{label}</Link> : label;
 }

@@ -41,8 +41,14 @@ export class RequestRepository {
 
   async insertWithHistory(
     input: CreateRequestDto,
-    publicSubmission?: PublicSubmission
+    options?: { publicSubmission: PublicSubmission } | { changedBy: number }
   ) {
+    const publicSubmission =
+      options && 'publicSubmission' in options
+        ? options.publicSubmission
+        : undefined;
+    const changedBy =
+      options && 'changedBy' in options ? options.changedBy : undefined;
     const insert = this.db.insert(requestsTable).values(
       publicSubmission
         ? {
@@ -53,12 +59,12 @@ export class RequestRepository {
         : input
     );
     const [request] = await (
-      publicSubmission
-        ? insert.onConflictDoNothing({
-            target: requestsTable.publicSubmissionId,
-          })
+      changedBy !== undefined
+        ? insert
         : insert.onConflictDoNothing({
-            target: [requestsTable.userId, requestsTable.submissionId],
+            target: publicSubmission
+              ? requestsTable.publicSubmissionId
+              : [requestsTable.userId, requestsTable.submissionId],
           })
     ).returning({
       id: requestsTable.id,
@@ -71,6 +77,7 @@ export class RequestRepository {
       requestId: request.id,
       status: request.status,
       changedAt: request.createdAt,
+      changedBy,
     });
     return { id: request.id };
   }

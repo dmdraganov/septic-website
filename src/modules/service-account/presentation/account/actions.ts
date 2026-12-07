@@ -5,12 +5,9 @@ import { getSessionUser } from '@/modules/auth/presentation/http-session';
 import { isSessionStoreUnavailable } from '@/modules/auth/domain/auth-error';
 import { sessionUnavailableMessage } from '@/modules/auth/presentation/session-failure';
 import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
-import { db } from '@/shared/infra/db/db';
-import { eq } from 'drizzle-orm';
-import { reenableReminderChannels } from '../../infra/reminder-queue';
-import { reminderPreferencesTable, usersTable } from '@/shared/infra/db/schema';
 import { accountSections } from '@/shared/presentation/data/account-sections';
 import { createRepeatRequest } from '../../application/repeat-request';
+import { updateReminderPreferences } from '../../application/update-reminder-preferences';
 import { repeatSubmissionSchema } from '../../domain/repeat-request';
 import { reminderPreferencesSchema } from '../../domain/service-account';
 
@@ -57,27 +54,7 @@ export async function saveReminderPreferences(input: unknown) {
       } as const;
     if (parsed.data.email && !user.emailVerifiedAt)
       return { ok: false, message: 'Сначала подтвердите почту.' } as const;
-    await db.transaction(async (tx) => {
-      await tx
-        .select({ id: usersTable.id })
-        .from(usersTable)
-        .where(eq(usersTable.id, user.id))
-        .for('no key update');
-      await tx
-        .insert(reminderPreferencesTable)
-        .values({ userId: user.id, ...parsed.data })
-        .onConflictDoUpdate({
-          target: reminderPreferencesTable.userId,
-          set: parsed.data,
-        });
-      await reenableReminderChannels(
-        tx,
-        user.id,
-        (['account', 'email'] as const).filter(
-          (channel) => parsed.data[channel]
-        )
-      );
-    });
+    await updateReminderPreferences(user.id, parsed.data);
     revalidatePath(accountSections.reminders.href);
     return { ok: true } as const;
   } catch (error) {

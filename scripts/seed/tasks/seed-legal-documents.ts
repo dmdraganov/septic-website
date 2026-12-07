@@ -22,12 +22,11 @@ export async function seedLegalDocuments(db: DbClient) {
   const templates = initialLegalDocumentTemplates();
   for (const kind of Object.keys(legalDocuments) as LegalDocumentKind[]) {
     const documents = new LegalDocumentRepository(db, kind);
-    const rows = await documents.list();
-    if (rows.some(({ document }) => document.publishedAt)) continue;
+    if (await documents.findCurrent()) continue;
 
     const template = templates[kind];
-    const draft = rows.find(({ document }) => document.text === template);
-    if (draft) await documents.publishDraft(draft.document.id, null);
+    const draft = await documents.findDraftByText(template);
+    if (draft) await documents.publishDraft(draft.id, null);
     else await documents.createPublished(template);
   }
 }

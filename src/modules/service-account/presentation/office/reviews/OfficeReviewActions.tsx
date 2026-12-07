@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from 'react';
 import { OfficeForm } from '../OfficeForm';
-import { officeAction } from '../office-actions';
 
 const reviewFeedback = createContext<(message: string) => void>(() => {});
 
@@ -35,16 +34,17 @@ export function OfficeReviewFeedback({ children }: { children: ReactNode }) {
   );
 }
 
-export function OfficeReviewAction(
-  props: Omit<ComponentProps<typeof OfficeForm>, 'action'>
-) {
+export function OfficeReviewAction({
+  action,
+  ...props
+}: ComponentProps<typeof OfficeForm>) {
   const report = useContext(reviewFeedback);
   return (
     <OfficeForm
       {...props}
       snapshotFields={['expectedState']}
       action={async (data) => {
-        const response = await officeAction(data);
+        const response = await action(data);
         if (!response.error && response.message && !response.copy) {
           report(response.message);
           return {};

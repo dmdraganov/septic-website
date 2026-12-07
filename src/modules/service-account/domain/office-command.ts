@@ -26,10 +26,6 @@ const amount = z
   .regex(/^\d{1,10}([.,]\d{1,2})?$|^$/, 'Укажите сумму в рублях');
 const revision = z.coerce.number().int().nonnegative().max(2147483647);
 const key = z.uuid().optional();
-const checkbox = z
-  .union([z.literal('on'), z.boolean()])
-  .default(false)
-  .transform((value) => value === 'on' || value === true);
 const base = { requestId: id, revision: revision.optional() };
 const versioned = { ...base, visitId: id, version: id };
 export const officeCommandSchema = z.discriminatedUnion('operation', [
@@ -103,7 +99,6 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     key: z.uuid(),
     visitId: optionalId,
     version: optionalId,
-    crewId: id,
     startsAt: time,
     endsAt: time,
     address: line(255),
@@ -206,12 +201,6 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     operation: z.literal('clearService'),
     equipmentId: id,
     revision,
-  }),
-  z.object({
-    operation: z.literal('crew'),
-    name: line(100),
-    crewId: optionalId,
-    active: checkbox,
   }),
   z.object({
     operation: z.literal('role'),

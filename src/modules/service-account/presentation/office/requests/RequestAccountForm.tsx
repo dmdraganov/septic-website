@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HiddenFields } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
-import { officeAction } from '../office-actions';
+import { linkRequestAccount } from './request-actions';
 import type { RequestSnapshot } from './office-request-detail-types';
 import {
   OfficeAccountChoice,
@@ -52,7 +52,7 @@ export function RequestAccountForm({
 
   return (
     <OfficeForm
-      action={officeAction}
+      action={linkRequestAccount}
       submit="Привязать аккаунт"
       submitDisabled={!selected}
       confirmation={

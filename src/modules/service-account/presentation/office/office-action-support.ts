@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import z from 'zod';
 import { sessionCookieName } from '@/modules/auth/presentation/http-session';
+import { requireRole } from '@/modules/auth/application/require-role';
 import { ConsentRevisionChanged } from '@/modules/legal-documents/domain/consent-revision';
 import {
   AuthError,
@@ -13,6 +14,10 @@ import type { FormActionResult } from '@/shared/presentation/components/forms/fo
 
 export const token = async () =>
   (await cookies()).get(sessionCookieName)?.value;
+
+export async function requireOfficeAdmin() {
+  return requireRole(await token(), ['admin']);
+}
 
 export const positiveId = z.coerce.number().int().positive().max(2147483647);
 
@@ -49,6 +54,14 @@ export function failure(error: unknown): FormActionResult {
     return { error: 'У вашей роли нет прав для этого действия.' };
   const cause = error instanceof Error ? error.cause : undefined;
   if (cause && typeof cause === 'object' && 'code' in cause) {
+    if (
+      cause.code === '23P01' &&
+      'constraint' in cause &&
+      cause.constraint === 'service_visits_calendar_no_overlap'
+    ) {
+      const message = 'В календаре уже есть выезд на это время.';
+      return { error: message, fields: { startsAt: message }, reload: true };
+    }
     if (
       cause.code === '23505' &&
       'constraint' in cause &&

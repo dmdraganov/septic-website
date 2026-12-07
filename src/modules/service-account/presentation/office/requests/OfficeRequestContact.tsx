@@ -10,7 +10,11 @@ import {
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
-import { officeAction } from '../office-actions';
+import {
+  assignRequest,
+  changeRequestObject,
+  recordContact,
+} from './request-actions';
 import { RequestContactTask } from './RequestContactTask';
 import {
   datetimeField,
@@ -29,18 +33,8 @@ import type {
   RequestDetailData,
   RequestSnapshot,
   Staff,
-  LastContact,
 } from './office-request-detail-types';
 
-export function RequestContactPanel(
-  props: Parameters<typeof RequestContactPanelBody>[0]
-) {
-  return (
-    <RequestContactPanelFrame>
-      <RequestContactPanelBody {...props} />
-    </RequestContactPanelFrame>
-  );
-}
 export function RequestContactPanelFrame({
   children,
 }: {
@@ -51,26 +45,22 @@ export function RequestContactPanelFrame({
 export function RequestContactPanelBody({
   request,
   requestId,
-  lastContact,
   snapshot,
   active,
   actorId,
   staff,
   overdue,
-  sourceContact,
   contactDetails,
   back,
 }: {
   request: RequestDetailData['request'];
   requestId: number;
-  lastContact: LastContact | undefined;
   snapshot: RequestSnapshot;
   active: boolean;
   actorId: number;
-  staff: Staff | Promise<Staff>;
+  staff: Promise<Staff>;
   overdue: boolean;
-  sourceContact?: string;
-  contactDetails?: ReactNode;
+  contactDetails: ReactNode;
   back: string;
 }) {
   return (
@@ -122,30 +112,11 @@ export function RequestContactPanelBody({
             <dd>{request.text}</dd>
           </div>
         )}
-        {contactDetails ?? (
-          <>
-            {sourceContact && (
-              <div>
-                <dt>Контакт в мессенджере</dt>
-                <dd>{sourceContact}</dd>
-              </div>
-            )}
-            {lastContact && (
-              <div>
-                <dt>Последний контакт</dt>
-                <dd>
-                  {when.format(lastContact.at)}
-                  <br />
-                  {lastContact.entry.text}
-                </dd>
-              </div>
-            )}
-          </>
-        )}
+        {contactDetails}
       </dl>
       <Disclosure title="Уточнить объект заявки">
         <OfficeForm
-          action={officeAction}
+          action={changeRequestObject}
           submit="Сохранить объект"
           protectChanges
         >
@@ -175,14 +146,14 @@ export function RequestContactPanelBody({
           }
         >
           <OfficeForm
-            action={officeAction}
+            action={assignRequest}
             protectChanges
             submit={request.status === 'new' ? 'Взять в работу' : 'Сохранить'}
           >
             <Hidden fields={{ ...snapshot, operation: 'assign' }} />
             <div className="office-grid office-grid-two">
               <AsyncRegion
-                value={Promise.resolve(staff)}
+                value={staff}
                 fallback={
                   <FieldSkeleton
                     label="Ответственный"
@@ -216,7 +187,7 @@ export function RequestContactPanelBody({
       )}
       <Disclosure id="request-contact" title="Записать попытку контакта">
         <OfficeForm
-          action={officeAction}
+          action={recordContact}
           submit="Записать контакт"
           protectChanges
           resetOnSuccess
@@ -257,15 +228,6 @@ export function RequestContactPanelBody({
   );
 }
 
-export function RequestNotificationsPanel(
-  props: Parameters<typeof RequestNotificationsPanelBody>[0]
-) {
-  return (
-    <RequestNotificationsPanelFrame>
-      <RequestNotificationsPanelBody {...props} />
-    </RequestNotificationsPanelFrame>
-  );
-}
 export function RequestNotificationsPanelFrame({
   children,
 }: {
@@ -310,7 +272,7 @@ export function RequestNotificationsPanelBody({
               >
                 <p>{item.reason}</p>
                 <OfficeForm
-                  action={officeAction}
+                  action={recordContact}
                   submit="Записать результат"
                   protectChanges
                   resetOnSuccess

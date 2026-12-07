@@ -13,7 +13,6 @@ const labels: Record<string, string> = {
   status: 'Статус',
   startsAt: 'Начало выезда',
   endsAt: 'Окончание выезда',
-  crewId: 'Бригада',
   requestId: 'Заявка',
   equipmentId: 'Установка',
   userId: 'Аккаунт',
