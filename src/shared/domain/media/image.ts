@@ -5,6 +5,7 @@ export const imageMimeTypes = [
 ] as const;
 export const avatarMaxBytes = 2 * 1024 * 1024;
 export const productImageMaxBytes = 10 * 1024 * 1024;
+export const socialImageSize = { width: 1200, height: 630 } as const;
 
 export const mediaKinds = ['avatars', 'products', 'reviews'] as const;
 export type MediaKind = (typeof mediaKinds)[number];

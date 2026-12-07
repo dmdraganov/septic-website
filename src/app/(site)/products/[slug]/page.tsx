@@ -14,6 +14,7 @@ import { productStructuredData } from '@/modules/products/presentation/product-s
 import { slugSchema } from '@/modules/products/infra/models/slug';
 import { publicPageMetadata } from '@/shared/config/public-page-metadata';
 import { getSiteOrigin } from '@/shared/config/site-origin';
+import { mediaFilename } from '@/shared/domain/media/image';
 import { breadcrumbList } from '@/shared/presentation/structured-data/breadcrumbs';
 import { JsonLd } from '@/shared/presentation/structured-data/JsonLd';
 import { PageTitle } from '@/shared/presentation/widgets/PageTitle';
@@ -42,16 +43,30 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const result = await getProduct(slug);
   if (result.status === 'archived') {
-    return publicPageMetadata(`/products/${result.slug}`, {
-      title: unavailableTitle,
-      robots: { index: false, follow: true },
-    });
+    return publicPageMetadata(
+      `/products/${result.slug}`,
+      { title: unavailableTitle, robots: { index: false, follow: true } },
+      false
+    );
   }
   const { product } = result;
-  return publicPageMetadata(`/products/${product.slug}`, {
-    title: product.name,
-    description: product.description,
-  });
+  const photo = product.images.find(({ path }) =>
+    mediaFilename('products', path)
+  );
+
+  return publicPageMetadata(
+    `/products/${product.slug}`,
+    { title: product.name, description: product.description },
+    {
+      description:
+        product.description?.trim() ||
+        `Характеристики и описание модели «${product.name}» от Септимы.`,
+      image: photo && {
+        path: photo.path.replace(/\.webp$/, '.jpg'),
+        alt: photo.alt?.trim() || `Септик «${product.name}»`,
+      },
+    }
+  );
 }
 
 export default async function Product({ params }: Props) {

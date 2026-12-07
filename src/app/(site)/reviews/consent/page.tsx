@@ -8,7 +8,10 @@ const kind = 'review-publication';
 const { title, href } = legalDocuments[kind];
 
 export const dynamic = 'force-dynamic';
-export const metadata = publicPageMetadata(href, { title });
+export const metadata = publicPageMetadata(href, {
+  title,
+  description: 'Условия публикации отзывов о септиках «Септима».',
+});
 
 export default async function ReviewConsentPage({
   searchParams,
