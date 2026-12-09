@@ -2,7 +2,7 @@
 
 import { MessengerLinks } from '../components/contacts/MessengerLinks';
 import { serviceArea } from '../data/company';
-import { phone } from '../data/contacts';
+import { businessHours, phone } from '../data/contacts';
 import { Clock3, MapPin, Phone } from 'lucide-react';
 
 export function ContactDetails({
@@ -25,7 +25,7 @@ export function ContactDetails({
         <Clock3 aria-hidden="true" />
         <div>
           <span className="caption">Часы работы</span>
-          <p>С 9:00 до 19:00</p>
+          <p>{businessHours}</p>
         </div>
       </div>
       <div className="contact-item">

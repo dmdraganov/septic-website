@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import { OfficeListSkeleton } from '../OfficeSkeletons';
+import { OfficeCountSkeleton } from '../OfficeListCount';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
-import { OfficeFilterBar } from '../OfficeFilterBar';
+import { OfficeFilterBar, OfficeFilterGroup } from '../OfficeFilterBar';
 import Link from 'next/link';
 import { moscowDate } from '../../../domain/service-account';
 import {
@@ -15,11 +16,9 @@ import { visitRows } from '../../../infra/office/visits.queries';
 import { paginateOffice, rowTotal } from '../../../infra/office/pagination';
 import type { Search } from '@/modules/service-account/domain/office-search';
 import { visitLabels } from '../labels';
-import {
-  ActionField as Field,
-  HiddenFields as Hidden,
-} from '@/shared/presentation/components/forms/ActionForm';
+import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeDateField } from '../OfficeDateField';
+import styles from './visits.module.css';
 import {
   Empty,
   fullDay,
@@ -139,29 +138,29 @@ export function OfficeVisits({ search }: { search: Search }) {
         action={
           <Link
             className="action-button action-secondary"
-            href="/admin/requests?status=open"
+            href={officeHref('/admin/requests', {
+              status: 'open',
+              visitDay:
+                !allClarifications && !dateError && selectedDay >= today
+                  ? selectedDay
+                  : undefined,
+            })}
           >
-            Открытые заявки
+            {!allClarifications && !dateError && selectedDay >= today
+              ? 'Назначить на ' + calendarDay.format(dayStart(selectedDay))
+              : 'Открытые заявки'}
           </Link>
         }
       />
       <OfficeViewNav
-        label="Вид календаря"
+        label="Разделы выездов"
         items={[
           {
-            href: calendarHref(selectedWeek, addDays(selectedWeek, 6)),
-            label: (
-              <>
-                <span className="office-calendar-week">Неделя</span>
-                <span className="office-calendar-agenda">Список на неделю</span>
-              </>
-            ),
-            current: !single && !allClarifications && days.length === 7,
-          },
-          {
-            href: calendarHref(selectedDay, selectedDay),
-            label: 'День',
-            current: single,
+            href: allClarifications
+              ? calendarHref(selectedWeek, addDays(selectedWeek, 6))
+              : officeHref('/admin/visits', search),
+            label: 'Календарь',
+            current: !allClarifications,
           },
           {
             href: officeHref('/admin/visits', {
@@ -173,121 +172,159 @@ export function OfficeVisits({ search }: { search: Search }) {
           },
         ]}
       />
-      {!allClarifications && (
-        <OfficeFilterBar
-          action="/admin/visits"
-          label="Фильтры выездов"
-          search={search}
-          compact
-          openAdvanced={Boolean(dateError)}
-          reset={clearFilters}
-          hidden={<Hidden fields={{ period: single ? 'day' : undefined }} />}
-          filters={[
-            {
-              name: 'view',
-              label: 'Статус',
-              advanced: true,
-              value: statusLabel,
-            },
-          ]}
-          advanced={
-            <>
-              <OfficeDateField
-                name="from"
-                label={single ? 'Дата выездов' : 'Начало периода'}
-                initial={search.from || from}
-                error={
-                  dateError?.field === 'from' ? dateError.message : undefined
-                }
-              />
-              {!single && (
-                <OfficeDateField
-                  name="to"
-                  label="Конец периода"
-                  initial={search.to || to}
-                  error={
-                    dateError?.field === 'to' ? dateError.message : undefined
-                  }
-                />
-              )}
-              <Field
-                name="view"
-                label="Статус"
-                initial={filter}
-                options={statusOptions}
-              />
-            </>
-          }
-        />
-      )}
-      {!dateError && (
-        <Panel
-          className="office-visit-schedule"
-          id="visit-calendar"
-          title={
-            allClarifications
-              ? 'Выезды, требующие уточнения'
+      <Panel
+        className="office-visit-schedule"
+        id="visit-calendar"
+        title={
+          allClarifications
+            ? 'Выезды, требующие уточнения'
+            : dateError
+              ? 'Период выездов'
               : single
                 ? fullDay.format(dayStart(from))
                 : fullDay.format(dayStart(from)) +
                   ' — ' +
                   fullDay.format(dayStart(to))
-          }
-          count={
-            allClarifications
-              ? slot('count', <Skeleton className="h-4 w-8" />)
-              : undefined
-          }
-          action={
-            !allClarifications && (
-              <nav className="action-row" aria-label="Период выездов">
-                <Link href={previous}>
-                  {single
-                    ? 'Предыдущий день'
-                    : days.length === 7
-                      ? 'Предыдущая неделя'
-                      : 'Предыдущий период'}
-                </Link>
-                {(from !== currentStart || to !== currentEnd) && (
-                  <Link href={calendarHref(currentStart, currentEnd)}>
-                    Сегодня
+        }
+        count={
+          allClarifications ? slot('count', <OfficeCountSkeleton />) : undefined
+        }
+        action={
+          !allClarifications && (
+            <div className={styles.calendarControls}>
+              <OfficeViewNav
+                label="Вид календаря"
+                switcher
+                items={[
+                  {
+                    href: calendarHref(selectedWeek, addDays(selectedWeek, 6)),
+                    label: 'Неделя',
+                    current: !single && days.length === 7,
+                  },
+                  {
+                    href: calendarHref(selectedDay, selectedDay),
+                    label: 'День',
+                    current: single,
+                  },
+                ]}
+              />
+              {!dateError && (
+                <nav className="action-row" aria-label="Период выездов">
+                  <Link href={previous}>
+                    {single
+                      ? 'Предыдущий день'
+                      : days.length === 7
+                        ? 'Предыдущая неделя'
+                        : 'Предыдущий период'}
                   </Link>
-                )}
-                <Link href={next}>
-                  {single
-                    ? 'Следующий день'
-                    : days.length === 7
-                      ? 'Следующая неделя'
-                      : 'Следующий период'}
-                </Link>
-              </nav>
-            )
-          }
-        >
-          {allClarifications ? (
-            slot('calendar', <LinesSkeleton lines={5} />)
-          ) : (
-            <div className="office-calendar" data-single={single}>
-              {days.map((day) => (
-                <section
-                  className="office-calendar-day"
-                  data-today={day === today}
-                  key={day}
-                >
+                  {(from !== currentStart || to !== currentEnd) && (
+                    <Link href={calendarHref(currentStart, currentEnd)}>
+                      Сегодня
+                    </Link>
+                  )}
+                  <Link href={next}>
+                    {single
+                      ? 'Следующий день'
+                      : days.length === 7
+                        ? 'Следующая неделя'
+                        : 'Следующий период'}
+                  </Link>
+                </nav>
+              )}
+            </div>
+          )
+        }
+      >
+        {!allClarifications && (
+          <OfficeFilterBar
+            action="/admin/visits"
+            label="Фильтры выездов"
+            search={search}
+            openAdvanced={Boolean(dateError)}
+            reset={clearFilters}
+            context={{ period: single ? 'day' : undefined }}
+            filters={[
+              {
+                name: 'view',
+                label: 'Статус',
+                value: statusLabel,
+              },
+            ]}
+            advanced={
+              <>
+                <OfficeFilterGroup title="Период">
+                  <OfficeDateField
+                    name="from"
+                    label={single ? 'Дата выездов' : 'Начало периода'}
+                    initial={search.from || from}
+                    error={
+                      dateError?.field === 'from'
+                        ? dateError.message
+                        : undefined
+                    }
+                  />
                   {!single && (
-                    <h3>
+                    <OfficeDateField
+                      name="to"
+                      label="Конец периода"
+                      initial={search.to || to}
+                      error={
+                        dateError?.field === 'to'
+                          ? dateError.message
+                          : undefined
+                      }
+                    />
+                  )}
+                </OfficeFilterGroup>
+                <Field
+                  name="view"
+                  label="Статус"
+                  initial={filter}
+                  options={statusOptions}
+                />
+              </>
+            }
+          />
+        )}
+        {allClarifications ? (
+          slot('calendar', <OfficeListSkeleton />)
+        ) : !dateError ? (
+          <div
+            className={'office-calendar' + (single ? '' : ' ' + styles.week)}
+            data-single={single || undefined}
+          >
+            {days.map((day) => (
+              <section
+                className="office-calendar-day"
+                data-today={day === today}
+                key={day}
+              >
+                {!single && (
+                  <h3>
+                    <Link
+                      className={styles.dayLink}
+                      href={calendarHref(day, day)}
+                      aria-label={`${calendarDay.format(dayStart(day))} — выезды за день`}
+                    >
                       <time dateTime={day}>
                         {calendarDay.format(dayStart(day))}
                       </time>
-                    </h3>
-                  )}
-                  {slot('days', <LinesSkeleton />, day)}
-                </section>
-              ))}
-            </div>
-          )}
-        </Panel>
-      )}
+                    </Link>
+                  </h3>
+                )}
+                {slot(
+                  'days',
+                  <>
+                    {day === today && <small>Сегодня</small>}
+                    <Skeleton className="office-calendar-placeholder" />
+                  </>,
+                  day
+                )}
+              </section>
+            ))}
+          </div>
+        ) : null}
+      </Panel>
     </>
   );
 }
@@ -446,6 +483,21 @@ function VisitDayContent({
                   {visit.address && <small>{visit.address}</small>}
                   <Status tone={status.tone}>{status.label}</Status>
                 </Link>
+                {(visit.status === 'scheduled' ||
+                  visit.status === 'confirmed') &&
+                  visit.startsAt <= new Date() && (
+                    <Link
+                      className="office-text-link"
+                      href={
+                        officeHref('/admin/requests/' + visit.requestId, {
+                          back: back + '#' + anchor,
+                          focus: 'outcome',
+                        }) + '#request-outcome'
+                      }
+                    >
+                      Записать итог выезда
+                    </Link>
+                  )}
               </li>
             );
           })}

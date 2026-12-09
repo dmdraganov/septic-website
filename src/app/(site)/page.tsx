@@ -12,7 +12,11 @@ import { siteStructuredData } from '@/shared/presentation/structured-data/site';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = publicPageMetadata('/');
+export const metadata = publicPageMetadata('/', {
+  title: { absolute: 'Септики для дома и дачи в Москве и области — Септима' },
+  description:
+    'Подберите септик для частного дома или дачи в Москве и Московской области. Сравните модели по числу пользователей, способу отвода воды и цене.',
+});
 
 export default function Home() {
   const origin = getSiteOrigin();

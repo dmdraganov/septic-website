@@ -1,5 +1,6 @@
 import { images } from '@/shared/presentation/data/images';
 import Image from 'next/image';
+import Link from 'next/link';
 import aboutStyles from '../about.module.css';
 
 export function CompanyIntro() {
@@ -26,11 +27,9 @@ export function CompanyIntro() {
           пользователей, расход воды, грунт и место отвода. Предлагаем модель и
           согласовываем комплектацию, доставку и монтаж.
         </p>
-        <p>
-          Сначала знакомимся с вашей задачей: сколько человек живёт в доме, как
-          используется вода и что известно об участке. Затем предлагаем
-          оборудование и согласовываем понятный состав работ.
-        </p>
+        <Link className="text-button" href="/#products">
+          Смотреть каталог септиков
+        </Link>
       </div>
     </section>
   );

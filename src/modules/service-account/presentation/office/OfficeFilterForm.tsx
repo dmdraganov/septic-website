@@ -9,6 +9,7 @@ import {
   type ComponentProps,
 } from 'react';
 import { useRouter } from 'next/navigation';
+import { ArrowDownUp, ChevronDown } from 'lucide-react';
 import { OfficeSearchSubmit } from './OfficeSearchSubmit';
 import {
   actionFieldErrors,
@@ -20,7 +21,7 @@ import { officeFilterSchema } from './search-params';
 type FilterFormProps = Omit<
   ComponentProps<'form'>,
   'action' | 'method' | 'onSubmit'
-> & { action: string; preserveScroll?: boolean };
+> & { action: string; preserveScroll?: boolean; onApplied?: () => void };
 
 const filterPending = createContext(false);
 
@@ -28,10 +29,12 @@ export function OfficeFilterSubmit({
   children,
   pendingLabel = 'Применяем…',
   search = false,
+  iconOnly = false,
 }: {
   children: string;
   pendingLabel?: string;
   search?: boolean;
+  iconOnly?: boolean;
 }) {
   const pending = useContext(filterPending);
   return (
@@ -40,7 +43,35 @@ export function OfficeFilterSubmit({
       label={children}
       pendingLabel={pendingLabel}
       search={search}
+      iconOnly={iconOnly}
     />
+  );
+}
+
+export function OfficeFilterSort({
+  initial,
+  options,
+}: {
+  initial?: string;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <label className="office-filter-sort">
+      <span className="sr-only">Сортировка</span>
+      <ArrowDownUp size={17} aria-hidden />
+      <select
+        name="sort"
+        defaultValue={initial ?? ''}
+        onChange={(event) => event.currentTarget.form?.requestSubmit()}
+      >
+        {options.map(({ value, label }) => (
+          <option value={value} key={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown size={16} aria-hidden />
+    </label>
   );
 }
 
@@ -48,6 +79,7 @@ export function OfficeFilterForm({
   action,
   children,
   preserveScroll,
+  onApplied,
   ...props
 }: FilterFormProps) {
   const router = useRouter();
@@ -94,6 +126,7 @@ export function OfficeFilterForm({
                 scroll: preserveScroll ? false : undefined,
               })
             );
+            onApplied?.();
           },
           (fields) => {
             setFormError(!focusInvalidActionField(form, fields));

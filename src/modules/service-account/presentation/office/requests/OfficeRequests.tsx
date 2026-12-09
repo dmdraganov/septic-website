@@ -1,16 +1,20 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
+import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
+import { notFound } from 'next/navigation';
 import { OfficeListCount } from '../OfficeListCount';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import { formatPhoneInput } from '@/shared/presentation/lib/phone-input';
 import { TableSkeleton } from '../office-ui';
 import {
   OfficeFilterBar,
+  OfficeFilterGroup,
   OfficeFilterOption,
   officeFilterPeriod,
-  recentFirstSort,
 } from '../OfficeFilterBar';
 import { OfficeSearchField } from '../OfficeSearchField';
 import {
+  dayStart,
   officeDateRangeError,
   parseOfficeDate,
 } from '../../../domain/office-date';
@@ -26,23 +30,33 @@ import {
 } from '../../../domain/office-request';
 import { requestLabels, sources } from '../labels';
 import { requestList } from '../../../infra/office/requests.queries';
+import { equipmentOverview } from '../../../infra/office/equipment.queries';
 import {
   requestTopics,
   staffDirectory,
 } from '../../../infra/office/lookups.queries';
-import { type Search } from '@/modules/service-account/domain/office-search';
+import {
+  officeClientPath,
+  officeReturnHref,
+  type Search,
+} from '@/modules/service-account/domain/office-search';
 import {
   ActionField as Field,
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
-import { createManualRequest } from './request-actions';
-import { OfficeRequestSource } from './OfficeRequestSource';
 import {
+  createManualRequest,
+  findManualRequestMatches,
+} from './request-actions';
+import { ManualRequestFields } from './ManualRequestFields';
+import {
+  calendarDate,
   DataTable,
   Empty,
   Heading,
   officeHref,
+  officeTableSort,
   Panel,
   Status,
   when,
@@ -71,7 +85,9 @@ export function OfficeRequestList({
     'Следующий контакт',
   ];
 
-  const search = normalizeRequestQueueFilters(input);
+  const search = normalizeRequestQueueFilters(
+    input.visitDay ? { ...input, status: 'open' } : input
+  );
   const listPromise = requestList(search, actorId);
   const staffPromise = staffDirectory();
   const topicsPromise = requestTopics();
@@ -92,6 +108,56 @@ export function OfficeRequestList({
   );
   const path = '/admin/requests';
   const href = officeHref(path, search);
+  const overdueQueue = view === 'overdue';
+  const sorting = officeTableSort(
+    path,
+    search,
+    overdueQueue
+      ? [
+          {
+            column: 'Следующий контакт',
+            value: '',
+            label: 'По ближайшему сроку',
+            direction: 'ascending',
+          },
+          {
+            column: 'Поступила',
+            value: 'newest',
+            label: 'Сначала новые',
+            direction: 'descending',
+          },
+          {
+            column: 'Поступила',
+            value: 'oldest',
+            label: 'Сначала старые',
+            direction: 'ascending',
+          },
+        ]
+      : [
+          {
+            column: 'Поступила',
+            value: '',
+            label: 'Сначала новые',
+            direction: 'descending',
+          },
+          {
+            column: 'Поступила',
+            value: 'oldest',
+            label: 'Сначала старые',
+            direction: 'ascending',
+          },
+        ]
+  );
+  const table = {
+    columns: requestColumns,
+    columnWidths: [28, 16, 16, 18, 22],
+    sortColumns: sorting.columns,
+  };
+  const visitDay = parseOfficeDate(search.visitDay);
+  const clientBack = officeReturnHref(search.back, [
+    '/admin/clients',
+    officeClientPath,
+  ]);
   const hasFilters = Boolean(
     search.q ||
     search.status ||
@@ -110,15 +176,49 @@ export function OfficeRequestList({
     parseOfficeDate(search.from),
     parseOfficeDate(search.to)
   );
+  const closedDateError = officeDateRangeError(
+    search.closedFrom,
+    search.closedTo,
+    parseOfficeDate(search.closedFrom),
+    parseOfficeDate(search.closedTo)
+  );
   return (
     <>
       <Heading
         title="Заявки"
+        description={
+          visitDay
+            ? 'Выберите заявку для выезда ' +
+              calendarDate.format(dayStart(visitDay))
+            : clientBack && search.assignee
+              ? 'Открытые заявки сотрудника'
+              : undefined
+        }
+        back={
+          visitDay
+            ? {
+                href: officeHref('/admin/visits', {
+                  from: visitDay,
+                  to: visitDay,
+                }),
+                label: 'К календарю',
+              }
+            : clientBack
+              ? {
+                  href: clientBack,
+                  label: clientBack.startsWith('/admin/access/')
+                    ? 'К роли сотрудника'
+                    : 'К клиентам',
+                }
+              : undefined
+        }
         action={
-          <Link className="action-button" href="/admin/requests/new">
-            <ClipboardPlus size={19} aria-hidden />
-            Новая заявка
-          </Link>
+          !visitDay && (
+            <Link className="action-button" href="/admin/requests/new">
+              <ClipboardPlus size={19} aria-hidden />
+              Новая заявка
+            </Link>
+          )
         }
       />
       <OfficeViewNav
@@ -140,30 +240,23 @@ export function OfficeRequestList({
         action={path}
         label="Поиск и фильтры заявок"
         search={search}
-        compact
-        sort={
-          view === 'overdue'
-            ? [
-                { value: '', label: 'По сроку контакта' },
-                { value: 'newest', label: 'Сначала новые' },
-                ...recentFirstSort.slice(1),
-              ]
-            : recentFirstSort
-        }
-        reset={{ view }}
-        hidden={
-          <Hidden
-            fields={{
-              view,
-            }}
+        searchField={
+          <OfficeSearchField
+            name="q"
+            label="Поиск заявки"
+            placeholder="Номер, телефон или адрес"
+            initial={search.q}
           />
         }
+        sort={sorting.options}
+        sortInTable
+        reset={{ view, visitDay, back: clientBack }}
+        context={{ view, visitDay, back: clientBack }}
         filters={[
           { name: 'q', label: 'Поиск' },
           {
             name: 'status',
             label: 'Статус',
-            advanced: true,
             value:
               search.status === 'open'
                 ? 'Открытые'
@@ -172,7 +265,6 @@ export function OfficeRequestList({
           {
             name: 'assignee',
             label: 'Ответственный',
-            advanced: true,
             value: search.assignee && (
               <OfficeFilterOption id={search.assignee} options={staffPromise} />
             ),
@@ -180,7 +272,6 @@ export function OfficeRequestList({
           {
             name: 'topic',
             label: 'Тема',
-            advanced: true,
             value: search.topic && (
               <OfficeFilterOption id={search.topic} options={topicsPromise} />
             ),
@@ -188,7 +279,6 @@ export function OfficeRequestList({
           {
             name: 'source',
             label: 'Источник',
-            advanced: true,
             value: allSources.find(({ value }) => value === search.source)
               ?.label,
           },
@@ -196,130 +286,147 @@ export function OfficeRequestList({
             name: 'from',
             related: ['to'],
             label: 'Период поступления',
-            advanced: true,
             value: officeFilterPeriod(search.from, search.to),
           },
           {
             name: 'closedFrom',
             related: ['closedTo'],
             label: 'Период закрытия',
-            advanced: true,
             value: officeFilterPeriod(search.closedFrom, search.closedTo),
           },
           {
             name: 'reason',
             label: 'Причина закрытия',
-            advanced: true,
             value: closeReasons[search.reason as keyof typeof closeReasons],
           },
         ]}
-        openAdvanced={Boolean(dateError)}
+        openAdvanced={Boolean(dateError || closedDateError)}
         advanced={
           <>
-            <Field
-              name="status"
-              label="Статус"
-              initial={search.status}
-              options={[
-                {
-                  value: '',
-                  label: openQueue ? 'Все открытые статусы' : 'Все статусы',
-                },
-                ...(openQueue ? [] : [{ value: 'open', label: 'Открытые' }]),
-                ...Object.entries(requestLabels)
-                  .filter(
-                    ([key]) =>
-                      key !== 'scheduled' &&
-                      (!openQueue || !isClosedRequest(key))
-                  )
-                  .map(([value, label]) => ({ value, label })),
-              ]}
-            />
-            {view !== 'mine' && view !== 'unassigned' && (
+            <OfficeFilterGroup title="Заявка">
+              <Field
+                name="status"
+                label="Статус"
+                initial={search.status}
+                options={[
+                  {
+                    value: '',
+                    label: openQueue ? 'Все открытые статусы' : 'Все статусы',
+                  },
+                  ...(openQueue ? [] : [{ value: 'open', label: 'Открытые' }]),
+                  ...Object.entries(requestLabels)
+                    .filter(
+                      ([key]) =>
+                        key !== 'scheduled' &&
+                        (!openQueue || !isClosedRequest(key))
+                    )
+                    .map(([value, label]) => ({ value, label })),
+                ]}
+              />
+              {view !== 'mine' && view !== 'unassigned' && (
+                <AsyncRegion
+                  value={staffPromise}
+                  resetKey={JSON.stringify(search)}
+                  fallback={
+                    <FieldSkeleton
+                      label="Ответственный"
+                      name="assignee"
+                      value={search.assignee}
+                    />
+                  }
+                >
+                  {(staff) => (
+                    <>
+                      <Field
+                        name="assignee"
+                        label="Ответственный"
+                        initial={search.assignee}
+                        options={[
+                          { value: '', label: 'Все сотрудники' },
+                          ...staff.map((item) => ({
+                            value: item.id,
+                            label: item.name ?? item.email,
+                          })),
+                        ]}
+                      />
+                    </>
+                  )}
+                </AsyncRegion>
+              )}
               <AsyncRegion
-                value={staffPromise}
+                value={topicsPromise}
                 resetKey={JSON.stringify(search)}
                 fallback={
                   <FieldSkeleton
-                    label="Ответственный"
-                    name="assignee"
-                    value={search.assignee}
+                    label="Тема"
+                    name="topic"
+                    value={search.topic}
                   />
                 }
               >
-                {(staff) => (
+                {(topics) => (
                   <>
                     <Field
-                      name="assignee"
-                      label="Ответственный"
-                      initial={search.assignee}
+                      name="topic"
+                      label="Тема"
+                      initial={search.topic}
                       options={[
-                        { value: '', label: 'Все сотрудники' },
-                        ...staff.map((item) => ({
+                        { value: '', label: 'Все темы' },
+                        ...topics.map((item) => ({
                           value: item.id,
-                          label: item.name ?? item.email,
+                          label: item.name,
                         })),
                       ]}
                     />
                   </>
                 )}
               </AsyncRegion>
-            )}
-            <AsyncRegion
-              value={topicsPromise}
-              resetKey={JSON.stringify(search)}
-              fallback={
-                <FieldSkeleton label="Тема" name="topic" value={search.topic} />
-              }
-            >
-              {(topics) => (
-                <>
-                  <Field
-                    name="topic"
-                    label="Тема"
-                    initial={search.topic}
-                    options={[
-                      { value: '', label: 'Все темы' },
-                      ...topics.map((item) => ({
-                        value: item.id,
-                        label: item.name,
-                      })),
-                    ]}
-                  />
-                </>
-              )}
-            </AsyncRegion>
-            <Field
-              name="source"
-              label="Источник"
-              initial={search.source}
-              options={[{ value: '', label: 'Все источники' }, ...allSources]}
-            />
-            <OfficeDateField
-              name="from"
-              label="Поступила с"
-              initial={search.from}
-              error={
-                dateError?.field === 'from' ? dateError.message : undefined
-              }
-            />
-            <OfficeDateField
-              name="to"
-              label="Поступила по"
-              initial={search.to}
-              error={dateError?.field === 'to' ? dateError.message : undefined}
-            />
+              <Field
+                name="source"
+                label="Источник"
+                initial={search.source}
+                options={[{ value: '', label: 'Все источники' }, ...allSources]}
+              />
+            </OfficeFilterGroup>
+            <OfficeFilterGroup title="Поступление">
+              <OfficeDateField
+                name="from"
+                label="Поступила с"
+                initial={search.from}
+                error={
+                  dateError?.field === 'from' ? dateError.message : undefined
+                }
+              />
+              <OfficeDateField
+                name="to"
+                label="Поступила по"
+                initial={search.to}
+                error={
+                  dateError?.field === 'to' ? dateError.message : undefined
+                }
+              />
+            </OfficeFilterGroup>
             {!openQueue && (
-              <>
+              <OfficeFilterGroup title="Закрытие">
                 <OfficeDateField
                   name="closedFrom"
                   label="Закрыта с"
                   initial={search.closedFrom}
+                  error={
+                    closedDateError?.field === 'from'
+                      ? closedDateError.message
+                      : undefined
+                  }
                 />
                 <OfficeDateField
                   name="closedTo"
                   label="Закрыта по"
                   initial={search.closedTo}
+                  error={
+                    closedDateError?.field === 'to'
+                      ? closedDateError.message
+                      : undefined
+                  }
                 />
                 <Field
                   name="reason"
@@ -333,18 +440,11 @@ export function OfficeRequestList({
                     })),
                   ]}
                 />
-              </>
+              </OfficeFilterGroup>
             )}
           </>
         }
-      >
-        <OfficeSearchField
-          name="q"
-          label="Поиск заявки"
-          placeholder="Номер, телефон или адрес"
-          initial={search.q}
-        />
-      </OfficeFilterBar>
+      />
       <Panel
         title="Заявки"
         count={
@@ -357,13 +457,13 @@ export function OfficeRequestList({
         <AsyncRegion
           value={listPromise}
           resetKey={JSON.stringify(search)}
-          fallback={<TableSkeleton columns={requestColumns} />}
+          fallback={<TableSkeleton {...table} leadingDetails={2} />}
         >
           {(list) => (
             <>
               {list.rows.length ? (
                 <DataTable
-                  columns={requestColumns}
+                  {...table}
                   rows={list.rows.map(
                     ({ request, topic, assignee, assigneeEmail }) => ({
                       key: request.id,
@@ -371,9 +471,18 @@ export function OfficeRequestList({
                         <>
                           <Link
                             className="office-record-link"
-                            href={officeHref('/admin/requests/' + request.id, {
-                              back: href,
-                            })}
+                            href={
+                              officeHref('/admin/requests/' + request.id, {
+                                back: visitDay
+                                  ? officeHref('/admin/visits', {
+                                      from: visitDay,
+                                      to: visitDay,
+                                    })
+                                  : href,
+                                visitDay,
+                                focus: visitDay ? 'schedule' : undefined,
+                              }) + (visitDay ? '#request-schedule' : '')
+                            }
                           >
                             {topic} №{request.id}
                           </Link>
@@ -436,39 +545,88 @@ export function OfficeRequestList({
   );
 }
 
-export function OfficeNewRequest() {
-  const topicsPromise = requestTopics();
-  const consentPromise = getCurrentConsentDocument();
+export function OfficeNewRequest({
+  installationId,
+}: {
+  installationId?: number;
+}) {
+  const context = Promise.all([
+    getCurrentConsentDocument(),
+    requestTopics(),
+    installationId
+      ? equipmentOverview(installationId).then((row) => {
+          if (!row) notFound();
+          return row;
+        })
+      : null,
+  ]).then(async ([consent, topics, installation]) => {
+    const initial = {
+      name: installation?.customer ?? '',
+      phone: formatPhoneInput(installation?.phone ?? null),
+      topicId: installation
+        ? String(
+            topics.find(({ code }) => code === REQUEST_TOPICS.maintenance)
+              ?.id ?? ''
+          )
+        : '',
+      locality: installation?.equipment.locality ?? '',
+      address: installation?.equipment.address ?? '',
+    };
+    const initialResult =
+      installation && initial.phone && initial.topicId
+        ? await findManualRequestMatches({
+            ...initial,
+            equipmentId: installation.equipment.id,
+          })
+        : { matches: [] };
+    return { consent, topics, installation, initial, initialResult };
+  });
   return (
     <>
       <Heading
-        title="Новая заявка"
-        back={{ href: '/admin/requests', label: 'К заявкам' }}
+        title={installationId ? 'Заявка на обслуживание' : 'Новая заявка'}
+        back={
+          installationId
+            ? {
+                href: '/admin/equipment/' + installationId,
+                label: 'К установке',
+              }
+            : { href: '/admin/requests', label: 'К заявкам' }
+        }
         description="Зарегистрируйте обращение, которое получили по телефону или в мессенджере."
       />
       <Panel title="Обращение клиента" className="office-form-panel">
         <AsyncRegion
-          value={consentPromise}
+          value={context}
           fallback={
-            <div className="office-grid office-grid-two">
-              {[
-                'Имя клиента',
-                'Телефон',
-                'Источник обращения',
-                'Тема',
-                'Населённый пункт',
-                'Адрес объекта',
-                'Комментарий клиента',
-                'Когда клиент подтвердил согласие, МСК',
-                'Как клиент подтвердил согласие',
-              ].map((label) => (
-                <FieldSkeleton key={label} label={label} />
-              ))}
+            <div className="office-request-form-placeholder" aria-hidden="true">
+              <div className="office-grid office-grid-two">
+                {[
+                  'Имя клиента',
+                  'Телефон',
+                  'Источник обращения',
+                  'Тема',
+                  'Населённый пункт',
+                  'Адрес объекта',
+                ].map((label) => (
+                  <FieldSkeleton key={label} label={label} />
+                ))}
+              </div>
+              <p className="office-muted">Проверка открытых заявок</p>
+              <FieldSkeleton label="Комментарий клиента" multiline />
+              <FieldSkeleton label="Когда клиент подтвердил согласие, МСК" />
+              <FieldSkeleton label="Как клиент подтвердил согласие" multiline />
             </div>
           }
         >
-          {(consent) => (
+          {({ consent, topics, installation, initial, initialResult }) => (
             <>
+              {installation && !formatPhoneInput(installation.phone) && (
+                <p className="office-muted">
+                  Чтобы создать заявку на обслуживание, сначала сохраните
+                  телефон в карточке установки.
+                </p>
+              )}
               {!consent && (
                 <p role="alert" className="action-alert">
                   Создание заявки станет доступно после публикации согласия.
@@ -479,57 +637,33 @@ export function OfficeNewRequest() {
                 submit="Создать заявку"
                 pendingLabel="Создаём заявку…"
                 protectChanges
-                submitDisabled={!consent}
+                submitDisabled={
+                  !consent ||
+                  Boolean(installation && !formatPhoneInput(installation.phone))
+                }
               >
                 <Hidden
                   fields={{
                     operation: 'manualRequest',
                     key: randomUUID(),
                     consentVersionId: consent?.id,
+                    equipmentId: installation?.equipment.id,
                   }}
                 />
-                <div className="office-grid office-grid-two">
-                  <Field
-                    name="name"
-                    label="Имя клиента"
-                    required
-                    maxLength={100}
-                  />
-                  <Field
-                    name="phone"
-                    label="Телефон"
-                    type="tel"
-                    required
-                    maxLength={30}
-                  />
-                  <OfficeRequestSource />
-                  <AsyncRegion
-                    value={topicsPromise}
-                    fallback={<FieldSkeleton label="Тема" name="topicId" />}
-                  >
-                    {(topics) => (
-                      <Field
-                        name="topicId"
-                        label="Тема"
-                        options={[
-                          blank,
-                          ...topics.map((topic) => ({
-                            value: topic.id,
-                            label: topic.name,
-                          })),
-                        ]}
-                        required
-                      />
-                    )}
-                  </AsyncRegion>
-                  <Field
-                    name="locality"
-                    label="Населённый пункт"
-                    required
-                    maxLength={50}
-                  />
-                  <Field name="address" label="Адрес объекта" maxLength={255} />
-                </div>
+                <ManualRequestFields
+                  initial={initial}
+                  initialResult={initialResult}
+                  equipmentId={installation?.equipment.id}
+                  topicOptions={[
+                    blank,
+                    ...topics
+                      .filter(
+                        ({ code }) =>
+                          !installation || code === REQUEST_TOPICS.maintenance
+                      )
+                      .map(({ id, name }) => ({ value: id, label: name })),
+                  ]}
+                />
                 <Field
                   name="text"
                   label="Комментарий клиента"

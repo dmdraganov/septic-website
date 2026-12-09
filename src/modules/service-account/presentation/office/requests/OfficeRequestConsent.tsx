@@ -4,7 +4,6 @@ import { LegalDocumentContent } from '@/modules/legal-documents/presentation/wid
 import documentStyles from '@/modules/legal-documents/presentation/styles/document.module.css';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
-import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { Heading, officeHref } from '../office-ui';
 
 export function OfficeRequestConsent({
@@ -26,7 +25,7 @@ export function OfficeRequestConsent({
           <AsyncRegion
             value={document}
             label={null}
-            fallback={<Skeleton className="h-4 w-24" />}
+            fallback={null}
             errorFallback={null}
           >
             {({ id }) => 'Редакция №' + id}

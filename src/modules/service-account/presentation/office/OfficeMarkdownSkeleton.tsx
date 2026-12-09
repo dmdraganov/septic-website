@@ -4,17 +4,18 @@ import {
 } from '@/shared/presentation/components/Skeleton';
 export function OfficeMarkdownSkeleton() {
   return (
-    <div className="office-skeleton office-skeleton-editor">
+    <div className="action-field office-markdown-field">
       <SkeletonStatus>Загружаем редактор документа…</SkeletonStatus>
-      <p>Текст документа *</p>
+      <span>Текст документа *</span>
+      <small>До 100 000 символов.</small>
       <div
         aria-hidden="true"
         aria-busy="true"
         className="office-skeleton-lines"
       >
         <div className="office-skeleton-toolbar">
-          {Array.from({ length: 8 }, (_, index) => (
-            <Skeleton className="h-11 w-11" key={index} />
+          {['w-20', 'w-24', 'w-28', 'w-20', 'w-11'].map((width, index) => (
+            <Skeleton className={'h-11 ' + width} key={index} />
           ))}
         </div>
         <div className="office-skeleton-editor-body">

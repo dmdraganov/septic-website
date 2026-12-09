@@ -49,6 +49,8 @@ export function RequestOutcomePanelBody({
   products,
   admin,
   returnHref,
+  finishOpen,
+  installation,
 }: {
   request: RequestDetailData['request'];
   active: boolean;
@@ -62,7 +64,12 @@ export function RequestOutcomePanelBody({
   products: Products;
   admin: boolean;
   returnHref: string;
+  finishOpen?: boolean;
+  installation?: string;
 }) {
+  const selectedEquipment =
+    request.equipmentId ??
+    data.equipment.find(({ id }) => String(id) === installation)?.id;
   return (
     <>
       {request.outcome && <p>{request.outcome}</p>}
@@ -90,7 +97,7 @@ export function RequestOutcomePanelBody({
             <Field
               name="equipmentId"
               label="Установка клиента"
-              initial={request.equipmentId}
+              initial={selectedEquipment}
               options={[
                 blank,
                 ...data.equipment.map((item) => ({
@@ -103,17 +110,25 @@ export function RequestOutcomePanelBody({
           </OfficeForm>
         </Disclosure>
       )}
-      {active && works && !data.equipment.length && (
-        <p className="office-muted">
-          Для завершения работ нужна установка клиента.{' '}
-          <Link href={officeHref('/admin/equipment', { q: request.phone })}>
-            Найдите или добавьте установку
+      {active && works && !request.equipmentId && (
+        <div className="action-row">
+          {!data.equipment.length && (
+            <small>Для завершения работ нужна установка клиента.</small>
+          )}
+          <Link
+            className="office-text-link"
+            href={officeHref('/admin/equipment/new', {
+              request: String(request.id),
+            })}
+          >
+            Добавить установку
           </Link>
-          {'. Затем вернитесь к заявке.'}
-        </p>
+        </div>
       )}
       {active && (!works || data.equipment.length > 0) && (
         <Disclosure
+          id="request-finish"
+          open={finishOpen}
           title={purchase ? 'Подтвердить покупку' : 'Завершить заявку'}
         >
           <OfficeForm
@@ -205,7 +220,7 @@ export function RequestOutcomePanelBody({
               <Field
                 name="equipmentId"
                 label="Установка"
-                initial={request.equipmentId}
+                initial={selectedEquipment}
                 options={[
                   blank,
                   ...data.equipment.map((item) => ({

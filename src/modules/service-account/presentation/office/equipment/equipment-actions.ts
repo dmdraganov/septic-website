@@ -1,12 +1,26 @@
 'use server';
 
+import { integer } from '../../../domain/office-search';
+import { officeHref, when } from '../office-ui';
 import { runOfficeForm } from '../run-office-form';
 
 export async function saveEquipment(data: FormData) {
-  return runOfficeForm(data, 'editEquipment', ({ id }, { equipmentId }) =>
-    equipmentId
-      ? { message: 'Изменения сохранены.' }
-      : { href: '/admin/equipment/' + id }
+  return runOfficeForm(
+    data,
+    'editEquipment',
+    ({ id }, { equipmentId, fromRequestId }) => {
+      if (equipmentId) return { message: 'Изменения сохранены.' };
+      const requestId =
+        typeof fromRequestId === 'string' ? integer(fromRequestId) : undefined;
+      return {
+        href: requestId
+          ? officeHref('/admin/requests/' + requestId, {
+              installation: String(id),
+              focus: 'outcome',
+            }) + '#request-outcome'
+          : '/admin/equipment/' + id,
+      };
+    }
   );
 }
 
@@ -32,9 +46,10 @@ export async function resolveServiceContact(data: FormData) {
   return runOfficeForm(
     data,
     'resolveServiceContact',
-    (_, { manualAction }) => ({
-      message:
-        manualAction === 'retry'
+    ({ manualRetryAt }, { manualAction }) => ({
+      message: manualRetryAt
+        ? `Попытка записана. Повторный контакт назначен на ${when.format(new Date(manualRetryAt))}, МСК.`
+        : manualAction === 'retry'
           ? 'Попытка записана. Задача связи остаётся открытой.'
           : 'Задача связи закрыта.',
     })

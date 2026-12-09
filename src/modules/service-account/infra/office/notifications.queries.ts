@@ -5,9 +5,11 @@ import {
   desc,
   eq,
   getColumns,
+  inArray,
   isNotNull,
   isNull,
   lt,
+  or,
   sql,
 } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
@@ -16,12 +18,15 @@ import {
   equipmentTable,
   remindersTable,
   requestsTable,
+  rolesTable,
   serviceWorkerTable,
   visitsTable,
+  usersTable,
 } from '@/shared/infra/db/schema';
 import { type Search } from '@/modules/service-account/domain/office-search';
 import { totalRows, paginateOffice, rowTotal } from './pagination';
 import { failedManual, pendingManual } from './notification-filters';
+import { staffRoles } from '@/shared/domain/office-operation';
 
 function overdueDelivery(now: Date) {
   return and(
@@ -33,8 +38,12 @@ function overdueDelivery(now: Date) {
 }
 
 export function notificationContacts(search: Search) {
-  const dueAt =
+  const eventAt =
     sql<Date | null>`coalesce(${visitsTable.startsAt}, (${manualContactsTable.serviceOn} + time '09:00') at time zone 'Europe/Moscow')`.mapWith(
+      visitsTable.startsAt
+    );
+  const dueAt =
+    sql<Date | null>`coalesce(${manualContactsTable.retryAt}, ${eventAt})`.mapWith(
       visitsTable.startsAt
     );
   const sort =
@@ -51,7 +60,11 @@ export function notificationContacts(search: Search) {
         phone: sql<
           string | null
         >`coalesce(${requestsTable.phone}, ${equipmentTable.contactPhone})`,
+        retryAssignee: sql<
+          string | null
+        >`case when ${rolesTable.name} is not null then coalesce(${usersTable.name}, ${usersTable.email}) end`,
         dueAt,
+        eventAt,
         total: totalRows,
       })
       .from(manualContactsTable)
@@ -64,6 +77,17 @@ export function notificationContacts(search: Search) {
         eq(equipmentTable.id, manualContactsTable.equipmentId)
       )
       .leftJoin(visitsTable, eq(visitsTable.id, manualContactsTable.visitId))
+      .leftJoin(
+        usersTable,
+        eq(usersTable.id, manualContactsTable.retryAssigneeId)
+      )
+      .leftJoin(
+        rolesTable,
+        and(
+          eq(rolesTable.id, usersTable.roleId),
+          inArray(rolesTable.name, staffRoles)
+        )
+      )
       .where(search.view === 'failed' ? failedManual : pendingManual)
       .orderBy(...sort)
       .limit(limit)
@@ -83,10 +107,34 @@ export function notificationDeliveries(search: Search, now: Date) {
     db
       .select({
         ...getColumns(remindersTable),
+        contactTask: {
+          id: manualContactsTable.id,
+          reason: manualContactsTable.reason,
+        },
         isOverdue: sql<boolean>`${overdueDelivery(now)}`,
         total: totalRows,
       })
       .from(remindersTable)
+      .leftJoin(
+        manualContactsTable,
+        and(
+          isNotNull(remindersTable.failedAt),
+          isNull(manualContactsTable.resolvedAt),
+          or(
+            and(
+              eq(manualContactsTable.visitId, remindersTable.visitId),
+              eq(manualContactsTable.visitVersion, remindersTable.visitVersion)
+            ),
+            and(
+              eq(manualContactsTable.equipmentId, remindersTable.equipmentId),
+              eq(
+                manualContactsTable.serviceOn,
+                sql`(${remindersTable.eventAt} at time zone 'Europe/Moscow')::date`
+              )
+            )
+          )
+        )
+      )
       .where(
         overdue
           ? overdueDelivery(now)

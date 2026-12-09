@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { PassThrough } from 'node:stream';
 import { after, before, test } from 'node:test';
 import { isValidElement, type ReactNode, type ReactElement } from 'react';
-import { renderToPipeableStream } from 'react-dom/server';
+import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
 import { loadEnvConfig } from '@next/env';
 
 loadEnvConfig(process.cwd());
@@ -49,6 +49,40 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
+
+test('table fallback renders the loaded column widths and sortable headers', async () => {
+  const { DataTable, TableSkeleton, officeTableSort } =
+    await import('./office-ui');
+  const sorting = officeTableSort('/admin/requests', {}, [
+    {
+      column: 'Поступила',
+      value: '',
+      label: 'Сначала новые',
+      direction: 'descending',
+    },
+    {
+      column: 'Поступила',
+      value: 'oldest',
+      label: 'Сначала старые',
+      direction: 'ascending',
+    },
+  ]);
+  const props = {
+    columns: ['Заявка', 'Поступила'],
+    columnWidths: [65, 35],
+    sortColumns: sorting.columns,
+    numericColumns: [1],
+  };
+  const pending = renderToStaticMarkup(<TableSkeleton {...props} />);
+  const ready = renderToStaticMarkup(
+    <DataTable {...props} rows={[{ key: 1, cells: ['№1', '9 дек.'] }]} />
+  );
+  const heading = /<colgroup>.*?<\/thead>/;
+  assert.ok(heading.test(ready));
+  assert.equal(pending.match(heading)?.[0], ready.match(heading)?.[0]);
+  assert.match(pending, /aria-busy="true"/);
+  assert.match(pending, /<tbody role="rowgroup" aria-hidden="true">/);
+});
 
 test('dashboard exposes real headings and queue labels before any data resolves', async () => {
   const { DashboardContent } = await import('./OfficeDashboard');
@@ -196,7 +230,8 @@ test(
     ]) {
       assert.ok(html.includes(label), `${label} (HTML length: ${html.length})`);
     }
-    assert.match(html, /class="data-skeleton-lines"/);
+    assert.match(html, /class="office-detail-list" aria-hidden="true"/);
+    assert.doesNotMatch(html, /<h2>Приглашение оставить отзыв<\/h2>/);
     assert.equal(query.mock.callCount(), 4);
   }
 );

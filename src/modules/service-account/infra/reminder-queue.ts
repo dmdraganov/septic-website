@@ -167,7 +167,13 @@ export function queueManualContact(
   return reopen
     ? insert.onConflictDoUpdate({
         target,
-        set: { reason, resolvedAt: null, resolution: null },
+        set: {
+          reason,
+          resolvedAt: null,
+          resolution: null,
+          retryAt: null,
+          retryAssigneeId: null,
+        },
       })
     : insert.onConflictDoNothing({ target });
 }
@@ -265,7 +271,13 @@ export function queueServiceContact(
   return reopen
     ? insert.onConflictDoUpdate({
         target,
-        set: { reason, resolvedAt: null, resolution: null },
+        set: {
+          reason,
+          resolvedAt: null,
+          resolution: null,
+          retryAt: null,
+          retryAssigneeId: null,
+        },
       })
     : insert.onConflictDoNothing({ target });
 }

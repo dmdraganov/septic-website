@@ -1,11 +1,10 @@
 import { OfficeError } from '@/shared/domain/office-operation';
 import { officeAudit } from '@/shared/infra/db/office-operation';
-import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, lt, sql } from 'drizzle-orm';
 import { normalizePhone } from '@/shared/domain/phone';
 import { type DbClient } from '@/shared/infra/db/db';
 import {
   equipmentTable,
-  manualContactsTable,
   productsTable,
   rolesTable,
   serviceRecordsTable,
@@ -16,6 +15,7 @@ import { replaceServiceReminders } from '../infra/reminder-queue';
 import { type OfficeCommand } from '../domain/office-command';
 import type { OfficeCommandResult } from '@/shared/domain/office-operation';
 import { checkRevision } from './office-request-state';
+import { updateManualContact } from './office-manual-contact';
 
 export async function processEquipmentCommand(
   tx: DbClient,
@@ -32,34 +32,26 @@ export async function processEquipmentCommand(
   const today = moscowDate(now);
   switch (command.operation) {
     case 'resolveServiceContact': {
-      const [task] = await tx
-        .select({ id: manualContactsTable.id })
-        .from(manualContactsTable)
-        .where(
-          and(
-            eq(manualContactsTable.id, command.manualId),
-            eq(manualContactsTable.equipmentId, command.equipmentId),
-            isNull(manualContactsTable.resolvedAt)
-          )
-        )
-        .for('update');
-      if (!task)
-        throw new OfficeError(
-          'Задача связи уже закрыта. Загрузите актуальные данные.',
-          true
-        );
-      if (command.manualAction === 'resolve')
-        await tx
-          .update(manualContactsTable)
-          .set({ resolvedAt: now, resolution: command.summary })
-          .where(eq(manualContactsTable.id, task.id));
+      const manualResult = await updateManualContact(
+        tx,
+        command.manualId,
+        { equipmentId: command.equipmentId },
+        command,
+        now
+      );
       await officeAudit(tx, actorId, command.operation, command.equipmentId, {
         from: null,
         to: command.summary,
         manualAction: command.manualAction,
-        task: task.id,
+        task: command.manualId,
+        ...manualResult,
       });
-      return { id: command.equipmentId };
+      return {
+        id: command.equipmentId,
+        ...(manualResult.manualRetryAt
+          ? { manualRetryAt: manualResult.manualRetryAt }
+          : {}),
+      };
     }
     case 'editEquipment': {
       const [before] = command.equipmentId

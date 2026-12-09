@@ -121,6 +121,24 @@ test(
       return null;
     });
 
+    await assert.rejects(
+      executeOfficeCommand(customer, {
+        operation: 'manualRequest',
+        key: randomUUID(),
+        name: 'Клиент',
+        phone: '+79991234567',
+        source: 'phone',
+        topicId: 2,
+        locality: 'Истра',
+        address: '',
+        text: '',
+        evidence: 'Подтверждено по телефону',
+        consentVersionId: 1,
+        consentAt: '2026-11-18T12:00',
+      }),
+      { code: 'forbidden' }
+    );
+
     const purchase = {
       operation: 'finish',
       key: randomUUID(),
@@ -373,24 +391,63 @@ test(
       manualId: task.id,
     };
     await assert.rejects(
-      executeOfficeCommand(actor, contactAttempt),
+      executeOfficeCommand(actor, { ...contactAttempt, manualAction: 'retry' }),
+      /Выберите, что сделать с просроченным сроком/
+    );
+    await assert.rejects(
+      executeOfficeCommand(actor, {
+        ...contactAttempt,
+        nextContactAction: 'keep',
+      }),
       /Выберите, нужна ли ещё одна попытка/
     );
-    await executeOfficeCommand(actor, {
+    const [manualRetry] = (
+      await sql(
+        `select to_char((now() + interval '1 hour') at time zone 'Europe/Moscow', 'YYYY-MM-DD"T"HH24:MI') as due`
+      )
+    ).rows;
+    const scheduledAttempt = {
       ...contactAttempt,
       manualAction: 'retry',
+      nextContactAction: 'keep',
+      manualRetryAt: manualRetry.due,
+      manualAssigneeId: 4,
+      key: randomUUID(),
+    };
+    await assert.rejects(
+      executeOfficeCommand(actor, { ...scheduledAttempt, manualAssigneeId: 1 }),
+      /Выберите действующего сотрудника/
+    );
+    const attempt = await executeOfficeCommand(actor, scheduledAttempt);
+    assert.ok(attempt.manualRetryAt);
+    assert.deepEqual(await executeOfficeCommand(actor, scheduledAttempt), {
+      ...attempt,
+      replayed: true,
     });
     const [afterAttempt] = (
       await sql(
-        'SELECT next_contact_at, resolved_at FROM requests JOIN service_manual_contacts ON request_id = requests.id WHERE service_manual_contacts.id = $1',
+        'SELECT next_contact_at, resolved_at, retry_at, retry_assignee_id FROM requests JOIN service_manual_contacts ON request_id = requests.id WHERE service_manual_contacts.id = $1',
         [task.id]
       )
     ).rows;
     assert.equal(afterAttempt.resolved_at, null);
+    assert.equal(afterAttempt.retry_assignee_id, 4);
+    assert.equal(afterAttempt.retry_at.toISOString(), attempt.manualRetryAt);
     assert.deepEqual(
       afterAttempt.next_contact_at,
       beforeAttempt.next_contact_at
     );
+    const { notificationContacts, notificationDeliveries } =
+      await import('../infra/office/notifications.queries');
+    const contactRow = (await notificationContacts({})).rows.find(
+      ({ id }) => id === task.id
+    );
+    assert.equal(contactRow?.dueAt?.toISOString(), attempt.manualRetryAt);
+    assert.equal(contactRow?.retryAssignee, 'Администратор');
+    const deliveryRow = (
+      await notificationDeliveries({ delivery: 'failed' }, now)
+    ).rows.find(({ requestId: id }) => id === requestId);
+    assert.equal(deliveryRow?.contactTask?.id, task.id);
 
     const editDetails = {
       operation: 'editVisitDetails',
@@ -1286,6 +1343,56 @@ test(
           )?.[0]?.added,
           'Изменённый текст'
         );
+        await mediaTest.test(
+          'document publication rejects a stale comparison and preserves the other draft',
+          async () => {
+            const documents = new LegalDocumentRepository(db, 'consent');
+            const drafts = await Promise.all([
+              documents.createDraft('Первая проверяемая редакция'),
+              documents.createDraft('Вторая проверяемая редакция'),
+            ]);
+            const results = await Promise.allSettled(
+              drafts.map(({ id, text }) =>
+                publishOfficeDocument(
+                  4,
+                  'consent',
+                  id,
+                  text,
+                  false,
+                  randomUUID(),
+                  restored.id
+                )
+              )
+            );
+            const publishedIndex = results.findIndex(
+              ({ status }) => status === 'fulfilled'
+            );
+            assert.notEqual(publishedIndex, -1);
+            const staleIndex = 1 - publishedIndex;
+            const rejected = results[staleIndex];
+            assert.equal(rejected.status, 'rejected');
+            assert.match(
+              rejected.reason.message,
+              /Действующая редакция изменилась/
+            );
+            assert.equal(rejected.reason.reload, true);
+
+            const winner = drafts[publishedIndex];
+            const stale = drafts[staleIndex];
+            assert.equal((await documents.findCurrent())?.id, winner.id);
+            assert.equal((await documents.find(stale.id))?.publishedAt, null);
+            const retry = await publishOfficeDocument(
+              4,
+              'consent',
+              stale.id,
+              stale.text,
+              false,
+              randomUUID(),
+              winner.id
+            );
+            assert.equal(retry.id, stale.id);
+          }
+        );
         for (const [kind, table] of [
           ['consent', 'consent_documents'],
           ['privacy', 'privacy_documents'],
@@ -1483,6 +1590,45 @@ test(
         );
         await executeOfficeCommand(adminToken, workLink);
         assert.equal((await requestOverview(related))?.account?.id, 2);
+
+        const change = {
+          operation: 'relinkAccount',
+          requestId: 1,
+          revision: (await requestOverview(1))?.request.revision,
+          userId: 1,
+          reason: 'Исправлен кабинет покупки',
+          expectedEquipmentId: 1,
+          expectedRelatedIds: '',
+          key: randomUUID(),
+        };
+        await assert.rejects(
+          executeOfficeCommand(adminToken, change),
+          /Связанные записи изменились/
+        );
+        assert.equal((await requestOverview(1))?.account?.id, 2);
+        await executeOfficeCommand(adminToken, {
+          ...change,
+          expectedRelatedIds: String(related),
+        });
+        assert.equal((await requestOverview(1))?.account?.id, 1);
+        assert.equal((await requestOverview(related))?.account, null);
+        assert.equal(
+          (await sql('select user_id from equipment where id = 1')).rows[0]
+            .user_id,
+          1
+        );
+
+        await executeOfficeCommand(adminToken, {
+          ...change,
+          revision: (await requestOverview(1))?.request.revision,
+          userId: 2,
+          key: randomUUID(),
+        });
+        await executeOfficeCommand(adminToken, {
+          ...workLink,
+          revision: (await requestOverview(related))?.request.revision,
+          key: randomUUID(),
+        });
       }
     );
 
@@ -2380,6 +2526,203 @@ test(
           (await publishedReviewRows('audit-draft')).map(({ id }) => id),
           [review.id]
         );
+      }
+    );
+
+    await t.test(
+      'a maintenance request uses the installation contact and can clear a follow-up',
+      async () => {
+        const {
+          rows: [installation],
+        } =
+          await sql(`insert into equipment (user_id, external_model, locality, address)
+        values (1, 'Старая установка', 'Клин', 'Лесная, 2') returning id`);
+        const {
+          rows: [consent],
+        } = await sql(`select id,
+        to_char(now() at time zone 'Europe/Moscow', 'YYYY-MM-DD"T"HH24:MI') as consent_at,
+        to_char((now() + interval '1 hour') at time zone 'Europe/Moscow', 'YYYY-MM-DD"T"HH24:MI') as next_contact
+        from consent_documents where published_at is not null order by published_at desc, id desc limit 1`);
+        const { id } = await executeOfficeCommand(adminToken, {
+          operation: 'manualRequest',
+          key: randomUUID(),
+          name: 'Клиент',
+          phone: '+79991234567',
+          topicId: 2,
+          equipmentId: installation.id,
+          locality: 'Клин',
+          address: 'Лесная, 2',
+          text: '',
+          source: 'phone',
+          evidence: 'Подтверждено по телефону',
+          consentVersionId: consent.id,
+          consentAt: consent.consent_at,
+        });
+        const created = await requestOverview(Number(id));
+        assert.equal(created?.request.equipmentId, installation.id);
+        assert.equal(created?.request.userId, null);
+        await executeOfficeCommand(adminToken, {
+          operation: 'contact',
+          requestId: id,
+          summary: 'Договорились перезвонить',
+          nextContactAction: 'retry',
+          nextContactAt: consent.next_contact,
+        });
+        assert.ok((await requestOverview(Number(id)))?.request.nextContactAt);
+        await executeOfficeCommand(adminToken, {
+          operation: 'contact',
+          requestId: id,
+          summary: 'Повторный звонок не требуется',
+          nextContactAction: 'clear',
+        });
+        assert.equal(
+          (await requestOverview(Number(id)))?.request.nextContactAt,
+          null
+        );
+      }
+    );
+
+    await t.test(
+      'staff can create manual requests and concurrent matching submissions produce one request',
+      async () => {
+        await executeOfficeCommand(adminToken, {
+          operation: 'role',
+          userId: 3,
+          expectedRole: 'user',
+          role: 'manager',
+        });
+        const {
+          rows: [consent],
+        } = await sql(`select id,
+          to_char(now() at time zone 'Europe/Moscow', 'YYYY-MM-DD"T"HH24:MI') as consent_at
+          from consent_documents where published_at is not null order by published_at desc, id desc limit 1`);
+        const command = {
+          operation: 'manualRequest',
+          key: randomUUID(),
+          name: 'Клиент',
+          phone: '+79991234567',
+          topicId: 2,
+          locality: 'Посёлок для проверки дублей',
+          address: 'Лесная, 2',
+          text: '',
+          source: 'phone',
+          evidence: 'Подтверждено по телефону',
+          consentVersionId: consent.id,
+          consentAt: consent.consent_at,
+        };
+        const attempts = await Promise.allSettled([
+          executeOfficeCommand(actor, command),
+          executeOfficeCommand(adminToken, {
+            ...command,
+            key: randomUUID(),
+            phone: '8 (999) 123-45-67',
+            locality: 'поселок для проверки дублей',
+            address: 'лесная 2',
+          }),
+        ]);
+        const created = attempts.find(
+          (result) => result.status === 'fulfilled'
+        );
+        const blocked = attempts.find((result) => result.status === 'rejected');
+        assert.ok(created && blocked);
+        assert.equal(blocked.reason.requestId, created.value.id);
+        await sql('update requests set source = $1 where id = $2', [
+          'site',
+          created.value.id,
+        ]);
+        const draftKey = randomUUID();
+        await assert.rejects(
+          executeOfficeCommand(actor, {
+            ...command,
+            key: draftKey,
+            address: '',
+          }),
+          { requestId: created.value.id }
+        );
+        const otherAddress = await executeOfficeCommand(actor, {
+          ...command,
+          key: draftKey,
+          address: 'Лесная, 3',
+        });
+        assert.notEqual(otherAddress.id, created.value.id);
+        await executeOfficeCommand(actor, {
+          operation: 'close',
+          requestId: created.value.id,
+          closeReason: 'declined',
+          summary: 'Клиент отказался',
+        });
+        const reopenedInquiry = await executeOfficeCommand(actor, {
+          ...command,
+          key: randomUUID(),
+        });
+        assert.notEqual(reopenedInquiry.id, created.value.id);
+      }
+    );
+
+    await t.test(
+      'role revocation transfers the reviewed open assignments atomically',
+      async () => {
+        const { previewStaffAssignments } =
+          await import('../infra/office/staff-assignments');
+        const previous = await previewStaffAssignments(3);
+        const {
+          rows: [open, closed],
+        } = await sql(`
+        INSERT INTO requests (name, phone, topic_id, locality, consent_document_id, status, assignee_id)
+        VALUES ('Клиент для передачи', '+79991234561', 1, 'Истра', 1, 'new', 3),
+               ('Закрыто до передачи', '+79991234561', 1, 'Истра', 1, 'cancelled', 3)
+        RETURNING id
+      `);
+        const change = {
+          operation: 'role',
+          userId: 3,
+          expectedRole: 'manager',
+          role: 'user',
+          assignmentDestination: 4,
+        };
+        await assert.rejects(
+          executeOfficeCommand(adminToken, {
+            ...change,
+            expectedAssignments: previous.signature,
+          }),
+          /Список открытых заявок изменился/
+        );
+        assert.equal((await requestOverview(open.id))?.request.assigneeId, 3);
+
+        const reviewed = await previewStaffAssignments(3);
+        await assert.rejects(
+          executeOfficeCommand(adminToken, {
+            ...change,
+            expectedAssignments: reviewed.signature,
+            assignmentDestination: 1,
+          }),
+          /с доступом к заявкам/
+        );
+        const result = await executeOfficeCommand(adminToken, {
+          ...change,
+          expectedAssignments: reviewed.signature,
+        });
+        assert.equal(result.affectedAssignments, reviewed.count);
+        assert.equal((await previewStaffAssignments(3)).count, 0);
+        assert.equal((await requestOverview(open.id))?.request.assigneeId, 4);
+        assert.equal((await requestOverview(closed.id))?.request.assigneeId, 3);
+
+        const { auditRows } = await import('../infra/office/audit.queries');
+        const audit = await auditRows({
+          auditEntity: 'request',
+          objectId: String(open.id),
+        });
+        assert.equal(audit.total, 1);
+        assert.deepEqual(audit.rows[0].entry.change, {
+          from: 3,
+          to: 4,
+          reason: 'Отзыв роли',
+        });
+        const direct = await auditRows({
+          eventId: String(audit.rows[0].entry.id),
+        });
+        assert.equal(direct.total, 1);
+        assert.equal(direct.rows[0].entry.id, audit.rows[0].entry.id);
       }
     );
 

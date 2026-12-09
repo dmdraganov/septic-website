@@ -10,6 +10,7 @@ import {
 import { sessionUnavailableMessage } from '@/modules/auth/presentation/session-failure';
 import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
 import { OfficeError } from '@/shared/domain/office-operation';
+import { ExistingOfficeRequest } from '../../domain/office-request';
 import type { FormActionResult } from '@/shared/presentation/components/forms/form-action';
 
 export const token = async () =>
@@ -38,6 +39,14 @@ export function failure(error: unknown): FormActionResult {
     };
   if (error instanceof ConsentRevisionChanged)
     return { error: error.message, reload: true };
+  if (error instanceof ExistingOfficeRequest)
+    return {
+      error: error.message,
+      errorLink: {
+        href: '/admin/requests/' + error.requestId,
+        label: `Открыть заявку №${error.requestId} в новой вкладке`,
+      },
+    };
   if (error instanceof OfficeError)
     return {
       error: error.message,

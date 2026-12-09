@@ -1,9 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { HiddenFields } from '@/shared/presentation/components/forms/ActionForm';
+import {
+  ActionField,
+  HiddenFields,
+} from '@/shared/presentation/components/forms/ActionForm';
+import { normalizePhone } from '@/shared/domain/phone';
 import { OfficeForm } from '../OfficeForm';
-import { linkRequestAccount } from './request-actions';
+import { linkRequestAccount, relinkRequestAccount } from './request-actions';
 import type { RequestSnapshot } from './office-request-detail-types';
 import {
   OfficeAccountChoice,
@@ -42,37 +46,87 @@ export function RequestAccountForm({
   commandKey,
   requestContact,
   initialQuery,
+  replacement,
 }: {
   snapshot: RequestSnapshot;
   commandKey: string;
   requestContact: { name: string; phone: string };
   initialQuery: string;
+  replacement?: {
+    currentId: number;
+    equipmentId?: number;
+    relatedIds: number[];
+  };
 }) {
   const [selected, setSelected] = useState<OfficeAccount>();
+  const matchingPhone =
+    normalizePhone(selected?.phone ?? '') ===
+    normalizePhone(requestContact.phone);
+  const affected = replacement
+    ? [
+        'У прежнего кабинета закроется доступ к заявке. Ожидающие напоминания и действующие приглашения по затронутым записям будут отменены.',
+        replacement.equipmentId &&
+          `Установка №${replacement.equipmentId} перейдёт в выбранный кабинет.`,
+        replacement.relatedIds.length > 0 &&
+          `Заявки ${replacement.relatedIds.map((id) => '№' + id).join(', ')} потребуется привязать отдельно.`,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '';
 
   return (
     <OfficeForm
-      action={linkRequestAccount}
-      submit="Привязать аккаунт"
-      submitDisabled={!selected}
+      action={replacement ? relinkRequestAccount : linkRequestAccount}
+      submit={replacement ? 'Перенести доступ' : 'Открыть доступ к заявке'}
+      submitDisabled={!selected || selected.id === replacement?.currentId}
       confirmation={
         selected
-          ? `Заявка №${snapshot.requestId} станет доступна в кабинете ${selected.email} (аккаунт №${selected.id}).`
+          ? [
+              `Заявка №${snapshot.requestId} станет доступна в кабинете ${selected.email} (аккаунт №${selected.id}).`,
+              matchingPhone
+                ? ''
+                : 'Телефон кабинета отличается от телефона заявки. Убедитесь, что это тот же клиент.',
+              affected,
+            ]
+              .filter(Boolean)
+              .join(' ')
           : undefined
       }
     >
       <HiddenFields
-        fields={{ ...snapshot, operation: 'linkAccount', key: commandKey }}
+        fields={{
+          ...snapshot,
+          operation: replacement ? 'relinkAccount' : 'linkAccount',
+          key: commandKey,
+          expectedEquipmentId: replacement?.equipmentId,
+          expectedRelatedIds: replacement?.relatedIds.join(','),
+        }}
       />
       <OfficeAccountChoice
         lookup={{ kind: 'request', initial: initialQuery }}
         onSelect={setSelected}
         contact={requestContact}
       />
-      {selected && (
+      {selected && selected.id !== replacement?.currentId && (
         <p className="office-muted">
-          Сверьте аккаунт с клиентом по контакту из заявки.
+          {matchingPhone
+            ? 'Телефон совпадает с контактом заявки.'
+            : 'Телефон отличается от контакта заявки. Сверьте данные клиента.'}
         </p>
+      )}
+      {selected && selected.id === replacement?.currentId && (
+        <p className="office-muted">Выберите новый кабинет для переноса.</p>
+      )}
+      {replacement && (
+        <>
+          <p className="office-muted">{affected}</p>
+          <ActionField
+            name="reason"
+            label="Причина исправления"
+            required
+            maxLength={500}
+          />
+        </>
       )}
     </OfficeForm>
   );

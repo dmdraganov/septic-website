@@ -1,6 +1,6 @@
 import { OfficeMarkdownSkeleton } from '@/modules/service-account/presentation/office/OfficeMarkdownSkeleton';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import { OfficeRegionLoading } from '@/modules/service-account/presentation/office/OfficeSkeletons';
 import { TableSkeleton } from '@/modules/service-account/presentation/office/office-ui';
 import {
   OfficeFilterForm,
@@ -12,6 +12,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, FilePlus2 } from 'lucide-react';
 import { LegalDocumentPage } from '../widgets/LegalDocumentPage';
 import {
+  compareOfficeDraft,
   compareOfficeDocumentRevisions,
   getCurrentOfficeDocumentText,
   getOfficeDocumentRevision,
@@ -36,6 +37,7 @@ import { OfficeMarkdown } from '@/modules/service-account/presentation/office/Of
 import { publishDocument, saveDocumentEdit } from './document-actions';
 import {
   DataTable,
+  Disclosure,
   Empty,
   Heading,
   officeHref,
@@ -51,6 +53,10 @@ const revisionColumns = [
   'Автор публикации',
   'Дата публикации',
 ];
+const revisionTable = {
+  columns: revisionColumns,
+  columnWidths: [27, 21, 26, 26],
+};
 const titles: Record<LegalDocumentKind, string> = {
   consent: legalDocuments.consent.title,
   privacy: 'Политика конфиденциальности',
@@ -111,17 +117,56 @@ function DocumentDetails({
 
   async function publish() {
     'use server';
-    return publishDocument(kind, id, text, restore, commandKey, auditBack);
+    return publishDocument(
+      kind,
+      id,
+      text,
+      restore,
+      commandKey,
+      currentId,
+      auditBack
+    );
   }
 
   const publication = {
     action: publish,
     submit: restore ? 'Восстановить редакцию' : 'Опубликовать',
     pendingLabel: restore ? 'Восстанавливаем…' : 'Публикуем…',
-    confirmation: restore
-      ? 'Текст этой редакции станет новой публикацией с текущей датой.'
-      : 'Сохранённый текст черновика начнёт действовать на сайте.',
+    confirmation: [
+      restore
+        ? `Текст документа «${titles[kind]}», редакция №${id}, станет новой публикацией с текущей датой.`
+        : `Черновик №${id} документа «${titles[kind]}» начнёт действовать на сайте.`,
+      currentId
+        ? `Действующая редакция №${currentId} будет заменена.`
+        : 'Это будет первая публикация документа.',
+    ].join(' '),
   };
+  const draftComparison =
+    !publishedAt && currentId ? (
+      <Panel title="Изменения черновика">
+        <Disclosure title="Сравнить с действующей редакцией">
+          <p className="office-muted">
+            Действующая редакция №{currentId} и сохранённый черновик №{id}.
+          </p>
+          <AsyncRegion
+            value={compareOfficeDraft(kind, currentId, text)}
+            fallback={
+              <OfficeRegionLoading>Сравниваем редакции…</OfficeRegionLoading>
+            }
+          >
+            {(comparison) =>
+              comparison ? (
+                <DocumentDiff comparison={comparison} />
+              ) : (
+                <Empty>
+                  Обновите страницу, чтобы сверить действующую редакцию.
+                </Empty>
+              )
+            }
+          </AsyncRegion>
+        </Disclosure>
+      </Panel>
+    ) : null;
 
   if (preview || publishedAt) {
     return (
@@ -154,6 +199,7 @@ function DocumentDetails({
         <div className="office-legal-document">
           <LegalDocumentPage kind={kind} previewText={text} />
         </div>
+        {draftComparison}
         {!active && (
           <OfficePublicationBar
             label={restore ? 'Восстановление редакции' : 'Публикация документа'}
@@ -187,6 +233,7 @@ function DocumentDetails({
           <OfficeMarkdown initial={text} />
         </OfficeForm>
       </Panel>
+      {draftComparison}
       <OfficePublicationBar
         label="Публикация документа"
         status={status}
@@ -285,7 +332,7 @@ export function OfficeLegalDocuments(props: DocumentProps) {
                 label: auditBack ? 'К журналу' : 'К редакциям',
               }}
             />
-            <LinesSkeleton lines={6} />
+            <OfficeRegionLoading>Загружаем редакцию…</OfficeRegionLoading>
           </>
         }
       >
@@ -304,34 +351,59 @@ export function OfficeLegalDocuments(props: DocumentProps) {
     );
   }
   return (
-    <>
-      <Heading
-        title={titles[kind]}
-        back={{ href: '/admin/documents', label: 'К документам' }}
-        action={
-          <Link className="action-button" href={path + '/new'}>
-            <FilePlus2 size={19} aria-hidden />
-            Новый черновик
-          </Link>
-        }
-      />
-      <AsyncRegion
-        value={listOfficeDocumentRevisions(kind)}
-        resetKey={JSON.stringify([kind, search])}
-        fallback={
+    <AsyncRegion
+      value={listOfficeDocumentRevisions(kind)}
+      resetKey={JSON.stringify([kind, search])}
+      fallback={
+        <>
+          <DocumentRevisionsHeading kind={kind} />
           <Panel title="Редакции">
-            <TableSkeleton columns={revisionColumns} />
+            <TableSkeleton {...revisionTable} />
           </Panel>
-        }
-      >
-        {(rows) => (
-          <DocumentRevisions kind={kind} search={search} rows={rows} />
-        )}
-      </AsyncRegion>
-    </>
+        </>
+      }
+    >
+      {(rows) => <DocumentRevisions kind={kind} search={search} rows={rows} />}
+    </AsyncRegion>
   );
 }
 type RevisionRows = Awaited<ReturnType<typeof listOfficeDocumentRevisions>>;
+
+function DocumentRevisionsHeading({
+  kind,
+  draftId,
+}: {
+  kind: LegalDocumentKind;
+  draftId?: number;
+}) {
+  const path = '/admin/documents/' + kind;
+  return (
+    <Heading
+      title={titles[kind]}
+      back={{ href: '/admin/documents', label: 'К документам' }}
+      action={
+        <div className="office-revision-actions">
+          {draftId !== undefined && (
+            <Link className="action-button" href={path + '/' + draftId}>
+              Продолжить черновик №{draftId}
+            </Link>
+          )}
+          <Link
+            className={
+              draftId === undefined
+                ? 'action-button'
+                : 'action-button action-secondary'
+            }
+            href={path + '/new'}
+          >
+            <FilePlus2 size={19} aria-hidden />
+            Новый черновик
+          </Link>
+        </div>
+      }
+    />
+  );
+}
 
 function DocumentRevisions({
   kind,
@@ -345,13 +417,15 @@ function DocumentRevisions({
   const path = '/admin/documents/' + kind;
   const published = rows.filter(({ document }) => document.publishedAt);
   const currentId = published[0]?.document.id;
+  const draft = rows.find(({ document }) => !document.publishedAt)?.document;
 
   return (
     <>
+      <DocumentRevisionsHeading kind={kind} draftId={draft?.id} />
       <Panel title="Редакции">
         {rows.length ? (
           <DataTable
-            columns={revisionColumns}
+            {...revisionTable}
             rows={rows.map(({ document, publisher }) => ({
               key: document.id,
               cells: [
@@ -448,7 +522,9 @@ function DocumentComparison({
         ) : (
           <AsyncRegion
             value={compareOfficeDocumentRevisions(kind, from, to)}
-            fallback={<LinesSkeleton lines={3} />}
+            fallback={
+              <OfficeRegionLoading>Сравниваем редакции…</OfficeRegionLoading>
+            }
           >
             {(comparison) =>
               comparison && <DocumentDiff comparison={comparison} />

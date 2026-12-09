@@ -282,6 +282,10 @@ export function OfficeAuditDetails({
           <strong>Причина</strong> {reason}
         </p>
       )}
+      {operation === 'role' &&
+        typeof values.affectedAssignments === 'number' && (
+          <p>Открытых заявок затронуто — {values.affectedAssignments}.</p>
+        )}
       <details className="office-audit-raw">
         <summary>Служебные данные</summary>
         <pre className="office-audit-data">

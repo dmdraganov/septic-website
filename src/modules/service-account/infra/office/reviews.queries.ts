@@ -12,7 +12,10 @@ import {
 import { totalRows, paginateOffice, rowTotal } from './pagination';
 
 import { escapeSearch } from './search-sql';
-import { publicReview } from '@/modules/reviews/infra/repositories/public-review.queries';
+import {
+  publicReview,
+  readyForPublication,
+} from '@/modules/reviews/infra/repositories/public-review.queries';
 
 export const pendingReview = eq(reviewsTable.status, 'new');
 
@@ -27,6 +30,7 @@ export function reviewRows(search: Search, id?: string) {
       .select({
         id: reviewsTable.id,
         name: reviewsTable.name,
+        isExample: reviewsTable.isExample,
         text: reviewsTable.text,
         status: reviewsTable.status,
         avatar: reviewsTable.avatarPath,
@@ -39,6 +43,7 @@ export function reviewRows(search: Search, id?: string) {
         publicationConsent: reviewsTable.publicationConsent,
         publicationDocumentId: reviewsTable.publicationConsentDocumentId,
         model: productsTable.name,
+        modelSlug: productsTable.slug,
         total: totalRows,
         publishedAt: reviewsTable.publishedAt,
         publicPublishedAt:
@@ -62,7 +67,9 @@ export function reviewRows(search: Search, id?: string) {
                 ? publicReview
                 : search.publication === 'unpublished'
                   ? sql`(${publicReview}) is not true`
-                  : undefined,
+                  : search.publication === 'ready'
+                    ? readyForPublication
+                    : undefined,
               needle
                 ? or(
                     ilike(reviewsTable.name, needle),

@@ -95,8 +95,14 @@
   cursor: default;
   justify-content: center;
 }
-.overviewNote {
-  margin: 12px 0 0;
+.installationLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: underline;
 }
 .productAssistantTrigger {
   margin-top: 16px;
@@ -182,9 +188,6 @@
   .productPurchaseAction > :global(.button) {
     margin-top: 16px;
   }
-  .overviewNote {
-    margin-top: 8px;
-  }
 }
 @media (max-width: 1023px) {
   .productDetailGrid {
@@ -238,6 +241,9 @@
   }
   .productPurchase:has(> .productPurchaseBar) {
     padding-top: 0;
+  }
+  .installationLink {
+    margin-top: 0;
   }
   .productPrimary,
   .productOverview,

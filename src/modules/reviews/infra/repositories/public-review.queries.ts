@@ -3,18 +3,24 @@ import { db } from '@/shared/infra/db/db';
 import { reviewsTable } from '@/shared/infra/db/schema';
 import { reviewConsentVersion } from '../../domain/review-consent';
 
+const namedPublicationConsent = and(
+  isNotNull(reviewsTable.publicationConsentAt),
+  eq(reviewsTable.publicationConsentVersion, reviewConsentVersion),
+  sql`btrim(${reviewsTable.name}) <> ''`,
+  sql`${reviewsTable.publicationConsent}->'author'->'showName' = 'true'::jsonb`,
+  sql`${reviewsTable.publicationConsent}->'author'->'showPhoto' = 'true'::jsonb`
+);
+
+export const readyForPublication = and(
+  eq(reviewsTable.status, 'accepted'),
+  namedPublicationConsent,
+  isNull(reviewsTable.publicationRevokedAt),
+  isNull(reviewsTable.publishedAt)
+);
+
 export const publicReview = and(
   eq(reviewsTable.status, 'accepted'),
-  or(
-    eq(reviewsTable.isExample, true),
-    and(
-      isNotNull(reviewsTable.publicationConsentAt),
-      eq(reviewsTable.publicationConsentVersion, reviewConsentVersion),
-      sql`btrim(${reviewsTable.name}) <> ''`,
-      sql`${reviewsTable.publicationConsent}->'author'->'showName' = 'true'::jsonb`,
-      sql`${reviewsTable.publicationConsent}->'author'->'showPhoto' = 'true'::jsonb`
-    )
-  ),
+  or(eq(reviewsTable.isExample, true), namedPublicationConsent),
   isNull(reviewsTable.publicationRevokedAt),
   isNotNull(reviewsTable.publishedAt)
 );

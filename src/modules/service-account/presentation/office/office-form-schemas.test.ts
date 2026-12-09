@@ -137,6 +137,12 @@ test('a manual request accepts only the +7 dialing format', () => {
   assert.equal(invalid.error?.issues[0].path[0], 'phone');
 });
 
+test('office search and filter forms retain reverse alphabetical sorting', () => {
+  const params = { q: 'ТАНОС', sort: 'name-desc' };
+  assert.deepEqual(parseOfficeSearch(params), params);
+  assert.deepEqual(officeFilterSchema('/admin/catalog').parse(params), params);
+});
+
 test('date-range filters report errors near the end and revisions use numeric IDs', () => {
   const range = officeFilterSchema('/admin/visits').safeParse({
     from: '2026-11-18',

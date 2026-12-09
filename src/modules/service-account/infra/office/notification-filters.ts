@@ -1,9 +1,10 @@
-import { and, isNull, or, sql } from 'drizzle-orm';
+import { and, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { manualContactsTable, remindersTable } from '@/shared/infra/db/schema';
 
 export const pendingManual = and(
   isNull(manualContactsTable.resolvedAt),
   or(
+    isNotNull(manualContactsTable.retryAt),
     isNull(manualContactsTable.serviceOn),
     sql`${manualContactsTable.serviceOn} <= (now() at time zone 'Europe/Moscow')::date + 7`
   )

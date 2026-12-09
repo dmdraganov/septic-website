@@ -23,6 +23,7 @@ import {
   hasActionField,
   useActionFieldError,
   useActionValidation,
+  type ActionFieldDependencies,
   type ActionValidator,
 } from './use-action-validation';
 import { useMaskito } from '@maskito/react';
@@ -47,6 +48,8 @@ export function useHasUnsavedActionChanges(formId?: string) {
 export function useActionPending() {
   return useContext(actionPending);
 }
+
+type ActionConfirmation = { description: string; submit?: string };
 
 export function ActionFormGroup({
   children,
@@ -129,6 +132,7 @@ export function ActionForm({
   secondary = false,
   destructive = false,
   confirmation,
+  confirmationDetails,
   protectChanges = false,
   resetOnSuccess = false,
   submitDisabled = false,
@@ -136,6 +140,7 @@ export function ActionForm({
   pendingLabel = 'Сохраняем…',
   successLabel,
   validate,
+  fieldDependencies,
   icon,
   externalSubmit = false,
 }: {
@@ -147,6 +152,7 @@ export function ActionForm({
   secondary?: boolean;
   destructive?: boolean;
   confirmation?: string;
+  confirmationDetails?: (data: FormData) => ActionConfirmation | undefined;
   protectChanges?: boolean;
   resetOnSuccess?: boolean;
   submitDisabled?: boolean;
@@ -154,6 +160,7 @@ export function ActionForm({
   pendingLabel?: string;
   successLabel?: string;
   validate?: ActionValidator;
+  fieldDependencies?: ActionFieldDependencies;
   icon?: ReactNode;
   externalSubmit?: boolean;
 }) {
@@ -169,11 +176,12 @@ export function ActionForm({
     !group && protectChanges && dirty,
     () => setDirty(false)
   );
-  const validation = useActionValidation(validate);
+  const validation = useActionValidation(validate, fieldDependencies);
   const { formRef, errors, clearErrors, setError } = validation;
   const focusAfterSubmit = useRef(false);
   const externalError = useRef<HTMLParagraphElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const [dialogDetails, setDialogDetails] = useState<ActionConfirmation>();
   const savedData = useRef<FormData | null>(null);
   const original = useRef<FormData | null>(null);
 
@@ -188,6 +196,10 @@ export function ActionForm({
   }
 
   useEffect(() => () => group?.(groupId, false), [group, groupId]);
+
+  useEffect(() => {
+    if (dialogDetails && !dialog.current?.open) dialog.current?.showModal();
+  }, [dialogDetails]);
 
   useEffect(() => {
     if (externalSubmit && !pending && result.error && !result.fields)
@@ -268,9 +280,11 @@ export function ActionForm({
             () => {
               rememberSnapshot(form);
               const data = new FormData(form);
-              if (confirmation && dialog.current) {
+              const details = confirmationDetails?.(data);
+              const description = details?.description ?? confirmation;
+              if (description && dialog.current) {
                 savedData.current = data;
-                dialog.current.showModal();
+                setDialogDetails({ description, submit: details?.submit });
               } else send(data);
             },
             (fields) => {
@@ -327,7 +341,7 @@ export function ActionForm({
             )}
           </fieldset>
         </actionFieldErrors.Provider>
-        {confirmation && (
+        {(confirmation || confirmationDetails) && (
           <dialog
             ref={dialog}
             className="modal compact-modal action-confirm"
@@ -335,7 +349,9 @@ export function ActionForm({
             aria-describedby={formId + '-consequence'}
           >
             <h2 id={formId + '-confirm'}>{submit}</h2>
-            <p id={formId + '-consequence'}>{confirmation}</p>
+            <p id={formId + '-consequence'}>
+              {dialogDetails?.description ?? confirmation}
+            </p>
             <div className="action-row">
               <button
                 type="button"
@@ -354,7 +370,7 @@ export function ActionForm({
                   if (savedData.current) send(savedData.current);
                 }}
               >
-                {submit}
+                {dialogDetails?.submit ?? submit}
               </button>
             </div>
           </dialog>
@@ -367,6 +383,19 @@ export function ActionForm({
             tabIndex={externalSubmit ? -1 : undefined}
           >
             {result.error}
+            {result.errorLink && (
+              <>
+                {' '}
+                <a
+                  className="underline"
+                  href={result.errorLink.href}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {result.errorLink.label}
+                </a>
+              </>
+            )}
           </p>
         )}
         {result.reload && (

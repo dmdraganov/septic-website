@@ -1,5 +1,16 @@
-import { and, asc, desc, eq, or, sql } from 'drizzle-orm';
-import { db } from '@/shared/infra/db/db';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getColumns,
+  isNull,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
+import { db, type DbClient } from '@/shared/infra/db/db';
+import { CLOSED_REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
 import {
   equipmentTable,
   manualContactsTable,
@@ -19,7 +30,7 @@ import { normalizePhone } from '@/shared/domain/phone';
 import { type Search } from '@/modules/service-account/domain/office-search';
 import { requestFilters } from './request-filters';
 import { totalRows, paginateOffice, rowTotal } from './pagination';
-import { phoneDigits } from './search-sql';
+import { objectPart, phoneDigits } from './search-sql';
 import { equipmentModel, equipmentPhone } from './equipment.queries';
 
 export async function requestList(search: Search, actorId: number) {
@@ -78,6 +89,61 @@ export async function requestOverview(id: number) {
 
 type Request = typeof requestsTable.$inferSelect;
 
+export function findOpenDuplicateRequests(
+  tx: DbClient,
+  {
+    phone,
+    topicId,
+    locality,
+    address,
+    equipmentId,
+  }: {
+    phone: string;
+    topicId: number;
+    locality: string;
+    address: string;
+    equipmentId?: number;
+  },
+  limit: number
+) {
+  const storedAddress = objectPart(requestsTable.address);
+  const suppliedAddress = objectPart(address);
+  return tx
+    .select({
+      id: requestsTable.id,
+      topic: requestTopicsTable.name,
+      status: requestsTable.status,
+      locality: requestsTable.locality,
+      address: requestsTable.address,
+    })
+    .from(requestsTable)
+    .innerJoin(
+      requestTopicsTable,
+      eq(requestTopicsTable.id, requestsTable.topicId)
+    )
+    .where(
+      and(
+        eq(requestsTable.topicId, topicId),
+        notInArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES]),
+        or(
+          equipmentId ? eq(requestsTable.equipmentId, equipmentId) : undefined,
+          and(
+            equipmentId ? isNull(requestsTable.equipmentId) : undefined,
+            eq(phoneDigits(requestsTable.phone), phone.slice(-10)),
+            eq(objectPart(requestsTable.locality), objectPart(locality)),
+            or(
+              eq(storedAddress, suppliedAddress),
+              eq(storedAddress, ''),
+              eq(suppliedAddress, '')
+            )
+          )
+        )
+      )
+    )
+    .orderBy(desc(requestsTable.id))
+    .limit(limit);
+}
+
 export function requestVisits(id: number) {
   return db
     .select()
@@ -122,20 +188,54 @@ export async function requestRelations(request: Request) {
       ),
     address && normalized
       ? db
-          .select({ id: requestsTable.id, name: requestsTable.name })
+          .select({
+            id: requestsTable.id,
+            name: requestsTable.name,
+            topic: requestTopicsTable.name,
+            status: requestsTable.status,
+            createdAt: requestsTable.createdAt,
+            scheduledAt: requestsTable.scheduledAt,
+          })
           .from(requestsTable)
+          .innerJoin(
+            requestTopicsTable,
+            eq(requestTopicsTable.id, requestsTable.topicId)
+          )
           .where(
             and(
               sql`${requestsTable.id} <> ${id}`,
               eq(phoneDigits(requestsTable.phone), normalized.slice(-10)),
-              sql`regexp_replace(translate(lower(${requestsTable.address}), 'ё', 'е'), '[^[:alnum:]]+', '', 'g') = regexp_replace(translate(lower(${address}), 'ё', 'е'), '[^[:alnum:]]+', '', 'g')`,
-              sql`regexp_replace(translate(lower(${requestsTable.locality}), 'ё', 'е'), '[^[:alnum:]]+', '', 'g') = regexp_replace(translate(lower(${locality}), 'ё', 'е'), '[^[:alnum:]]+', '', 'g')`
+              eq(objectPart(requestsTable.address), objectPart(address)),
+              eq(objectPart(requestsTable.locality), objectPart(locality))
             )
           )
+          .orderBy(desc(requestsTable.createdAt), desc(requestsTable.id))
           .limit(20)
       : [],
   ]);
   return { links, candidates };
+}
+
+export async function requestAccountImpact(requestId: number, userId: number) {
+  const rows = await db
+    .select({ equipmentId: equipmentTable.id, relatedId: requestsTable.id })
+    .from(equipmentTable)
+    .leftJoin(
+      requestsTable,
+      and(
+        eq(requestsTable.equipmentId, equipmentTable.id),
+        eq(requestsTable.userId, userId),
+        sql`${requestsTable.id} <> ${requestId}`
+      )
+    )
+    .where(eq(equipmentTable.purchaseRequestId, requestId))
+    .orderBy(requestsTable.id);
+  return {
+    equipmentId: rows[0]?.equipmentId,
+    relatedIds: rows.flatMap(({ relatedId }) =>
+      relatedId === null ? [] : [relatedId]
+    ),
+  };
 }
 
 export function requestEquipment(request: Request) {
@@ -152,6 +252,7 @@ export function requestEquipment(request: Request) {
       requestsTable,
       eq(requestsTable.id, equipmentTable.purchaseRequestId)
     )
+    .leftJoin(usersTable, eq(usersTable.id, equipmentTable.userId))
     .where(
       request.userId
         ? eq(equipmentTable.userId, request.userId)
@@ -169,8 +270,12 @@ export async function requestNotifications(id: number) {
       .where(eq(remindersTable.requestId, id))
       .orderBy(desc(remindersTable.id)),
     db
-      .select()
+      .select({
+        ...getColumns(manualContactsTable),
+        visitAt: visitsTable.startsAt,
+      })
       .from(manualContactsTable)
+      .leftJoin(visitsTable, eq(visitsTable.id, manualContactsTable.visitId))
       .where(eq(manualContactsTable.requestId, id))
       .orderBy(desc(manualContactsTable.id)),
   ]);

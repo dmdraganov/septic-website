@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState, type Ref } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { officeImageFormSchema } from '@/modules/products/domain/office-image-form';
 import {
@@ -13,17 +13,22 @@ import type { FormActionResult } from '@/shared/presentation/components/forms/fo
 function ImageField({
   fileName,
   onSelect,
+  required = true,
+  inputRef,
 }: {
   fileName: string;
   onSelect: (file: string) => void;
+  required?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   const id = useId();
   const error = useActionFieldError('file');
   return (
     <div className="action-field">
-      <label htmlFor={id}>Фотография *</label>
+      <label htmlFor={id}>Фотография{required ? ' *' : ''}</label>
       <div className="office-image-picker">
         <input
+          ref={inputRef}
           id={id}
           type="file"
           name="file"
@@ -33,7 +38,7 @@ function ImageField({
           onChange={(event) =>
             onSelect(event.currentTarget.files?.[0]?.name ?? '')
           }
-          required
+          required={required}
         />
         <div className="office-image-choice">
           <span aria-hidden="true">
@@ -49,6 +54,50 @@ function ImageField({
         </p>
       )}
     </div>
+  );
+}
+
+export function OfficeInitialImageFields() {
+  const [fileName, setFileName] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  function removePhoto() {
+    const input = fileInput.current;
+    if (!input) return;
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    setFileName('');
+    input.focus();
+  }
+
+  return (
+    <>
+      <ImageField
+        fileName={fileName}
+        onSelect={setFileName}
+        required={false}
+        inputRef={fileInput}
+      />
+      {fileName && (
+        <>
+          <Field
+            name="alt"
+            label="Описание фото"
+            maxLength={250}
+            hint="До 250 символов."
+          />
+          <div className="action-row">
+            <button
+              type="button"
+              className="action-button action-secondary"
+              onClick={removePhoto}
+            >
+              Убрать выбранное фото
+            </button>
+          </div>
+        </>
+      )}
+    </>
   );
 }
 

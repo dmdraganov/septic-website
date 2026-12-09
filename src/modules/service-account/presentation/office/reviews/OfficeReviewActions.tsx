@@ -36,8 +36,9 @@ export function OfficeReviewFeedback({ children }: { children: ReactNode }) {
 
 export function OfficeReviewAction({
   action,
+  requestId,
   ...props
-}: ComponentProps<typeof OfficeForm>) {
+}: ComponentProps<typeof OfficeForm> & { requestId: number }) {
   const report = useContext(reviewFeedback);
   return (
     <OfficeForm
@@ -46,7 +47,7 @@ export function OfficeReviewAction({
       action={async (data) => {
         const response = await action(data);
         if (!response.error && response.message && !response.copy) {
-          report(response.message);
+          report(`Заявка №${requestId}. ${response.message}`);
           return {};
         }
         return response;

@@ -8,9 +8,11 @@ import reviewsStyles from '../styles/reviews.module.css';
 export function ReviewAvatar({
   review,
   lazy = false,
+  previewSrc,
 }: {
   review: Review;
   lazy?: boolean;
+  previewSrc?: string;
 }) {
   if (!mediaFilename('reviews', review.avatar)) return null;
 
@@ -18,7 +20,7 @@ export function ReviewAvatar({
     <Image
       sizes="48px"
       className={reviewsStyles.reviewAvatar}
-      src={review.avatar}
+      src={previewSrc ?? review.avatar}
       alt={`Фото автора: ${review.author}`}
       width={48}
       height={48}

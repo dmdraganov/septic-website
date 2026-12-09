@@ -36,6 +36,7 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
       name: line(100),
       phone: russianPhoneSchema,
       topicId: id,
+      equipmentId: optionalId,
       locality: line(50),
       address: z.string().trim().max(255),
       text: z.string().trim().max(255),
@@ -57,7 +58,7 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     operation: z.literal('assign'),
     ...base,
     assigneeId: id,
-    takeNew: z.boolean().optional(),
+    takeNew: z.union([z.boolean(), z.literal('true')]).optional(),
     nextContactAt: optionalTime,
   }),
   z.object({
@@ -65,8 +66,18 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     ...base,
     summary: line(2000),
     nextContactAt: optionalTime,
+    nextContactAction: z.preprocess(
+      (value) => value || undefined,
+      z.enum(['keep', 'retry', 'clear', 'schedule', 'outcome']).optional()
+    ),
+    continueTo: z.preprocess(
+      (value) => value || undefined,
+      z.enum(['schedule', 'outcome']).optional()
+    ),
     manualId: optionalId,
     manualAction: z.enum(['retry', 'resolve']).optional(),
+    manualRetryAt: optionalTime,
+    manualAssigneeId: optionalId,
     contactAt: optionalTime,
     key,
   }),
@@ -182,6 +193,8 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     equipmentId: id,
     manualId: id,
     manualAction: z.enum(['retry', 'resolve']),
+    manualRetryAt: optionalTime,
+    manualAssigneeId: optionalId,
     summary: line(2000),
     key,
   }),
@@ -207,6 +220,12 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     userId: id,
     expectedRole: z.enum(['user', 'manager', 'admin']),
     role: z.enum(['user', 'manager', 'admin']),
+    expectedAssignments: z.hash('sha256').optional(),
+    assignmentDestination: z
+      .union([z.literal('unassigned'), id], {
+        error: 'Выберите сотрудника или оставьте заявки без ответственного.',
+      })
+      .optional(),
   }),
   z.object({
     operation: z.literal('linkAccount'),
@@ -216,6 +235,16 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     key: z.uuid(),
   }),
   z.object({ operation: z.literal('unlink'), ...base, reason: line(500) }),
+  z.object({
+    operation: z.literal('relinkAccount'),
+    requestId: id,
+    revision,
+    userId: id,
+    reason: line(500),
+    expectedEquipmentId: optionalId,
+    expectedRelatedIds: z.string().regex(/^(\d+(,\d+)*)?$/),
+    key: z.uuid(),
+  }),
 ]);
 type Command = z.infer<typeof officeCommandSchema>;
 export type OfficeCommand<

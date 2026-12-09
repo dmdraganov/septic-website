@@ -1,7 +1,10 @@
 import { startResource } from '@/shared/infra/start-resource';
 import type { ReactNode } from 'react';
-import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
-import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import {
+  OfficeDefinitionSkeleton,
+  OfficeListSkeleton,
+  OfficeRegionLoading,
+} from '../OfficeSkeletons';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { formatPhoneInput } from '@/shared/presentation/lib/phone-input';
@@ -9,13 +12,20 @@ import { randomUUID } from 'node:crypto';
 import { OfficeDateField } from '../OfficeDateField';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { isClosedRequest } from '@/modules/requests/domain/request-status';
+import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
+import { normalizePhone } from '@/shared/domain/phone';
 import { moscowDate } from '../../../domain/service-account';
 import { addDays } from '../../../domain/office-date';
 import {
   equipmentDetail,
   equipmentDetailResources,
 } from '../../../infra/office/equipment.queries';
-import { productOptions } from '../../../infra/office/lookups.queries';
+import {
+  productOptions,
+  staffDirectory,
+} from '../../../infra/office/lookups.queries';
+import { requestOverview } from '../../../infra/office/requests.queries';
 import {
   officeClientPath,
   officeReturnHref,
@@ -26,6 +36,7 @@ import {
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
+import { OfficeActionTrigger } from '../OfficeActionTrigger';
 import {
   clearServiceDate,
   resolveServiceContact,
@@ -44,6 +55,7 @@ import {
   when,
 } from '../office-ui';
 import { RequestContactTask as ContactTask } from '../requests/RequestContactTask';
+import { ManualContactOutcomeFields } from '../requests/ManualContactOutcomeFields';
 import {
   EquipmentAccountField,
   EquipmentAccountForm,
@@ -56,16 +68,18 @@ export function OfficeEquipmentDetail({ id, search }: EquipmentDetailProps) {
   const back =
     officeReturnHref(search.back, [
       '/admin/equipment',
+      '/admin',
       '/admin/notifications',
       '/admin/notifications/deliveries',
       '/admin/audit',
       officeClientPath,
       /^\/admin\/requests\/[1-9]\d*$/u,
     ]) ?? '/admin/equipment';
-  const backSection = back.split('/')[2].split(/[?#]/u, 1)[0];
+  const backSection = back.split(/[?#]/u, 1)[0].split('/')[2] ?? '';
   const backLabels: Record<string, string> = {
+    '': 'К задачам на сегодня',
     equipment: 'К установкам',
-    notifications: 'К уведомлениям',
+    notifications: 'К задачам связи',
     audit: 'К журналу',
     clients: 'К клиенту',
     access: 'К аккаунту',
@@ -92,20 +106,45 @@ export function OfficeEquipmentDetail({ id, search }: EquipmentDetailProps) {
       <Heading
         title={region(
           ({ product }) => product + ' №' + id,
-          <Skeleton className="h-8 w-56" />,
+          'Установка №' + id,
           { label: null, errorFallback: 'Установка №' + id }
         )}
         description={region(
           ({ equipment }) => equipment.locality + ', ' + equipment.address,
-          <Skeleton className="h-4 w-52" />,
+          null,
           { label: null, errorFallback: null }
         )}
         back={{
           href: back,
-          label: backLabels[backSection],
+          label: back.startsWith('/admin/notifications/deliveries')
+            ? 'К истории отправок'
+            : backLabels[backSection],
         }}
       />
-      <Panel title="Следующее обслуживание" className="office-service-summary">
+      <Panel
+        title="Следующее обслуживание"
+        className="office-service-summary"
+        action={region(
+          ({ phone }) =>
+            normalizePhone(phone ?? '') ? (
+              <Link
+                className="action-button action-secondary"
+                href={officeHref('/admin/requests/new', {
+                  installation: String(id),
+                })}
+              >
+                Создать заявку на обслуживание
+              </Link>
+            ) : (
+              <OfficeActionTrigger
+                id="equipment-edit"
+                label="Добавить телефон для заявки"
+                secondary
+              />
+            ),
+          null
+        )}
+      >
         {region(
           ({ equipment, serviceDay, overdue, tomorrow }) => (
             <>
@@ -182,7 +221,7 @@ export function OfficeEquipmentDetail({ id, search }: EquipmentDetailProps) {
               )}
             </>
           ),
-          <LinesSkeleton />
+          <OfficeDefinitionSkeleton labels={['Статус']} />
         )}
       </Panel>
       {region(({ slot }) => slot('tasks', null), null)}
@@ -256,19 +295,29 @@ export function OfficeEquipmentDetail({ id, search }: EquipmentDetailProps) {
                   )}
                 </Disclosure>
               )}
-              <Disclosure title="Исправить данные установки">
+              <Disclosure
+                id="equipment-edit"
+                title="Исправить данные установки"
+              >
                 <EquipmentForm equipment={equipment} products={products} />
               </Disclosure>
             </>
           ),
-          <LinesSkeleton lines={5} />
+          <OfficeDefinitionSkeleton
+            labels={[
+              'Клиент',
+              'Личный кабинет',
+              'Дата монтажа',
+              'Серийный номер',
+            ]}
+          />
         )}
       </Panel>
       {region(({ slot }) => slot('history', null), null)}
       <Panel id="service-history" title="История работ">
         {region(
-          ({ slot }) => slot('records', <LinesSkeleton lines={4} />),
-          <LinesSkeleton lines={4} />
+          ({ slot }) => slot('records', <OfficeListSkeleton />),
+          <OfficeListSkeleton />
         )}
       </Panel>
     </>
@@ -298,6 +347,11 @@ async function getEquipmentDetailView(
     account,
   } = data;
   const products = startResource(productOptions());
+  const staff = startResource(
+    resources.tasks.then((tasks) =>
+      tasks.some((task) => !task.resolvedAt) ? staffDirectory() : []
+    )
+  );
 
   function slot(
     name: keyof ReturnType<typeof equipmentSlots>,
@@ -309,7 +363,7 @@ async function getEquipmentDetailView(
         resetKey={JSON.stringify([id, search])}
         fallback={fallback}
       >
-        {(data) => equipmentSlots({ id, search, data, products })[name]}
+        {(data) => equipmentSlots({ id, search, data, products, staff })[name]}
       </AsyncRegion>
     );
   }
@@ -336,11 +390,13 @@ function equipmentSlots({
   id,
   search,
   data,
+  staff,
 }: {
   id: number;
   search: Search;
   data: NonNullable<Awaited<ReturnType<typeof equipmentDetail>>>;
   products: Promise<Awaited<ReturnType<typeof productOptions>>>;
+  staff: Promise<Awaited<ReturnType<typeof staffDirectory>>>;
 }) {
   const {
     equipment,
@@ -412,6 +468,21 @@ function equipmentSlots({
                           key: randomUUID(),
                         }}
                       />
+                      <AsyncRegion
+                        value={staff}
+                        fallback={
+                          <OfficeRegionLoading>
+                            Загружаем форму контакта…
+                          </OfficeRegionLoading>
+                        }
+                      >
+                        {(staff) => (
+                          <ManualContactOutcomeFields
+                            task={task}
+                            staff={staff}
+                          />
+                        )}
+                      </AsyncRegion>
                       <Field
                         name="summary"
                         label="Результат контакта"
@@ -419,19 +490,6 @@ function equipmentSlots({
                         required
                         maxLength={2000}
                         hint="До 2 000 символов."
-                      />
-                      <Field
-                        name="manualAction"
-                        label="Что сделать с задачей"
-                        required
-                        options={[
-                          { value: '', label: 'Выберите действие' },
-                          {
-                            value: 'retry',
-                            label: 'Оставить открытой для повторной связи',
-                          },
-                          { value: 'resolve', label: 'Закрыть задачу' },
-                        ]}
                       />
                     </OfficeForm>
                   </Disclosure>
@@ -522,16 +580,44 @@ function equipmentSlots({
   };
 }
 
-export function OfficeNewEquipment() {
+export function OfficeNewEquipment({ requestId }: { requestId?: number }) {
   const products = startResource(productOptions());
+  const context = requestId
+    ? requestOverview(requestId).then((row) => {
+        if (
+          !row ||
+          isClosedRequest(row.request.status) ||
+          (row.topicCode !== REQUEST_TOPICS.installation &&
+            row.topicCode !== REQUEST_TOPICS.maintenance)
+        )
+          notFound();
+        return row;
+      })
+    : Promise.resolve(null);
   return (
     <>
       <Heading
         title="Новая установка"
-        back={{ href: '/admin/equipment', label: 'К установкам' }}
+        back={
+          requestId
+            ? {
+                href: '/admin/requests/' + requestId + '#request-outcome',
+                label: 'К заявке',
+              }
+            : { href: '/admin/equipment', label: 'К установкам' }
+        }
       />
       <Panel title="Объект и оборудование">
-        <EquipmentForm products={products} />
+        <AsyncRegion
+          value={context}
+          fallback={
+            <OfficeRegionLoading>
+              Загружаем данные для формы установки…
+            </OfficeRegionLoading>
+          }
+        >
+          {(request) => <EquipmentForm products={products} context={request} />}
+        </AsyncRegion>
       </Panel>
     </>
   );
@@ -540,13 +626,20 @@ export function OfficeNewEquipment() {
 function EquipmentForm({
   equipment,
   products,
+  context,
 }: {
   equipment?: NonNullable<
     Awaited<ReturnType<typeof equipmentDetail>>
   >['equipment'];
   products: Promise<Awaited<ReturnType<typeof productOptions>>>;
+  context?: Awaited<ReturnType<typeof requestOverview>> | null;
 }) {
   const linked = Boolean(equipment?.purchaseRequestId);
+  const request = context?.request;
+  const account = context?.account;
+  const useAccount =
+    account?.phone &&
+    normalizePhone(account.phone) === normalizePhone(request?.phone ?? '');
   return (
     <OfficeForm
       action={saveEquipment}
@@ -559,6 +652,8 @@ function EquipmentForm({
           equipmentId: equipment?.id,
           revision: equipment?.revision,
           key: randomUUID(),
+          fromRequestId: request?.id,
+          userId: useAccount ? account.id : undefined,
           ...(linked
             ? { customerName: '', contactPhone: '', externalModel: '' }
             : {}),
@@ -569,7 +664,7 @@ function EquipmentForm({
           <Field
             name="customerName"
             label="Имя клиента"
-            initial={equipment?.customerName}
+            initial={equipment?.customerName ?? request?.name}
             required
             maxLength={100}
           />
@@ -578,19 +673,30 @@ function EquipmentForm({
             label="Телефон клиента"
             type="tel"
             initial={
-              formatPhoneInput(equipment?.contactPhone ?? null) ||
-              equipment?.contactPhone
+              formatPhoneInput(
+                equipment?.contactPhone ?? request?.phone ?? null
+              ) ||
+              (equipment?.contactPhone ?? request?.phone)
             }
             required
             maxLength={30}
           />
-          {!equipment && <EquipmentAccountField />}
+          {!equipment &&
+            (useAccount ? (
+              <p className="office-muted">
+                Установка будет доступна в кабинете {account.email}.
+              </p>
+            ) : (
+              <EquipmentAccountField />
+            ))}
           <AsyncRegion
             value={products}
             fallback={
               <>
                 <FieldSkeleton label="Модель каталога" />
-                <FieldSkeleton label="Название модели вне каталога" />
+                {!equipment?.productId && (
+                  <FieldSkeleton label="Название модели вне каталога" />
+                )}
               </>
             }
           >
@@ -607,14 +713,14 @@ function EquipmentForm({
       <Field
         name="locality"
         label="Населённый пункт"
-        initial={equipment?.locality}
+        initial={equipment?.locality ?? request?.locality}
         required
         maxLength={50}
       />
       <Field
         name="address"
         label="Адрес установки"
-        initial={equipment?.address}
+        initial={equipment?.address ?? request?.address}
         required
         maxLength={255}
       />

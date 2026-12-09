@@ -1,6 +1,7 @@
 'use client';
 
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
+import Link from 'next/link';
 import { useLayoutEffect, useRef } from 'react';
 import type { Product } from '@/modules/products/infra/models/product';
 import { RequestButton } from '@/modules/requests/presentation/ui/components/RequestButton';
@@ -80,9 +81,14 @@ export function ProductOverview({
             </RequestButton>
           )}
         </div>
-        <p className={`caption ${productDetailsStyles.overviewNote}`}>
-          Проверим, подходит ли модель условиям вашего участка.
-        </p>
+        {!preview && (
+          <Link
+            href="/services#installation"
+            className={productDetailsStyles.installationLink}
+          >
+            Как рассчитывается монтаж
+          </Link>
+        )}
       </div>
     </div>
   );

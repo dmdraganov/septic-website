@@ -28,9 +28,13 @@ function clientRows(search: Search, includeStaff = true) {
     query && /^[+\d\s().-]+$/.test(query) && digits.length >= 3
       ? ilike(phoneDigits(sql`${usersTable.phone}`), `%${digits.slice(-10)}%`)
       : undefined;
+  const nameOrder =
+    search.sort === 'name-desc'
+      ? sql`${desc(usersTable.name)} nulls last`
+      : asc(usersTable.name);
   const sort =
-    search.sort === 'name'
-      ? [asc(usersTable.name), asc(usersTable.id)]
+    search.sort === 'name' || search.sort === 'name-desc'
+      ? [nameOrder, asc(usersTable.id)]
       : [search.sort === 'oldest' ? asc(usersTable.id) : desc(usersTable.id)];
   return db
     .select({

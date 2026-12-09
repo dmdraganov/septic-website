@@ -56,7 +56,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return publicPageMetadata(
     `/products/${product.slug}`,
-    { title: product.name, description: product.description },
+    {
+      title: `Септик «${product.name}», цена и характеристики`,
+      description: product.description,
+    },
     {
       description:
         product.description?.trim() ||

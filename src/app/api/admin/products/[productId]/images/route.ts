@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { requireRole } from '@/modules/auth/application/require-role';
 import {
   AuthError,
@@ -5,15 +6,24 @@ import {
 } from '@/modules/auth/domain/auth-error';
 import { sessionCookieName } from '@/modules/auth/presentation/http-session';
 import { sessionUnavailableResponse } from '@/modules/auth/presentation/session-failure';
-import { changeOfficeGallery } from '@/modules/products/application/management/office-catalog';
+import {
+  changeOfficeGallery,
+  saveOfficeProduct,
+} from '@/modules/products/application/management/office-catalog';
 import { ProductGalleryFullError } from '@/modules/products/domain/gallery-error';
 import { officeImageFormSchema } from '@/modules/products/domain/office-image-form';
+import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
+import { officeReturnHref } from '@/modules/service-account/domain/office-search';
+import { failure } from '@/modules/service-account/presentation/office/office-action-support';
 import {
   ImageUploadError,
   productImageMaxBytes,
 } from '@/shared/domain/media/image';
 import { encodeImage } from '@/shared/infra/media/encode-image';
-import { storeBoundImage } from '@/shared/infra/media/media-bindings';
+import {
+  removeUnreferencedMedia,
+  storeBoundImage,
+} from '@/shared/infra/media/media-bindings';
 import {
   isUploadOriginAllowed,
   readImageForm,
@@ -26,6 +36,60 @@ import z from 'zod';
 export const runtime = 'nodejs';
 
 type Context = { params: Promise<{ productId: string }> };
+
+async function saveNewProduct(
+  actorId: number,
+  form: FormData,
+  file: File,
+  alt: string | null
+) {
+  const parsed = officeProductFormSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success)
+    return Response.json(failure(parsed.error), { status: 400 });
+  const input = parsed.data;
+  if (input.operation !== 'save' || input.id || input.version || !input.key)
+    return Response.json(
+      { error: 'Обновите форму создания модели и повторите попытку.' },
+      { status: 400 }
+    );
+
+  const bytes = await encodeImage(file, 'product');
+  const digest = createHash('sha256')
+    .update(Buffer.from(await file.arrayBuffer()))
+    .digest('hex');
+  try {
+    const id = await storeBoundImage('products', bytes, async (path) => {
+      const saved = await saveOfficeProduct(
+        actorId,
+        input.draft,
+        undefined,
+        0,
+        input.key,
+        undefined,
+        {
+          path,
+          alt,
+          digest,
+        }
+      );
+      await removeUnreferencedMedia('products', path);
+      return saved;
+    });
+    revalidatePath('/admin/catalog');
+    const query = new URLSearchParams({ catalogResult: 'draft-saved' });
+    const back = officeReturnHref(input.back, [
+      '/admin/catalog',
+      '/admin/audit',
+    ]);
+    if (back) query.set('back', back);
+    return Response.json(
+      { href: `/admin/catalog/${id}?${query}` },
+      { status: 201 }
+    );
+  } catch (error) {
+    return Response.json(failure(error), { status: 409 });
+  }
+}
 
 export async function POST(request: NextRequest, { params }: Context) {
   try {
@@ -45,13 +109,17 @@ export async function POST(request: NextRequest, { params }: Context) {
       .regex(/^[1-9]\d*$/)
       .pipe(z.coerce.number<string>().int().max(2147483647))
       .safeParse(productId);
-    if (!parsedId.success)
+    const creating = productId === 'new';
+    if (!creating && !parsedId.success)
       return Response.json(
         { error: 'Некорректный ID товара.' },
         { status: 400 }
       );
 
-    const form = await readImageForm(request, productImageMaxBytes);
+    const form = await readImageForm(
+      request,
+      creating ? productImageMaxBytes + 1024 * 1024 : productImageMaxBytes
+    );
     const files = form.getAll('file');
     const descriptions = form.getAll('alt');
     const input = officeImageFormSchema.safeParse({
@@ -80,9 +148,12 @@ export async function POST(request: NextRequest, { params }: Context) {
       );
     }
 
+    const alt = input.data.alt || null;
+    if (!parsedId.success)
+      return await saveNewProduct(actor.id, form, input.data.file, alt);
+
     const id = parsedId.data;
     const bytes = await encodeImage(input.data.file, 'product');
-    const alt = input.data.alt || null;
     const saved = await storeBoundImage('products', bytes, (path) =>
       changeOfficeGallery(id, actor.id, { append: { path, alt } }).then(
         (result) => (result ? { ...result, path } : null)

@@ -44,6 +44,16 @@ export async function compareOfficeDocumentRevisions(
   return compareMarkdown(before.text, after.text);
 }
 
+export async function compareOfficeDraft(
+  kind: LegalDocumentKind,
+  currentId: number,
+  savedText: string
+) {
+  const current = await new LegalDocumentRepository(db, kind).find(currentId);
+  if (!current?.publishedAt) return undefined;
+  return compareMarkdown(current.text, savedText);
+}
+
 export async function saveOfficeDocument(
   actorId: number,
   kind: LegalDocumentKind,
@@ -97,7 +107,8 @@ export async function publishOfficeDocument(
   id: number,
   expectedText: string,
   restore: boolean,
-  key?: string
+  key?: string,
+  expectedCurrentId?: number | null
 ) {
   return db.transaction(async (tx) => {
     const documents = new LegalDocumentRepository(tx, kind);
@@ -106,8 +117,17 @@ export async function publishOfficeDocument(
       tx,
       actorId,
       key,
-      { operation, kind, id, previewText: expectedText },
+      { operation, kind, id, previewText: expectedText, expectedCurrentId },
       async () => {
+        await documents.lockForPublication();
+        if (expectedCurrentId !== undefined) {
+          const current = await documents.findCurrent();
+          if ((current?.id ?? null) !== expectedCurrentId)
+            throw new OfficeError(
+              'Действующая редакция изменилась. Загрузите актуальные данные и снова проверьте отличия.',
+              true
+            );
+        }
         const selected = await documents.find(id, true);
         if (
           !selected ||

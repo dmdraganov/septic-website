@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { randomUUID } from 'node:crypto';
+import { moscowDate } from '../../../domain/service-account';
 import { visitLabels } from '../labels';
 import {
   ActionField as Field,
@@ -7,11 +8,8 @@ import {
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
 import { OfficeVisitTiming } from '../visits/OfficeVisitTiming';
-import {
-  changeVisitStatus,
-  editVisitDetails,
-  scheduleVisit,
-} from '../visits/visit-actions';
+import { VisitScheduleForm } from '../visits/VisitScheduleForm';
+import { changeVisitStatus, editVisitDetails } from '../visits/visit-actions';
 import {
   datetimeField,
   Disclosure,
@@ -28,7 +26,11 @@ import type {
 } from './office-request-detail-types';
 
 export function RequestVisitsPanelFrame({ children }: { children: ReactNode }) {
-  return <Panel title="Выезды">{children}</Panel>;
+  return (
+    <Panel id="request-visits" title="Выезды">
+      {children}
+    </Panel>
+  );
 }
 export function RequestVisitsPanelBody({
   data,
@@ -37,6 +39,8 @@ export function RequestVisitsPanelBody({
   snapshot,
   request,
   now,
+  scheduleOpen,
+  visitDay,
 }: {
   data: Pick<RequestDetailData, 'visits'>;
   active: boolean;
@@ -44,6 +48,8 @@ export function RequestVisitsPanelBody({
   snapshot: RequestSnapshot;
   request: RequestDetailData['request'];
   now: Date;
+  scheduleOpen?: boolean;
+  visitDay?: string;
 }) {
   const canConfirm =
     visit?.status === 'scheduled' &&
@@ -87,21 +93,18 @@ export function RequestVisitsPanelBody({
       {active && (
         <Disclosure
           id="request-schedule"
+          open={scheduleOpen}
           title={visit ? 'Перенести выезд' : 'Назначить выезд'}
         >
-          <OfficeForm
-            action={scheduleVisit}
-            protectChanges
-            submit={visit ? 'Изменить расписание выезда' : 'Назначить выезд'}
-            pendingLabel={visit ? 'Переносим выезд…' : 'Назначаем выезд…'}
-            successLabel={
-              visit ? 'Расписание выезда изменено.' : 'Выезд назначен.'
+          <VisitScheduleForm
+            visit={
+              visit && {
+                startsAt: visit.startsAt,
+                endsAt: visit.endsAt,
+                address: visit.address,
+              }
             }
-            confirmation={
-              visit
-                ? 'Выезд нужно будет подтвердить снова. Клиент получит уведомление или появится задача связаться с ним.'
-                : undefined
-            }
+            guest={!request.userId}
           >
             <Hidden
               fields={{
@@ -116,6 +119,8 @@ export function RequestVisitsPanelBody({
               startsAt={datetimeField(visit?.startsAt)}
               endsAt={datetimeField(visit?.endsAt)}
               visitId={visit?.id}
+              selectedDay={visitDay}
+              today={moscowDate(now)}
             />
             <Field
               name="contact"
@@ -139,11 +144,11 @@ export function RequestVisitsPanelBody({
                 maxLength={500}
               />
             )}
-          </OfficeForm>
+          </VisitScheduleForm>
         </Disclosure>
       )}
       {visit && active && (
-        <div className="office-stack">
+        <div id="visit-actions" className="office-stack">
           <Disclosure title="Уточнить адрес и контакт">
             <OfficeForm
               action={editVisitDetails}

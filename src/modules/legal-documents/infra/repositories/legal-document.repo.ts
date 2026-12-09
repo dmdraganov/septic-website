@@ -19,9 +19,21 @@ export class LegalDocumentRepository {
 
   constructor(
     private readonly client: DbClient,
-    kind: LegalDocumentKind
+    private readonly kind: LegalDocumentKind
   ) {
     this.table = documentTables[kind];
+  }
+
+  async lockForPublication() {
+    const key = 'legal-document-publication:' + this.kind;
+    await this.client.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${key}))`
+    );
+    // Take the write lock before reading the baseline so consent readers and
+    // the seed runner cannot hold their table locks during publication.
+    await this.client.execute(
+      sql`lock table ${this.table} in row exclusive mode`
+    );
   }
 
   async findCurrent(lock = false) {

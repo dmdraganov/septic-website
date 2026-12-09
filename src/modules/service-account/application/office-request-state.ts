@@ -1,5 +1,5 @@
 import { OfficeError } from '@/shared/domain/office-operation';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { normalizePhone } from '@/shared/domain/phone';
 import { type DbClient } from '@/shared/infra/db/db';
 import {
@@ -7,8 +7,10 @@ import {
   requestEventsTable,
   requestsTable,
   requestStatusHistoryTable,
+  usersTable,
   visitsTable,
 } from '@/shared/infra/db/schema';
+import { equipmentPhone } from '../infra/office/equipment.queries';
 
 export type RequestRow = typeof requestsTable.$inferSelect;
 export type Visit = typeof visitsTable.$inferSelect;
@@ -94,21 +96,20 @@ export async function changeVisitStatus(
 
 export async function equipmentForRequest(
   tx: DbClient,
-  request: RequestRow,
+  request: Pick<RequestRow, 'userId' | 'phone'>,
   id: number
 ) {
   const [equipment] = await tx
     .select({
       equipment: equipmentTable,
-      phone: sql<
-        string | null
-      >`coalesce(${requestsTable.phone}, ${equipmentTable.contactPhone})`,
+      phone: equipmentPhone,
     })
     .from(equipmentTable)
     .leftJoin(
       requestsTable,
       eq(requestsTable.id, equipmentTable.purchaseRequestId)
     )
+    .leftJoin(usersTable, eq(usersTable.id, equipmentTable.userId))
     .where(eq(equipmentTable.id, id))
     .for('update', { of: equipmentTable });
   if (

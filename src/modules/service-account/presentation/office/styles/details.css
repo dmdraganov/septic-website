@@ -1,13 +1,33 @@
 .office-request-overview {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) auto;
-  align-items: center;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
   gap: 1rem 1.5rem;
   padding: 1rem 1.25rem;
   border: 1px solid var(--border);
   border-left: 3px solid var(--primary);
   border-radius: var(--radius-card);
   background: var(--surface);
+}
+.office-request-overview > .action-row {
+  grid-column: 1 / -1;
+}
+.office-request-sections a,
+.office-request-overview-item a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+:where(.office)
+  :is(
+    #request-contact,
+    #request-visits,
+    #request-outcome,
+    #request-history,
+    #request-schedule,
+    #visit-actions
+  ) {
+  scroll-margin-block-start: 4.75rem;
 }
 .office-request-overview-item,
 .office-deadline {
@@ -267,9 +287,6 @@
 .office-calendar[data-single='false'] {
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
-.office-calendar-agenda {
-  display: none;
-}
 .office-calendar-day {
   min-width: 0;
   border-top: 2px solid var(--border);
@@ -302,26 +319,15 @@
 .office-calendar-day a:hover {
   text-decoration: underline;
 }
+.office-calendar-day a.office-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--primary);
+  text-decoration: underline;
+}
 .office-calendar-day li + li {
   border-top: 1px solid var(--border);
-}
-.office-review {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 1rem;
-}
-.office-review > div {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.office-review img {
-  object-fit: cover;
-  border-radius: var(--radius-control);
-}
-.office-review p + p,
-.office-review small + p {
-  margin-top: 0.5rem;
 }
 .office-image-picker {
   position: relative;
@@ -399,6 +405,32 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.office-delivery-health .office-definition > div:last-child dd {
+  min-height: 2.75rem;
+  align-content: center;
+}
+.office-revision-actions {
+  display: grid;
+  flex: 0 0 min(29rem, 50%);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  min-width: 0;
+  width: min(29rem, 100%);
+}
+.office .office-revision-actions .action-button {
+  min-height: 3.5rem;
+  padding-inline: 0.625rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.office-revision-actions a:last-child {
+  grid-column: 2;
+}
+@media (width < 48rem) {
+  .office-revision-actions {
+    flex-basis: auto;
+  }
+}
 .office-document-editor {
   min-height: 16rem;
   background: var(--surface);
@@ -471,17 +503,4 @@
 }
 :where(.office) :is([id^='calendar-visit-'], [id^='today-visit-']) {
   scroll-margin-block: 1.5rem;
-}
-
-.office-review-summary {
-  min-width: 0;
-}
-
-.office-review-excerpt {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-  color: var(--muted);
 }

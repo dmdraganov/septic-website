@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { requestAccountImpact } from '../../../infra/office/requests.queries';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import {
@@ -17,6 +19,7 @@ import {
 } from '../reviews/review-actions';
 import { Disclosure, officeHref, Panel, Status, when } from '../office-ui';
 import { RequestAccountForm, RequestAccountRegion } from './RequestAccountForm';
+import { requestLabels } from '../labels';
 
 import type {
   RequestDetailData,
@@ -53,7 +56,7 @@ export function RequestAccountPanel({
   return (
     <RequestAccountRegion linked={Boolean(account)}>
       <Panel
-        title="Связь с кабинетом"
+        title="Доступ клиента к заявке"
         action={
           account ? (
             <Status tone="good">Привязана</Status>
@@ -77,21 +80,47 @@ export function RequestAccountPanel({
                 {account.phone && <span>{account.phone}</span>}
               </div>
               {admin && (
-                <Disclosure title="Исправить привязку">
-                  <OfficeForm
-                    action={unlinkRequestAccount}
-                    submit="Отвязать аккаунт"
-                    confirmation="Прежний аккаунт потеряет доступ к заявке. При отвязке покупки доступ также закроется к установке и связанным заявкам этого аккаунта."
-                  >
-                    <Hidden fields={{ ...snapshot, operation: 'unlink' }} />
-                    <Field
-                      name="reason"
-                      label="Причина отвязки"
-                      required
-                      maxLength={500}
-                    />
-                  </OfficeForm>
-                </Disclosure>
+                <>
+                  <Disclosure title="Перенести доступ в другой кабинет">
+                    <AsyncRegion
+                      value={requestAccountImpact(
+                        snapshot.requestId,
+                        account.id
+                      )}
+                      fallback={null}
+                      label={null}
+                    >
+                      {(impact) => (
+                        <RequestAccountForm
+                          key={account.id}
+                          snapshot={snapshot}
+                          commandKey={randomUUID()}
+                          requestContact={{
+                            name: request.name,
+                            phone: request.phone,
+                          }}
+                          initialQuery={accountQuery}
+                          replacement={{ currentId: account.id, ...impact }}
+                        />
+                      )}
+                    </AsyncRegion>
+                  </Disclosure>
+                  <Disclosure title="Закрыть доступ из кабинета">
+                    <OfficeForm
+                      action={unlinkRequestAccount}
+                      submit="Отвязать аккаунт"
+                      confirmation="Прежний аккаунт потеряет доступ к заявке. При отвязке покупки доступ также закроется к установке и связанным заявкам этого аккаунта."
+                    >
+                      <Hidden fields={{ ...snapshot, operation: 'unlink' }} />
+                      <Field
+                        name="reason"
+                        label="Причина отвязки"
+                        required
+                        maxLength={500}
+                      />
+                    </OfficeForm>
+                  </Disclosure>
+                </>
               )}
             </>
           ) : (
@@ -120,11 +149,15 @@ export function RelatedRequestsPanelBody({
   admin,
   snapshot,
   duplicates,
+  request,
+  topic,
 }: {
   linkedIds: number[];
   admin: boolean;
   snapshot: RequestSnapshot;
   duplicates: RequestDetailData['candidates'];
+  request: RequestDetailData['request'];
+  topic: string;
 }) {
   return (
     <>
@@ -161,27 +194,71 @@ export function RelatedRequestsPanelBody({
         </ul>
       )}
       {duplicates.length > 0 && (
-        <p className="office-muted">
-          Совпадают телефон и адрес:{' '}
-          {duplicates.map(({ id }) => (
-            <Link key={id} href={'/admin/requests/' + id}>
-              {' '}
-              №{id}{' '}
-            </Link>
+        <>
+          <p className="office-muted">
+            У этих заявок совпадают телефон и адрес.
+          </p>
+          {duplicates.map((candidate) => (
+            <Disclosure
+              key={candidate.id}
+              title={'Сравнить с заявкой №' + candidate.id}
+            >
+              <div className="office-grid office-grid-two">
+                {[{ ...request, topic }, candidate].map((item) => (
+                  <dl key={item.id} className="office-definition">
+                    <div>
+                      <dt>Заявка</dt>
+                      <dd>
+                        {item.topic} №{item.id}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Клиент</dt>
+                      <dd>{item.name}</dd>
+                    </div>
+                    <div>
+                      <dt>Статус</dt>
+                      <dd>{requestLabels[item.status]}</dd>
+                    </div>
+                    <div>
+                      <dt>Поступила</dt>
+                      <dd>{when.format(item.createdAt)}</dd>
+                    </div>
+                    <div>
+                      <dt>Выезд</dt>
+                      <dd>
+                        {item.scheduledAt
+                          ? when.format(item.scheduledAt)
+                          : 'Не назначен'}
+                      </dd>
+                    </div>
+                  </dl>
+                ))}
+              </div>
+              <OfficeForm
+                action={linkDuplicateRequest}
+                submit={'Связать с заявкой №' + candidate.id}
+              >
+                <Hidden
+                  fields={{
+                    ...snapshot,
+                    operation: 'duplicate',
+                    relatedId: candidate.id,
+                  }}
+                />
+              </OfficeForm>
+            </Disclosure>
           ))}
-        </p>
+        </>
       )}
-      <Disclosure title="Связать возможный дубль">
+      <Disclosure title="Связать заявку по номеру">
         <OfficeForm action={linkDuplicateRequest} submit="Связать заявки">
-          <Hidden
-            fields={{ operation: 'duplicate', requestId: snapshot.requestId }}
-          />
+          <Hidden fields={{ ...snapshot, operation: 'duplicate' }} />
           <Field
             name="relatedId"
             label="Номер другой заявки"
             type="number"
             min="1"
-            initial={duplicates[0]?.id}
             required
           />
         </OfficeForm>

@@ -5,16 +5,23 @@ export function OfficeSearchSubmit({
   label = 'Найти',
   pendingLabel = 'Ищем…',
   search = true,
+  iconOnly = false,
 }: {
   pending: boolean;
   label?: string;
   pendingLabel?: string;
   search?: boolean;
+  iconOnly?: boolean;
 }) {
   return (
     <button
       type="submit"
-      className="action-button action-secondary"
+      className={
+        iconOnly
+          ? 'office-filter-search-submit'
+          : 'action-button action-secondary'
+      }
+      aria-label={iconOnly ? (pending ? pendingLabel : label) : undefined}
       aria-disabled={pending}
       data-pending={pending || undefined}
     >
@@ -24,11 +31,11 @@ export function OfficeSearchSubmit({
           className={search ? 'action-submit-pending' : undefined}
         >
           {search && <Search size={18} aria-hidden />}
-          {label}
+          {!iconOnly && label}
         </span>
         <span hidden={!pending} className="action-submit-pending">
           <LoaderCircle size={18} className="loading-spinner" aria-hidden />
-          {pendingLabel}
+          {!iconOnly && pendingLabel}
         </span>
       </span>
     </button>

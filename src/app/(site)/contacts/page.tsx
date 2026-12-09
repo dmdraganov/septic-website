@@ -5,20 +5,20 @@ import { breadcrumbList } from '@/shared/presentation/structured-data/breadcrumb
 import { JsonLd } from '@/shared/presentation/structured-data/JsonLd';
 import { ContactRequest } from '@/modules/requests/presentation/ui/widgets/ContactRequest';
 import { ContactDetails } from '@/shared/presentation/widgets/ContactDetails';
+import { businessHours, phone } from '@/shared/presentation/data/contacts';
 import { ContactVisit } from '@/app/(site)/contacts/_components/ContactVisit';
 import { PageTitle } from '@/shared/presentation/widgets/PageTitle';
 import { ArrowDown } from 'lucide-react';
 import contactsStyles from './contacts.module.css';
 
 const path = '/contacts';
-const title = 'Контакты';
+const title = 'Контакты компании «Септима»';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata = publicPageMetadata(path, {
-  title,
-  description:
-    'Контакты Септимы для подбора септика, заказа монтажа и обслуживания оборудования в Москве и Московской области.',
+  title: 'Контакты, телефон и часы работы',
+  description: `Подбор септика, монтаж и обслуживание в Москве и Московской области. Телефон ${phone.label}, часы работы ${businessHours}. Можно оставить заявку на сайте.`,
 });
 
 export default function Contacts() {

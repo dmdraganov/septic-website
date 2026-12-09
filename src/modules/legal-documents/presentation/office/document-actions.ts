@@ -63,6 +63,7 @@ export async function publishDocument(
   text: string,
   restore: boolean,
   key: string,
+  currentId: number | null,
   back?: string
 ): Promise<FormActionResult> {
   try {
@@ -73,7 +74,8 @@ export async function publishDocument(
       id,
       text,
       restore,
-      key
+      key,
+      currentId
     );
     revalidatePath(legalDocuments[kind].href);
     return {

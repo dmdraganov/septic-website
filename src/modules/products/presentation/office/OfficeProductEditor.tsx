@@ -1,14 +1,15 @@
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import {
-  FieldSkeleton,
-  LinesSkeleton,
-} from '@/shared/presentation/components/DataSkeleton';
-import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import { OfficeCountSkeleton } from '@/modules/service-account/presentation/office/OfficeListCount';
+import { OfficeRegionLoading } from '@/modules/service-account/presentation/office/OfficeSkeletons';
 import { ProductGallery } from '../ui/widgets/ProductGallery';
 import { ProductOverview } from '../ui/widgets/ProductOverview';
 import { ProductCharacteristics } from '../ui/widgets/ProductCharacteristics';
 import { ProductDescription } from '../ui/widgets/ProductDescription';
 import { ProductCard } from '../ui/components/ProductCard';
+import { formatProductDischarge, formatSpec } from '../ui/lib/format';
+import Image from 'next/image';
+import Link from 'next/link';
 import { randomUUID } from 'node:crypto';
 import { mediaFilename } from '@/shared/domain/media/image';
 import { notFound } from 'next/navigation';
@@ -23,13 +24,19 @@ import {
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '@/modules/service-account/presentation/office/OfficeForm';
-import { OfficeImageUpload } from '@/modules/service-account/presentation/office/OfficeImageUpload';
+import {
+  OfficeImageUpload,
+  OfficeInitialImageFields,
+} from '@/modules/service-account/presentation/office/OfficeImageUpload';
 import { OfficeProductGallery } from './OfficeProductGallery';
 import { OfficeProductPublication } from './OfficeProductPublication';
+import { OfficeProductSaveForm } from './OfficeProductSaveForm';
 import { productAction, publishProductDraft } from './product-actions';
 import {
+  DataTable,
   Disclosure,
   Heading,
+  money,
   officeHref,
   OfficeViewNav,
   Panel,
@@ -97,7 +104,7 @@ export function OfficeProductEditor({
         previewCard={previewCard}
       />
     ) : (
-      <ProductEditor links={links} current={current} result={result} />
+      <ProductEditor links={links} current={current} result={result} id={id} />
     );
   return (
     <AsyncRegion
@@ -171,13 +178,12 @@ function ProductPreview({
   previewCard?: boolean;
 }) {
   let description;
-  if (!current) description = <Skeleton className="h-4 w-56" />;
-  else if (current.draft) description = 'Сохранённый черновик карточки';
-  else if (current.product.deletedAt)
+  if (current?.draft) description = 'Сохранённый черновик карточки';
+  else if (current?.product.deletedAt)
     description = 'Последняя публикация. Модель скрыта с сайта.';
-  else if (current.product.publishedAt)
+  else if (current?.product.publishedAt)
     description = 'Опубликованная версия карточки';
-  else description = 'Модель скрыта с сайта.';
+  else if (current) description = 'Модель скрыта с сайта.';
 
   return (
     <>
@@ -206,6 +212,7 @@ function ProductPreview({
       />
       {current ? (
         <>
+          {current.draft && <ProductComparison current={current} />}
           <ProductPreviewBody
             current={current}
             previewCard={previewCard}
@@ -220,9 +227,145 @@ function ProductPreview({
           )}
         </>
       ) : (
-        <LinesSkeleton lines={6} />
+        <OfficeRegionLoading>Загружаем предпросмотр…</OfficeRegionLoading>
       )}
     </>
+  );
+}
+
+function ComparisonCover({
+  image,
+}: {
+  image?: ProductSnapshot['images'][number];
+}) {
+  if (!image) return 'Нет фотографии';
+  if (!mediaFilename('products', image.path)) return 'Фото недоступно';
+  return (
+    <figure className="office-product-comparison-cover">
+      <Image
+        src={'/api/admin' + image.path}
+        alt={image.alt || 'Обложка модели'}
+        width={144}
+        height={108}
+        unoptimized
+      />
+      {image.alt?.trim() && <figcaption>{image.alt}</figcaption>}
+    </figure>
+  );
+}
+
+function ProductComparison({ current }: { current: ProductSnapshot }) {
+  const { product, data, publishedImages, images } = current;
+  const before = publishedImages[0];
+  const after = images[0];
+  const coverChanged =
+    before?.path !== after?.path || (before?.alt ?? '') !== (after?.alt ?? '');
+  const galleryChanged =
+    publishedImages.length !== images.length ||
+    publishedImages
+      .slice(1)
+      .some(
+        ({ path, alt }, index) =>
+          path !== images[index + 1]?.path ||
+          (alt ?? '') !== (images[index + 1]?.alt ?? '')
+      );
+  const rows = [
+    ...(Number(product.price) !== Number(data.price)
+      ? [
+          {
+            key: 'price',
+            cells: [
+              'Цена',
+              money.format(Number(product.price)),
+              money.format(Number(data.price)),
+            ],
+          },
+        ]
+      : []),
+    ...(coverChanged
+      ? [
+          {
+            key: 'cover',
+            cells: [
+              'Обложка',
+              <ComparisonCover key="published" image={before} />,
+              <ComparisonCover key="draft" image={after} />,
+            ],
+          },
+        ]
+      : []),
+    ...(galleryChanged
+      ? [
+          {
+            key: 'gallery',
+            cells: [
+              'Галерея',
+              `${publishedImages.length} фото`,
+              publishedImages.length === images.length
+                ? `${images.length} фото · изменены снимки, подписи или порядок`
+                : `${images.length} фото`,
+            ],
+          },
+        ]
+      : []),
+    ...numbers
+      .filter(([field]) => product[field] !== data[field])
+      .map(([field, label]) => ({
+        key: field,
+        cells: [label, formatSpec(product[field]), formatSpec(data[field])],
+      })),
+    ...(product.dischargeType !== data.dischargeType
+      ? [
+          {
+            key: 'discharge',
+            cells: [
+              'Отвод воды',
+              formatProductDischarge(product),
+              formatProductDischarge(data),
+            ],
+          },
+        ]
+      : []),
+    ...(product.name !== data.name
+      ? [{ key: 'name', cells: ['Название', product.name, data.name] }]
+      : []),
+    ...(
+      [
+        ['summary', 'Краткое описание'],
+        ['description', 'Описание'],
+      ] as const
+    )
+      .filter(([field]) => (product[field] ?? '') !== (data[field] ?? ''))
+      .map(([field, label]) => ({
+        key: field,
+        cells: [
+          label,
+          product[field] ? 'Есть текст' : 'Нет текста',
+          data[field] ? 'Текст обновлён' : 'Текст удалён',
+        ],
+      })),
+  ];
+
+  return (
+    <Panel id="product-comparison" title="Изменения в сохранённом черновике">
+      {!product.publishedAt ? (
+        <p>
+          Публикации пока не было. Сохранённый черновик станет первой версией на
+          сайте.
+        </p>
+      ) : rows.length ? (
+        <DataTable
+          columns={[
+            'Поле',
+            product.deletedAt ? 'В архиве' : 'На сайте',
+            'В черновике',
+          ]}
+          rows={rows}
+        />
+      ) : (
+        <p>Сохранённый черновик совпадает с последней публикацией.</p>
+      )}
+    </Panel>
   );
 }
 
@@ -272,28 +415,38 @@ function ProductEditor({
   current,
   links,
   result,
+  id,
 }: {
   current: ProductSnapshot | null | undefined;
   links: EditorLinks;
   result?: string;
+  id?: number;
 }) {
-  const { auditBack, back, catalog, previewHref } = links;
+  const { auditBack, back, catalog, path, previewHref } = links;
   const loading = current === undefined;
   const images = current ? editorImages(current) : [];
   return (
     <>
       <Heading
-        title={
-          loading ? (
-            <Skeleton className="h-8 w-56" />
-          ) : (
-            (current?.data.name ?? 'Новая модель')
-          )
-        }
+        title={current?.data.name ?? (id ? 'Модель №' + id : 'Новая модель')}
         back={{
           href: auditBack ?? catalog,
           label: auditBack ? 'К журналу' : 'К каталогу',
         }}
+        action={
+          current && (
+            <Link
+              className="office-text-link"
+              href={officeHref('/admin/audit', {
+                auditEntity: 'product',
+                objectId: String(current.product.id),
+                back: officeHref(path, { back: auditBack ? undefined : back }),
+              })}
+            >
+              Изменения модели
+            </Link>
+          )
+        }
       />
       {current !== null && (
         <nav
@@ -312,12 +465,18 @@ function ProductEditor({
             </a>
           )}
           {current?.draft && (
-            <a className="office-text-link" href="#product-draft">
-              Черновик
-            </a>
+            <>
+              <a className="office-text-link" href="#product-comparison">
+                Сравнение
+              </a>
+              <a className="office-text-link" href="#product-draft">
+                Черновик
+              </a>
+            </>
           )}
         </nav>
       )}
+      {current?.draft && <ProductComparison current={current} />}
       <Panel id="product-details" title="Карточка модели">
         {loading ? (
           <div className="office-grid office-grid-two">
@@ -334,12 +493,12 @@ function ProductEditor({
         <Panel
           id="product-gallery"
           title="Фотографии"
-          count={loading ? <Skeleton className="h-4 w-8" /> : images.length}
+          count={loading ? <OfficeCountSkeleton /> : images.length}
         >
           {current ? (
             <ProductPhotos current={current} images={images} />
           ) : (
-            <LinesSkeleton />
+            <OfficeRegionLoading>Загружаем фотографии…</OfficeRegionLoading>
           )}
         </Panel>
       )}
@@ -377,8 +536,9 @@ function ProductFields({
 }) {
   const id = current?.product.id;
   const data = current?.data;
+  const SaveForm = id ? OfficeForm : OfficeProductSaveForm;
   return (
-    <OfficeForm
+    <SaveForm
       action={productAction}
       id={saveFormId}
       submit="Сохранить черновик"
@@ -485,7 +645,14 @@ function ProductFields({
           ))}
         </div>
       </div>
-    </OfficeForm>
+      {!id && (
+        <div className="office-product-fields">
+          <h3>Первая фотография</h3>
+          <p>Фото станет обложкой модели после сохранения черновика.</p>
+          <OfficeInitialImageFields />
+        </div>
+      )}
+    </SaveForm>
   );
 }
 
@@ -544,7 +711,7 @@ function ProductVisibilityAndDraft({
             confirmation={
               current.product.deletedAt
                 ? 'На сайте появится последняя опубликованная версия.'
-                : `Модель исчезнет из каталога. Прямая ссылка /products/${current.product.slug} перестанет открываться.`
+                : 'Модель исчезнет из каталога. По прежней ссылке посетитель увидит, что модель недоступна, и сможет запросить подбор.'
             }
           >
             <Hidden

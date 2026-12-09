@@ -1,6 +1,7 @@
 import z from 'zod';
 import { officeCommandSchema } from '../../domain/office-command';
 import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
+import { visitScheduleFormSchema } from './visits/visit-schedule-form';
 
 const id = z.coerce.number().int().positive().max(2147483647);
 
@@ -71,6 +72,8 @@ export function officeFormSchema(data: FormData) {
       return reviewConditionsFormSchema;
     case 'review':
       return manageReviewFormSchema;
+    case 'scheduleVisit':
+      return visitScheduleFormSchema;
     case 'save':
     case 'archive':
     case 'restore':

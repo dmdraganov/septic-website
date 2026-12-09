@@ -60,6 +60,7 @@ async function processCommand(
   switch (command.operation) {
     case 'linkAccount':
     case 'unlink':
+    case 'relinkAccount':
       return processRequestAccessCommand(context, command);
     case 'note':
     case 'correct':
@@ -99,6 +100,7 @@ export async function executeOfficeCommand(
   const admin = [
     'role',
     'unlink',
+    'relinkAccount',
     'correct',
     'unlinkDuplicate',
     'reopen',
@@ -110,12 +112,14 @@ export async function executeOfficeCommand(
       [
         'unlink',
         'linkAccount',
+        'relinkAccount',
         'finish',
         'linkEquipment',
         'correct',
         'editEquipment',
         'linkEquipmentAccount',
-      ].includes(command.operation)
+      ].includes(command.operation) ||
+      (command.operation === 'manualRequest' && command.equipmentId)
     ) {
       await tx.execute(sql`select pg_advisory_xact_lock(6840119)`);
     }
@@ -125,7 +129,13 @@ export async function executeOfficeCommand(
     ) {
       await tx.execute(sql`select pg_advisory_xact_lock(6840120)`);
     }
-    if (command.operation === 'assign' || command.operation === 'role') {
+    if (
+      command.operation === 'assign' ||
+      command.operation === 'role' ||
+      ((command.operation === 'contact' ||
+        command.operation === 'resolveServiceContact') &&
+        command.manualAssigneeId)
+    ) {
       await tx.execute(sql`select pg_advisory_xact_lock(6840117)`);
     }
     if (command.operation === 'scheduleVisit') {

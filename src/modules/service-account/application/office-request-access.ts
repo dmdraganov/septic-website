@@ -6,6 +6,7 @@ import {
   equipmentTable,
   reviewInvitesTable,
   requestsTable,
+  rolesTable,
   usersTable,
 } from '@/shared/infra/db/schema';
 import {
@@ -25,7 +26,7 @@ import {
 
 export async function processRequestAccessCommand(
   context: RequestCommandContext,
-  command: OfficeCommand<'linkAccount' | 'unlink'>
+  command: OfficeCommand<'linkAccount' | 'unlink' | 'relinkAccount'>
 ): Promise<OfficeCommandResult> {
   const { tx, actorId, now, request } = context;
   const requestId = request.id;
@@ -34,39 +35,16 @@ export async function processRequestAccessCommand(
     case 'linkAccount': {
       if (request.userId !== null)
         throw new OfficeError('Сначала отвяжите текущий аккаунт.');
-      const [user] = await tx
-        .select({ id: usersTable.id })
-        .from(usersTable)
-        .where(eq(usersTable.id, command.userId));
-      if (!user) throw new OfficeError('Аккаунт не найден.');
-      if (request.equipmentId) {
-        const [equipment] = await tx
-          .select({
-            purchaseRequestId: equipmentTable.purchaseRequestId,
-            userId: equipmentTable.userId,
-          })
-          .from(equipmentTable)
-          .where(eq(equipmentTable.id, request.equipmentId));
-        if (
-          equipment &&
-          equipment.purchaseRequestId !== requestId &&
-          equipment.userId !== user.id
-        ) {
-          throw new OfficeError(
-            equipment.purchaseRequestId
-              ? 'Сначала привяжите к этому аккаунту заявку на покупку №' +
-                  equipment.purchaseRequestId +
-                  '.'
-              : 'Выбранный аккаунт не связан с установкой.'
-          );
-        }
-      }
+      await checkAccountForRequest(tx, request, command.userId);
       const linked = await updateRequest(tx, request, actorId, {
-        userId: user.id,
+        userId: command.userId,
       });
       const [equipment] = await tx
         .update(equipmentTable)
-        .set({ userId: user.id, revision: sql`${equipmentTable.revision} + 1` })
+        .set({
+          userId: command.userId,
+          revision: sql`${equipmentTable.revision} + 1`,
+        })
         .where(eq(equipmentTable.purchaseRequestId, requestId))
         .returning();
       if (equipment) await replaceServiceReminders(tx, equipment, now);
@@ -75,48 +53,130 @@ export async function processRequestAccessCommand(
         await queueVisitChange(tx, linked, visit, 'visit_scheduled', now);
       await officeAudit(tx, actorId, command.operation, requestId, {
         from: null,
-        to: user.id,
+        to: command.userId,
       });
       return result;
     }
-    case 'unlink': {
+    case 'unlink':
+    case 'relinkAccount': {
       if (!request.userId)
         throw new OfficeError('К заявке не привязан аккаунт.');
-      await revokeRequestAccess(tx, request, actorId, command.reason, now);
-      const [equipment] = await tx
-        .update(equipmentTable)
-        .set({ userId: null, revision: sql`${equipmentTable.revision} + 1` })
+      const newUserId =
+        command.operation === 'relinkAccount' ? command.userId : null;
+      if (newUserId === request.userId) return result;
+      if (newUserId !== null)
+        await checkAccountForRequest(tx, request, newUserId);
+
+      const [purchaseEquipment] = await tx
+        .select({ id: equipmentTable.id })
+        .from(equipmentTable)
         .where(eq(equipmentTable.purchaseRequestId, requestId))
-        .returning();
-      if (equipment) await replaceServiceReminders(tx, equipment, now);
-      if (equipment) {
-        const related = await tx
-          .select()
-          .from(requestsTable)
-          .where(
-            and(
-              eq(requestsTable.equipmentId, equipment.id),
-              ne(requestsTable.id, requestId),
-              eq(requestsTable.userId, request.userId)
+        .for('update');
+      const related = purchaseEquipment
+        ? await tx
+            .select()
+            .from(requestsTable)
+            .where(
+              and(
+                eq(requestsTable.equipmentId, purchaseEquipment.id),
+                ne(requestsTable.id, requestId),
+                eq(requestsTable.userId, request.userId)
+              )
             )
-          )
-          .orderBy(requestsTable.id)
-          .for('update');
-        for (const other of related) {
-          await revokeRequestAccess(tx, other, actorId, command.reason, now);
-        }
+            .orderBy(requestsTable.id)
+            .for('update')
+        : [];
+      if (
+        command.operation === 'relinkAccount' &&
+        (command.expectedEquipmentId !== purchaseEquipment?.id ||
+          command.expectedRelatedIds !== related.map(({ id }) => id).join(','))
+      ) {
+        throw new OfficeError(
+          'Связанные записи изменились. Загрузите заявку и проверьте список.',
+          true
+        );
+      }
+      await changeRequestAccess(
+        tx,
+        request,
+        actorId,
+        command.reason,
+        now,
+        newUserId
+      );
+      if (purchaseEquipment) {
+        const [equipment] = await tx
+          .update(equipmentTable)
+          .set({
+            userId: newUserId,
+            revision: sql`${equipmentTable.revision} + 1`,
+          })
+          .where(eq(equipmentTable.id, purchaseEquipment.id))
+          .returning();
+        await replaceServiceReminders(tx, equipment, now);
+      }
+      for (const other of related) {
+        await changeRequestAccess(
+          tx,
+          other,
+          actorId,
+          command.reason,
+          now,
+          null
+        );
       }
       return result;
     }
   }
 }
 
-async function revokeRequestAccess(
+async function checkAccountForRequest(
+  tx: DbClient,
+  request: RequestRow,
+  userId: number
+) {
+  const [user] = await tx
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
+    .where(and(eq(usersTable.id, userId), eq(rolesTable.name, 'user')))
+    .for('share', { of: usersTable });
+  if (!user)
+    throw new OfficeError(
+      'Выберите действующий аккаунт клиента.',
+      false,
+      'userId'
+    );
+  if (!request.equipmentId) return;
+  const [equipment] = await tx
+    .select({
+      purchaseRequestId: equipmentTable.purchaseRequestId,
+      userId: equipmentTable.userId,
+    })
+    .from(equipmentTable)
+    .where(eq(equipmentTable.id, request.equipmentId));
+  if (
+    equipment &&
+    equipment.purchaseRequestId !== request.id &&
+    equipment.userId !== userId
+  ) {
+    throw new OfficeError(
+      equipment.purchaseRequestId
+        ? 'Сначала привяжите к этому аккаунту заявку на покупку №' +
+            equipment.purchaseRequestId +
+            '.'
+        : 'Выбранный аккаунт не связан с установкой.'
+    );
+  }
+}
+
+async function changeRequestAccess(
   tx: DbClient,
   request: RequestRow,
   actorId: number,
   reason: string,
-  now: Date
+  now: Date,
+  newUserId: number | null
 ) {
   await tx
     .update(reviewInvitesTable)
@@ -128,23 +188,24 @@ async function revokeRequestAccess(
         isNull(reviewInvitesTable.revokedAt)
       )
     );
-  await updateRequest(tx, request, actorId, { userId: null });
+  const updated = await updateRequest(tx, request, actorId, {
+    userId: newUserId,
+  });
   const visit = await getOpenVisit(tx, request.id);
   await cancelVisitReminders(tx, request.id, now, 'Изменена привязка аккаунта');
-  if (visit)
-    await queueVisitChange(
-      tx,
-      { ...request, userId: null },
-      visit,
-      'visit_scheduled',
-      now
-    );
+  if (visit) await queueVisitChange(tx, updated, visit, 'visit_scheduled', now);
   await event(tx, actorId, request.id, 'correction', reason, {
-    access: 'revoked',
+    access: newUserId === null ? 'revoked' : 'reassigned',
   });
-  await officeAudit(tx, actorId, 'unlink', request.id, {
-    from: request.userId,
-    to: null,
-    reason,
-  });
+  await officeAudit(
+    tx,
+    actorId,
+    newUserId === null ? 'unlink' : 'relinkAccount',
+    request.id,
+    {
+      from: request.userId,
+      to: newUserId,
+      reason,
+    }
+  );
 }

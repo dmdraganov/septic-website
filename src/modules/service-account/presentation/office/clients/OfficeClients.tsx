@@ -1,9 +1,8 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
 import { OfficeListCount } from '../OfficeListCount';
 import type { ReactNode } from 'react';
-import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import { OfficeListSkeleton, OfficeRegionLoading } from '../OfficeSkeletons';
 import { TableSkeleton } from '../office-ui';
 import { OfficeFilterBar } from '../OfficeFilterBar';
 import { OfficeSearchField } from '../OfficeSearchField';
@@ -15,6 +14,8 @@ import {
   hasAnotherAdmin,
   pagedClientList,
 } from '../../../infra/office/clients.queries';
+import { staffDirectory } from '../../../infra/office/lookups.queries';
+import { previewStaffAssignments } from '../../../infra/office/staff-assignments';
 import { officeRoleLabels as roleLabels, requestLabels } from '../labels';
 import {
   officeReturnHref,
@@ -30,6 +31,7 @@ import {
   Heading,
   OfficePagination,
   officeHref,
+  officeTableSort,
   Panel,
   Status,
   when,
@@ -46,8 +48,45 @@ export function OfficeClients({
   if (access) clientColumns.push('Роль');
 
   const listPromise = pagedClientList(search, access);
+  const phoneQuery = search.q?.trim();
+  const searchesPhone =
+    !!phoneQuery &&
+    /^[+\d\s().-]+$/.test(phoneQuery) &&
+    phoneQuery.replace(/\D/g, '').length >= 7;
 
   const path = access ? '/admin/access' : '/admin/clients';
+  const sorting = officeTableSort(path, search, [
+    {
+      column: '№ аккаунта',
+      value: '',
+      label: 'Сначала новые аккаунты',
+      direction: 'descending',
+    },
+    {
+      column: '№ аккаунта',
+      value: 'oldest',
+      label: 'Сначала старые аккаунты',
+      direction: 'ascending',
+    },
+    {
+      column: 'Имя',
+      value: 'name',
+      label: 'По имени А–Я',
+      direction: 'ascending',
+    },
+    {
+      column: 'Имя',
+      value: 'name-desc',
+      label: 'По имени Я–А',
+      direction: 'descending',
+    },
+  ]);
+  const table = {
+    columns: clientColumns,
+    columnWidths: access ? [22, 16, 26, 22, 14] : [24, 17, 34, 25],
+    sortColumns: sorting.columns,
+    numericColumns: [1],
+  };
   const roleOptions = [
     { value: '', label: 'Все аккаунты' },
     { value: 'staff', label: 'Все сотрудники' },
@@ -60,18 +99,23 @@ export function OfficeClients({
         description={
           access
             ? 'Выдавайте и отзывайте доступ сотрудников.'
-            : 'Найдите аккаунт, связанные заявки и историю обслуживания.'
+            : 'Найдите аккаунт клиента, его заявки и установки. Гостевые обращения ищите в «Заявках» по телефону.'
         }
       />
       <OfficeFilterBar
         action={path}
         label={access ? 'Поиск и фильтры доступа' : 'Поиск клиентов'}
         search={search}
-        sort={[
-          { value: '', label: 'Сначала новые аккаунты' },
-          { value: 'oldest', label: 'Сначала старые аккаунты' },
-          { value: 'name', label: 'По имени' },
-        ]}
+        searchField={
+          <OfficeSearchField
+            name="q"
+            label="Поиск аккаунта"
+            initial={search.q}
+            placeholder="№123, имя, телефон или почта"
+          />
+        }
+        sort={sorting.options}
+        sortInTable
         filters={[
           { name: 'q', label: 'Поиск' },
           ...(access
@@ -86,24 +130,33 @@ export function OfficeClients({
               ]
             : []),
         ]}
-      >
-        <OfficeSearchField
-          name="q"
-          label="Поиск аккаунта"
-          initial={search.q}
-          placeholder="№123, имя, телефон или почта"
-        />
-        {access && (
-          <Field
-            name="accessRole"
-            label="Роль"
-            initial={search.accessRole}
-            options={roleOptions}
-          />
-        )}
-      </OfficeFilterBar>
+        advanced={
+          access && (
+            <Field
+              name="accessRole"
+              label="Роль"
+              initial={search.accessRole}
+              options={roleOptions}
+            />
+          )
+        }
+      />
       <Panel
         title={access ? 'Аккаунты и роли' : 'Аккаунты клиентов'}
+        action={
+          !access &&
+          searchesPhone && (
+            <Link
+              className="office-text-link"
+              href={officeHref('/admin/requests', {
+                q: phoneQuery,
+                back: officeHref(path, search),
+              })}
+            >
+              Найти заявки по этому телефону
+            </Link>
+          )
+        }
         count={
           <OfficeListCount
             value={listPromise}
@@ -114,7 +167,7 @@ export function OfficeClients({
         <AsyncRegion
           value={listPromise}
           resetKey={JSON.stringify(search)}
-          fallback={<TableSkeleton columns={clientColumns} />}
+          fallback={<TableSkeleton {...table} />}
         >
           {(list) => {
             const clients = list.rows;
@@ -122,7 +175,7 @@ export function OfficeClients({
               <>
                 {clients.length ? (
                   <DataTable
-                    columns={clientColumns}
+                    {...table}
                     rows={clients.map((client) => ({
                       key: client.id,
                       cells: [
@@ -191,33 +244,58 @@ export function OfficeClient({
   const path = access ? '/admin/access' : '/admin/clients';
   const back = officeReturnHref(search.back, [path, '/admin/audit']) ?? path;
   const resetKey = JSON.stringify([id, search]);
+  const roleForm = admin
+    ? resources.then(async ({ user }) => {
+        const lastAdmin = user.role === 'admin' && !(await hasAnotherAdmin(id));
+        const assignments =
+          !lastAdmin && user.role !== 'user'
+            ? await Promise.all([
+                previewStaffAssignments(id),
+                staffDirectory(),
+              ]).then(([snapshot, staff]) => ({
+                ...snapshot,
+                href: officeHref('/admin/requests', {
+                  status: 'open',
+                  assignee: String(id),
+                  back: officeHref(path + '/' + id, { back }) + '#access-role',
+                }),
+                recipients: staff
+                  .filter((employee) => employee.id !== id)
+                  .map((employee) => ({
+                    value: String(employee.id),
+                    label: employee.name
+                      ? `${employee.name} · ${employee.email}`
+                      : employee.email,
+                  })),
+              }))
+            : undefined;
+        return (
+          <OfficeRoleForm
+            key={id}
+            user={user}
+            ownAccount={actorId === id}
+            lastAdmin={lastAdmin}
+            assignments={assignments}
+          />
+        );
+      })
+    : undefined;
   function slot(
     name: keyof ReturnType<typeof clientSlots>,
-    key: 'requests' | 'equipment' | 'records' | 'lastAdmin',
+    key: 'requests' | 'equipment' | 'records',
     fallback: ReactNode
   ) {
     const value = resources.then(async (data) => {
-      const part =
-        key === 'lastAdmin'
-          ? {
-              lastAdmin:
-                data.user.role === 'admin' && !(await hasAnotherAdmin(id)),
-            }
-          : { [key]: await data[key] };
       return clientSlots({
         id,
         search,
-        admin,
-        actorId,
         access,
         data: {
-          user: data.user,
           requests: [],
           equipment: [],
           records: [],
-          ...part,
+          [key]: await data[key],
         },
-        lastAdmin: 'lastAdmin' in part && Boolean(part.lastAdmin),
       })[name];
     });
     return (
@@ -233,7 +311,7 @@ export function OfficeClient({
           <AsyncRegion
             value={resources}
             label={null}
-            fallback={<Skeleton className="h-8 w-56" />}
+            fallback="Аккаунт"
             errorFallback="Аккаунт"
           >
             {({ user }) => user.name ?? user.email}
@@ -260,9 +338,19 @@ export function OfficeClient({
               : 'К клиентам',
         }}
       />
-      {access && admin && (
+      {access && roleForm && (
         <Panel id="access-role" title="Роль и права">
-          {slot('roleInline', 'lastAdmin', <LinesSkeleton />)}
+          <AsyncRegion
+            value={roleForm}
+            resetKey={resetKey}
+            fallback={
+              <OfficeRegionLoading>
+                Загружаем настройки доступа…
+              </OfficeRegionLoading>
+            }
+          >
+            {(form) => form}
+          </AsyncRegion>
         </Panel>
       )}
       <div className="office-grid office-grid-two">
@@ -274,7 +362,7 @@ export function OfficeClient({
                 <AsyncRegion
                   value={resources}
                   label={null}
-                  fallback={<Skeleton className="h-4 w-40" />}
+                  fallback="…"
                   errorFallback="Недоступно"
                 >
                   {({ user }) => (
@@ -289,7 +377,7 @@ export function OfficeClient({
                 <AsyncRegion
                   value={resources}
                   label={null}
-                  fallback={<Skeleton className="h-4 w-32" />}
+                  fallback="…"
                   errorFallback="Недоступно"
                 >
                   {({ user }) =>
@@ -303,20 +391,33 @@ export function OfficeClient({
               </dd>
             </div>
           </dl>
-          {!access && admin && (
-            <Disclosure title="Изменить роль">
-              {slot('role', 'lastAdmin', <LinesSkeleton />)}
+          {!access && roleForm && (
+            <Disclosure id="access-role" title="Изменить роль">
+              <AsyncRegion
+                value={roleForm}
+                resetKey={resetKey}
+                fallback={
+                  <OfficeRegionLoading>
+                    Загружаем настройки доступа…
+                  </OfficeRegionLoading>
+                }
+              >
+                {(form) => form}
+              </AsyncRegion>
             </Disclosure>
           )}
         </Panel>
-        <Panel id="client-requests" title="Открытые заявки">
-          {slot('requests', 'requests', <LinesSkeleton lines={4} />)}
+        <Panel
+          id="client-requests"
+          title={access ? 'Обращения как клиента' : 'Открытые заявки'}
+        >
+          {slot('requests', 'requests', <OfficeListSkeleton />)}
         </Panel>
         <Panel id="client-installations" title="Установки">
-          {slot('equipment', 'equipment', <LinesSkeleton lines={4} />)}
+          {slot('equipment', 'equipment', <OfficeListSkeleton />)}
         </Panel>
         <Panel id="client-work" title="Работы">
-          {slot('records', 'records', <LinesSkeleton lines={4} />)}
+          {slot('records', 'records', <OfficeListSkeleton />)}
         </Panel>
       </div>
       {slot('archive', 'requests', null)}
@@ -326,21 +427,18 @@ export function OfficeClient({
 function clientSlots({
   id,
   search,
-
-  actorId,
   access,
   data,
-  lastAdmin,
 }: {
   id: number;
   search: Search;
-  admin: boolean;
-  actorId: number;
   access: boolean;
-  data: NonNullable<Awaited<ReturnType<typeof clientDetail>>>;
-  lastAdmin: boolean;
+  data: Pick<
+    NonNullable<Awaited<ReturnType<typeof clientDetail>>>,
+    'requests' | 'equipment' | 'records'
+  >;
 }) {
-  const { user, requests, equipment, records } = data;
+  const { requests, equipment, records } = data;
   const path = access ? '/admin/access' : '/admin/clients';
   const back = officeReturnHref(search.back, [path, '/admin/audit']) ?? path;
   const detailHref = officeHref(path + '/' + id, { back });
@@ -442,26 +540,6 @@ function clientSlots({
         ) : (
           <Empty>Работы пока не зафиксированы.</Empty>
         )}
-      </>
-    ),
-    role: (
-      <>
-        <OfficeRoleForm
-          key={user.id}
-          user={user}
-          ownAccount={actorId === user.id}
-          lastAdmin={lastAdmin}
-        />
-      </>
-    ),
-    roleInline: (
-      <>
-        <OfficeRoleForm
-          key={user.id}
-          user={user}
-          ownAccount={actorId === user.id}
-          lastAdmin={lastAdmin}
-        />
       </>
     ),
     archive: (

@@ -9,10 +9,10 @@ import { CompanyIntro } from '@/app/(site)/about/_components/CompanyIntro';
 import { ProductionPrinciples } from '@/app/(site)/about/_components/ProductionPrinciples';
 
 const path = '/about';
-const title = 'О компании';
+const title = 'О компании «Септима»';
 
 export const metadata = publicPageMetadata(path, {
-  title,
+  title: 'Производство септиков для загородных домов',
   description:
     'Как Септима производит, устанавливает и обслуживает септики для загородных домов в Москве и Московской области.',
 });

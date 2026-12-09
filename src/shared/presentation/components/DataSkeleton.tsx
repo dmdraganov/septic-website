@@ -17,20 +17,18 @@ export function FieldSkeleton({
   label,
   name,
   value = '',
+  multiline = false,
 }: {
   label: string;
   name?: string;
   value?: string | number;
+  multiline?: boolean;
 }) {
   return (
     <div className="action-field">
       <span className="action-label">{label}</span>
       {name && <input type="hidden" name={name} value={value} />}
-      <Skeleton className="h-12 w-full" />
+      <Skeleton className={multiline ? 'h-30 w-full' : 'h-12 w-full'} />
     </div>
   );
-}
-
-export function ChartSkeleton() {
-  return <Skeleton className="h-60 w-full" />;
 }

@@ -1,14 +1,16 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
-import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import { OfficeCountSkeleton } from './OfficeListCount';
+import {
+  OfficeChartSkeleton,
+  OfficeListSkeleton,
+  OfficeRegionLoading,
+} from './OfficeSkeletons';
 import type { ReactNode } from 'react';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import {
-  LinesSkeleton,
-  ChartSkeleton,
-  FieldSkeleton,
-} from '@/shared/presentation/components/DataSkeleton';
+import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import {
   OfficeFilterBar,
+  OfficeFilterGroup,
   OfficeFilterOption,
   officeFilterPeriod,
 } from './OfficeFilterBar';
@@ -29,6 +31,7 @@ import { type Search } from '@/modules/service-account/domain/office-search';
 import { closeReasons } from '../../domain/office-request';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeDateField } from './OfficeDateField';
+import { OfficeDashboardTasks } from './OfficeDashboardTasks';
 import { OfficeChart, type ChartRow } from './OfficeChart';
 import {
   calendarDate,
@@ -54,6 +57,12 @@ export function OfficeDashboard({
     <DashboardContent
       search={search}
       resources={loadDashboardResources(search, actorId)}
+      tasks={
+        <OfficeDashboardTasks
+          actorId={actorId}
+          back={officeHref('/admin', search)}
+        />
+      }
     />
   );
 }
@@ -113,9 +122,11 @@ function firstDayOfWeek(day: string) {
 export function DashboardContent({
   search,
   resources,
+  tasks,
 }: {
   search: Search;
   resources: ReturnType<typeof loadDashboardResources>;
+  tasks?: ReactNode;
 }) {
   const { today, from, until, dateError, grouped } = resources;
   const cohorts = {
@@ -184,16 +195,26 @@ export function DashboardContent({
       />
       <div className="office-daily">
         <Panel title="Требуют внимания" className="office-attention">
-          <ul className="office-task-list">
+          {tasks}
+          <ul className="office-task-list" aria-label="Очереди задач">
             {workQueues(today).map(({ key, title, href }) => (
               <li key={key}>
                 <Link href={href}>
                   <span>{title}</span>
                   <AsyncRegion
                     value={resources.counts}
-                    fallback={<Skeleton className="h-5 w-8" />}
+                    fallback={
+                      <span className="office-task-count">
+                        <OfficeCountSkeleton />
+                      </span>
+                    }
                     errorFallback={
-                      <span aria-label="Данные недоступны">—</span>
+                      <span
+                        className="office-task-count"
+                        aria-label="Данные недоступны"
+                      >
+                        —
+                      </span>
                     }
                     label={null}
                   >
@@ -206,7 +227,12 @@ export function DashboardContent({
                           {counts[key]}
                         </span>
                       ) : (
-                        <span aria-label="Счётчик недоступен">—</span>
+                        <span
+                          className="office-task-count"
+                          aria-label="Счётчик недоступен"
+                        >
+                          —
+                        </span>
                       )
                     }
                   </AsyncRegion>
@@ -229,7 +255,7 @@ export function DashboardContent({
             </Link>
           }
         >
-          {slot('visits', ['visits', 'nextVisit'], <LinesSkeleton lines={5} />)}
+          {slot('visits', ['visits', 'nextVisit'], <OfficeListSkeleton />)}
         </Panel>
       </div>
       <section className="office-analytics" aria-labelledby="analytics-heading">
@@ -254,14 +280,12 @@ export function DashboardContent({
             {
               name: 'source',
               label: 'Источник',
-              advanced: true,
               value: sourceOptions.find(({ value }) => value === search.source)
                 ?.label,
             },
             {
               name: 'topic',
               label: 'Тема',
-              advanced: true,
               value: search.topic && (
                 <OfficeFilterOption
                   id={search.topic}
@@ -272,7 +296,6 @@ export function DashboardContent({
             {
               name: 'assignee',
               label: 'Ответственный',
-              advanced: true,
               value: search.assignee && (
                 <OfficeFilterOption
                   id={search.assignee}
@@ -281,51 +304,63 @@ export function DashboardContent({
               ),
             },
           ]}
+          openAdvanced={Boolean(dateError)}
           advanced={
             <>
-              <Field
-                name="source"
-                label="Источник"
-                initial={cohorts.source}
-                options={[
-                  { value: '', label: 'Все источники' },
-                  ...sourceOptions,
-                ]}
-              />
-              {slot(
-                'topics',
-                ['topics'],
-                <FieldSkeleton name="topic" label="Тема" value={search.topic} />
-              )}
-              {slot(
-                'staff',
-                ['staff'],
-                <FieldSkeleton
-                  name="assignee"
-                  label="Ответственный"
-                  value={search.assignee}
+              <OfficeFilterGroup title="Период">
+                <OfficeDateField
+                  name="from"
+                  label="Начало периода"
+                  initial={search.from || from}
+                  error={
+                    dateError?.field === 'from' ? dateError.message : undefined
+                  }
                 />
-              )}
+                <OfficeDateField
+                  name="to"
+                  label="Конец периода"
+                  initial={search.to || until}
+                  error={
+                    dateError?.field === 'to' ? dateError.message : undefined
+                  }
+                />
+              </OfficeFilterGroup>
+              <OfficeFilterGroup title="Заявки">
+                <Field
+                  name="source"
+                  label="Источник"
+                  initial={cohorts.source}
+                  options={[
+                    { value: '', label: 'Все источники' },
+                    ...sourceOptions,
+                  ]}
+                />
+                {slot(
+                  'topics',
+                  ['topics'],
+                  <FieldSkeleton
+                    name="topic"
+                    label="Тема"
+                    value={search.topic}
+                  />
+                )}
+                {slot(
+                  'staff',
+                  ['staff'],
+                  <FieldSkeleton
+                    name="assignee"
+                    label="Ответственный"
+                    value={search.assignee}
+                  />
+                )}
+              </OfficeFilterGroup>
             </>
           }
-        >
-          <OfficeDateField
-            name="from"
-            label="Начало периода"
-            initial={search.from || from}
-            error={dateError?.field === 'from' ? dateError.message : undefined}
-          />
-          <OfficeDateField
-            name="to"
-            label="Конец периода"
-            initial={search.to || until}
-            error={dateError?.field === 'to' ? dateError.message : undefined}
-          />
-        </OfficeFilterBar>
+        />
         {!dateError && (
           <>
             <Panel title="Поступление заявок" heading="h3">
-              {slot('arrivals', ['arrivals'], <ChartSkeleton />)}
+              {slot('arrivals', ['arrivals'], <OfficeChartSkeleton />)}
             </Panel>
             <div className="office-indicators">
               <div>
@@ -333,7 +368,13 @@ export function DashboardContent({
                   <Phone size={20} aria-hidden />
                   До первой попытки контакта
                 </h3>
-                {slot('contacts', ['contacts'], <LinesSkeleton lines={3} />)}
+                {slot(
+                  'contacts',
+                  ['contacts'],
+                  <OfficeRegionLoading>
+                    Рассчитываем показатель…
+                  </OfficeRegionLoading>
+                )}
               </div>
               <div>
                 <h3>
@@ -343,12 +384,14 @@ export function DashboardContent({
                 {slot(
                   'purchases',
                   ['purchases', 'topics'],
-                  <LinesSkeleton lines={3} />
+                  <OfficeRegionLoading>
+                    Рассчитываем показатель…
+                  </OfficeRegionLoading>
                 )}
               </div>
             </div>
             <Panel title="Причины закрытия" heading="h3">
-              {slot('reasons', ['reasons'], <ChartSkeleton />)}
+              {slot('reasons', ['reasons'], <OfficeChartSkeleton />)}
             </Panel>
           </>
         )}
@@ -359,10 +402,10 @@ export function DashboardContent({
         </div>
         <div className="office-grid office-grid-two">
           <Panel title="Часы выездов на 7 дней" heading="h3">
-            {slot('load', ['loadVisits'], <ChartSkeleton />)}
+            {slot('load', ['loadVisits'], <OfficeChartSkeleton />)}
           </Panel>
           <Panel title="Обслуживание на 4 недели" heading="h3">
-            {slot('services', ['services'], <ChartSkeleton />)}
+            {slot('services', ['services'], <OfficeChartSkeleton />)}
           </Panel>
         </div>
       </section>
@@ -822,7 +865,7 @@ function workQueues(today: string) {
       href: '/admin/reviews?moderation=new',
     },
     {
-      title: 'Требуется связаться с клиентом',
+      title: 'Связаться после ошибки отправки',
       key: 'failed',
       href: '/admin/notifications?view=failed',
     },

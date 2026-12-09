@@ -39,9 +39,7 @@ export function ServiceDetails() {
               <p className={`muted ${serviceDetailsStyles.serviceInputs}`}>
                 {service.needed}
               </p>
-              <p className={serviceDetailsStyles.costNote}>
-                Стоимость рассчитывается по условиям участка
-              </p>
+              <p className={serviceDetailsStyles.costNote}>{service.cost}</p>
               <RequestButton topicCode={service.topic}>
                 {service.button}
               </RequestButton>

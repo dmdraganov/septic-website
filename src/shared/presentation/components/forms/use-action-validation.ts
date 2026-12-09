@@ -9,6 +9,9 @@ import { useForm, type FieldErrors } from 'react-hook-form';
 import type { ZodType } from 'zod';
 
 export type ActionValidator = (data: FormData) => ZodType | undefined;
+export type ActionFieldDependencies = Readonly<
+  Record<string, readonly string[]>
+>;
 
 export const actionFieldErrors = createContext<FieldErrors>({});
 
@@ -84,7 +87,10 @@ function inputError(control: Control) {
   return 'Проверьте формат значения.';
 }
 
-export function useActionValidation(validate?: ActionValidator) {
+export function useActionValidation(
+  validate?: ActionValidator,
+  fieldDependencies?: ActionFieldDependencies
+) {
   const formRef = useRef<HTMLFormElement>(null);
   const {
     formState: { errors, isSubmitting },
@@ -148,7 +154,10 @@ export function useActionValidation(validate?: ActionValidator) {
     if (!name) return;
     if (validate) {
       const fields = Object.keys(errors).filter(
-        (field) => field === name || errors[field]?.type !== 'server'
+        (field) =>
+          field === name ||
+          errors[field]?.type !== 'server' ||
+          fieldDependencies?.[name]?.includes(field)
       );
       if (fields.length) void trigger(fields);
     } else if (getFieldState(name).error?.type === 'server') clearErrors(name);

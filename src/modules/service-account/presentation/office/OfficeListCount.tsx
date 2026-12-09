@@ -1,6 +1,10 @@
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
 
+export function OfficeCountSkeleton() {
+  return <Skeleton className="office-count-placeholder" />;
+}
+
 export function OfficeListCount({
   value,
   resetKey,
@@ -12,11 +16,11 @@ export function OfficeListCount({
     <AsyncRegion
       value={value}
       resetKey={resetKey}
-      fallback={<Skeleton className="h-4 w-8" />}
+      fallback={<OfficeCountSkeleton />}
       errorFallback={<span aria-label="Данные недоступны">—</span>}
       label={null}
     >
-      {(result) => result?.total}
+      {(result) => result?.total ?? '—'}
     </AsyncRegion>
   );
 }

@@ -36,6 +36,7 @@ export const auditOperations: Record<
   issueClaim: { entity: 'request', label: 'Выдан код привязки' },
   confirmClaim: { entity: 'request', label: 'Аккаунт привязан' },
   unlink: { entity: 'request', label: 'Аккаунт отвязан' },
+  relinkAccount: { entity: 'request', label: 'Изменён кабинет заявки' },
   role: { entity: 'account', label: 'Изменена роль' },
   publishProduct: { entity: 'product', label: 'Опубликована модель' },
   archiveProduct: { entity: 'product', label: 'Изменён статус модели' },

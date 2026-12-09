@@ -12,7 +12,6 @@ import {
 import { moscowDate } from '../../../domain/service-account';
 import { equipmentList } from '../../../infra/office/equipment.queries';
 import { type Search } from '@/modules/service-account/domain/office-search';
-import { HiddenFields as Hidden } from '@/shared/presentation/components/forms/ActionForm';
 import {
   DataTable,
   Empty,
@@ -21,13 +20,15 @@ import {
   OfficeViewNav,
   OfficeDate,
   officeHref,
+  officeTableSort,
   Panel,
   Status,
 } from '../office-ui';
 
 export function OfficeEquipment({ search }: { search: Search }) {
   const equipmentColumns = [
-    'Установка',
+    'Модель установки',
+    '№ установки',
     'Клиент',
     'Объект',
     'Следующее обслуживание',
@@ -37,6 +38,38 @@ export function OfficeEquipment({ search }: { search: Search }) {
 
   const today = moscowDate();
   const path = '/admin/equipment';
+  const sorting = officeTableSort(path, search, [
+    {
+      column: 'Следующее обслуживание',
+      value: '',
+      label: 'По сроку обслуживания',
+      direction: 'ascending',
+    },
+    {
+      column: '№ установки',
+      value: 'newest',
+      label: 'Сначала добавленные установки',
+      direction: 'descending',
+    },
+    {
+      column: 'Модель установки',
+      value: 'name',
+      label: 'По названию А–Я',
+      direction: 'ascending',
+    },
+    {
+      column: 'Модель установки',
+      value: 'name-desc',
+      label: 'По названию Я–А',
+      direction: 'descending',
+    },
+  ]);
+  const table = {
+    columns: equipmentColumns,
+    columnWidths: [25, 13, 16, 23, 23],
+    sortColumns: sorting.columns,
+    numericColumns: [1],
+  };
   const href = officeHref(path, search);
   const dateError = officeDateRangeError(
     search.from,
@@ -82,15 +115,18 @@ export function OfficeEquipment({ search }: { search: Search }) {
         action={path}
         label="Поиск и фильтры оборудования"
         search={search}
-        sort={[
-          { value: '', label: 'По сроку обслуживания' },
-          { value: 'newest', label: 'Сначала добавленные установки' },
-          { value: 'name', label: 'По названию модели' },
-        ]}
-        reset={{ view: search.view }}
-        hidden={
-          <Hidden fields={{ view: search.view, customer: search.customer }} />
+        searchField={
+          <OfficeSearchField
+            name="q"
+            label="Поиск установки"
+            initial={search.q}
+            placeholder="Адрес, телефон или серийный номер"
+          />
         }
+        sort={sorting.options}
+        sortInTable
+        reset={{ view: search.view }}
+        context={{ view: search.view, customer: search.customer }}
         filters={[
           { name: 'q', label: 'Поиск' },
           {
@@ -103,7 +139,6 @@ export function OfficeEquipment({ search }: { search: Search }) {
             related: ['to'],
             label: 'Срок обслуживания',
             value: officeFilterPeriod(search.from, search.to),
-            advanced: true,
           },
         ]}
         openAdvanced={Boolean(dateError)}
@@ -125,14 +160,7 @@ export function OfficeEquipment({ search }: { search: Search }) {
             />
           </>
         }
-      >
-        <OfficeSearchField
-          name="q"
-          label="Поиск установки"
-          initial={search.q}
-          placeholder="Адрес, телефон или серийный номер"
-        />
-      </OfficeFilterBar>
+      />
       <Panel
         title="Установки"
         count={
@@ -145,7 +173,7 @@ export function OfficeEquipment({ search }: { search: Search }) {
         <AsyncRegion
           value={listPromise}
           resetKey={JSON.stringify(search)}
-          fallback={<TableSkeleton columns={equipmentColumns} />}
+          fallback={<TableSkeleton {...table} />}
         >
           {(list) => {
             const equipment = list.rows;
@@ -153,19 +181,21 @@ export function OfficeEquipment({ search }: { search: Search }) {
               <>
                 {equipment.length ? (
                   <DataTable
-                    columns={equipmentColumns}
+                    {...table}
                     rows={equipment.map(({ equipment, product, customer }) => ({
                       key: equipment.id,
                       cells: [
                         <Link
                           key="equipment"
                           className="office-record-link"
+                          aria-label={`${product} №${equipment.id}`}
                           href={officeHref('/admin/equipment/' + equipment.id, {
                             back: href,
                           })}
                         >
-                          {product} №{equipment.id}
+                          {product}
                         </Link>,
+                        equipment.id,
                         customer,
                         equipment.locality + ', ' + equipment.address,
                         equipment.nextServiceOn ? (

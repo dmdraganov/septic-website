@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowDownUp,
+  ArrowLeft,
+  ArrowUp,
+  ChevronRight,
+} from 'lucide-react';
 import { type OfficePage } from '../../infra/office/pagination';
 import { type Search } from '@/modules/service-account/domain/office-search';
 import { dayStart } from '../../domain/office-date';
@@ -106,12 +112,19 @@ export function officeHref(path: string, search: Search) {
 export function OfficeViewNav({
   label,
   items,
+  switcher = false,
 }: {
   label: string;
   items: readonly { href: string; label: ReactNode; current?: boolean }[];
+  switcher?: boolean;
 }) {
   return (
-    <nav className="office-tabs" aria-label={label}>
+    <nav
+      className={
+        switcher ? 'office-view-switcher' : 'office-tabs office-view-nav'
+      }
+      aria-label={label}
+    >
       {items.map(({ href, label, current }) => (
         <Link
           key={href}
@@ -165,7 +178,7 @@ export function Panel({
   className = '',
 }: {
   id?: string;
-  title: string;
+  title: ReactNode;
   heading?: 'h2' | 'h3';
   count?: ReactNode;
   action?: ReactNode;
@@ -233,32 +246,117 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="office-empty">{children}</p>;
 }
 
+type SortDirection = 'ascending' | 'descending';
+type TableSortOption = {
+  column: string;
+  value: string;
+  label: string;
+  direction: SortDirection;
+};
+type TableSortColumns = Partial<
+  Record<string, { direction?: SortDirection; href?: string; label?: string }>
+>;
+
+export function officeTableSort(
+  path: string,
+  search: Search,
+  options: [TableSortOption, ...TableSortOption[]]
+) {
+  const active =
+    options.find(({ value }) => value === search.sort) ?? options[0];
+  const columns: TableSortColumns = {};
+
+  for (const column of new Set(options.map((option) => option.column))) {
+    const orders = options.filter((option) => option.column === column);
+    const index = orders.indexOf(active);
+    const next = orders[(index + 1) % orders.length];
+    columns[column] = {
+      direction: index >= 0 ? active.direction : undefined,
+      href:
+        next === active
+          ? undefined
+          : officeHref(path, { ...search, sort: next.value, page: undefined }),
+      label: column + ', ' + next.label.toLocaleLowerCase('ru'),
+    };
+  }
+
+  return { options, columns };
+}
+
 export function DataTable({
   columns,
   rows,
+  columnWidths,
   numericColumns = [],
+  sortColumns,
+  loading = false,
 }: {
   columns: string[];
   rows: { key: string | number; id?: string; cells: ReactNode[] }[];
+  columnWidths?: readonly number[];
   numericColumns?: readonly number[];
+  sortColumns?: TableSortColumns;
+  loading?: boolean;
 }) {
   return (
-    <table className="office-table" role="table">
+    <table
+      className="office-table"
+      role="table"
+      aria-busy={loading || undefined}
+      data-fixed-columns={columnWidths ? true : undefined}
+    >
+      {columnWidths && (
+        <colgroup>
+          {columns.map((column, index) => (
+            <col key={column} style={{ width: columnWidths[index] + '%' }} />
+          ))}
+        </colgroup>
+      )}
       <thead role="rowgroup">
         <tr role="row">
-          {columns.map((column, index) => (
-            <th
-              key={column}
-              scope="col"
-              role="columnheader"
-              data-numeric={numericColumns.includes(index) || undefined}
-            >
-              {column}
-            </th>
-          ))}
+          {columns.map((column, index) => {
+            const sort = sortColumns?.[column];
+            const SortIcon =
+              sort?.direction === 'ascending'
+                ? ArrowUp
+                : sort?.direction === 'descending'
+                  ? ArrowDown
+                  : ArrowDownUp;
+            return (
+              <th
+                key={column}
+                scope="col"
+                role="columnheader"
+                aria-sort={sort?.direction}
+                data-numeric={numericColumns.includes(index) || undefined}
+              >
+                {sort?.href ? (
+                  <>
+                    <span className="office-table-sort-label">{column}</span>
+                    <Link
+                      className="office-table-sort"
+                      href={sort.href}
+                      aria-label={sort.label}
+                      scroll={false}
+                    >
+                      <span>{column}</span>
+                      <SortIcon size={15} aria-hidden />
+                    </Link>
+                  </>
+                ) : sort?.direction ? (
+                  <span className="office-table-sort">
+                    <span>{column}</span>
+                    <SortIcon size={15} aria-hidden />
+                  </span>
+                ) : (
+                  column
+                )}
+              </th>
+            );
+          })}
         </tr>
       </thead>
-      <tbody role="rowgroup">
+      <tbody role="rowgroup" aria-hidden={loading || undefined}>
         {rows.map(({ key, id, cells }) => (
           <tr key={key} id={id} role="row">
             {cells.map((cell, index) => (
@@ -282,14 +380,29 @@ export function DataTable({
   );
 }
 
-export function TableSkeleton({ columns }: { columns: string[] }) {
+export function TableSkeleton({
+  columns,
+  leadingDetails = 0,
+  ...layout
+}: Pick<
+  Parameters<typeof DataTable>[0],
+  'columns' | 'columnWidths' | 'numericColumns' | 'sortColumns'
+> & { leadingDetails?: number }) {
   return (
     <DataTable
+      {...layout}
       columns={columns}
+      loading
       rows={[0, 1, 2].map((key) => ({
         key,
-        cells: columns.map((column) => (
-          <Skeleton key={column} className="my-2 h-4 w-3/4" />
+        cells: columns.map((column, index) => (
+          <div className="office-table-placeholder" key={column}>
+            <Skeleton className={index === 0 ? 'h-4 w-4/5' : 'h-4 w-2/3'} />
+            {index === 0 &&
+              Array.from({ length: leadingDetails }, (_, line) => (
+                <Skeleton key={line} className="h-3 w-1/2" />
+              ))}
+          </div>
         )),
       }))}
     />

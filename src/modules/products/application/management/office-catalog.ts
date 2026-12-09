@@ -21,7 +21,20 @@ import { moveGalleryImage } from '../../domain/move-gallery-image';
 
 export async function officeProduct(id: number, client: DbClient = db) {
   const [row] = await client
-    .select({ product: productsTable, draft: productDraftsTable })
+    .select({
+      product: productsTable,
+      draft: productDraftsTable,
+      publishedImages: sql<{ path: string; alt: string | null }[]>`
+        coalesce((
+          select jsonb_agg(
+            jsonb_build_object('path', ${productImagesTable.path}, 'alt', ${productImagesTable.alt})
+            order by ${productImagesTable.sortOrder}, ${productImagesTable.id}
+          )
+          from ${productImagesTable}
+          where ${productImagesTable.productId} = ${productsTable.id}
+        ), '[]'::jsonb)
+      `,
+    })
     .from(productsTable)
     .leftJoin(
       productDraftsTable,
@@ -29,17 +42,10 @@ export async function officeProduct(id: number, client: DbClient = db) {
     )
     .where(eq(productsTable.id, id));
   if (!row) return null;
-  const images =
-    row.draft?.images ??
-    (await client
-      .select({ path: productImagesTable.path, alt: productImagesTable.alt })
-      .from(productImagesTable)
-      .where(eq(productImagesTable.productId, id))
-      .orderBy(asc(productImagesTable.sortOrder), asc(productImagesTable.id)));
   return {
     ...row,
     data: row.draft?.data ?? createProductSchema.parse(row.product),
-    images,
+    images: row.draft?.images ?? row.publishedImages,
     version: row.draft?.version ?? row.product.officeRevision,
   };
 }
@@ -51,12 +57,14 @@ export function officeProducts({
 }: { q?: string; publication?: string; sort?: string } = {}) {
   const term = q?.trim().slice(0, 100);
   const publishedPrice = sql`case when ${productsTable.publishedAt} is not null then ${productsTable.price} end`;
+  const nameOrder =
+    sort === 'name-desc' ? desc(productsTable.name) : asc(productsTable.name);
   const order =
     sort === 'price-asc'
       ? asc(publishedPrice)
       : sort === 'price-desc'
         ? sql`${desc(publishedPrice)} nulls last`
-        : asc(productsTable.name);
+        : nameOrder;
   return db
     .select({
       product: productsTable,
@@ -100,7 +108,8 @@ export async function saveOfficeProduct(
   id?: number,
   expectedVersion = 0,
   key?: string,
-  expectedDataSignature?: string
+  expectedDataSignature?: string,
+  initialImage?: { path: string; alt: string | null; digest: string }
 ) {
   return db.transaction(async (tx) => {
     if (!id) {
@@ -108,15 +117,25 @@ export async function saveOfficeProduct(
         tx,
         actorId,
         key,
-        { operation: 'newProduct', data },
+        {
+          operation: 'newProduct',
+          data,
+          image: initialImage
+            ? { digest: initialImage.digest, alt: initialImage.alt }
+            : undefined,
+        },
         async () => {
           const [product] = await tx
             .insert(productsTable)
             .values({ ...data, publishedAt: null })
             .returning({ id: productsTable.id });
-          await tx
-            .insert(productDraftsTable)
-            .values({ productId: product.id, data, images: [] });
+          await tx.insert(productDraftsTable).values({
+            productId: product.id,
+            data,
+            images: initialImage
+              ? [{ path: initialImage.path, alt: initialImage.alt }]
+              : [],
+          });
           await officeAudit(tx, actorId, 'productDraft', product.id, {
             from: null,
             to: data,

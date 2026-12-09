@@ -1,6 +1,9 @@
 import { OfficeListCount } from '../OfficeListCount';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
+import {
+  OfficeDefinitionSkeleton,
+  OfficeListSkeleton,
+} from '../OfficeSkeletons';
 import { TableSkeleton } from '../office-ui';
 import Link from 'next/link';
 import {
@@ -18,6 +21,7 @@ import {
   notificationTime,
   OfficePagination,
   officeHref,
+  officeTableSort,
   OfficeViewNav,
   notificationKind,
   Panel,
@@ -26,19 +30,10 @@ import {
 } from '../office-ui';
 
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
-import { OfficeFilterBar, recentFirstSort } from '../OfficeFilterBar';
+import { OfficeFilterBar } from '../OfficeFilterBar';
 
 const contactsPath = '/admin/notifications';
 const deliveriesPath = contactsPath + '/deliveries';
-const columns = [
-  'Объект',
-  'Событие',
-  'Канал',
-  'Состояние',
-  'Обновление, МСК',
-  'Попытки',
-];
-
 const contactSources = [
   { value: '', label: 'Все задачи' },
   { value: 'failed', label: 'После ошибки отправки' },
@@ -80,7 +75,7 @@ export function OfficeNotifications({ search }: { search: Search }) {
   return (
     <>
       <Heading
-        title="Уведомления"
+        title="Связь с клиентами"
         description="Задачи, по которым нужно связаться с клиентом."
       />
       <NotificationNav />
@@ -100,14 +95,15 @@ export function OfficeNotifications({ search }: { search: Search }) {
               ?.label,
           },
         ]}
-      >
-        <Field
-          name="view"
-          label="Причина"
-          initial={state.view}
-          options={contactSources}
-        />
-      </OfficeFilterBar>
+        advanced={
+          <Field
+            name="view"
+            label="Причина"
+            initial={state.view}
+            options={contactSources}
+          />
+        }
+      />
       <Panel
         title="Связаться с клиентами"
         id="manual-contacts"
@@ -116,7 +112,7 @@ export function OfficeNotifications({ search }: { search: Search }) {
         <AsyncRegion
           value={list}
           resetKey={resetKey}
-          fallback={<LinesSkeleton />}
+          fallback={<OfficeListSkeleton action />}
         >
           {(page) => (
             <>
@@ -150,12 +146,24 @@ export function OfficeNotifications({ search }: { search: Search }) {
                                   <OfficeDate day={item.serviceOn} />
                                 </span>
                               ) : (
+                                item.eventAt && (
+                                  <span>
+                                    Выезд{' '}
+                                    <time dateTime={item.eventAt.toISOString()}>
+                                      {when.format(item.eventAt)}
+                                    </time>{' '}
+                                    МСК
+                                  </span>
+                                )
+                              )}
+                              {item.retryAt && (
                                 <span>
-                                  Выезд{' '}
-                                  <time dateTime={item.dueAt.toISOString()}>
-                                    {when.format(item.dueAt)}
-                                  </time>{' '}
-                                  МСК
+                                  Повторить контакт{' '}
+                                  <time dateTime={item.retryAt.toISOString()}>
+                                    {when.format(item.retryAt)}, МСК
+                                  </time>
+                                  {' · '}Ответственный —{' '}
+                                  {item.retryAssignee || 'не назначен'}
                                 </span>
                               )}
                             </p>
@@ -200,10 +208,68 @@ export function OfficeNotifications({ search }: { search: Search }) {
 
 export function OfficeNotificationDeliveries({ search }: { search: Search }) {
   const delivery = search.delivery === 'all' ? '' : search.delivery;
+  const overdue = delivery === 'overdue';
+  const columns = [
+    'Объект',
+    '№ отправки',
+    'Событие',
+    'Канал',
+    'Состояние',
+    'Обновление, МСК',
+    ...(overdue ? ['Срок отправки'] : []),
+    'Попытки',
+  ];
   const state = {
     delivery,
     sort: search.sort,
     page: search.page ?? search.deliveryPage,
+  };
+  const sorting = officeTableSort(
+    deliveriesPath,
+    state,
+    overdue
+      ? [
+          {
+            column: 'Срок отправки',
+            value: '',
+            label: 'По ближайшему сроку',
+            direction: 'ascending',
+          },
+          {
+            column: '№ отправки',
+            value: 'newest',
+            label: 'Сначала новые',
+            direction: 'descending',
+          },
+          {
+            column: '№ отправки',
+            value: 'oldest',
+            label: 'Сначала старые',
+            direction: 'ascending',
+          },
+        ]
+      : [
+          {
+            column: '№ отправки',
+            value: '',
+            label: 'Сначала новые',
+            direction: 'descending',
+          },
+          {
+            column: '№ отправки',
+            value: 'oldest',
+            label: 'Сначала старые',
+            direction: 'ascending',
+          },
+        ]
+  );
+  const table = {
+    columns: columns,
+    columnWidths: overdue
+      ? [15, 9, 13, 8, 15, 16, 14, 10]
+      : [18, 10, 18, 9, 18, 17, 10],
+    sortColumns: sorting.columns,
+    numericColumns: [1, columns.length - 1],
   };
   const now = new Date();
   const list = notificationDeliveries(state, now);
@@ -216,8 +282,15 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
         description="Состояние автоматических уведомлений и очереди отправки."
       />
       <NotificationNav deliveries />
-      <Panel title="Очередь отправки">
-        <AsyncRegion value={health} fallback={<LinesSkeleton />}>
+      <Panel title="Очередь отправки" className="office-delivery-health">
+        <AsyncRegion
+          value={health}
+          fallback={
+            <OfficeDefinitionSkeleton
+              labels={['Последняя успешная обработка', 'Просроченные отправки']}
+            />
+          }
+        >
           {({ worker, workerLate, pending }) => (
             <>
               <dl className="office-definition">
@@ -274,21 +347,12 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
         action={deliveriesPath}
         label="Фильтры истории отправок"
         search={state}
-        compact
-        sort={
-          delivery === 'overdue'
-            ? [
-                { value: '', label: 'По ближайшему сроку' },
-                { value: 'newest', label: 'Сначала новые' },
-                { value: 'oldest', label: 'Сначала старые' },
-              ]
-            : recentFirstSort
-        }
+        sort={sorting.options}
+        sortInTable
         filters={[
           {
             name: 'delivery',
             label: 'Состояние',
-            advanced: true,
             value: deliveryStates.find(({ value }) => value === delivery)
               ?.label,
           },
@@ -312,14 +376,13 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
         <AsyncRegion
           value={list}
           resetKey={JSON.stringify(state)}
-          fallback={<TableSkeleton columns={columns} />}
+          fallback={<TableSkeleton {...table} />}
         >
           {(queue) => (
             <>
               {queue.rows.length ? (
                 <DataTable
-                  numericColumns={[5]}
-                  columns={columns}
+                  {...table}
                   rows={queue.rows.map((item) => ({
                     key: item.id,
                     id: 'delivery-' + item.id,
@@ -348,6 +411,7 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
                       ) : (
                         'Объект не указан'
                       ),
+                      item.id,
                       <>
                         {notificationKind[item.kind]}
                         <small>
@@ -369,6 +433,29 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
                             {item.failureReason || item.cancelReason}
                           </small>
                         )}
+                        {item.contactTask && (
+                          <>
+                            <small>{item.contactTask.reason}</small>
+                            <Link
+                              className="office-text-link"
+                              href={
+                                officeHref(
+                                  item.equipmentId
+                                    ? '/admin/equipment/' + item.equipmentId
+                                    : '/admin/requests/' + item.requestId,
+                                  {
+                                    back: back + '#delivery-' + item.id,
+                                    task: String(item.contactTask.id),
+                                  }
+                                ) +
+                                '#manual-contact-' +
+                                item.contactTask.id
+                              }
+                            >
+                              Открыть задачу связи №{item.contactTask.id}
+                            </Link>
+                          </>
+                        )}
                       </>,
                       <time
                         key="updated"
@@ -376,6 +463,16 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
                       >
                         {when.format(notificationTime(item))}
                       </time>,
+                      ...(overdue
+                        ? [
+                            <time
+                              key="due"
+                              dateTime={item.availableAt.toISOString()}
+                            >
+                              {when.format(item.availableAt)}
+                            </time>,
+                          ]
+                        : []),
                       item.attempts,
                     ],
                   }))}

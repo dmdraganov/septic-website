@@ -1,12 +1,17 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
-import { ActionField } from '@/shared/presentation/components/forms/ActionForm';
+import { HiddenFields } from '@/shared/presentation/components/forms/ActionForm';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import type { Search } from '../../domain/office-search';
 import { dayStart, parseOfficeDate } from '../../domain/office-date';
-import { OfficeFilterForm, OfficeFilterSubmit } from './OfficeFilterForm';
-import { calendarDate, Disclosure, officeHref } from './office-ui';
+import {
+  OfficeFilterForm,
+  OfficeFilterSort,
+  OfficeFilterSubmit,
+} from './OfficeFilterForm';
+import { calendarDate, officeHref } from './office-ui';
+import { OfficeFilterDrawer } from './OfficeFilterDrawer';
 
 export const recentFirstSort = [
   { value: '', label: 'Сначала новые' },
@@ -17,9 +22,23 @@ export type OfficeAppliedFilter = {
   name: string;
   label: string;
   value?: ReactNode;
-  advanced?: boolean;
   related?: string[];
 };
+
+export function OfficeFilterGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset className="office-filter-group">
+      <legend>{title}</legend>
+      <div>{children}</div>
+    </fieldset>
+  );
+}
 
 export function officeFilterPeriod(from?: string, to?: string) {
   const format = (raw: string) => {
@@ -65,11 +84,11 @@ export function OfficeFilterBar({
   filters,
   reset,
   sort,
+  sortInTable = false,
+  searchField,
   advanced,
   openAdvanced,
-  compact = false,
-  hidden,
-  children,
+  context,
 }: {
   action: string;
   label: string;
@@ -77,79 +96,71 @@ export function OfficeFilterBar({
   filters: OfficeAppliedFilter[];
   reset?: Search;
   sort?: { value: string; label: string }[];
+  sortInTable?: boolean;
+  searchField?: ReactNode;
   advanced?: ReactNode;
   openAdvanced?: boolean;
-  compact?: boolean;
-  hidden?: ReactNode;
-  children?: ReactNode;
+  context?: Search;
 }) {
   const applied = filters.filter(({ name, related }) =>
     Boolean(search[name] || related?.some((key) => search[key]))
   );
-  const advancedCount = applied.filter(({ advanced }) => advanced).length;
-  const disclosureLabel = compact ? 'Фильтры' : 'Дополнительные фильтры';
-  const sortField = sort && (
-    <ActionField
-      name="sort"
-      label="Сортировка"
-      initial={search.sort}
-      options={sort}
-    />
-  );
-  const actions = (
-    <div className="action-row office-filter-actions">
-      <OfficeFilterSubmit>Применить</OfficeFilterSubmit>
-      {applied.length > 0 && (
-        <Link
-          className="office-text-link"
-          href={officeHref(action, {
-            ...(reset ?? {}),
-            sort: sort ? search.sort : undefined,
-          })}
-          scroll={false}
-        >
-          Сбросить фильтры
-        </Link>
-      )}
-    </div>
-  );
-  const hasQuickFields = Boolean(children || (sortField && !compact));
+  const filterCount = applied.filter(({ name }) => name !== 'q').length;
+  const formKey = officeHref(action, search);
+  const appliedFields: Search = { ...context };
+  for (const { name, related } of applied) {
+    if (name === 'q') continue;
+    for (const field of [name, ...(related ?? [])])
+      appliedFields[field] ??= search[field];
+  }
+  const searchOrder = sort ? search.sort : undefined;
   return (
-    <OfficeFilterForm
-      key={officeHref(action, search)}
-      className={
-        compact
-          ? 'office-panel office-filter-bar office-filter-bar--compact'
-          : 'office-panel office-filter-bar'
-      }
-      aria-label={label}
-      action={action}
-      preserveScroll
+    <div
+      className="office-filter-bar"
+      data-sort-in-table={sortInTable || undefined}
     >
-      {hidden}
-      {hasQuickFields && (
-        <div className="office-filters">
-          {children}
-          {!compact && sortField}
-        </div>
-      )}
-      {(advanced || (compact && sortField)) && (
-        <Disclosure
-          title={
-            advancedCount
-              ? `${disclosureLabel} (${advancedCount})`
-              : disclosureLabel
-          }
-          open={openAdvanced || (!compact && advancedCount > 0)}
+      {searchField && (
+        <OfficeFilterForm
+          key={formKey}
+          className="office-filter-search"
+          action={action}
+          aria-label={label}
+          preserveScroll
         >
-          <div className="office-filters">
-            {advanced}
-            {compact && sortField}
-          </div>
-          {compact && !hasQuickFields && actions}
-        </Disclosure>
+          <HiddenFields fields={{ ...appliedFields, sort: searchOrder }} />
+          {searchField}
+          <OfficeFilterSubmit iconOnly search pendingLabel="Ищем…">
+            Найти
+          </OfficeFilterSubmit>
+        </OfficeFilterForm>
       )}
-      {(!compact || hasQuickFields) && actions}
+      {advanced && (
+        <OfficeFilterDrawer
+          key={openAdvanced ? formKey : undefined}
+          action={action}
+          count={filterCount}
+          initialOpen={openAdvanced}
+          formKey={formKey}
+          hidden={
+            <HiddenFields
+              fields={{ ...context, q: search.q, sort: searchOrder }}
+            />
+          }
+        >
+          {advanced}
+        </OfficeFilterDrawer>
+      )}
+      {sort && (
+        <OfficeFilterForm
+          key={'sort:' + formKey}
+          className="office-filter-sort-form"
+          action={action}
+          preserveScroll
+        >
+          <HiddenFields fields={{ ...appliedFields, q: search.q }} />
+          <OfficeFilterSort initial={search.sort} options={sort} />
+        </OfficeFilterForm>
+      )}
       {applied.length > 0 && (
         <ul className="office-applied-filters" aria-label="Применённые условия">
           {applied.map(({ name, label, value, related = [] }) => {
@@ -170,8 +181,23 @@ export function OfficeFilterBar({
               </li>
             );
           })}
+          {filterCount > 0 && (
+            <li>
+              <Link
+                className="office-filter-reset"
+                href={officeHref(action, {
+                  ...reset,
+                  q: search.q,
+                  sort: sort ? search.sort : undefined,
+                })}
+                scroll={false}
+              >
+                Сбросить фильтры
+              </Link>
+            </li>
+          )}
         </ul>
       )}
-    </OfficeFilterForm>
+    </div>
   );
 }

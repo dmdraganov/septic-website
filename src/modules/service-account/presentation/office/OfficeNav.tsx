@@ -39,7 +39,7 @@ const operations = [
   { href: '/admin/clients', label: 'Клиенты', Icon: Users },
   { href: '/admin/equipment', label: 'Оборудование', Icon: Wrench },
   { href: '/admin/reviews', label: 'Отзывы', Icon: MessageSquare },
-  { href: '/admin/notifications', label: 'Уведомления', Icon: Bell },
+  { href: '/admin/notifications', label: 'Связь с клиентами', Icon: Bell },
 ];
 const management = [
   { href: '/admin/catalog', label: 'Каталог', Icon: Package },

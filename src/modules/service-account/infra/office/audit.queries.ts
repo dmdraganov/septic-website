@@ -12,7 +12,10 @@ import {
 } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import { serviceAuditTable, usersTable } from '@/shared/infra/db/schema';
-import { type Search } from '@/modules/service-account/domain/office-search';
+import {
+  integer,
+  type Search,
+} from '@/modules/service-account/domain/office-search';
 import { totalRows, paginateOffice, rowTotal } from './pagination';
 import { escapeSearch } from './search-sql';
 import { addDays, dayStart, parseOfficeDate } from '../../domain/office-date';
@@ -24,6 +27,27 @@ export function auditRows(search: Search) {
   const entityOperations = Object.entries(auditOperations)
     .filter(([, item]) => item.entity === search.auditEntity)
     .map(([value]) => value);
+  const objectId = search.objectId;
+  const eventId = integer(search.eventId);
+  const directObject = and(
+    search.auditEntity
+      ? inArray(serviceAuditTable.operation, entityOperations)
+      : undefined,
+    objectId ? eq(serviceAuditTable.targetId, objectId) : undefined
+  );
+  const requestVisitOperations = Object.entries(auditOperations)
+    .filter(([, item]) => item.entity === 'visit')
+    .map(([value]) => value);
+  const objectFilter =
+    search.auditEntity === 'request' && objectId
+      ? or(
+          directObject,
+          and(
+            inArray(serviceAuditTable.operation, requestVisitOperations),
+            sql`${serviceAuditTable.change}->'to'->>'requestId' = ${objectId}`
+          )
+        )
+      : directObject;
   const from = parseOfficeDate(search.from);
   const to = parseOfficeDate(search.to);
   const direction = search.sort === 'oldest' ? asc : desc;
@@ -57,9 +81,8 @@ export function auditRows(search: Search) {
       .where(
         and(
           operation ? eq(serviceAuditTable.operation, operation) : undefined,
-          search.auditEntity
-            ? inArray(serviceAuditTable.operation, entityOperations)
-            : undefined,
+          objectFilter,
+          eventId ? eq(serviceAuditTable.id, eventId) : undefined,
           from ? gte(serviceAuditTable.createdAt, dayStart(from)) : undefined,
           to
             ? lt(serviceAuditTable.createdAt, dayStart(addDays(to, 1)))

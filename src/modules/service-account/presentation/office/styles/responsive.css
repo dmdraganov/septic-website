@@ -14,12 +14,6 @@
   .office-calendar[data-single='false'] {
     grid-template-columns: minmax(0, 1fr);
   }
-  .office-calendar-week {
-    display: none;
-  }
-  .office-calendar-agenda {
-    display: inline;
-  }
   .office-calendar-day {
     padding-inline: 0.75rem;
   }
@@ -28,9 +22,6 @@
 @media (max-width: 76rem) {
   .office-request-overview {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .office-request-overview > .action-row {
-    grid-column: 1 / -1;
   }
   .office-timeline a {
     grid-template-columns: 5.75rem minmax(0, 1fr);
@@ -73,7 +64,7 @@
   }
   .office-content {
     --office-content-gutter: 1rem;
-    gap: 1rem;
+    --office-content-gap: 1rem;
     padding: 1.5rem var(--office-content-gutter) 3rem;
   }
   .office-heading-row {
@@ -96,12 +87,28 @@
   .office-table {
     display: block;
   }
+  .office-table colgroup {
+    display: none;
+  }
   .office-table thead {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+  .office-table a.office-table-sort {
+    display: none;
+  }
+  .office-table-sort-label {
+    display: inline;
+  }
+  .office-table-placeholder {
+    flex: 1 1 4rem;
+    min-height: 1.25rem;
+  }
+  .office-table td:first-child .office-table-placeholder {
+    min-height: 3rem;
   }
   .office-table tbody,
   .office-table tr,

@@ -7,8 +7,14 @@ import { addDays, isoDay } from '../../../domain/office-date';
 import { busyVisitIntervals } from '../../../infra/office/visits.queries';
 import { positiveId, token } from '../office-action-support';
 import { runOfficeForm } from '../run-office-form';
+import { visitFormTimes } from './visit-schedule-form';
 
 export async function scheduleVisit(data: FormData) {
+  for (const [field, value] of Object.entries(
+    visitFormTimes(Object.fromEntries(data))
+  )) {
+    data.set(field, value);
+  }
   return runOfficeForm(data, 'scheduleVisit');
 }
 

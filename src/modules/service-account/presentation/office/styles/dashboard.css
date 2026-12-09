@@ -1,4 +1,24 @@
-.office-task-list li + li {
+.office-task-preview {
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.office-task-preview h3 {
+  font-size: 1rem;
+}
+.office-task-preview .office-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.office-task-preview .office-detail-list li {
+  padding-block: 0.375rem;
+}
+.office-task-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  column-gap: 1rem;
+}
+.office-task-list li {
   border-top: 1px solid var(--border);
 }
 .office-task-list a {
@@ -35,23 +55,11 @@
   background: var(--warning-bg);
   color: var(--warning);
 }
-.office-visits-today {
-  --office-schedule-inset: var(--office-panel-padding, 1.5rem);
-}
 .office-visits-today > .office-panel-heading {
-  margin: calc(-1 * var(--office-schedule-inset) - 1px)
-    calc(-1 * var(--office-schedule-inset) - 1px) 0;
-  padding: 0.75rem var(--office-schedule-inset);
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  background: var(--dark);
-  color: var(--inverse);
+  flex-wrap: wrap;
 }
 .office-visits-today > .office-panel-heading a {
-  color: var(--accent);
   font-size: 0.875rem;
-}
-.office-visits-today > .office-panel-heading a:focus-visible {
-  outline-color: var(--accent);
 }
 .office-timeline {
   position: relative;

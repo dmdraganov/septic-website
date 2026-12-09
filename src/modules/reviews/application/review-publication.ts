@@ -14,6 +14,7 @@ import {
   runOfficeCommandOnce,
 } from '@/shared/infra/db/office-operation';
 import type { Review } from '../domain/review';
+import { publicReviewView } from '../domain/public-review-view';
 import { publicReview } from '../infra/repositories/public-review.queries';
 import { reviewRepository } from '../infra/repositories/review.repo';
 import {
@@ -85,30 +86,7 @@ export async function publishedReviewRows(
     )
     .orderBy(desc(reviewsTable.createdAt), desc(reviewsTable.id))
     .limit(60);
-  return rows.map((row) => ({
-    id: row.id,
-    author:
-      (!row.publication || row.publication.author.showName ? row.name : null) ||
-      'Клиент «Септимы»',
-    text: (row.isExample ? row.text?.replace(/^Демо · /u, '') : row.text) ?? '',
-    avatar:
-      !row.publication || row.publication.author.showPhoto ? row.avatar : '',
-    publicationDocumentId: row.publicationDocumentId ?? undefined,
-    publicationConditions: row.publication
-      ? [
-          row.publication.author.restrictReuse
-            ? row.publication.restriction
-            : '',
-          row.publication.author.conditions,
-        ]
-          .filter(Boolean)
-          .join(' ')
-      : undefined,
-    date: row.createdAt.toISOString(),
-    productSlug: row.slug ?? undefined,
-    productName: row.productName ?? undefined,
-    status: 'accepted',
-  }));
+  return rows.map(publicReviewView);
 }
 
 export async function manageReview(

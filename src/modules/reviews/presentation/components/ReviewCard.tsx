@@ -9,7 +9,13 @@ import { reviewPublicationDocumentHref } from '@/modules/legal-documents/domain/
 import { useLayoutEffect, useRef, useState } from 'react';
 import reviewsStyles from '../styles/reviews.module.css';
 
-export function ReviewCard({ review }: { review: Review }) {
+export function ReviewCard({
+  review,
+  previewAvatarSrc,
+}: {
+  review: Review;
+  previewAvatarSrc?: string;
+}) {
   const {
     productName,
     productSlug,
@@ -55,7 +61,7 @@ export function ReviewCard({ review }: { review: Review }) {
     >
       <header className={reviewsStyles.reviewCardTop}>
         <div className={reviewsStyles.reviewCardAuthor}>
-          <ReviewAvatar review={review} lazy />
+          <ReviewAvatar review={review} lazy previewSrc={previewAvatarSrc} />
           <div>
             <h3>{review.author}</h3>
             <div className={reviewsStyles.reviewCardMeta}>
@@ -98,7 +104,7 @@ export function ReviewCard({ review }: { review: Review }) {
           Отзыв: {review.author}
         </h2>
         <div className={reviewsStyles.reviewDialogMeta}>
-          <ReviewAvatar review={review} />
+          <ReviewAvatar review={review} previewSrc={previewAvatarSrc} />
           <div>
             <ReviewDate date={review.date} />
             {productName ? <p className="caption">{productName}</p> : null}

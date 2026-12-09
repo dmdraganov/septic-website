@@ -1,8 +1,7 @@
-import { CLOSED_REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
 import { event } from './office-request-state';
-import { OfficeError } from '@/shared/domain/office-operation';
+import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
 import { officeAudit } from '@/shared/infra/db/office-operation';
-import { and, eq, notInArray, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { AuthError } from '@/modules/auth/domain/auth-error';
 import { type DbClient } from '@/shared/infra/db/db';
 import {
@@ -12,6 +11,10 @@ import {
 } from '@/shared/infra/db/schema';
 import { type OfficeCommand } from '../domain/office-command';
 import type { OfficeCommandResult } from '@/shared/domain/office-operation';
+import {
+  openStaffAssignments,
+  staffAssignmentsSnapshot,
+} from '../infra/office/staff-assignments';
 
 export async function processStaffCommand(
   tx: DbClient,
@@ -56,47 +59,92 @@ export async function processStaffCommand(
     .select({ id: rolesTable.id })
     .from(rolesTable)
     .where(eq(rolesTable.name, command.role));
-  await tx
-    .update(usersTable)
-    .set({ roleId: role.id })
-    .where(eq(usersTable.id, command.userId));
+  let affectedAssignments: number | undefined;
   if (command.role === 'user') {
-    const unassigned = await tx
+    const destination =
+      typeof command.assignmentDestination === 'number'
+        ? command.assignmentDestination
+        : null;
+    if (destination !== null) {
+      const [recipient] = await tx
+        .select({ role: rolesTable.name })
+        .from(usersTable)
+        .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
+        .where(eq(usersTable.id, destination))
+        .for('share', { of: usersTable });
+      if (
+        destination === command.userId ||
+        !recipient ||
+        !staffRoles.some((role) => role === recipient.role)
+      )
+        throw new OfficeError(
+          'Выберите другого сотрудника с доступом к заявкам.',
+          true,
+          'assignmentDestination'
+        );
+    }
+
+    const changed = await tx
       .update(requestsTable)
       .set({
-        assigneeId: null,
+        assigneeId: destination,
         revision: sql`${requestsTable.revision} + 1`,
         updatedAt: now,
       })
-      .where(
-        and(
-          eq(requestsTable.assigneeId, command.userId),
-          notInArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES])
-        )
-      )
+      .where(openStaffAssignments(command.userId))
       .returning({ id: requestsTable.id });
-    for (const request of unassigned) {
+    affectedAssignments = changed.length;
+    if (command.expectedAssignments) {
+      if (
+        staffAssignmentsSnapshot(changed).signature !==
+        command.expectedAssignments
+      )
+        throw new OfficeError(
+          'Список открытых заявок изменился. Загрузите актуальные данные и повторите выбор.',
+          true
+        );
+      if (
+        affectedAssignments > 0 &&
+        command.assignmentDestination === undefined
+      )
+        throw new OfficeError(
+          'Укажите, кому передать открытые заявки.',
+          false,
+          'assignmentDestination'
+        );
+    }
+    for (const request of changed) {
       await event(
         tx,
         actorId,
         request.id,
         'assign',
-        'Ответственный снят после отзыва роли',
-        { from: command.userId, to: null }
+        destination === null
+          ? 'Ответственный снят после отзыва роли'
+          : 'Заявка передана другому сотруднику после отзыва роли',
+        { from: command.userId, to: destination }
       );
       await officeAudit(tx, actorId, 'assign', request.id, {
         from: command.userId,
-        to: null,
+        to: destination,
         reason: 'Отзыв роли',
       });
     }
   }
+  await tx
+    .update(usersTable)
+    .set({ roleId: role.id })
+    .where(eq(usersTable.id, command.userId));
   await officeAudit(tx, actorId, command.operation, command.userId, {
     from: previous.role,
     to: command.role,
+    ...(command.expectedAssignments && affectedAssignments !== undefined
+      ? { affectedAssignments }
+      : {}),
   });
   return {
     id: command.userId,
     ownRoleChanged: actorId === command.userId,
+    affectedAssignments,
   };
 }

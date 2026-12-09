@@ -51,7 +51,12 @@ export async function runOfficeCommandOnce(
     id: key,
     actorId,
     fingerprint,
-    result: { id: result.id, equipmentId: result.equipmentId },
+    result: {
+      id: result.id,
+      equipmentId: result.equipmentId,
+      nextContactAt: result.nextContactAt,
+      manualRetryAt: result.manualRetryAt,
+    },
   });
   return result;
 }

@@ -26,11 +26,11 @@ export const pastService = (day: string) =>
 
 export const equipmentModel = sql<string>`coalesce(${productsTable.name}, ${equipmentTable.externalModel}, 'Модель не указана')`;
 
-const equipmentCustomer = sql<string>`coalesce(${requestsTable.name}, ${equipmentTable.customerName}, 'Клиент')`;
+const equipmentCustomer = sql<string>`coalesce(${requestsTable.name}, ${equipmentTable.customerName}, ${usersTable.name}, 'Клиент')`;
 
 export const equipmentPhone = sql<
   string | null
->`coalesce(${requestsTable.phone}, ${equipmentTable.contactPhone})`;
+>`coalesce(${requestsTable.phone}, ${equipmentTable.contactPhone}, ${usersTable.phone})`;
 
 export function equipmentRows(search: Search) {
   const from = isoDay(search.from);
@@ -45,12 +45,14 @@ export function equipmentRows(search: Search) {
     query && /^[+\d\s().-]+$/.test(query) && digits.length >= 3
       ? ilike(phoneDigits(equipmentPhone), `%${digits.slice(-10)}%`)
       : undefined;
+  const modelOrder =
+    search.sort === 'name-desc' ? desc(equipmentModel) : asc(equipmentModel);
   const sort =
     search.sort === 'newest'
       ? [desc(equipmentTable.id)]
       : [
-          search.sort === 'name'
-            ? asc(equipmentModel)
+          search.sort === 'name' || search.sort === 'name-desc'
+            ? modelOrder
             : asc(equipmentTable.nextServiceOn),
           desc(equipmentTable.id),
         ];
@@ -68,6 +70,7 @@ export function equipmentRows(search: Search) {
       requestsTable,
       eq(requestsTable.id, equipmentTable.purchaseRequestId)
     )
+    .leftJoin(usersTable, eq(usersTable.id, equipmentTable.userId))
     .where(
       and(
         filter === 'overdue' ? pastService(moscowDate()) : undefined,
@@ -99,7 +102,7 @@ export function equipmentList(search: Search) {
   );
 }
 
-export async function equipmentDetailResources(id: number) {
+export async function equipmentOverview(id: number) {
   const [row] = await db
     .select({
       equipment: equipmentTable,
@@ -116,6 +119,11 @@ export async function equipmentDetailResources(id: number) {
     )
     .leftJoin(usersTable, eq(usersTable.id, equipmentTable.userId))
     .where(eq(equipmentTable.id, id));
+  return row ?? null;
+}
+
+export async function equipmentDetailResources(id: number) {
+  const row = await equipmentOverview(id);
   if (!row) return null;
   const contact = row.equipment.contactPhone;
   const phone =

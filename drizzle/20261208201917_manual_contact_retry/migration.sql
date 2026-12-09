@@ -1,0 +1,3 @@
+ALTER TABLE "service_manual_contacts" ADD COLUMN "retry_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "service_manual_contacts" ADD COLUMN "retry_assignee_id" integer;--> statement-breakpoint
+ALTER TABLE "service_manual_contacts" ADD CONSTRAINT "service_manual_contacts_retry_assignee_id_users_id_fkey" FOREIGN KEY ("retry_assignee_id") REFERENCES "users"("id") ON DELETE SET NULL;

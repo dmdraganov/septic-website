@@ -1,15 +1,15 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
 import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
 import { officeAudit } from '@/shared/infra/db/office-operation';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import {
-  manualContactsTable,
   requestLinksTable,
   rolesTable,
   usersTable,
 } from '@/shared/infra/db/schema';
 import { type OfficeCommand } from '../domain/office-command';
+import { updateManualContact } from './office-manual-contact';
 import type { OfficeCommandResult } from '@/shared/domain/office-operation';
 import {
   event,
@@ -130,13 +130,43 @@ export async function processRequestDetailsCommand(
     }
     case 'contact': {
       const contactAt = command.contactAt ? moscowTime(command.contactAt) : now;
+      const nextContactAt = command.nextContactAt
+        ? moscowTime(command.nextContactAt)
+        : undefined;
+      const { nextContactAction } = command;
+      if (
+        open &&
+        request.nextContactAt &&
+        request.nextContactAt <= now &&
+        nextContactAction !== 'keep' &&
+        nextContactAction !== 'retry' &&
+        nextContactAction !== 'clear'
+      )
+        throw new OfficeError(
+          'Выберите, что сделать с просроченным сроком.',
+          false,
+          'nextContactAction'
+        );
+      if (
+        nextContactAction === 'retry' &&
+        (!nextContactAt || nextContactAt <= now)
+      ) {
+        throw new OfficeError(
+          'Выберите время следующего контакта в будущем.',
+          false,
+          'nextContactAt'
+        );
+      }
       if (
         contactAt > now ||
         contactAt.getTime() + 60_000 <= request.createdAt.getTime()
       )
         throw new OfficeError(
-          'Укажите время контакта между поступлением заявки и текущим временем.'
+          'Укажите время контакта между поступлением заявки и текущим временем.',
+          false,
+          'contactAt'
         );
+      let manualResult: Awaited<ReturnType<typeof updateManualContact>> = {};
       if (command.manualId) {
         if (!command.manualAction)
           throw new OfficeError(
@@ -144,39 +174,46 @@ export async function processRequestDetailsCommand(
             false,
             'manualAction'
           );
-        const [task] = await tx
-          .select({ id: manualContactsTable.id })
-          .from(manualContactsTable)
-          .where(
-            and(
-              eq(manualContactsTable.id, command.manualId),
-              eq(manualContactsTable.requestId, requestId),
-              isNull(manualContactsTable.resolvedAt)
-            )
-          )
-          .for('update');
-        if (!task) throw new OfficeError('Задача связи уже закрыта.');
-        if (command.manualAction === 'resolve')
-          await tx
-            .update(manualContactsTable)
-            .set({ resolvedAt: now, resolution: command.summary })
-            .where(eq(manualContactsTable.id, task.id));
+        manualResult = await updateManualContact(
+          tx,
+          command.manualId,
+          { requestId },
+          { ...command, manualAction: command.manualAction },
+          now
+        );
       }
       await event(tx, actorId, requestId, 'contact', command.summary, {
         manualId: command.manualId,
         manualAction: command.manualAction,
+        ...manualResult,
         contactAt: new Date(
           Math.max(contactAt.getTime(), request.createdAt.getTime())
         ).toISOString(),
       });
-      if (open && command.nextContactAt)
-        await updateRequest(tx, request, actorId, {
-          nextContactAt: moscowTime(command.nextContactAt),
-        });
-      return result;
+      const notice = manualResult.manualRetryAt
+        ? { manualRetryAt: manualResult.manualRetryAt }
+        : {};
+      if (!open) return { ...result, ...notice };
+      const deadline =
+        nextContactAction === 'clear'
+          ? null
+          : nextContactAt &&
+              (nextContactAction === 'retry' || nextContactAction === undefined)
+            ? nextContactAt
+            : request.nextContactAt;
+      if (deadline?.getTime() !== request.nextContactAt?.getTime())
+        await updateRequest(tx, request, actorId, { nextContactAt: deadline });
+      return {
+        ...result,
+        ...notice,
+        nextContactAt: deadline?.toISOString() ?? null,
+      };
     }
     case 'assign': {
-      if (command.takeNew && request.status !== 'new')
+      if (
+        command.takeNew &&
+        (request.status !== 'new' || request.assigneeId !== null)
+      )
         throw new OfficeError('Заявка уже взята в работу.');
       const [assignee] = await tx
         .select({ id: usersTable.id })
@@ -184,7 +221,7 @@ export async function processRequestDetailsCommand(
         .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
         .where(
           and(
-            eq(usersTable.id, command.assigneeId),
+            eq(usersTable.id, command.takeNew ? actorId : command.assigneeId),
             inArray(rolesTable.name, staffRoles)
           )
         );

@@ -11,7 +11,13 @@
   font-size: 0.875rem;
 }
 .office
-  :is(#product-details, #product-gallery, #product-visibility, #product-draft) {
+  :is(
+    #product-details,
+    #product-gallery,
+    #product-visibility,
+    #product-draft,
+    #product-comparison
+  ) {
   scroll-margin-top: 1rem;
 }
 .office-product-fields {
@@ -25,6 +31,24 @@
   font-size: 1rem;
   font-weight: 650;
   line-height: 1.5;
+}
+.office-product-comparison-cover {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 9rem;
+}
+.office-product-comparison-cover img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+.office-product-comparison-cover figcaption {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .office-gallery {
   display: grid;
@@ -163,7 +187,13 @@
   padding-inline: 0.75rem;
 }
 @media (max-width: 767px) {
-  .office :is(#product-details, #product-gallery, #product-visibility) {
+  .office
+    :is(
+      #product-details,
+      #product-gallery,
+      #product-visibility,
+      #product-comparison
+    ) {
     scroll-margin-top: 4.75rem;
   }
 }

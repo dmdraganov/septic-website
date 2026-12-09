@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { OfficeCommandResult } from '@/shared/domain/office-operation';
 import {
   check,
   foreignKey,
@@ -102,7 +103,15 @@ export const officeCommandsTable = snakeCase.table('office_commands', (t) => ({
     .notNull()
     .references(() => usersTable.id),
   fingerprint: t.text().notNull(),
-  result: t.jsonb().$type<{ id: number; equipmentId?: number }>().notNull(),
+  result: t
+    .jsonb()
+    .$type<
+      Pick<
+        OfficeCommandResult,
+        'id' | 'equipmentId' | 'nextContactAt' | 'manualRetryAt'
+      >
+    >()
+    .notNull(),
   createdAt: timestamps.createdAt,
 }));
 
@@ -116,6 +125,10 @@ export const manualContactsTable = snakeCase.table(
     equipmentId: t.integer().references(() => equipmentTable.id),
     serviceOn: t.date(),
     reason: t.text().notNull(),
+    retryAt: t.timestamp({ withTimezone: true }),
+    retryAssigneeId: t.integer().references(() => usersTable.id, {
+      onDelete: 'set null',
+    }),
     resolvedAt: t.timestamp({ withTimezone: true }),
     resolution: t.text(),
     createdAt: timestamps.createdAt,

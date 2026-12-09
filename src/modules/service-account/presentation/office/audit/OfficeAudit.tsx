@@ -3,18 +3,23 @@ import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { TableSkeleton } from '../office-ui';
 import {
   OfficeFilterBar,
+  OfficeFilterGroup,
   officeFilterPeriod,
-  recentFirstSort,
 } from '../OfficeFilterBar';
 import { OfficeSearchField } from '../OfficeSearchField';
 import Link from 'next/link';
 import { auditRows } from '../../../infra/office/audit.queries';
 import {
   integer,
+  officeClientPath,
+  officeReturnHref,
   type Search,
 } from '@/modules/service-account/domain/office-search';
 import { auditEntities, auditOperations } from '../../../domain/office-audit';
-import { isLegalDocumentKind } from '@/modules/legal-documents/domain/legal-document-kind';
+import {
+  isLegalDocumentKind,
+  legalDocuments,
+} from '@/modules/legal-documents/domain/legal-document-kind';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import {
   officeDateRangeError,
@@ -28,12 +33,34 @@ import {
   Heading,
   OfficePagination,
   officeHref,
+  officeTableSort,
   Panel,
   when,
 } from '../office-ui';
 
 export function OfficeAudit({ search }: { search: Search }) {
   const auditColumns = ['Действие', 'Автор', 'Время', 'Объект', 'Подробности'];
+
+  const path = '/admin/audit';
+  const sorting = officeTableSort(path, search, [
+    {
+      column: 'Время',
+      value: '',
+      label: 'Сначала новые',
+      direction: 'descending',
+    },
+    {
+      column: 'Время',
+      value: 'oldest',
+      label: 'Сначала старые',
+      direction: 'ascending',
+    },
+  ]);
+  const table = {
+    columns: auditColumns,
+    columnWidths: [20, 20, 16, 19, 25],
+    sortColumns: sorting.columns,
+  };
 
   const dateError = officeDateRangeError(
     search.from,
@@ -42,37 +69,58 @@ export function OfficeAudit({ search }: { search: Search }) {
     parseOfficeDate(search.to)
   );
   const listPromise = dateError ? Promise.resolve(null) : auditRows(search);
+  const back = officeReturnHref(search.back, [
+    officeClientPath,
+    /^\/admin\/(?:requests|catalog|equipment)\/[1-9]\d*$/u,
+  ]);
 
   const filtered =
     search.q ||
     search.operation ||
     search.auditEntity ||
+    search.objectId ||
+    search.eventId ||
     search.from ||
     search.to;
 
   return (
     <>
-      <Heading title="Журнал" description="Служебные изменения и их авторы." />
+      <Heading
+        title="Журнал"
+        description="Служебные изменения и их авторы."
+        back={back ? { href: back, label: 'К карточке' } : undefined}
+      />
       <OfficeFilterBar
-        action="/admin/audit"
+        action={path}
         label="Поиск и фильтры журнала"
         search={search}
-        sort={recentFirstSort}
+        searchField={
+          <OfficeSearchField
+            name="q"
+            label="Автор или номер объекта"
+            placeholder="Имя, почта или номер"
+            initial={search.q}
+          />
+        }
+        sort={sorting.options}
+        sortInTable
+        reset={{ back }}
+        context={{ back, eventId: search.eventId }}
         filters={[
           { name: 'q', label: 'Поиск' },
+          { name: 'eventId', label: 'Событие' },
+          { name: 'objectId', label: 'Номер объекта' },
           {
             name: 'from',
             related: ['to'],
             label: 'Период',
             value: officeFilterPeriod(search.from, search.to),
-            advanced: true,
           },
           {
             name: 'auditEntity',
             label: 'Тип объекта',
             value:
               auditEntities[search.auditEntity as keyof typeof auditEntities],
-            advanced: true,
           },
           {
             name: 'operation',
@@ -80,62 +128,66 @@ export function OfficeAudit({ search }: { search: Search }) {
             value:
               auditOperations[search.operation as keyof typeof auditOperations]
                 ?.label,
-            advanced: true,
           },
         ]}
         openAdvanced={Boolean(dateError)}
         advanced={
           <>
-            <OfficeDateField
-              name="from"
-              label="Начало периода"
-              initial={search.from ?? ''}
-              error={
-                dateError?.field === 'from' ? dateError.message : undefined
-              }
-            />
-            <OfficeDateField
-              name="to"
-              label="Конец периода"
-              initial={search.to ?? ''}
-              error={dateError?.field === 'to' ? dateError.message : undefined}
-            />
-            <Field
-              name="auditEntity"
-              label="Тип объекта"
-              initial={search.auditEntity}
-              options={[
-                { value: '', label: 'Все объекты' },
-                ...Object.entries(auditEntities).map(([value, label]) => ({
-                  value,
-                  label,
-                })),
-              ]}
-            />
-            <Field
-              name="operation"
-              label="Действие"
-              initial={search.operation}
-              options={[
-                { value: '', label: 'Все действия' },
-                ...Object.entries(auditOperations).map(
-                  ([value, { label }]) => ({
+            <OfficeFilterGroup title="Период">
+              <OfficeDateField
+                name="from"
+                label="Начало периода"
+                initial={search.from ?? ''}
+                error={
+                  dateError?.field === 'from' ? dateError.message : undefined
+                }
+              />
+              <OfficeDateField
+                name="to"
+                label="Конец периода"
+                initial={search.to ?? ''}
+                error={
+                  dateError?.field === 'to' ? dateError.message : undefined
+                }
+              />
+            </OfficeFilterGroup>
+            <OfficeFilterGroup title="Событие">
+              <Field
+                name="auditEntity"
+                label="Тип объекта"
+                initial={search.auditEntity}
+                options={[
+                  { value: '', label: 'Все объекты' },
+                  ...Object.entries(auditEntities).map(([value, label]) => ({
                     value,
                     label,
-                  })
-                ),
-              ]}
-            />
+                  })),
+                ]}
+              />
+              <Field
+                name="operation"
+                label="Действие"
+                initial={search.operation}
+                options={[
+                  { value: '', label: 'Все действия' },
+                  ...Object.entries(auditOperations).map(
+                    ([value, { label }]) => ({
+                      value,
+                      label,
+                    })
+                  ),
+                ]}
+              />
+              <OfficeSearchField
+                name="objectId"
+                label="Номер объекта"
+                placeholder="Точный номер или идентификатор"
+                initial={search.objectId}
+              />
+            </OfficeFilterGroup>
           </>
         }
-      >
-        <OfficeSearchField
-          name="q"
-          label="Автор или номер объекта"
-          placeholder="Имя, почта или номер"
-          initial={search.q}
-        />
-      </OfficeFilterBar>
+      />
       {!dateError && (
         <Panel
           title="Изменения"
@@ -149,7 +201,7 @@ export function OfficeAudit({ search }: { search: Search }) {
           <AsyncRegion
             value={listPromise}
             resetKey={JSON.stringify(search)}
-            fallback={<TableSkeleton columns={auditColumns} />}
+            fallback={<TableSkeleton {...table} />}
           >
             {(list) => {
               const rows = list?.rows ?? [];
@@ -161,7 +213,7 @@ export function OfficeAudit({ search }: { search: Search }) {
                 <>
                   {rows.length ? (
                     <DataTable
-                      columns={auditColumns}
+                      {...table}
                       rows={rows.map(({ entry, actor }) => ({
                         key: entry.id,
                         id: 'audit-' + entry.id,
@@ -191,11 +243,22 @@ export function OfficeAudit({ search }: { search: Search }) {
                             {when.format(entry.createdAt)}
                           </time>,
                           auditTarget(entry, listHref + '#audit-' + entry.id),
-                          <OfficeAuditDetails
-                            key="details"
-                            change={entry.change}
-                            operation={entry.operation}
-                          />,
+                          <div key="details">
+                            <OfficeAuditDetails
+                              change={entry.change}
+                              operation={entry.operation}
+                            />
+                            {!search.eventId && (
+                              <Link
+                                className="office-text-link"
+                                href={officeHref('/admin/audit', {
+                                  eventId: String(entry.id),
+                                })}
+                              >
+                                Событие №{entry.id}
+                              </Link>
+                            )}
+                          </div>,
                         ],
                       }))}
                     />
@@ -227,7 +290,7 @@ function auditTarget(
 ) {
   const { operation, targetId, change } = entry;
   const entity = auditOperations[operation]?.entity;
-  const label = (entity ? auditEntities[entity] : 'Объект') + ' №' + targetId;
+  let label = (entity ? auditEntities[entity] : 'Объект') + ' №' + targetId;
   const numericId = integer(targetId);
   let href: string | undefined;
   if (entity === 'product' && numericId && change.removedProduct !== true) {
@@ -239,6 +302,7 @@ function auditTarget(
     numericId &&
     isLegalDocumentKind(change.kind)
   ) {
+    label = `${legalDocuments[change.kind].title} · редакция №${targetId}`;
     href = officeHref('/admin/documents/' + change.kind + '/' + numericId, {
       back,
     });

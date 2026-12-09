@@ -5,12 +5,12 @@ import { parseOfficeSearch } from '@/modules/service-account/presentation/office
 import { requireOfficePage, type OfficePageProps } from '../office-page';
 
 export default async function ReviewsPage({ searchParams }: OfficePageProps) {
-  const { query } = await requireOfficePage(['reviews'], searchParams);
+  const { admin, query } = await requireOfficePage(['reviews'], searchParams);
   const search = parseOfficeSearch(query);
   if (search.review) {
     redirect(
       officeHref('/admin/reviews/' + search.review, { back: search.back })
     );
   }
-  return <OfficeReviews search={search} />;
+  return <OfficeReviews search={search} admin={admin} />;
 }
