@@ -1,5 +1,5 @@
 import { requestStatusSchema } from '@/modules/requests/domain/request-status';
-import type { Search } from '../../domain/office-search';
+import { officePageSizes, type Search } from '../../domain/office-search';
 import z from 'zod';
 import { auditEntities } from '../../domain/office-audit';
 import {
@@ -41,6 +41,7 @@ const searchFields = z
     topic: optionalId,
     task: id,
     page: id,
+    pageSize: z.enum(officePageSizes),
     contactPage: id,
     deliveryPage: id,
     from: dayText,

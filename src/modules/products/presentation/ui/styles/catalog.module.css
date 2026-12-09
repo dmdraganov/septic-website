@@ -23,7 +23,7 @@
     box-shadow 150ms ease-out,
     border-color 150ms ease-out;
 }
-.productCard:not(.productGridSkeleton > *):hover {
+.productCard:hover {
   box-shadow: var(--shadow-raised);
   border-color: var(--control-border);
 }
@@ -37,13 +37,6 @@
   justify-content: center;
 }
 
-/* Reserve one row using the same responsive columns as the catalog. */
-.productGrid.productGridSkeleton {
-  grid-template-rows: auto;
-  grid-auto-rows: 0;
-  row-gap: 0;
-  overflow: clip;
-}
 .productPhoto img {
   object-fit: cover;
   object-position: center;

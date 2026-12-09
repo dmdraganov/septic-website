@@ -7,6 +7,7 @@
 .listTitle {
   font-size: 1.25rem;
   font-weight: 700;
+  scroll-margin-block-start: 1rem;
 }
 
 .card:target {

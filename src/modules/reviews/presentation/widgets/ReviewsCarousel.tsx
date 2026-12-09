@@ -18,7 +18,7 @@ export function ReviewsCarousel({
   const hintId = useId();
   const trackRef = useRef<HTMLDivElement>(null);
   const targetIndex = useRef(0);
-  const [range, setRange] = useState({ first: 0, count: 1 });
+  const [range, setRange] = useState({ first: 0, count: reviews.length });
   const last = Math.min(range.first + range.count, reviews.length);
   const canScroll = reviews.length > range.count;
 

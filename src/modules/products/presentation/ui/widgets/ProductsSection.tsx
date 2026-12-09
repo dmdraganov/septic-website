@@ -1,7 +1,6 @@
-import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { ResolvedRegion } from '@/shared/presentation/components/AsyncRegion';
 import { ReloadDataNotice } from '@/shared/presentation/components/ReloadDataNotice';
 import { ProductsSectionHeading } from './ProductsSectionHeading';
-import { ProductsSectionSkeleton } from './ProductsSectionSkeleton';
 import { CatalogHelp } from './CatalogHelp';
 import { productCatalogController } from '../../controllers/catalog.controller';
 import { ProductsSectionContent } from './ProductsSectionContent';
@@ -16,17 +15,15 @@ export function ProductsSection() {
     >
       <div className="container">
         <ProductsSectionHeading />
-        <AsyncRegion
+        <ResolvedRegion
           value={productCatalogController.getAllProducts()}
-          label="Загружаем каталог…"
-          fallback={<ProductsSectionSkeleton />}
           errorOperation="products.load_catalog"
           errorFallback={
             <ReloadDataNotice message="Не удалось загрузить каталог." />
           }
         >
           {(products) => <ProductsSectionContent products={products} />}
-        </AsyncRegion>
+        </ResolvedRegion>
         <CatalogHelp />
       </div>
     </section>

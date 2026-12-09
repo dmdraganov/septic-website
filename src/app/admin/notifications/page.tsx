@@ -16,6 +16,7 @@ export default async function NotificationsPage({
       officeHref('/admin/notifications/deliveries', {
         delivery,
         page: search.deliveryPage ?? search.page,
+        pageSize: search.pageSize,
         sort: search.sort,
       })
     );

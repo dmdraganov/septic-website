@@ -15,7 +15,8 @@ type Props<T> = {
   errorOperation?: string;
 };
 
-async function Resolved<T>({
+/** Server-only: render resolved content without a streaming fallback. */
+export async function ResolvedRegion<T>({
   value,
   children,
   errorFallback,
@@ -59,13 +60,13 @@ export function AsyncRegion<T>({
         </>
       }
     >
-      <Resolved
+      <ResolvedRegion
         value={value}
         errorFallback={errorFallback}
         errorOperation={errorOperation}
       >
         {children}
-      </Resolved>
+      </ResolvedRegion>
     </Suspense>
   );
 }

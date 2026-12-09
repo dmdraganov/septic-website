@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { OfficeListSkeleton } from '../OfficeSkeletons';
-import { OfficeCountSkeleton } from '../OfficeListCount';
+import { OfficeResults, officeResultsKey } from '../OfficeResults';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { OfficeFilterBar, OfficeFilterGroup } from '../OfficeFilterBar';
 import Link from 'next/link';
@@ -24,7 +24,6 @@ import {
   fullDay,
   Heading,
   officeHref,
-  OfficePagination,
   OfficeViewNav,
   Panel,
   Status,
@@ -97,8 +96,9 @@ export function OfficeVisits({ search }: { search: Search }) {
       from: start,
       to: end,
       view: allClarifications ? undefined : filter,
+      pageSize: search.pageSize,
     });
-  const resetKey = JSON.stringify(search);
+  const resetKey = officeResultsKey(search);
   const slots = Promise.all([
     dateError || allClarifications ? [] : visitRows(from, to, filter),
     allClarifications ? paginateClarifications(search, from, to, filter) : null,
@@ -117,11 +117,7 @@ export function OfficeVisits({ search }: { search: Search }) {
   const statusLabel = statusOptions.find(
     ({ value }) => value === filter
   )?.label;
-  function slot(
-    name: 'calendar' | 'count' | 'days',
-    fallback: ReactNode,
-    day?: string
-  ) {
+  function slot(name: 'calendar' | 'days', fallback: ReactNode, day?: string) {
     return (
       <AsyncRegion value={slots} resetKey={resetKey} fallback={fallback}>
         {(content) =>
@@ -166,6 +162,7 @@ export function OfficeVisits({ search }: { search: Search }) {
             href: officeHref('/admin/visits', {
               view: 'clarify',
               scope: 'all',
+              pageSize: search.pageSize,
             }),
             label: 'Требуют уточнения',
             current: allClarifications,
@@ -185,9 +182,6 @@ export function OfficeVisits({ search }: { search: Search }) {
                 : fullDay.format(dayStart(from)) +
                   ' — ' +
                   fullDay.format(dayStart(to))
-        }
-        count={
-          allClarifications ? slot('count', <OfficeCountSkeleton />) : undefined
         }
         action={
           !allClarifications && (
@@ -403,9 +397,13 @@ function visitSlots({
   );
   return {
     days: content,
-    count: clarifications?.total,
     calendar: clarifications && (
-      <>
+      <OfficeResults
+        path="/admin/visits"
+        search={search}
+        pagination={clarifications}
+        label="Страницы выездов для уточнения"
+      >
         {content.size ? (
           <div className="office-calendar" data-single>
             {[...content].map(([day, items]) => (
@@ -422,14 +420,7 @@ function visitSlots({
         ) : (
           <Empty>Нет выездов, требующих уточнения.</Empty>
         )}
-        <OfficePagination
-          path="/admin/visits"
-          search={search}
-          pagination={clarifications}
-          label="Страницы выездов для уточнения"
-          anchor="visit-calendar"
-        />
-      </>
+      </OfficeResults>
     ),
   };
 }

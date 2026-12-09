@@ -1,4 +1,8 @@
-import { OfficeListCount } from '@/modules/service-account/presentation/office/OfficeListCount';
+import {
+  OfficeResults,
+  officeResultsId,
+  officeResultsKey,
+} from '@/modules/service-account/presentation/office/OfficeResults';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { TableSkeleton } from '@/modules/service-account/presentation/office/office-ui';
 import { OfficeFilterBar } from '@/modules/service-account/presentation/office/OfficeFilterBar';
@@ -17,7 +21,6 @@ import {
   Empty,
   Heading,
   money,
-  OfficePagination,
   officeHref,
   officeTableSort,
   Panel,
@@ -135,23 +138,15 @@ export function OfficeCatalog({
           />
         }
       />
-      <Panel
-        title="Модели"
-        count={
-          <OfficeListCount
-            value={listPromise}
-            resetKey={JSON.stringify(search)}
-          />
-        }
-      >
+      <Panel title="Модели" id={officeResultsId}>
         <AsyncRegion
           value={listPromise}
-          resetKey={JSON.stringify(search)}
+          resetKey={officeResultsKey(search)}
           fallback={<TableSkeleton {...table} />}
         >
           {(list) => {
             return (
-              <>
+              <OfficeResults path={path} search={search} pagination={list}>
                 {list.rows.length ? (
                   <DataTable
                     {...table}
@@ -200,12 +195,7 @@ export function OfficeCatalog({
                       : 'Добавьте первую модель, чтобы подготовить карточку для сайта.'}
                   </Empty>
                 )}
-                <OfficePagination
-                  path={path}
-                  search={search}
-                  pagination={list}
-                />
-              </>
+              </OfficeResults>
             );
           }}
         </AsyncRegion>

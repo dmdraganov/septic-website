@@ -1,7 +1,11 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import { notFound } from 'next/navigation';
-import { OfficeListCount } from '../OfficeListCount';
+import {
+  OfficeResults,
+  officeResultsId,
+  officeResultsKey,
+} from '../OfficeResults';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { formatPhoneInput } from '@/shared/presentation/lib/phone-input';
@@ -60,7 +64,6 @@ import {
   Panel,
   Status,
   when,
-  OfficePagination,
   OfficeViewNav,
 } from '../office-ui';
 import { blank, sourceLabel, ContactDeadline } from './office-request-ui';
@@ -89,6 +92,7 @@ export function OfficeRequestList({
     input.visitDay ? { ...input, status: 'open' } : input
   );
   const listPromise = requestList(search, actorId);
+  const resetKey = officeResultsKey(search);
   const staffPromise = staffDirectory();
   const topicsPromise = requestTopics();
   const view = search.view ?? '';
@@ -326,7 +330,7 @@ export function OfficeRequestList({
               {view !== 'mine' && view !== 'unassigned' && (
                 <AsyncRegion
                   value={staffPromise}
-                  resetKey={JSON.stringify(search)}
+                  resetKey={resetKey}
                   fallback={
                     <FieldSkeleton
                       label="Ответственный"
@@ -355,7 +359,7 @@ export function OfficeRequestList({
               )}
               <AsyncRegion
                 value={topicsPromise}
-                resetKey={JSON.stringify(search)}
+                resetKey={resetKey}
                 fallback={
                   <FieldSkeleton
                     label="Тема"
@@ -445,22 +449,18 @@ export function OfficeRequestList({
           </>
         }
       />
-      <Panel
-        title="Заявки"
-        count={
-          <OfficeListCount
-            value={listPromise}
-            resetKey={JSON.stringify(search)}
-          />
-        }
-      >
+      <Panel title="Заявки" id={officeResultsId}>
         <AsyncRegion
           value={listPromise}
-          resetKey={JSON.stringify(search)}
+          resetKey={resetKey}
           fallback={<TableSkeleton {...table} leadingDetails={2} />}
         >
           {(list) => (
-            <>
+            <OfficeResults
+              path="/admin/requests"
+              search={search}
+              pagination={list}
+            >
               {list.rows.length ? (
                 <DataTable
                   {...table}
@@ -532,12 +532,7 @@ export function OfficeRequestList({
                       : 'Заявок пока нет. Добавьте обращение, полученное по телефону или в мессенджере.'}
                 </Empty>
               )}
-              <OfficePagination
-                path="/admin/requests"
-                search={search}
-                pagination={list}
-              />
-            </>
+            </OfficeResults>
           )}
         </AsyncRegion>
       </Panel>

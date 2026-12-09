@@ -6,16 +6,9 @@ import {
 } from '@/modules/service-account/domain/office-search';
 import { reviewRows } from '../../../infra/office/reviews.queries';
 import { OfficeFilterBar, recentFirstSort } from '../OfficeFilterBar';
-import { OfficeListCount } from '../OfficeListCount';
+import { OfficeResults, officeResultsKey } from '../OfficeResults';
 import { OfficeSearchField } from '../OfficeSearchField';
-import {
-  Empty,
-  Heading,
-  officeHref,
-  OfficePagination,
-  OfficeViewNav,
-  Panel,
-} from '../office-ui';
+import { Empty, Heading, officeHref, OfficeViewNav, Panel } from '../office-ui';
 import { OfficeReviewFeedback } from './OfficeReviewActions';
 import {
   OfficeReviewCard,
@@ -60,7 +53,7 @@ export function OfficeReviews({
     ? [...publicationOptions, readyOption]
     : publicationOptions;
   const listPromise = reviewRows(filters);
-  const resetKey = JSON.stringify(filters);
+  const resetKey = officeResultsKey(filters);
   return (
     <>
       <Heading title="Отзывы" />
@@ -69,17 +62,23 @@ export function OfficeReviews({
           label="Очереди отзывов"
           items={[
             {
-              href: reviewPath,
+              href: officeHref(reviewPath, { pageSize: filters.pageSize }),
               label: 'Все отзывы',
               current: !filters.publication && !filters.moderation,
             },
             {
-              href: officeHref(reviewPath, { moderation: 'new' }),
+              href: officeHref(reviewPath, {
+                moderation: 'new',
+                pageSize: filters.pageSize,
+              }),
               label: 'На модерации',
               current: filters.moderation === 'new',
             },
             {
-              href: officeHref(reviewPath, { publication: 'ready' }),
+              href: officeHref(reviewPath, {
+                publication: 'ready',
+                pageSize: filters.pageSize,
+              }),
               label: readyOption.label,
               current: filters.publication === 'ready',
             },
@@ -134,15 +133,8 @@ export function OfficeReviews({
         }
       />
       <section className={styles.list} aria-labelledby="office-review-list">
-        <h2
-          className={`office-count-heading ${styles.listTitle}`}
-          id="office-review-list"
-        >
+        <h2 className={styles.listTitle} id="office-review-list">
           Список отзывов
-          <span className="office-panel-count">
-            <span className="sr-only">Всего: </span>
-            <OfficeListCount value={listPromise} resetKey={resetKey} />
-          </span>
         </h2>
         <OfficeReviewFeedback key={resetKey}>
           <AsyncRegion
@@ -151,41 +143,39 @@ export function OfficeReviews({
             fallback={<OfficeReviewCardSkeleton heading="h3" />}
           >
             {(list) => {
-              if (!list.rows.length) {
-                return (
-                  <Empty>
-                    {filters.publication === 'ready' && !filters.q
-                      ? 'Нет одобренных отзывов с действующим разрешением на показ имени и фото.'
-                      : filters.q || filters.moderation || filters.publication
-                        ? 'По этим условиям ничего не найдено. Измените запрос или сбросьте фильтры.'
-                        : 'Отзывов пока нет.'}
-                  </Empty>
-                );
-              }
               const listHref = officeHref(reviewPath, {
                 ...filters,
                 page: list.page > 1 ? String(list.page) : undefined,
               });
               return (
-                <>
-                  <ul className={styles.list} role="list">
-                    {list.rows.map((review) => (
-                      <li key={review.id}>
-                        <OfficeReviewCard
-                          review={review}
-                          admin={admin}
-                          heading="h3"
-                          returnHref={listHref + '#review-' + review.id}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                  <OfficePagination
-                    path={reviewPath}
-                    search={filters}
-                    pagination={list}
-                  />
-                </>
+                <OfficeResults
+                  path={reviewPath}
+                  search={filters}
+                  pagination={list}
+                >
+                  {list.rows.length ? (
+                    <ul className={styles.list} role="list">
+                      {list.rows.map((review) => (
+                        <li key={review.id}>
+                          <OfficeReviewCard
+                            review={review}
+                            admin={admin}
+                            heading="h3"
+                            returnHref={listHref + '#review-' + review.id}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <Empty>
+                      {filters.publication === 'ready' && !filters.q
+                        ? 'Нет одобренных отзывов с действующим разрешением на показ имени и фото.'
+                        : filters.q || filters.moderation || filters.publication
+                          ? 'По этим условиям ничего не найдено. Измените запрос или сбросьте фильтры.'
+                          : 'Отзывов пока нет.'}
+                    </Empty>
+                  )}
+                </OfficeResults>
               );
             }}
           </AsyncRegion>

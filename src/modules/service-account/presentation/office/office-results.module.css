@@ -1,0 +1,152 @@
+.header,
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.header {
+  flex-wrap: wrap;
+}
+
+.pageSize {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.pageSizeControl {
+  position: relative;
+  display: inline-flex;
+}
+
+.pageSizeControl select {
+  appearance: none;
+  min-block-size: 2.75rem;
+  padding-inline: 0.75rem 2rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pageSizeControl select[aria-busy='true'] {
+  cursor: wait;
+}
+
+.pageSizeControl svg {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.625rem;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+.footer {
+  justify-content: flex-end;
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 0.625rem;
+}
+
+.range {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.pager,
+.pages {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.pager :is(.control, .current, .unavailable) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 2.25rem;
+  min-block-size: 2.75rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.pager .control {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.pager .control:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.pager .current {
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.unavailable {
+  color: var(--control-border);
+}
+
+.gap {
+  min-inline-size: 1.125rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.position {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .pager :is(.control, .current, .unavailable) {
+    min-inline-size: 2.75rem;
+  }
+}
+
+@container office-content (width < 52rem) {
+  .header .pager {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+
+  .pages {
+    display: none;
+  }
+
+  .pager :is(.control, .unavailable) {
+    min-inline-size: 2.75rem;
+  }
+
+  .position {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 5.5rem;
+    min-block-size: 2.75rem;
+    padding-inline: 0.5rem;
+    border-radius: var(--radius-control);
+    background: var(--primary-subtle);
+    color: var(--primary);
+    font-size: 0.875rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}

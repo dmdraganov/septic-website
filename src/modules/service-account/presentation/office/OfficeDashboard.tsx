@@ -1,5 +1,5 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
-import { OfficeCountSkeleton } from './OfficeListCount';
+import { OfficeCountSkeleton } from './OfficeSkeletons';
 import {
   OfficeChartSkeleton,
   OfficeListSkeleton,

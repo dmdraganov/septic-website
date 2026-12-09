@@ -59,11 +59,6 @@
 .reviewsTrack::-webkit-scrollbar {
   display: none;
 }
-.reviewsTrackSkeleton {
-  /* Keep the shapes visible on the tinted card surface. */
-  --skeleton-fill: color-mix(in srgb, var(--surface-muted), var(--border) 45%);
-  overflow: clip;
-}
 .reviewSlide {
   min-width: 0;
   display: flex;
@@ -176,9 +171,6 @@
   .reviewsTrack {
     grid-auto-columns: min(384px, calc((100% - 24px) / 2));
   }
-  .reviewsTrackSkeleton > :nth-child(3) {
-    display: none;
-  }
 }
 @media (max-width: 767px) {
   .reviewsContent:has(.reviewsNavigation) > h2 {
@@ -203,9 +195,6 @@
     grid-auto-columns: min(384px, 100%);
     gap: 16px;
     margin-top: 20px;
-  }
-  .reviewsTrackSkeleton > :nth-child(2) {
-    display: none;
   }
   .reviewCard {
     padding: 16px;

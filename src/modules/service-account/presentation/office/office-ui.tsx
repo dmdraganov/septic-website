@@ -7,7 +7,6 @@ import {
   ArrowUp,
   ChevronRight,
 } from 'lucide-react';
-import { type OfficePage } from '../../infra/office/pagination';
 import { type Search } from '@/modules/service-account/domain/office-search';
 import { dayStart } from '../../domain/office-date';
 import { moscowDate } from '../../domain/service-account';
@@ -450,35 +449,5 @@ export function notificationTime(item: {
     item.cancelledAt ??
     item.sentAt ??
     item.availableAt
-  );
-}
-
-export function OfficePagination({
-  path,
-  search,
-  pagination: { page, pageSize, total },
-  pageParam = 'page',
-  label = 'Страницы списка',
-  anchor,
-}: {
-  path: string;
-  search: Search;
-  pagination: OfficePage;
-  pageParam?: string;
-  label?: string;
-  anchor?: string;
-}) {
-  if (page === 1 && total <= pageSize) return null;
-  const href = (number: number) =>
-    officeHref(path, { ...search, [pageParam]: String(number) }) +
-    (anchor ? '#' + anchor : '');
-  return (
-    <nav className="office-pagination" aria-label={label}>
-      {page > 1 && <Link href={href(page - 1)}>Назад</Link>}
-      <span>
-        Страница {page} из {Math.ceil(total / pageSize)}
-      </span>
-      {page * pageSize < total && <Link href={href(page + 1)}>Далее</Link>}
-    </nav>
   );
 }

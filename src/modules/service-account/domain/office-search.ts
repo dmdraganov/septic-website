@@ -1,5 +1,8 @@
 export type Search = Record<string, string | undefined>;
 
+export const officePageSizes = ['15', '30', '50'] as const;
+export const defaultOfficePageSize = 30;
+
 export const integer = (text: string | undefined) =>
   text && /^\d{1,10}$/.test(text) && Number(text) <= 2147483647
     ? Number(text)

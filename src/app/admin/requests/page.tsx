@@ -22,6 +22,7 @@ export default async function RequestsPage({ searchParams }: OfficePageProps) {
     'customer',
     'sort',
     'page',
+    'pageSize',
     'visitDay',
     'back',
   ]);

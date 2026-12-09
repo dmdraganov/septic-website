@@ -1,4 +1,8 @@
-import { OfficeListCount } from '../OfficeListCount';
+import {
+  OfficeResults,
+  officeResultsId,
+  officeResultsKey,
+} from '../OfficeResults';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { TableSkeleton } from '../office-ui';
 import { OfficeFilterBar, officeFilterPeriod } from '../OfficeFilterBar';
@@ -16,7 +20,6 @@ import {
   DataTable,
   Empty,
   Heading,
-  OfficePagination,
   OfficeViewNav,
   OfficeDate,
   officeHref,
@@ -161,24 +164,20 @@ export function OfficeEquipment({ search }: { search: Search }) {
           </>
         }
       />
-      <Panel
-        title="Установки"
-        count={
-          <OfficeListCount
-            value={listPromise}
-            resetKey={JSON.stringify(search)}
-          />
-        }
-      >
+      <Panel title="Установки" id={officeResultsId}>
         <AsyncRegion
           value={listPromise}
-          resetKey={JSON.stringify(search)}
+          resetKey={officeResultsKey(search)}
           fallback={<TableSkeleton {...table} />}
         >
           {(list) => {
             const equipment = list.rows;
             return (
-              <>
+              <OfficeResults
+                path="/admin/equipment"
+                search={search}
+                pagination={list}
+              >
                 {equipment.length ? (
                   <DataTable
                     {...table}
@@ -218,12 +217,7 @@ export function OfficeEquipment({ search }: { search: Search }) {
                 ) : (
                   <Empty>Установок с такими условиями нет.</Empty>
                 )}
-                <OfficePagination
-                  path="/admin/equipment"
-                  search={search}
-                  pagination={list}
-                />
-              </>
+              </OfficeResults>
             );
           }}
         </AsyncRegion>

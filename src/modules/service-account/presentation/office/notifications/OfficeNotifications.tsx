@@ -1,4 +1,4 @@
-import { OfficeListCount } from '../OfficeListCount';
+import { OfficeResults, officeResultsKey } from '../OfficeResults';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import {
   OfficeDefinitionSkeleton,
@@ -19,7 +19,6 @@ import {
   OfficeDate,
   notificationState,
   notificationTime,
-  OfficePagination,
   officeHref,
   officeTableSort,
   OfficeViewNav,
@@ -44,14 +43,24 @@ const deliveryStates = [
   { value: 'overdue', label: 'Просрочены' },
 ];
 
-function NotificationNav({ deliveries = false }: { deliveries?: boolean }) {
+function NotificationNav({
+  deliveries = false,
+  pageSize,
+}: {
+  deliveries?: boolean;
+  pageSize?: string;
+}) {
   return (
     <OfficeViewNav
       label="Разделы уведомлений"
       items={[
-        { href: contactsPath, label: 'Задачи связи', current: !deliveries },
         {
-          href: deliveriesPath,
+          href: officeHref(contactsPath, { pageSize }),
+          label: 'Задачи связи',
+          current: !deliveries,
+        },
+        {
+          href: officeHref(deliveriesPath, { pageSize }),
           label: 'История отправок',
           current: deliveries,
         },
@@ -65,12 +74,13 @@ export function OfficeNotifications({ search }: { search: Search }) {
     view: search.view,
     sort: search.sort,
     page: search.page ?? search.contactPage,
+    pageSize: search.pageSize,
   };
   const failed = state.view === 'failed';
   const now = new Date();
   const list = notificationContacts(state);
   const back = officeHref(contactsPath, state);
-  const resetKey = JSON.stringify(state);
+  const resetKey = officeResultsKey(state);
 
   return (
     <>
@@ -78,7 +88,7 @@ export function OfficeNotifications({ search }: { search: Search }) {
         title="Связь с клиентами"
         description="Задачи, по которым нужно связаться с клиентом."
       />
-      <NotificationNav />
+      <NotificationNav pageSize={state.pageSize} />
       <OfficeFilterBar
         action={contactsPath}
         label="Фильтры задач связи"
@@ -104,18 +114,19 @@ export function OfficeNotifications({ search }: { search: Search }) {
           />
         }
       />
-      <Panel
-        title="Связаться с клиентами"
-        id="manual-contacts"
-        count={<OfficeListCount value={list} resetKey={resetKey} />}
-      >
+      <Panel title="Связаться с клиентами" id="manual-contacts">
         <AsyncRegion
           value={list}
           resetKey={resetKey}
           fallback={<OfficeListSkeleton action />}
         >
           {(page) => (
-            <>
+            <OfficeResults
+              path={contactsPath}
+              search={state}
+              pagination={page}
+              label="Страницы задач связи"
+            >
               {page.rows.length ? (
                 <ul className="office-detail-list">
                   {page.rows.map((item) => {
@@ -192,13 +203,7 @@ export function OfficeNotifications({ search }: { search: Search }) {
                     : 'Сейчас не нужно связываться с клиентами вручную.'}
                 </Empty>
               )}
-              <OfficePagination
-                path={contactsPath}
-                search={state}
-                pagination={page}
-                label="Страницы задач связи"
-              />
-            </>
+            </OfficeResults>
           )}
         </AsyncRegion>
       </Panel>
@@ -223,6 +228,7 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
     delivery,
     sort: search.sort,
     page: search.page ?? search.deliveryPage,
+    pageSize: search.pageSize,
   };
   const sorting = officeTableSort(
     deliveriesPath,
@@ -281,7 +287,7 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
         title="История отправок"
         description="Состояние автоматических уведомлений и очереди отправки."
       />
-      <NotificationNav deliveries />
+      <NotificationNav deliveries pageSize={state.pageSize} />
       <Panel title="Очередь отправки" className="office-delivery-health">
         <AsyncRegion
           value={health}
@@ -366,20 +372,19 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
           />
         }
       />
-      <Panel
-        title="Отправки"
-        id="notification-deliveries"
-        count={
-          <OfficeListCount value={list} resetKey={JSON.stringify(state)} />
-        }
-      >
+      <Panel title="Отправки" id="notification-deliveries">
         <AsyncRegion
           value={list}
-          resetKey={JSON.stringify(state)}
+          resetKey={officeResultsKey(state)}
           fallback={<TableSkeleton {...table} />}
         >
           {(queue) => (
-            <>
+            <OfficeResults
+              path={deliveriesPath}
+              search={state}
+              pagination={queue}
+              label="Страницы истории отправок"
+            >
               {queue.rows.length ? (
                 <DataTable
                   {...table}
@@ -486,13 +491,7 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
                       : 'Здесь появится история, когда в очередь будут добавлены уведомления.'}
                 </Empty>
               )}
-              <OfficePagination
-                path={deliveriesPath}
-                search={state}
-                pagination={queue}
-                label="Страницы истории отправок"
-              />
-            </>
+            </OfficeResults>
           )}
         </AsyncRegion>
       </Panel>

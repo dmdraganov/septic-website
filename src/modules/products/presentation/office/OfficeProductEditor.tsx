@@ -1,6 +1,6 @@
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
-import { OfficeCountSkeleton } from '@/modules/service-account/presentation/office/OfficeListCount';
+import { OfficeCountSkeleton } from '@/modules/service-account/presentation/office/OfficeSkeletons';
 import { OfficeRegionLoading } from '@/modules/service-account/presentation/office/OfficeSkeletons';
 import { ProductGallery } from '../ui/widgets/ProductGallery';
 import { ProductOverview } from '../ui/widgets/ProductOverview';

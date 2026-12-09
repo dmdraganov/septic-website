@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
+  defaultOfficePageSize,
+  officePageSizes,
   type Search,
   integer,
 } from '@/modules/service-account/domain/office-search';
@@ -10,13 +12,21 @@ export interface OfficePage {
   total: number;
 }
 
+export const maxOfficePage = 10_000;
+
 export async function paginateOffice<Result>(
   search: Search,
   load: (limit: number, offset: number) => PromiseLike<Result>,
   countRows: (result: Result) => number
 ): Promise<OfficePage & { rows: Result }> {
-  const pageSize = 30;
-  const requestedPage = Math.max(1, Math.min(integer(search.page) ?? 1, 10000));
+  const pageSize = Number(
+    officePageSizes.find((size) => size === search.pageSize) ??
+      defaultOfficePageSize
+  );
+  const requestedPage = Math.max(
+    1,
+    Math.min(integer(search.page) ?? 1, maxOfficePage)
+  );
   const rows = await load(pageSize, (requestedPage - 1) * pageSize);
   const count = countRows(rows);
   if (count || requestedPage === 1) {

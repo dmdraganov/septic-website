@@ -107,7 +107,8 @@ export function OfficeFilterBar({
   );
   const filterCount = applied.filter(({ name }) => name !== 'q').length;
   const formKey = officeHref(action, search);
-  const appliedFields: Search = { ...context };
+  const formContext: Search = { ...context, pageSize: search.pageSize };
+  const appliedFields: Search = { ...formContext };
   for (const { name, related } of applied) {
     if (name === 'q') continue;
     for (const field of [name, ...(related ?? [])])
@@ -143,7 +144,7 @@ export function OfficeFilterBar({
           formKey={formKey}
           hidden={
             <HiddenFields
-              fields={{ ...context, q: search.q, sort: searchOrder }}
+              fields={{ ...formContext, q: search.q, sort: searchOrder }}
             />
           }
         >
@@ -189,6 +190,7 @@ export function OfficeFilterBar({
                   ...reset,
                   q: search.q,
                   sort: sort ? search.sort : undefined,
+                  pageSize: search.pageSize,
                 })}
                 scroll={false}
               >

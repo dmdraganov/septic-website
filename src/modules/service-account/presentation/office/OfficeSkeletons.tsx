@@ -1,6 +1,10 @@
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import type { ReactNode } from 'react';
 
+export function OfficeCountSkeleton() {
+  return <Skeleton className="office-count-placeholder" />;
+}
+
 export function OfficeRegionLoading({
   children = 'Загружаем данные…',
 }: {

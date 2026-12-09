@@ -1,8 +1,7 @@
-import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { ResolvedRegion } from '@/shared/presentation/components/AsyncRegion';
 import { ReloadDataNotice } from '@/shared/presentation/components/ReloadDataNotice';
 import { readPublicReviews } from '../public-reviews-cache';
 import { ReviewsCarousel } from './ReviewsCarousel';
-import { ReviewsSectionSkeleton } from './ReviewsSectionSkeleton';
 import reviewsStyles from '../styles/reviews.module.css';
 
 export function ReviewsSection({
@@ -23,11 +22,9 @@ export function ReviewsSection({
         <h2 id={titleId}>
           {productName ? 'Отзывы о модели ' + productName : 'Отзывы клиентов'}
         </h2>
-        <AsyncRegion
+        <ResolvedRegion
+          key={productSlug ?? 'all'}
           value={readPublicReviews(productSlug)}
-          resetKey={productSlug ?? 'all'}
-          label="Загружаем отзывы…"
-          fallback={<ReviewsSectionSkeleton />}
           errorOperation="reviews.load_public"
           errorFallback={
             <ReloadDataNotice message="Не удалось загрузить отзывы." />
@@ -40,7 +37,7 @@ export function ReviewsSection({
               <span className={reviewsStyles.reviewsEmptyResult} hidden />
             )
           }
-        </AsyncRegion>
+        </ResolvedRegion>
       </div>
     </section>
   );

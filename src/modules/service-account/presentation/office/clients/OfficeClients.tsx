@@ -1,5 +1,9 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
-import { OfficeListCount } from '../OfficeListCount';
+import {
+  OfficeResults,
+  officeResultsId,
+  officeResultsKey,
+} from '../OfficeResults';
 import type { ReactNode } from 'react';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { OfficeListSkeleton, OfficeRegionLoading } from '../OfficeSkeletons';
@@ -29,7 +33,6 @@ import {
   Disclosure,
   Empty,
   Heading,
-  OfficePagination,
   officeHref,
   officeTableSort,
   Panel,
@@ -143,6 +146,7 @@ export function OfficeClients({
       />
       <Panel
         title={access ? 'Аккаунты и роли' : 'Аккаунты клиентов'}
+        id={officeResultsId}
         action={
           !access &&
           searchesPhone && (
@@ -157,22 +161,16 @@ export function OfficeClients({
             </Link>
           )
         }
-        count={
-          <OfficeListCount
-            value={listPromise}
-            resetKey={JSON.stringify(search)}
-          />
-        }
       >
         <AsyncRegion
           value={listPromise}
-          resetKey={JSON.stringify(search)}
+          resetKey={officeResultsKey(search)}
           fallback={<TableSkeleton {...table} />}
         >
           {(list) => {
             const clients = list.rows;
             return (
-              <>
+              <OfficeResults path={path} search={search} pagination={list}>
                 {clients.length ? (
                   <DataTable
                     {...table}
@@ -210,12 +208,7 @@ export function OfficeClients({
                         : 'Клиенты появятся здесь после регистрации.'}
                   </Empty>
                 )}
-                <OfficePagination
-                  path={path}
-                  search={search}
-                  pagination={list}
-                />
-              </>
+              </OfficeResults>
             );
           }}
         </AsyncRegion>

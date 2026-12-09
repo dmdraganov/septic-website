@@ -1,4 +1,8 @@
-import { OfficeListCount } from '../OfficeListCount';
+import {
+  OfficeResults,
+  officeResultsId,
+  officeResultsKey,
+} from '../OfficeResults';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { TableSkeleton } from '../office-ui';
 import {
@@ -31,7 +35,6 @@ import {
   DataTable,
   Empty,
   Heading,
-  OfficePagination,
   officeHref,
   officeTableSort,
   Panel,
@@ -189,18 +192,10 @@ export function OfficeAudit({ search }: { search: Search }) {
         }
       />
       {!dateError && (
-        <Panel
-          title="Изменения"
-          count={
-            <OfficeListCount
-              value={listPromise}
-              resetKey={JSON.stringify(search)}
-            />
-          }
-        >
+        <Panel title="Изменения" id={officeResultsId}>
           <AsyncRegion
             value={listPromise}
-            resetKey={JSON.stringify(search)}
+            resetKey={officeResultsKey(search)}
             fallback={<TableSkeleton {...table} />}
           >
             {(list) => {
@@ -210,7 +205,11 @@ export function OfficeAudit({ search }: { search: Search }) {
                 page: list && list.page > 1 ? String(list.page) : undefined,
               });
               return list ? (
-                <>
+                <OfficeResults
+                  path="/admin/audit"
+                  search={search}
+                  pagination={list}
+                >
                   {rows.length ? (
                     <DataTable
                       {...table}
@@ -269,12 +268,7 @@ export function OfficeAudit({ search }: { search: Search }) {
                         : 'В журнале ещё нет изменений.'}
                     </Empty>
                   )}
-                  <OfficePagination
-                    path="/admin/audit"
-                    search={search}
-                    pagination={list}
-                  />
-                </>
+                </OfficeResults>
               ) : null;
             }}
           </AsyncRegion>

@@ -19,7 +19,10 @@ import { seedRequestTopics } from '../tasks/seed-request-topics';
 import { seedRoles } from '../tasks/seed-roles';
 import type { WriteSeedImage } from '../seed-images';
 import { seedDemoDocuments, seedDemoProductDraft } from './content';
+import { seedDemoPagination } from './pagination';
 import { seedDemoRequests, demoSubmissionId } from './requests';
+
+const managerEmail = 'manager@septima-demo.test';
 
 export const demoAccounts = [
   {
@@ -31,7 +34,7 @@ export const demoAccounts = [
   {
     role: 'manager',
     name: 'Мария',
-    email: 'manager@septima-demo.test',
+    email: managerEmail,
     phone: '+7 (000) 000-00-02',
   },
   {
@@ -66,6 +69,7 @@ export async function seedDemo(
   }
   await seedLegalDocuments(tx);
   await seedProducts(tx, writeImage);
+  const invitation = seeded ? undefined : await seedInitialDemo(tx, password);
   if (seeded) {
     for (const { email, phone } of demoAccounts) {
       await tx
@@ -78,9 +82,14 @@ export async function seedDemo(
           )
         );
     }
-    return;
   }
-  return seedInitialDemo(tx, password);
+  const paginationAdded = await seedDemoPagination(
+    tx,
+    password,
+    managerEmail,
+    writeImage
+  );
+  return { invitation, paginationAdded };
 }
 
 async function seedInitialDemo(tx: DbClient, password: string) {
