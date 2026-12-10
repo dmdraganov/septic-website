@@ -7,11 +7,14 @@ import {
   ArrowUp,
   ChevronRight,
 } from 'lucide-react';
-import { type Search } from '@/modules/service-account/domain/office-search';
+import { officeHref, type Search } from '@/shared/domain/office-search';
 import { dayStart } from '../../domain/office-date';
 import { moscowDate } from '../../domain/service-account';
+import { visitHasDetails } from '../../domain/visit';
 import { visitLabels } from './labels';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
+
+export { officeHref };
 
 export function officeVisitStatus(visit: {
   status: keyof typeof visitLabels;
@@ -21,8 +24,7 @@ export function officeVisitStatus(visit: {
 }) {
   return {
     label:
-      visit.status === 'scheduled' &&
-      (!visit.endsAt || !visit.address || !visit.contact)
+      visit.status === 'scheduled' && !visitHasDetails(visit)
         ? 'Уточнить выезд'
         : visitLabels[visit.status],
     tone:
@@ -100,13 +102,6 @@ const localTime = new Intl.DateTimeFormat('sv-SE', {
 });
 export const datetimeField = (date?: Date | null) =>
   date ? localTime.format(date).replace(' ', 'T') : '';
-
-export function officeHref(path: string, search: Search) {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(search))
-    if (typeof value === 'string' && value) query.set(key, value);
-  return query.size ? path + '?' + query : path;
-}
 
 export function OfficeViewNav({
   label,

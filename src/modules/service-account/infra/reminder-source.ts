@@ -1,7 +1,6 @@
 import { inArray, sql, type SQLWrapper } from 'drizzle-orm';
 import { REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
-
-const activeVisitStatuses = ['scheduled', 'confirmed'] as const;
+import { activeVisitStatuses } from '../domain/visit';
 
 export function isCancelledVisitStatus(status: SQLWrapper) {
   return inArray(status, ['cancelled', 'missed']);

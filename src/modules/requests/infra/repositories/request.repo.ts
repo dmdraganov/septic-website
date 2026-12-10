@@ -1,4 +1,4 @@
-import { db, DbClient } from '@/shared/infra/db/db';
+import type { DbClient } from '@/shared/infra/db/db';
 import {
   CreateRequestDto,
   UpdateRequestDto,
@@ -8,7 +8,7 @@ import {
   requestStatusHistoryTable,
   requestsTable,
 } from '@/shared/infra/db/schema';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { DbQueryOptions } from '@/shared/infra/db/model/query-options';
 import type { RequestStatus } from '../../domain/request-status';
 import {
@@ -39,9 +39,25 @@ export class RequestRepository {
     return { id: request.id };
   }
 
+  async findAccountSubmission(userId: number, submissionId: string) {
+    const [request] = await this.db
+      .select({ id: requestsTable.id, hash: requestsTable.submissionHash })
+      .from(requestsTable)
+      .where(
+        and(
+          eq(requestsTable.userId, userId),
+          eq(requestsTable.submissionId, submissionId)
+        )
+      );
+    return request;
+  }
+
   async insertWithHistory(
     input: CreateRequestDto,
-    options?: { publicSubmission: PublicSubmission } | { changedBy: number }
+    options?:
+      | { publicSubmission: PublicSubmission }
+      | { submissionHash: string }
+      | { changedBy: number }
   ) {
     const publicSubmission =
       options && 'publicSubmission' in options
@@ -56,7 +72,9 @@ export class RequestRepository {
             publicSubmissionId: publicSubmission.id,
             publicSubmissionHash: publicSubmission.hash,
           }
-        : input
+        : options && 'submissionHash' in options
+          ? { ...input, submissionHash: options.submissionHash }
+          : input
     );
     const [request] = await (
       changedBy !== undefined
@@ -90,14 +108,6 @@ export class RequestRepository {
       .returning();
   }
 
-  async findStatusHistory(id: number) {
-    return this.db
-      .select()
-      .from(requestStatusHistoryTable)
-      .where(eq(requestStatusHistoryTable.requestId, id))
-      .orderBy(requestStatusHistoryTable.id);
-  }
-
   async findAll({ filters, pagination, sort }: FindRequestOptions) {
     const resolvedSort = sort
       ? {
@@ -121,5 +131,3 @@ export class RequestRepository {
     });
   }
 }
-
-export const requestRepository = new RequestRepository(db);

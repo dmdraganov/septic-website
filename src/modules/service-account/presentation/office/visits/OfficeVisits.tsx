@@ -10,11 +10,13 @@ import {
   parseOfficeDate,
   addDays,
   dayStart,
+  firstDayOfWeek,
   officeDateRangeError,
 } from '../../../domain/office-date';
+import { isActiveVisit } from '../../../domain/visit';
 import { visitRows } from '../../../infra/office/visits.queries';
-import { paginateOffice, rowTotal } from '../../../infra/office/pagination';
-import type { Search } from '@/modules/service-account/domain/office-search';
+import { paginateOffice, rowTotal } from '@/shared/infra/db/office-pagination';
+import type { Search } from '@/shared/domain/office-search';
 import { visitLabels } from '../labels';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeDateField } from '../OfficeDateField';
@@ -58,11 +60,6 @@ const calendarDayWithYear = new Intl.DateTimeFormat('ru-RU', {
   timeZone: 'Europe/Moscow',
 });
 
-function monday(day: string) {
-  const weekday = new Date(day + 'T12:00:00Z').getUTCDay();
-  return addDays(day, -((weekday + 6) % 7));
-}
-
 export function OfficeVisits({ search }: { search: Search }) {
   const today = moscowDate();
   const dayMode = search.period === 'day';
@@ -71,7 +68,7 @@ export function OfficeVisits({ search }: { search: Search }) {
     filter === 'clarify' &&
     (search.scope === 'all' || (!search.from && !search.to));
   const from =
-    parseOfficeDate(search.from) ?? (dayMode ? today : monday(today));
+    parseOfficeDate(search.from) ?? (dayMode ? today : firstDayOfWeek(today));
   const to = dayMode ? from : (parseOfficeDate(search.to) ?? addDays(from, 6));
   const dateError = allClarifications
     ? undefined
@@ -88,8 +85,8 @@ export function OfficeVisits({ search }: { search: Search }) {
     for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
   const single = !allClarifications && (dayMode || from === to);
   const selectedDay = from <= today && today <= to ? today : from;
-  const selectedWeek = monday(selectedDay);
-  const currentStart = single ? today : monday(today);
+  const selectedWeek = firstDayOfWeek(selectedDay);
+  const currentStart = single ? today : firstDayOfWeek(today);
   const currentEnd = single ? today : addDays(currentStart, days.length - 1);
   const calendarHref = (start: string, end: string) =>
     officeHref('/admin/visits', {
@@ -375,10 +372,7 @@ function visitSlots({
       : '/admin/visits';
 
   const nextVisitDay = visits
-    .filter(
-      ({ visit }) =>
-        visit.status === 'scheduled' || visit.status === 'confirmed'
-    )
+    .filter(({ visit }) => isActiveVisit(visit.status))
     .map(({ visit }) => moscowDate(visit.startsAt))
     .find((day) => day >= today && byDay.has(day));
 

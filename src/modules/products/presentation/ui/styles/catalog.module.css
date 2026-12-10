@@ -27,6 +27,20 @@
   box-shadow: var(--shadow-raised);
   border-color: var(--control-border);
 }
+.productSkeleton {
+  pointer-events: none;
+  min-height: 440px;
+}
+@media (max-width: 959px) {
+  .productSkeleton:nth-child(3) {
+    display: none;
+  }
+}
+@media (max-width: 623px) {
+  .productSkeleton:nth-child(2) {
+    display: none;
+  }
+}
 .productPhoto {
   display: flex;
   aspect-ratio: 4/3;

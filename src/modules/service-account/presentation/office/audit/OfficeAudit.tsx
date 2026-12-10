@@ -15,10 +15,10 @@ import Link from 'next/link';
 import { auditRows } from '../../../infra/office/audit.queries';
 import {
   integer,
-  officeClientPath,
   officeReturnHref,
   type Search,
-} from '@/modules/service-account/domain/office-search';
+} from '@/shared/domain/office-search';
+import { officeClientPath } from '../../../domain/office-request';
 import { auditEntities, auditOperations } from '../../../domain/office-audit';
 import {
   isLegalDocumentKind,
@@ -297,9 +297,10 @@ function auditTarget(
     isLegalDocumentKind(change.kind)
   ) {
     label = `${legalDocuments[change.kind].title} · редакция №${targetId}`;
-    href = officeHref('/admin/documents/' + change.kind + '/' + numericId, {
-      back,
-    });
+    if (operation !== 'deleteDocumentDraft')
+      href = officeHref('/admin/documents/' + change.kind + '/' + numericId, {
+        back,
+      });
   } else if (entity === 'account' && numericId) {
     href = officeHref('/admin/access/' + numericId, { back }) + '#access-role';
   } else if (entity === 'review') {

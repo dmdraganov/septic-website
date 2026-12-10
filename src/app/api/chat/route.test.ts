@@ -56,7 +56,7 @@ function request(body: string, headers?: HeadersInit) {
   });
 }
 
-test('production chat rejects input before admission if policy details are missing', async (t) => {
+test('production chat rejects input before admission if no policy is published', async (t) => {
   const env: Record<string, string | undefined> = process.env;
   const previous = env.NODE_ENV;
   env.NODE_ENV = 'production';
@@ -65,9 +65,7 @@ test('production chat rejects input before admission if policy details are missi
     else env.NODE_ENV = previous;
   });
   const { db } = await import('@/shared/infra/db/db');
-  t.mock.method(db.query.privacyDocuments, 'findFirst', async () => ({
-    text: 'Оператор: [Полное наименование оператора].',
-  }));
+  t.mock.method(db.query.privacyDocuments, 'findFirst', async () => undefined);
 
   const { POST } = await import('./route');
   const { POST: handoff } = await import('./handoff/route');

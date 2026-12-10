@@ -6,7 +6,7 @@ import {
   rolesTable,
   usersTable,
 } from '@/shared/infra/db/schema';
-import { moscowTime } from './office-request-state';
+import { moscowTime } from '../domain/office-date';
 
 type ManualContactResult = {
   manualAction: 'resolve' | 'retry';

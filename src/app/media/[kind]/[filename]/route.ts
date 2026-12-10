@@ -3,11 +3,13 @@ import {
   isMediaFilename,
   isMediaKind,
   mediaPath,
+  parseProductImageWidth,
   socialImageSize,
 } from '@/shared/domain/media/image';
 import { hasPublicReviewAvatar } from '@/modules/reviews/infra/repositories/public-review.queries';
 import { localMedia } from '@/shared/infra/media/local-media';
 import { mediaBindings } from '@/shared/infra/media/media-bindings';
+import { readProductImageVariant } from '@/shared/infra/media/product-image-variant';
 import { uploadErrorResponse } from '@/shared/presentation/media/upload-request';
 
 export const runtime = 'nodejs';
@@ -23,7 +25,7 @@ async function encodeSocialImage(source: Buffer) {
   return jpeg.length <= 500_000 ? jpeg : image.jpeg({ quality: 60 }).toBuffer();
 }
 
-export async function GET(_request: Request, { params }: Context) {
+export async function GET(request: Request, { params }: Context) {
   const { kind, filename } = await params;
   const socialImage = kind === 'products' && filename.endsWith('.jpg');
   const sourceFilename = socialImage
@@ -32,6 +34,17 @@ export async function GET(_request: Request, { params }: Context) {
   if (!isMediaKind(kind) || !isMediaFilename(sourceFilename))
     return new Response(null, { status: 404 });
 
+  const requestedWidth =
+    kind === 'products' && !socialImage
+      ? new URL(request.url).searchParams.get('w')
+      : null;
+  const width =
+    requestedWidth === null
+      ? undefined
+      : parseProductImageWidth(requestedWidth);
+  if (requestedWidth !== null && width === undefined)
+    return new Response(null, { status: 400 });
+
   const path = mediaPath(kind, sourceFilename);
   try {
     const exists =
@@ -39,7 +52,10 @@ export async function GET(_request: Request, { params }: Context) {
         ? await hasPublicReviewAvatar(path)
         : await mediaBindings.existsPublic(kind, path);
     if (!exists) return new Response(null, { status: 404 });
-    const source = await localMedia.read(kind, path);
+    const source =
+      width === undefined
+        ? await localMedia.read(kind, path)
+        : await readProductImageVariant(path, width);
     if (!source) return new Response(null, { status: 404 });
     const bytes = socialImage ? await encodeSocialImage(source) : source;
 

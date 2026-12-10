@@ -4,7 +4,7 @@ import type { requestFormSchema } from './request-schema';
 export type RequestFormInput = z.infer<typeof requestFormSchema>;
 export type RequestDraft = Omit<RequestFormInput, 'consent'>;
 export type DraftField = keyof RequestDraft;
-export type AssistantDraft = Pick<
+type AssistantDraft = Pick<
   RequestDraft,
   'topicId' | 'locality' | 'productId' | 'text'
 >;

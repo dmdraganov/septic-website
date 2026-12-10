@@ -2,15 +2,10 @@ import { isClosedRequest } from '@/modules/requests/domain/request-status';
 import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
 import { runOfficeCommandOnce } from '@/shared/infra/db/office-operation';
 import { eq, sql } from 'drizzle-orm';
-import { AuthError } from '@/modules/auth/domain/auth-error';
+import { checkActorRole } from '@/modules/auth/application/check-actor-role';
 import { requireRole } from '@/modules/auth/application/require-role';
 import { db, type DbClient } from '@/shared/infra/db/db';
-import {
-  requestsTable,
-  requestTopicsTable,
-  rolesTable,
-  usersTable,
-} from '@/shared/infra/db/schema';
+import { requestsTable, requestTopicsTable } from '@/shared/infra/db/schema';
 import {
   officeCommandSchema,
   type OfficeCommand,
@@ -142,18 +137,7 @@ export async function executeOfficeCommand(
       // Check and reserve time in the shared calendar in one transaction.
       await tx.execute(sql`select pg_advisory_xact_lock(6840122)`);
     }
-    const [current] = await tx
-      .select({ role: rolesTable.name, authVersion: usersTable.authVersion })
-      .from(usersTable)
-      .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
-      .where(eq(usersTable.id, actor.id))
-      .for('share', { of: usersTable });
-    if (
-      !current ||
-      current.authVersion !== actor.authVersion ||
-      !allowed.some((role) => role === current.role)
-    )
-      throw new AuthError('forbidden');
+    await checkActorRole(tx, actor, allowed);
     const now = new Date();
     return runOfficeCommandOnce(
       tx,

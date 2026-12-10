@@ -14,11 +14,12 @@ import {
 } from '@/shared/infra/db/schema';
 import { moscowDate } from '../../domain/service-account';
 import { isoDay } from '../../domain/office-date';
+import { type Search, integer } from '@/shared/domain/office-search';
 import {
-  type Search,
-  integer,
-} from '@/modules/service-account/domain/office-search';
-import { totalRows, paginateOffice, rowTotal } from './pagination';
+  totalRows,
+  paginateOffice,
+  rowTotal,
+} from '@/shared/infra/db/office-pagination';
 import { escapeSearch, phoneDigits } from './search-sql';
 
 export const pastService = (day: string) =>

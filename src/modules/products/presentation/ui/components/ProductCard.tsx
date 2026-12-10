@@ -9,8 +9,8 @@ import {
   formatProductUsers,
 } from '../lib/format';
 import { ArrowRight } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
+import { ProductImage } from './ProductImage';
 import catalogStyles from '../styles/catalog.module.css';
 import priceStyles from '../styles/price.module.css';
 
@@ -41,14 +41,10 @@ export function ProductCard({
         aria-hidden="true"
       >
         {imageSrc ? (
-          <Image
-            sizes="(max-width: 767px) 100vw, 50vw"
+          <ProductImage
+            sizes="auto, (max-width: 623px) calc(100vw - 66px), (max-width: 767px) calc(50vw - 58px), (max-width: 959px) calc(50vw - 86px), 334px"
             src={imageSrc}
-            unoptimized
             alt=""
-            loading="lazy"
-            width={1200}
-            height={1200}
           />
         ) : (
           <span className="caption">Фото скоро появится</span>

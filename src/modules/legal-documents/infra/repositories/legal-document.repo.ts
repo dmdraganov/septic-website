@@ -140,6 +140,21 @@ export class LegalDocumentRepository {
     return draft;
   }
 
+  async deleteDraft(id: number, expectedText: string) {
+    const table = this.table;
+    const [draft] = await this.client
+      .delete(table)
+      .where(
+        and(
+          eq(table.id, id),
+          isNull(table.publishedAt),
+          eq(table.text, expectedText)
+        )
+      )
+      .returning({ id: table.id });
+    return draft;
+  }
+
   async createPublished(text: string, publisherId?: number) {
     const [document] = await this.client
       .insert(this.table)

@@ -28,7 +28,7 @@ export function HomeHero() {
         </div>
         <div className={heroStyles.heroPhoto}>
           <Image
-            sizes="(max-width: 767px) 100vw, 50vw"
+            sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 1023px) calc(50vw - 36px), (max-width: 1264px) calc((100vw - 88px) * 7 / 12), 686px"
             src={images.installation}
             alt="Монтаж септика на участке загородного дома"
             loading="eager"

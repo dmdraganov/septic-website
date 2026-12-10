@@ -117,7 +117,9 @@ test('cards render database prices, images and specifications', () => {
   assert.match(html, /3–5\sчеловек/);
   assert.match(html, /1,2\sм³\/сутки/);
   assert.match(html, /Принудительный/);
-  assert.ok(html.includes(`src="${imagePath}"`));
+  assert.ok(html.includes(`src="${imagePath}?w=640"`));
+  assert.ok(html.includes(`${imagePath}?w=384 384w`));
+  assert.match(html, /<img[^>]*loading="lazy"[^>]*sizes="auto, /);
   assert.match(html, /Краткое описание модели/);
 });
 
@@ -163,11 +165,33 @@ test('cards and galleries ignore legacy public photos', () => {
   assert.doesNotMatch(html, /<img/);
 });
 
-test('the gallery renders the selected product images and alt text', () => {
+test('the gallery serves responsive photos and lightweight thumbnail candidates', () => {
+  const secondPath =
+    '/media/products/7cf05025-46ee-4754-ba27-8dc9316b5b67.webp';
   const html = renderToStaticMarkup(
-    <ProductGallery name={product.name} images={product.images} />
+    <ProductGallery
+      name={product.name}
+      images={[...product.images, { path: secondPath, alt: 'Вид сбоку' }]}
+    />
   );
-  assert.ok(html.includes(`src="${imagePath}"`));
+  assert.ok(html.includes(`src="${imagePath}?w=640"`));
+  assert.ok(html.includes(`src="${secondPath}?w=80"`));
+  assert.ok(html.includes(`${secondPath}?w=240 240w`));
+  assert.ok(!html.includes(`src="${secondPath}"`));
+  assert.ok(!html.includes(`${secondPath}?w=640`));
+  assert.equal((html.match(/<img[^>]*fetchPriority="high"/g) ?? []).length, 1);
   assert.match(html, /Модель из каталога: Фото модели из каталога/);
   assert.doesNotMatch(html, /installation-hero|production-team|septic-product/);
+});
+
+test('the gallery uses the authenticated media URL for office previews', () => {
+  const path = `/api/admin${imagePath}`;
+  const html = renderToStaticMarkup(
+    <ProductGallery
+      name={product.name}
+      images={[{ path, alt: 'Фото черновика' }]}
+    />
+  );
+  assert.ok(html.includes(`src="${path}"`));
+  assert.ok(!html.includes(`${path}?w=`));
 });

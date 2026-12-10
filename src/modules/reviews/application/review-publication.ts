@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
-import { and, desc, eq, gt, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { checkActorRole } from '@/modules/auth/application/check-actor-role';
 import { requireRole } from '@/modules/auth/application/require-role';
+import { publicProduct } from '@/modules/products/infra/product-visibility';
 import { db } from '@/shared/infra/db/db';
 import {
   productsTable,
@@ -15,12 +17,12 @@ import {
 } from '@/shared/infra/db/office-operation';
 import type { Review } from '../domain/review';
 import { publicReviewView } from '../domain/public-review-view';
-import { publicReview } from '../infra/repositories/public-review.queries';
-import { reviewRepository } from '../infra/repositories/review.repo';
 import {
-  hasNamedReviewConsent,
-  type ReviewPublicationConsent,
-} from '../domain/review-consent';
+  canPublishReview,
+  publicReview,
+} from '../infra/repositories/public-review.queries';
+import { reviewRepository } from '../infra/repositories/review.repo';
+import type { ReviewPublicationConsent } from '../domain/review-consent';
 
 export function reviewModerationSnapshot(state: {
   status: string;
@@ -74,8 +76,7 @@ export async function publishedReviewRows(
       productsTable,
       and(
         eq(productsTable.id, requestsTable.productId),
-        isNull(productsTable.deletedAt),
-        isNotNull(productsTable.publishedAt)
+        publicProduct(productsTable)
       )
     )
     .where(
@@ -101,21 +102,22 @@ export async function manageReview(
     | { conditions: string; confirmationReference: string },
   expectedState?: string
 ) {
-  const actor = await requireRole(
-    token,
+  const allowed =
     operation === 'publish' ||
-      operation === 'unpublish' ||
-      typeof operation === 'object'
+    operation === 'unpublish' ||
+    typeof operation === 'object'
       ? ['admin']
-      : staffRoles
-  );
+      : staffRoles;
+  const actor = await requireRole(token, allowed);
   return db.transaction(async (tx) => {
-    const [review] = await tx
-      .select()
+    const role = await checkActorRole(tx, actor, allowed);
+    const [row] = await tx
+      .select({ review: reviewsTable, canPublish: canPublishReview })
       .from(reviewsTable)
       .where(eq(reviewsTable.id, id))
       .for('update');
-    if (!review) throw new OfficeError('Отзыв не найден.');
+    if (!row) throw new OfficeError('Отзыв не найден.');
+    const { review, canPublish } = row;
     if (
       expectedState &&
       expectedState !==
@@ -130,12 +132,6 @@ export async function manageReview(
         true
       );
     const consent = review.publicationConsent;
-    const canPublish = Boolean(
-      review.publicationConsentAt &&
-      !review.publicationRevokedAt &&
-      review.name?.trim() &&
-      hasNamedReviewConsent(review.publicationConsentVersion, consent)
-    );
     if (typeof operation === 'object') {
       if (!canPublish || !consent || review.publishedAt)
         throw new OfficeError(
@@ -165,11 +161,7 @@ export async function manageReview(
         'Для публикации нужны одобрение и действующее согласие на показ имени и фото автора.'
       );
     }
-    if (
-      operation === 'reject' &&
-      review.publishedAt &&
-      actor.role.name !== 'admin'
-    ) {
+    if (operation === 'reject' && review.publishedAt && role !== 'admin') {
       throw new OfficeError(
         'Администратор должен снять отзыв с публикации перед отклонением.'
       );
@@ -225,8 +217,9 @@ export async function issueReviewInvite(
 ) {
   const actor = await requireRole(token, staffRoles);
   const operation = 'issueReviewInvite';
-  return db.transaction((tx) =>
-    runOfficeCommandOnce(
+  return db.transaction(async (tx) => {
+    await checkActorRole(tx, actor, staffRoles);
+    return runOfficeCommandOnce(
       tx,
       actor.id,
       key,
@@ -247,8 +240,8 @@ export async function issueReviewInvite(
         });
         return { id: requestId, path: '/reviews/invite/' + invite.token };
       }
-    )
-  );
+    );
+  });
 }
 
 export async function revokeReviewInvite(
@@ -257,6 +250,7 @@ export async function revokeReviewInvite(
 ) {
   const actor = await requireRole(token, staffRoles);
   return db.transaction(async (tx) => {
+    await checkActorRole(tx, actor, staffRoles);
     const now = new Date();
     const [invite] = await tx
       .update(reviewInvitesTable)

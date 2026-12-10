@@ -1,15 +1,4 @@
-import {
-  and,
-  asc,
-  eq,
-  gte,
-  gt,
-  inArray,
-  isNotNull,
-  lt,
-  ne,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, eq, gte, isNotNull, lt, ne, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import {
   requestsTable,
@@ -18,10 +7,13 @@ import {
   visitsTable,
 } from '@/shared/infra/db/schema';
 import { dayStart, addDays } from '../../domain/office-date';
-import { pendingConfirmation, clarifyVisit } from './visit-filters';
-import { totalRows } from './pagination';
-
-const activeVisit = inArray(visitsTable.status, ['scheduled', 'confirmed']);
+import {
+  activeVisit,
+  clarifyVisit,
+  overlapsVisit,
+  pendingConfirmation,
+} from './visit-filters';
+import { totalRows } from '@/shared/infra/db/office-pagination';
 
 export function busyVisitIntervals(
   day: string,
@@ -38,8 +30,7 @@ export function busyVisitIntervals(
     .where(
       and(
         activeVisit,
-        lt(visitsTable.startsAt, dayStart(addDays(endDay, 1))),
-        gt(visitsTable.endsAt, dayStart(day)),
+        overlapsVisit(dayStart(day), dayStart(addDays(endDay, 1))),
         visitId ? ne(visitsTable.id, visitId) : undefined
       )
     )

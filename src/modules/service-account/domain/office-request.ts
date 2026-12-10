@@ -1,6 +1,8 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
 import { OfficeError } from '@/shared/domain/office-operation';
-import type { Search } from './office-search';
+import type { Search } from '@/shared/domain/office-search';
+
+export const officeClientPath = /^\/admin\/(?:clients|access)\/[1-9]\d*$/u;
 
 export class ExistingOfficeRequest extends OfficeError {
   constructor(readonly requestId: number) {

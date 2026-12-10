@@ -1,10 +1,5 @@
 import { db } from '@/shared/infra/db/db';
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
-import {
-  productDraftsTable,
-  productImagesTable,
-  productsTable,
-} from '@/shared/infra/db/schema';
+import { productImageIsBound } from '@/modules/products/infra/product-visibility';
 import { mediaFilename, type MediaKind } from '@/shared/domain/media/image';
 import { localMedia } from './local-media';
 
@@ -26,36 +21,8 @@ async function mediaExists(kind: MediaKind, path: string, publicOnly: boolean) {
           where: { avatarPath: path },
         })
       );
-    case 'products': {
-      const [image] = await db
-        .select({ id: productImagesTable.id })
-        .from(productImagesTable)
-        .innerJoin(
-          productsTable,
-          eq(productsTable.id, productImagesTable.productId)
-        )
-        .where(
-          and(
-            eq(productImagesTable.path, path),
-            publicOnly
-              ? and(
-                  isNull(productsTable.deletedAt),
-                  isNotNull(productsTable.publishedAt)
-                )
-              : undefined
-          )
-        )
-        .limit(1);
-      if (image || publicOnly) return Boolean(image);
-      const [draft] = await db
-        .select({ id: productDraftsTable.productId })
-        .from(productDraftsTable)
-        .where(
-          sql`${productDraftsTable.images} @> ${JSON.stringify([{ path }])}::jsonb`
-        )
-        .limit(1);
-      return Boolean(draft);
-    }
+    case 'products':
+      return productImageIsBound(path, publicOnly);
     case 'reviews':
       return Boolean(
         await db.query.reviews.findFirst({

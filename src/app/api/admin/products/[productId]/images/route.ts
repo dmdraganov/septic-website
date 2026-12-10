@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { RoleActor } from '@/modules/auth/application/check-actor-role';
 import { requireRole } from '@/modules/auth/application/require-role';
 import {
   AuthError,
@@ -13,8 +14,8 @@ import {
 import { ProductGalleryFullError } from '@/modules/products/domain/gallery-error';
 import { officeImageFormSchema } from '@/modules/products/domain/office-image-form';
 import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
-import { officeReturnHref } from '@/modules/service-account/domain/office-search';
-import { failure } from '@/modules/service-account/presentation/office/office-action-support';
+import { officeReturnHref } from '@/shared/domain/office-search';
+import { productActionFailure } from '@/modules/products/presentation/office/product-action-failure';
 import {
   ImageUploadError,
   productImageMaxBytes,
@@ -38,14 +39,14 @@ export const runtime = 'nodejs';
 type Context = { params: Promise<{ productId: string }> };
 
 async function saveNewProduct(
-  actorId: number,
+  actor: RoleActor,
   form: FormData,
   file: File,
   alt: string | null
 ) {
   const parsed = officeProductFormSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success)
-    return Response.json(failure(parsed.error), { status: 400 });
+    return Response.json(productActionFailure(parsed.error), { status: 400 });
   const input = parsed.data;
   if (input.operation !== 'save' || input.id || input.version || !input.key)
     return Response.json(
@@ -60,7 +61,7 @@ async function saveNewProduct(
   try {
     const id = await storeBoundImage('products', bytes, async (path) => {
       const saved = await saveOfficeProduct(
-        actorId,
+        actor,
         input.draft,
         undefined,
         0,
@@ -87,7 +88,8 @@ async function saveNewProduct(
       { status: 201 }
     );
   } catch (error) {
-    return Response.json(failure(error), { status: 409 });
+    if (error instanceof AuthError) throw error;
+    return Response.json(productActionFailure(error), { status: 409 });
   }
 }
 
@@ -150,12 +152,12 @@ export async function POST(request: NextRequest, { params }: Context) {
 
     const alt = input.data.alt || null;
     if (!parsedId.success)
-      return await saveNewProduct(actor.id, form, input.data.file, alt);
+      return await saveNewProduct(actor, form, input.data.file, alt);
 
     const id = parsedId.data;
     const bytes = await encodeImage(input.data.file, 'product');
     const saved = await storeBoundImage('products', bytes, (path) =>
-      changeOfficeGallery(id, actor.id, { append: { path, alt } }).then(
+      changeOfficeGallery(id, actor, { append: { path, alt } }).then(
         (result) => (result ? { ...result, path } : null)
       )
     );

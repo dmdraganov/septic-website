@@ -9,7 +9,8 @@ import { requestsTable, requestTopicsTable } from '@/shared/infra/db/schema';
 import { eq, sql } from 'drizzle-orm';
 import { type OfficeCommand } from '../domain/office-command';
 import type { OfficeCommandResult } from '@/shared/domain/office-operation';
-import { equipmentForRequest, event, moscowTime } from './office-request-state';
+import { moscowTime } from '../domain/office-date';
+import { equipmentForRequest, event } from './office-request-state';
 import { ExistingOfficeRequest } from '../domain/office-request';
 import { findOpenDuplicateRequests } from '../infra/office/requests.queries';
 

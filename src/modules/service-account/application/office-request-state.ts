@@ -1,5 +1,5 @@
 import { OfficeError } from '@/shared/domain/office-operation';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { normalizePhone } from '@/shared/domain/phone';
 import { type DbClient } from '@/shared/infra/db/db';
 import {
@@ -11,6 +11,7 @@ import {
   visitsTable,
 } from '@/shared/infra/db/schema';
 import { equipmentPhone } from '../infra/office/equipment.queries';
+import { activeVisit } from '../infra/office/visit-filters';
 
 export type RequestRow = typeof requestsTable.$inferSelect;
 export type Visit = typeof visitsTable.$inferSelect;
@@ -21,12 +22,6 @@ export interface RequestCommandContext {
   request: RequestRow;
   topic: string;
 }
-
-export const openVisit = inArray(visitsTable.status, [
-  'scheduled',
-  'confirmed',
-]);
-export const moscowTime = (value: string) => new Date(value + '+03:00');
 
 export function checkRevision(actual: number, expected?: number) {
   if (expected !== undefined && actual !== expected)
@@ -75,7 +70,7 @@ export async function getOpenVisit(tx: DbClient, requestId: number) {
   const [visit] = await tx
     .select()
     .from(visitsTable)
-    .where(and(eq(visitsTable.requestId, requestId), openVisit))
+    .where(and(eq(visitsTable.requestId, requestId), activeVisit))
     .for('update');
   return visit;
 }

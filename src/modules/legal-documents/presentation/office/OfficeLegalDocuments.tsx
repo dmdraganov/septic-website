@@ -26,15 +26,20 @@ import {
   integer,
   officeReturnHref,
   type Search,
-} from '@/modules/service-account/domain/office-search';
+} from '@/shared/domain/office-search';
 import {
   ActionField as Field,
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
-import { OfficeForm } from '@/modules/service-account/presentation/office/OfficeForm';
+import { OfficeActionForm } from '@/shared/presentation/components/forms/OfficeActionForm';
+import { OfficeDocumentForm } from './OfficeDocumentForm';
 import { OfficePublicationBar } from '@/modules/service-account/presentation/office/OfficePublicationBar';
 import { OfficeMarkdown } from '@/modules/service-account/presentation/office/OfficeMarkdown';
-import { publishDocument, saveDocumentEdit } from './document-actions';
+import {
+  deleteDocumentDraft,
+  publishDocument,
+  saveDocumentEdit,
+} from './document-actions';
 import {
   DataTable,
   Disclosure,
@@ -212,6 +217,11 @@ function DocumentDetails({
     );
   }
 
+  async function deleteDraft() {
+    'use server';
+    return deleteDocumentDraft(kind, id, text);
+  }
+
   const editorKey =
     id + ':' + createHash('sha256').update(text).digest('base64url');
   return (
@@ -222,18 +232,28 @@ function DocumentDetails({
         back={{ href: listHref, label: listLabel }}
       />
       <Panel title="Редактор">
-        <OfficeForm
+        <OfficeDocumentForm
           id={saveFormId}
           key={editorKey}
           action={saveDocumentEdit.bind(null, kind, id, text, auditBack)}
           submit="Сохранить черновик"
           externalSubmit
-          document
         >
           <OfficeMarkdown initial={text} />
-        </OfficeForm>
+        </OfficeDocumentForm>
       </Panel>
       {draftComparison}
+      <Panel title="Черновик документа">
+        <OfficeActionForm
+          action={deleteDraft}
+          submit="Удалить черновик"
+          pendingLabel="Удаляем…"
+          destructive
+          protectChanges={false}
+          snapshotFields={[]}
+          confirmation={`Черновик №${id} и несохранённые правки будут удалены. Опубликованные редакции сохранятся.`}
+        />
+      </Panel>
       <OfficePublicationBar
         label="Публикация документа"
         status={status}
@@ -279,7 +299,7 @@ export function OfficeLegalDocuments(props: DocumentProps) {
           {(text) => (
             <>
               <Panel title="Редактор">
-                <OfficeForm
+                <OfficeDocumentForm
                   id={saveFormId}
                   key="new"
                   action={saveDocumentEdit.bind(
@@ -291,11 +311,10 @@ export function OfficeLegalDocuments(props: DocumentProps) {
                   )}
                   submit="Сохранить черновик"
                   externalSubmit
-                  document
                 >
                   <Hidden fields={{ key: randomUUID() }} />
                   <OfficeMarkdown initial={text} />
-                </OfficeForm>
+                </OfficeDocumentForm>
               </Panel>
               <OfficePublicationBar
                 label="Сохранение документа"
@@ -422,6 +441,11 @@ function DocumentRevisions({
   return (
     <>
       <DocumentRevisionsHeading kind={kind} draftId={draft?.id} />
+      {search.documentResult === 'deleted' && (
+        <p className="action-message" role="status">
+          Черновик удалён.
+        </p>
+      )}
       <Panel title="Редакции">
         {rows.length ? (
           <DataTable

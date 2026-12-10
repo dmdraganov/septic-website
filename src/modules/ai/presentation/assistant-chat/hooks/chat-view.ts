@@ -1,5 +1,11 @@
 import { type ChatStatus, type UIMessage } from 'ai';
-import { useEffect, useRef, type RefObject, type UIEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+  type UIEvent,
+} from 'react';
 
 const BOTTOM_THRESHOLD = 16;
 
@@ -8,7 +14,7 @@ export function useChatScroll(
   messages: UIMessage[],
   status: ChatStatus
 ) {
-  const scroll = useRef<HTMLDivElement>(null);
+  const [history, setHistory] = useState<HTMLDivElement | null>(null);
   const followsReply = useRef(true);
   const hasMessages = messages.length > 0;
 
@@ -17,21 +23,20 @@ export function useChatScroll(
       followsReply.current = true;
       return;
     }
-    const history = scroll.current;
     if (history && followsReply.current)
-      history.scrollTop = messages.length ? history.scrollHeight : 0;
-  }, [open, messages, status]);
+      history.scrollTo({ top: messages.length ? history.scrollHeight : 0 });
+  }, [open, history, messages, status]);
 
   useEffect(() => {
-    const history = scroll.current;
     if (!open || !hasMessages || !history) return;
 
     const observer = new ResizeObserver(() => {
-      if (followsReply.current) history.scrollTop = history.scrollHeight;
+      if (followsReply.current) history.scrollTo({ top: history.scrollHeight });
     });
     observer.observe(history);
+    if (history.firstElementChild) observer.observe(history.firstElementChild);
     return () => observer.disconnect();
-  }, [open, hasMessages]);
+  }, [open, hasMessages, history]);
 
   const onHistoryScroll = ({ currentTarget }: UIEvent<HTMLDivElement>) => {
     const distanceFromBottom =
@@ -45,7 +50,7 @@ export function useChatScroll(
     followsReply.current = true;
   };
 
-  return { scroll, onHistoryScroll, followReply };
+  return { history, historyRef: setHistory, onHistoryScroll, followReply };
 }
 
 export function useChatViewport(

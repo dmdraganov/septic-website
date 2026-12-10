@@ -23,8 +23,12 @@ import {
   visitsTable,
   usersTable,
 } from '@/shared/infra/db/schema';
-import { type Search } from '@/modules/service-account/domain/office-search';
-import { totalRows, paginateOffice, rowTotal } from './pagination';
+import { type Search } from '@/shared/domain/office-search';
+import {
+  totalRows,
+  paginateOffice,
+  rowTotal,
+} from '@/shared/infra/db/office-pagination';
 import { failedManual, pendingManual } from './notification-filters';
 import { staffRoles } from '@/shared/domain/office-operation';
 

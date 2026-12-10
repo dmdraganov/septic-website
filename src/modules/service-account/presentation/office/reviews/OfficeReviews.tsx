@@ -1,9 +1,6 @@
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
-import {
-  officeReturnHref,
-  type Search,
-} from '@/modules/service-account/domain/office-search';
+import { officeReturnHref, type Search } from '@/shared/domain/office-search';
 import { reviewRows } from '../../../infra/office/reviews.queries';
 import { OfficeFilterBar, recentFirstSort } from '../OfficeFilterBar';
 import { OfficeResults, officeResultsKey } from '../OfficeResults';

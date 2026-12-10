@@ -1,4 +1,4 @@
-import { createHmac, hash, randomInt, randomUUID } from 'node:crypto';
+import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import { getAuthConfig } from '@/shared/config/env-config';
 import { AuthError } from '../domain/auth-error';
 import type { EmailChallengePurpose } from '../domain/email-challenge';

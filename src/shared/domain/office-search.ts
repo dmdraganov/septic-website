@@ -3,6 +3,13 @@ export type Search = Record<string, string | undefined>;
 export const officePageSizes = ['15', '30', '50'] as const;
 export const defaultOfficePageSize = 30;
 
+export function officeHref(path: string, search: Search) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(search))
+    if (typeof value === 'string' && value) query.set(key, value);
+  return query.size ? path + '?' + query : path;
+}
+
 export const integer = (text: string | undefined) =>
   text && /^\d{1,10}$/.test(text) && Number(text) <= 2147483647
     ? Number(text)
@@ -22,5 +29,3 @@ export function officeReturnHref(
     return undefined;
   return value;
 }
-
-export const officeClientPath = /^\/admin\/(?:clients|access)\/[1-9]\d*$/u;

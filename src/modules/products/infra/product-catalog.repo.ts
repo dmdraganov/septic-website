@@ -1,25 +1,20 @@
 import { db, type DbClient } from '@/shared/infra/db/db';
 import { productsTable } from '@/shared/infra/db/schema';
-import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Product } from './models/product';
 import {
   type FindProductOptions,
   productOrderBy,
   productWhere,
 } from './product-query';
+import { publicProduct } from './product-visibility';
 
-export class ProductCatalogRepository {
+class ProductCatalogRepository {
   async findForSubmission(tx: DbClient, id: number) {
     const [product] = await tx
       .select({ id: productsTable.id })
       .from(productsTable)
-      .where(
-        and(
-          eq(productsTable.id, id),
-          isNotNull(productsTable.publishedAt),
-          isNull(productsTable.deletedAt)
-        )
-      )
+      .where(and(eq(productsTable.id, id), publicProduct(productsTable)))
       .for('share');
     return product;
   }
@@ -43,8 +38,9 @@ export class ProductCatalogRepository {
       },
       where: {
         slug,
-        publishedAt: { isNotNull: true },
-        ...(includeArchived ? {} : { deletedAt: { isNull: true } }),
+        ...(includeArchived
+          ? { publishedAt: { isNotNull: true } }
+          : { RAW: publicProduct }),
       },
     });
   }
@@ -65,10 +61,7 @@ export class ProductCatalogRepository {
       },
       where: {
         ...productWhere(filters),
-        publishedAt: { isNotNull: true },
-        deletedAt: {
-          isNull: true,
-        },
+        RAW: publicProduct,
       },
       orderBy: productOrderBy(sort),
       ...pagination,
@@ -78,9 +71,7 @@ export class ProductCatalogRepository {
   async searchByName(productName: string) {
     return db.query.products.findFirst({
       where: {
-        publishedAt: { isNotNull: true },
-        deletedAt: { isNull: true },
-        RAW: (t) => sql`${t.name} % ${productName}`,
+        RAW: (t) => sql`${publicProduct(t)} and ${t.name} % ${productName}`,
       },
       orderBy: (t) => desc(sql`similarity(${t.name}, ${productName})`),
     });

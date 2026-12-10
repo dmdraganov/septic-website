@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { getSessionUser } from '@/modules/auth/presentation/http-session';
 import { authPageHref } from '@/modules/auth/presentation/return-to';
-import { integer } from '@/modules/service-account/domain/office-search';
+import { integer } from '@/shared/domain/office-search';
 import type { SearchParams } from '@/modules/service-account/presentation/office/search-params';
 
 export type OfficePageProps = { searchParams: Promise<SearchParams> };

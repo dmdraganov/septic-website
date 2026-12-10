@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { X } from 'lucide-react';
 import { HiddenFields } from '@/shared/presentation/components/forms/ActionForm';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
-import type { Search } from '../../domain/office-search';
+import type { Search } from '@/shared/domain/office-search';
 import { dayStart, parseOfficeDate } from '../../domain/office-date';
 import {
   OfficeFilterForm,

@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { randomUUID } from 'node:crypto';
 import { mediaFilename } from '@/shared/domain/media/image';
 import { notFound } from 'next/navigation';
-import { officeReturnHref } from '@/modules/service-account/domain/office-search';
+import { officeReturnHref } from '@/shared/domain/office-search';
 import {
   officeProduct,
   productDataSignature,
@@ -23,7 +23,7 @@ import {
   ActionField as Field,
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
-import { OfficeForm } from '@/modules/service-account/presentation/office/OfficeForm';
+import { OfficeProductForm } from './OfficeProductForm';
 import {
   OfficeImageUpload,
   OfficeInitialImageFields,
@@ -536,7 +536,7 @@ function ProductFields({
 }) {
   const id = current?.product.id;
   const data = current?.data;
-  const SaveForm = id ? OfficeForm : OfficeProductSaveForm;
+  const SaveForm = id ? OfficeProductForm : OfficeProductSaveForm;
   return (
     <SaveForm
       action={productAction}
@@ -699,7 +699,7 @@ function ProductVisibilityAndDraft({
     <>
       {current.product.publishedAt && (
         <Panel id="product-visibility" title="Видимость модели">
-          <OfficeForm
+          <OfficeProductForm
             action={productAction}
             submit={
               current.product.deletedAt
@@ -720,12 +720,12 @@ function ProductVisibilityAndDraft({
                 id,
               }}
             />
-          </OfficeForm>
+          </OfficeProductForm>
         </Panel>
       )}
       {current.draft && (
         <Panel id="product-draft" title="Черновик модели">
-          <OfficeForm
+          <OfficeProductForm
             action={productAction}
             submit="Удалить черновик"
             pendingLabel="Удаляем…"
@@ -749,7 +749,7 @@ function ProductVisibilityAndDraft({
                 back: catalog,
               }}
             />
-          </OfficeForm>
+          </OfficeProductForm>
         </Panel>
       )}
     </>

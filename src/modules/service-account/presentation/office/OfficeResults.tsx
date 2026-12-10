@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { officePageSizes, type Search } from '../../domain/office-search';
-import { maxOfficePage, type OfficePage } from '../../infra/office/pagination';
+import { officePageSizes, type Search } from '@/shared/domain/office-search';
+import {
+  maxOfficePage,
+  type OfficePage,
+} from '@/shared/infra/db/office-pagination';
 import { OfficePageSizeSelect } from './OfficePageSizeSelect';
 import { officeHref } from './office-ui';
 import styles from './office-results.module.css';

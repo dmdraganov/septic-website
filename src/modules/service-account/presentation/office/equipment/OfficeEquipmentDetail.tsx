@@ -26,11 +26,8 @@ import {
   staffDirectory,
 } from '../../../infra/office/lookups.queries';
 import { requestOverview } from '../../../infra/office/requests.queries';
-import {
-  officeClientPath,
-  officeReturnHref,
-  type Search,
-} from '@/modules/service-account/domain/office-search';
+import { officeReturnHref, type Search } from '@/shared/domain/office-search';
+import { officeClientPath } from '../../../domain/office-request';
 import {
   ActionField as Field,
   HiddenFields as Hidden,

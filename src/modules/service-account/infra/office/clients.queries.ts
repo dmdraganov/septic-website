@@ -10,12 +10,13 @@ import {
   serviceRecordsTable,
   usersTable,
 } from '@/shared/infra/db/schema';
-import {
-  type Search,
-  integer,
-} from '@/modules/service-account/domain/office-search';
+import { type Search, integer } from '@/shared/domain/office-search';
 import { escapeSearch, phoneDigits } from './search-sql';
-import { totalRows, paginateOffice, rowTotal } from './pagination';
+import {
+  totalRows,
+  paginateOffice,
+  rowTotal,
+} from '@/shared/infra/db/office-pagination';
 import { equipmentModel, equipmentRows } from './equipment.queries';
 
 function clientRows(search: Search, includeStaff = true) {

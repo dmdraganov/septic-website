@@ -17,10 +17,14 @@ export async function setSessionCookie({ token, expiresAt }: Session) {
   });
 }
 
-export const getSessionUser = cache(async () => {
+export async function getSessionToken() {
   const cookieStore = await cookies();
-  return getCurrentUser(cookieStore.get(sessionCookieName)?.value);
-});
+  return cookieStore.get(sessionCookieName)?.value;
+}
+
+export const getSessionUser = cache(async () =>
+  getCurrentUser(await getSessionToken())
+);
 
 export function getRequestUser(request: NextRequest) {
   return getCurrentUser(request.cookies.get(sessionCookieName)?.value);

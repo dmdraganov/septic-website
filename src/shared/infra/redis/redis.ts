@@ -7,11 +7,7 @@ type RedisClient = ReturnType<typeof createClient>;
 let client: RedisClient | undefined;
 let connection: ReturnType<RedisClient['connect']> | undefined;
 
-export function disconnectRedis() {
-  if (client?.isOpen) client.destroy();
-}
-
-export async function getRedis() {
+async function getRedis() {
   if (!client) {
     const config = getRedisConfig();
     client = createClient({

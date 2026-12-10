@@ -1,5 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import {
+  deleteOfficeDocumentDraft,
   publishOfficeDocument,
   saveOfficeDocument,
 } from '@/modules/legal-documents/application/office-documents';
@@ -8,13 +9,10 @@ import {
   type LegalDocumentKind,
 } from '@/modules/legal-documents/domain/legal-document-kind';
 import type { FormActionResult } from '@/shared/presentation/components/forms/form-action';
-import {
-  failure,
-  requireOfficeAdmin,
-} from '@/modules/service-account/presentation/office/office-action-support';
-import { officeReturnHref } from '@/modules/service-account/domain/office-search';
-import { officeHref } from '@/modules/service-account/presentation/office/office-ui';
-import { officeDocumentFormSchema } from '@/modules/service-account/presentation/office/office-form-schemas';
+import { requireOfficeAdmin } from '@/modules/auth/presentation/require-office-admin';
+import { officeActionFailure } from '@/modules/office/presentation/office-action-failure';
+import { officeHref, officeReturnHref } from '@/shared/domain/office-search';
+import { documentFormSchema } from './document-form-schema';
 
 export async function saveDocumentEdit(
   kind: LegalDocumentKind,
@@ -26,10 +24,10 @@ export async function saveDocumentEdit(
   'use server';
   try {
     const actor = await requireOfficeAdmin();
-    const { markdown: text, key } = officeDocumentFormSchema.parse(
+    const { markdown: text, key } = documentFormSchema.parse(
       Object.fromEntries(form)
     );
-    const saved = await saveOfficeDocument(actor.id, kind, text, {
+    const saved = await saveOfficeDocument(actor, kind, text, {
       id,
       previousText,
       key,
@@ -46,7 +44,7 @@ export async function saveDocumentEdit(
       }),
     };
   } catch (error) {
-    const result = failure(error);
+    const result = officeActionFailure(error);
     return result.reload
       ? {
           ...result,
@@ -54,6 +52,25 @@ export async function saveDocumentEdit(
             'Черновик изменился. Скопируйте свои правки из режима «Исходный текст», если хотите их сохранить. Загрузка актуальных данных заменит текст в редакторе.',
         }
       : result;
+  }
+}
+
+export async function deleteDocumentDraft(
+  kind: LegalDocumentKind,
+  id: number,
+  text: string
+): Promise<FormActionResult> {
+  try {
+    const actor = await requireOfficeAdmin();
+    await deleteOfficeDocumentDraft(actor, kind, id, text);
+    const listPath = '/admin/documents/' + kind;
+    const editorPath = listPath + '/' + id;
+    revalidatePath(listPath);
+    revalidatePath(editorPath);
+    revalidatePath(editorPath + '/preview');
+    return { href: officeHref(listPath, { documentResult: 'deleted' }) };
+  } catch (error) {
+    return officeActionFailure(error);
   }
 }
 
@@ -69,7 +86,7 @@ export async function publishDocument(
   try {
     const actor = await requireOfficeAdmin();
     const document = await publishOfficeDocument(
-      actor.id,
+      actor,
       kind,
       id,
       text,
@@ -86,6 +103,6 @@ export async function publishDocument(
       }),
     };
   } catch (error) {
-    return failure(error);
+    return officeActionFailure(error);
   }
 }

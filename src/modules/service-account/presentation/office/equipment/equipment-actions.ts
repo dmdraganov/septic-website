@@ -1,6 +1,6 @@
 'use server';
 
-import { integer } from '../../../domain/office-search';
+import { integer } from '@/shared/domain/office-search';
 import { officeHref, when } from '../office-ui';
 import { runOfficeForm } from '../run-office-form';
 

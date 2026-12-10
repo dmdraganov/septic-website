@@ -35,7 +35,8 @@ export function officeDateInputError(raw: string | undefined) {
   return 'Такой даты нет. Проверьте число и месяц.';
 }
 
-export const dayStart = (day: string) => new Date(day + 'T00:00:00+03:00');
+export const moscowTime = (value: string) => new Date(value + '+03:00');
+export const dayStart = (day: string) => moscowTime(day + 'T00:00:00');
 
 export function officeDateRangeError(
   rawFrom: string | undefined,
@@ -62,4 +63,9 @@ export function addDays(day: string, days: number) {
   const date = new Date(day + 'T12:00:00Z');
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+export function firstDayOfWeek(day: string) {
+  const weekday = new Date(day + 'T12:00:00Z').getUTCDay();
+  return addDays(day, -((weekday + 6) % 7));
 }

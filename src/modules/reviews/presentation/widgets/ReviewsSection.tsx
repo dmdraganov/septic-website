@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ResolvedRegion } from '@/shared/presentation/components/AsyncRegion';
 import { ReloadDataNotice } from '@/shared/presentation/components/ReloadDataNotice';
 import { readPublicReviews } from '../public-reviews-cache';
@@ -12,33 +13,38 @@ export function ReviewsSection({
   productName?: string;
 }) {
   const titleId = productSlug ? 'product-reviews-title' : 'reviews-title';
+  function renderSection(content: ReactNode) {
+    return (
+      <section
+        className="section white-section"
+        id="reviews"
+        aria-labelledby={titleId}
+      >
+        <div className={`${reviewsStyles.reviewsContent} container`}>
+          <h2 id={titleId}>
+            {productName ? 'Отзывы о модели ' + productName : 'Отзывы клиентов'}
+          </h2>
+          {content}
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section
-      className={`section white-section ${reviewsStyles.reviewsSection}`}
-      id="reviews"
-      aria-labelledby={titleId}
+    <ResolvedRegion
+      value={readPublicReviews(productSlug)}
+      errorOperation="reviews.load_public"
+      errorFallback={renderSection(
+        <ReloadDataNotice message="Не удалось загрузить отзывы." />
+      )}
     >
-      <div className={`${reviewsStyles.reviewsContent} container`}>
-        <h2 id={titleId}>
-          {productName ? 'Отзывы о модели ' + productName : 'Отзывы клиентов'}
-        </h2>
-        <ResolvedRegion
-          key={productSlug ?? 'all'}
-          value={readPublicReviews(productSlug)}
-          errorOperation="reviews.load_public"
-          errorFallback={
-            <ReloadDataNotice message="Не удалось загрузить отзывы." />
-          }
-        >
-          {(reviews) =>
-            reviews.length ? (
+      {(reviews) =>
+        reviews.length
+          ? renderSection(
               <ReviewsCarousel reviews={reviews} titleId={titleId} />
-            ) : (
-              <span className={reviewsStyles.reviewsEmptyResult} hidden />
             )
-          }
-        </ResolvedRegion>
-      </div>
-    </section>
+          : null
+      }
+    </ResolvedRegion>
   );
 }

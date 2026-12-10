@@ -1,5 +1,5 @@
 import { requestStatusSchema } from '@/modules/requests/domain/request-status';
-import { officePageSizes, type Search } from '../../domain/office-search';
+import { officePageSizes, type Search } from '@/shared/domain/office-search';
 import z from 'zod';
 import { auditEntities } from '../../domain/office-audit';
 import {
@@ -90,7 +90,7 @@ const searchFields = z
     draftDeleted: z.literal('1'),
     catalogPreview: z.literal('card'),
     catalogResult: z.enum(['published', 'archive-saved', 'draft-saved']),
-    documentResult: z.enum(['saved', 'published', 'restored']),
+    documentResult: z.enum(['saved', 'published', 'restored', 'deleted']),
     roleChanged: z.literal('1'),
     accessRole: z.enum(['', 'staff', 'admin', 'manager', 'user']),
   })
@@ -164,5 +164,8 @@ export function parseOfficeSearch(
 }
 
 export function parseOfficeDocumentComparisonSearch(params: SearchParams) {
-  return parseSearchFields(params, Object.entries(documentComparisonFields));
+  return parseSearchFields(params, [
+    ...Object.entries(documentComparisonFields),
+    ['documentResult', searchFields.shape.documentResult],
+  ]);
 }

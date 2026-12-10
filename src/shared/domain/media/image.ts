@@ -7,7 +7,17 @@ export const avatarMaxBytes = 2 * 1024 * 1024;
 export const productImageMaxBytes = 10 * 1024 * 1024;
 export const socialImageSize = { width: 1200, height: 630 } as const;
 
-export const mediaKinds = ['avatars', 'products', 'reviews'] as const;
+export const productThumbnailWidths = [80, 160, 240];
+export const productPhotoWidths = [
+  320, 384, 480, 640, 768, 960, 1200, 1440, 1920,
+];
+const productImageWidths = [...productThumbnailWidths, ...productPhotoWidths];
+
+export function parseProductImageWidth(value: string) {
+  return productImageWidths.find((width) => String(width) === value);
+}
+
+const mediaKinds = ['avatars', 'products', 'reviews'] as const;
 export type MediaKind = (typeof mediaKinds)[number];
 
 export function isMediaKind(kind: string): kind is MediaKind {

@@ -9,13 +9,10 @@ import {
 } from '@/modules/products/application/management/office-catalog';
 import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
 import type { FormActionResult } from '@/shared/presentation/components/forms/form-action';
-import {
-  failure,
-  requireOfficeAdmin,
-} from '@/modules/service-account/presentation/office/office-action-support';
-import { officeReturnHref } from '@/modules/service-account/domain/office-search';
-import { officeHref } from '@/modules/service-account/presentation/office/office-ui';
+import { requireOfficeAdmin } from '@/modules/auth/presentation/require-office-admin';
+import { officeHref, officeReturnHref } from '@/shared/domain/office-search';
 import { revalidatePublicProduct } from './revalidate-public-product';
+import { productActionFailure } from './product-action-failure';
 
 export async function productAction(data: FormData): Promise<FormActionResult> {
   'use server';
@@ -25,7 +22,7 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
     if (input.operation === 'save') {
       const { id, version, key, dataSignature, draft } = input;
       const saved = await saveOfficeProduct(
-        actor.id,
+        actor,
         draft,
         id,
         version,
@@ -44,7 +41,7 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
     }
     const { id, operation } = input;
     if (input.operation === 'deleteDraft') {
-      await deleteOfficeProductDraft(actor.id, id, input.version);
+      await deleteOfficeProductDraft(actor, id, input.version);
       revalidatePath('/admin/catalog');
       revalidatePath('/admin/catalog/' + id);
       revalidatePath('/admin/catalog/' + id + '/preview');
@@ -59,7 +56,7 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
     }
     if (operation === 'archive' || operation === 'restore') {
       const slug = await archiveOfficeProduct(
-        actor.id,
+        actor,
         id,
         operation === 'archive'
       );
@@ -75,7 +72,7 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
       const { index, version } = input;
       const changed = await changeOfficeGallery(
         id,
-        actor.id,
+        actor,
         input.operation === 'move'
           ? { index, version, operation: input.operation, to: input.to }
           : input.operation === 'editPhotoAlt'
@@ -100,7 +97,7 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
     }
     throw new OfficeError('Выберите действие с моделью.');
   } catch (error) {
-    return failure(error);
+    return productActionFailure(error);
   }
 }
 
@@ -112,7 +109,7 @@ export async function publishProductDraft(
   try {
     const actor = await requireOfficeAdmin();
     const slug = await publishOfficeProduct(
-      actor.id,
+      actor,
       id,
       expectedVersion,
       fingerprint
@@ -120,6 +117,6 @@ export async function publishProductDraft(
     revalidatePublicProduct(slug);
     return {};
   } catch (error) {
-    return failure(error);
+    return productActionFailure(error);
   }
 }

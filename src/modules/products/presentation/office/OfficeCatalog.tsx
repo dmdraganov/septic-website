@@ -10,11 +10,8 @@ import { OfficeSearchField } from '@/modules/service-account/presentation/office
 import Link from 'next/link';
 import { PackagePlus } from 'lucide-react';
 import { officeProducts } from '@/modules/products/application/management/office-catalog';
-import { type Search } from '@/modules/service-account/domain/office-search';
-import {
-  paginateOffice,
-  rowTotal,
-} from '@/modules/service-account/infra/office/pagination';
+import { type Search } from '@/shared/domain/office-search';
+import { paginateOffice, rowTotal } from '@/shared/infra/db/office-pagination';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import {
   DataTable,

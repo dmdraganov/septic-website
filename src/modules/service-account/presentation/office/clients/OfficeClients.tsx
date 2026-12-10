@@ -21,10 +21,7 @@ import {
 import { staffDirectory } from '../../../infra/office/lookups.queries';
 import { previewStaffAssignments } from '../../../infra/office/staff-assignments';
 import { officeRoleLabels as roleLabels, requestLabels } from '../labels';
-import {
-  officeReturnHref,
-  type Search,
-} from '@/modules/service-account/domain/office-search';
+import { officeReturnHref, type Search } from '@/shared/domain/office-search';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeRoleForm } from './OfficeRoleForm';
 import {

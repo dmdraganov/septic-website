@@ -1,37 +1,67 @@
 import { ConsentRevisionChanged } from '@/modules/legal-documents/domain/consent-revision';
-import { and, eq } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { and, eq, sql } from 'drizzle-orm';
 import z from 'zod';
-import { db, type DbClient } from '@/shared/infra/db/db';
-import {
-  equipmentTable,
-  requestsTable,
-  requestTopicsTable,
-} from '@/shared/infra/db/schema';
+import { db, type TransactionClient } from '@/shared/infra/db/db';
+import { equipmentTable, requestTopicsTable } from '@/shared/infra/db/schema';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import { RequestRepository } from '@/modules/requests/infra/repositories/request.repo';
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
-import { repeatSubmissionSchema } from '../domain/repeat-request';
+import {
+  repeatRequestData,
+  repeatSubmissionSchema,
+} from '../domain/repeat-request';
 
-function findSubmission(tx: DbClient, userId: number, submissionId: string) {
-  return tx
-    .select({ id: requestsTable.id })
-    .from(requestsTable)
-    .where(
-      and(
-        eq(requestsTable.userId, userId),
-        eq(requestsTable.submissionId, submissionId)
-      )
+function lockSubmission(
+  tx: TransactionClient,
+  userId: number,
+  submissionId: string
+) {
+  const key = `${userId}:${submissionId.toLowerCase()}`;
+  return tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${key}, 6840124))`
+  );
+}
+
+export function getRepeatRequestSubmission(
+  userId: number,
+  submissionId: string
+) {
+  return db.transaction(async (tx) => {
+    await lockSubmission(tx, userId, submissionId);
+    const existing = await new RequestRepository(tx).findAccountSubmission(
+      userId,
+      submissionId
     );
+    return existing?.id ?? null;
+  });
 }
 
 export async function createRepeatRequest(
   userId: number,
   input: z.infer<typeof repeatSubmissionSchema>
 ) {
+  const data = repeatRequestData(input);
+  const hash = createHash('sha256').update(JSON.stringify(data)).digest('hex');
+  const replay = (request: { id: number; hash: string | null }) => {
+    if (request.hash === hash) return { ok: true, id: request.id } as const;
+    return {
+      ok: false,
+      existingId: request.id,
+      message: request.hash
+        ? 'С этим номером отправки уже сохранена заявка с другими данными.'
+        : 'Заявка была сохранена ранее. Совпадение данных проверить не удалось.',
+    } as const;
+  };
   return db
     .transaction(async (tx) => {
-      const [previous] = await findSubmission(tx, userId, input.submissionId);
-      if (previous) return { ok: true, id: previous.id } as const;
+      await lockSubmission(tx, userId, input.submissionId);
+      const requests = new RequestRepository(tx);
+      const previous = await requests.findAccountSubmission(
+        userId,
+        input.submissionId
+      );
+      if (previous) return replay(previous);
 
       const [equipment] = await tx
         .select({ id: equipmentTable.id, productId: equipmentTable.productId })
@@ -58,22 +88,29 @@ export async function createRepeatRequest(
       const consent = await new ConsentDocumentRepository(
         tx
       ).assertCurrentRevision(input.consentVersionId);
-      const created = await new RequestRepository(tx).insertWithHistory({
-        name: input.name,
-        phone: input.phone,
-        locality: input.locality,
-        address: input.address,
-        text: input.text,
-        topicId: topic.id,
-        productId: equipment.productId,
-        equipmentId: equipment.id,
+      const created = await requests.insertWithHistory(
+        {
+          name: data.name,
+          phone: data.phone,
+          locality: data.locality,
+          address: data.address,
+          text: data.text,
+          topicId: topic.id,
+          productId: equipment.productId,
+          equipmentId: equipment.id,
+          userId,
+          submissionId: input.submissionId,
+          consentDocumentId: consent.id,
+        },
+        { submissionHash: hash }
+      );
+      if (created) return { ok: true, id: created.id } as const;
+      const concurrent = await requests.findAccountSubmission(
         userId,
-        submissionId: input.submissionId,
-        consentDocumentId: consent.id,
-      });
-      const result =
-        created ?? (await findSubmission(tx, userId, input.submissionId))[0];
-      return { ok: true, id: result.id } as const;
+        input.submissionId
+      );
+      if (!concurrent) throw new Error('Repeat request was not saved');
+      return replay(concurrent);
     })
     .catch((error: unknown) => {
       if (!(error instanceof ConsentRevisionChanged)) throw error;

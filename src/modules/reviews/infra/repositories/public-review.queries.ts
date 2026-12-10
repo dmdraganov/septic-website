@@ -6,22 +6,31 @@ import { reviewConsentVersion } from '../../domain/review-consent';
 const namedPublicationConsent = and(
   isNotNull(reviewsTable.publicationConsentAt),
   eq(reviewsTable.publicationConsentVersion, reviewConsentVersion),
-  sql`btrim(${reviewsTable.name}) <> ''`,
+  sql`${reviewsTable.name} ~ '[^[:space:]]'`,
   sql`${reviewsTable.publicationConsent}->'author'->'showName' = 'true'::jsonb`,
   sql`${reviewsTable.publicationConsent}->'author'->'showPhoto' = 'true'::jsonb`
 );
 
+export const canPublishReview = sql<boolean>`(${and(
+  namedPublicationConsent,
+  isNull(reviewsTable.publicationRevokedAt)
+)}) is true`;
+
 export const readyForPublication = and(
   eq(reviewsTable.status, 'accepted'),
-  namedPublicationConsent,
-  isNull(reviewsTable.publicationRevokedAt),
+  canPublishReview,
   isNull(reviewsTable.publishedAt)
 );
 
 export const publicReview = and(
   eq(reviewsTable.status, 'accepted'),
-  or(eq(reviewsTable.isExample, true), namedPublicationConsent),
-  isNull(reviewsTable.publicationRevokedAt),
+  or(
+    canPublishReview,
+    and(
+      eq(reviewsTable.isExample, true),
+      isNull(reviewsTable.publicationRevokedAt)
+    )
+  ),
   isNotNull(reviewsTable.publishedAt)
 );
 

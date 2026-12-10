@@ -14,7 +14,7 @@ export type RegistrationDraft = { kind: 'registration' } & (
   | { existingAccount: true; email: string }
 );
 
-export type PasswordResetDraft = { kind: 'password_reset' } & (
+type PasswordResetDraft = { kind: 'password_reset' } & (
   { userId: number; authVersion: number } | { userId: null }
 );
 

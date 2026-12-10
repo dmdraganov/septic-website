@@ -29,6 +29,7 @@ export const requestsTable = snakeCase.table(
     topicId: nonNullableInt().references(() => requestTopicsTable.id),
     locality: t.varchar({ length: 50 }).notNull(),
     submissionId: t.uuid(),
+    submissionHash: t.varchar({ length: 64 }),
     publicSubmissionId: t.uuid(),
     publicSubmissionHash: t.varchar({ length: 64 }),
     address: t.varchar({ length: 255 }),

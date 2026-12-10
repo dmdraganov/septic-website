@@ -1,6 +1,5 @@
 import z from 'zod';
 import { officeCommandSchema } from '../../domain/office-command';
-import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
 import { visitScheduleFormSchema } from './visits/visit-schedule-form';
 
 const id = z.coerce.number().int().positive().max(2147483647);
@@ -50,15 +49,6 @@ export const manageReviewFormSchema = z.object({
   action: z.enum(['accept', 'reject', 'publish', 'unpublish', 'revokeConsent']),
 });
 
-export const officeDocumentFormSchema = z.object({
-  markdown: z
-    .string()
-    .trim()
-    .min(1, 'Введите текст документа.')
-    .max(100000, 'Сократите текст до 100 000 символов.'),
-  key: z.uuid().optional(),
-});
-
 export function officeFormSchema(data: FormData) {
   const operation = data.get('operation');
   switch (operation) {
@@ -74,12 +64,6 @@ export function officeFormSchema(data: FormData) {
       return manageReviewFormSchema;
     case 'scheduleVisit':
       return visitScheduleFormSchema;
-    case 'save':
-    case 'archive':
-    case 'restore':
-    case 'deleteDraft':
-    case 'editPhotoAlt':
-      return officeProductFormSchema;
     default:
       return officeCommandSchema;
   }

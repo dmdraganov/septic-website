@@ -19,8 +19,11 @@ import {
   readSessionValue,
   writeSessionValue,
 } from '@/shared/presentation/lib/session-storage';
-import { repeatRequestSchema } from '../../domain/repeat-request';
-import { createRepeatRequestAction } from './actions';
+import {
+  repeatRequestData,
+  repeatRequestSchema,
+} from '../../domain/repeat-request';
+import { checkRepeatRequestAction, createRepeatRequestAction } from './actions';
 import styles from './service-dashboard.module.css';
 
 type EquipmentOption = {
@@ -40,6 +43,30 @@ const draftSchema = z.object({
   submissionId: z.uuid().nullable(),
   expiresAt: z.number(),
 });
+
+const attemptSchema = z.object({
+  id: z.uuid(),
+  fingerprint: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .nullable(),
+  expiresAt: z.number(),
+});
+
+const unknownSubmission =
+  'Не удалось подтвердить отправку. Попробуйте отправить те же данные ещё раз.';
+
+async function requestFingerprint(
+  input: Parameters<typeof repeatRequestData>[0]
+) {
+  const data = new TextEncoder().encode(
+    JSON.stringify(repeatRequestData(input))
+  );
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
+}
 
 export function RepeatRequestForm({
   equipment,
@@ -65,8 +92,17 @@ export function RepeatRequestForm({
   const [failure, setFailure] = useState('');
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [draftUnavailable, setDraftUnavailable] = useState(false);
+  const [recovery, setRecovery] = useState<{
+    existingId?: number;
+    checked?: boolean;
+  } | null>(null);
+  const [checking, setChecking] = useState(false);
   const draftKey = `service-request:draft:${userId}:${returnTo}`;
-  const submission = useRef<string | null>(null);
+  const attemptKey = `service-request:attempt:${userId}:${returnTo}`;
+  const restoredDraftKey = useRef<string | null>(null);
+  const submission = useRef<{ id: string; fingerprint: string | null } | null>(
+    null
+  );
   const busy = useRef(false);
   const successHeading = useRef<HTMLHeadingElement>(null);
   const {
@@ -91,25 +127,49 @@ export function RepeatRequestForm({
   });
 
   useEffect(() => {
+    if (restoredDraftKey.current === draftKey) return;
+    restoredDraftKey.current = draftKey;
+    submission.current = null;
+    const savedAttempt = readSessionValue(attemptKey);
+    if (savedAttempt) {
+      try {
+        const result = attemptSchema.safeParse(JSON.parse(savedAttempt));
+        if (result.success && result.data.expiresAt > Date.now()) {
+          submission.current = result.data;
+        } else {
+          writeSessionValue(attemptKey, null);
+        }
+      } catch {
+        writeSessionValue(attemptKey, null);
+      }
+    }
+
     const raw = readSessionValue(draftKey);
     if (!raw) return;
     writeSessionValue(draftKey, null);
     try {
       const result = draftSchema.safeParse(JSON.parse(raw));
-      if (!result.success) return;
-      const { expiresAt, submissionId, ...values } = result.data;
-      if (
-        expiresAt <= Date.now() ||
-        !equipment.some(({ id }) => id === values.equipmentId)
-      ) {
-        return;
-      }
-      submission.current = submissionId;
-      reset({ ...values, consent: false }, { keepDefaultValues: true });
+      if (!result.success || result.data.expiresAt <= Date.now()) return;
+      const {
+        equipmentId,
+        name,
+        phone,
+        locality,
+        address,
+        text,
+        submissionId,
+      } = result.data;
+      if (submissionId && !submission.current)
+        submission.current = { id: submissionId, fingerprint: null };
+      if (equipment.some(({ id }) => id === equipmentId))
+        reset(
+          { equipmentId, name, phone, locality, address, text, consent: false },
+          { keepDefaultValues: true }
+        );
     } catch {
       // Ignore an unreadable draft.
     }
-  }, [draftKey, equipment, reset]);
+  }, [attemptKey, draftKey, equipment, reset]);
 
   useEffect(() => {
     dispatch(requestActions.extraDirtyChanged(isDirty && created === null));
@@ -135,7 +195,7 @@ export function RepeatRequestForm({
           locality,
           address,
           text,
-          submissionId: submission.current,
+          submissionId: submission.current?.id ?? null,
           expiresAt: Date.now() + 60 * 60_000,
         })
       )
@@ -149,39 +209,92 @@ export function RepeatRequestForm({
     );
   }
 
+  async function send(
+    values: z.output<typeof repeatRequestSchema>,
+    startNew: boolean
+  ) {
+    if (!consentVersionId || busy.current || needsSignIn) return;
+    busy.current = true;
+    setFailure('');
+    try {
+      const input = { ...values, consentVersionId };
+      const fingerprint = await requestFingerprint(input);
+      if (startNew) {
+        submission.current = null;
+        setRecovery(null);
+      }
+      if (
+        submission.current &&
+        submission.current.fingerprint !== fingerprint
+      ) {
+        setRecovery((current) => current ?? {});
+        return;
+      }
+      submission.current ??= { id: crypto.randomUUID(), fingerprint };
+      writeSessionValue(
+        attemptKey,
+        JSON.stringify({
+          ...submission.current,
+          expiresAt: Date.now() + 60 * 60_000,
+        })
+      );
+      const result = await createRepeatRequestAction({
+        ...input,
+        submissionId: submission.current.id,
+      });
+      if (result.ok) {
+        writeSessionValue(attemptKey, null);
+        dispatch(requestActions.extraDirtyChanged(false));
+        setCreated(result.id);
+        return;
+      }
+      if ('existingId' in result) {
+        setRecovery({ existingId: result.existingId, checked: true });
+      } else if ('unauthenticated' in result) {
+        setNeedsSignIn(true);
+      } else if (!('outcomeUnknown' in result)) {
+        submission.current = null;
+        writeSessionValue(attemptKey, null);
+      }
+      if ('consentVersionId' in result && result.consentVersionId) {
+        setValue('consent', false);
+        setConsentVersionId(result.consentVersionId);
+      }
+      setFailure(result.message);
+    } catch {
+      setFailure(unknownSubmission);
+    } finally {
+      busy.current = false;
+    }
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
-    if (needsSignIn) {
+    if (needsSignIn || recovery) {
       event.preventDefault();
       return;
     }
-    return handleSubmit(async (values) => {
-      if (!consentVersionId || busy.current) return;
-      busy.current = true;
-      setFailure('');
-      try {
-        submission.current ??= crypto.randomUUID();
-        const result = await createRepeatRequestAction({
-          ...values,
-          consentVersionId,
-          submissionId: submission.current,
-        });
-        if (result.ok) {
-          dispatch(requestActions.extraDirtyChanged(false));
-          setCreated(result.id);
-          return;
-        }
-        if ('consentVersionId' in result && result.consentVersionId) {
-          setValue('consent', false);
-          setConsentVersionId(result.consentVersionId);
-        }
-        if ('unauthenticated' in result) setNeedsSignIn(true);
-        setFailure(result.message);
-      } catch {
-        setFailure('Не удалось отправить заявку. Попробуйте ещё раз.');
-      } finally {
-        busy.current = false;
+    return handleSubmit((values) => send(values, false))(event);
+  }
+
+  async function checkPrevious() {
+    if (!submission.current || busy.current) return;
+    busy.current = true;
+    setChecking(true);
+    setFailure('');
+    try {
+      const result = await checkRepeatRequestAction(submission.current.id);
+      if (result.ok) {
+        setRecovery({ existingId: result.id ?? undefined, checked: true });
+        return;
       }
-    })(event);
+      if ('unauthenticated' in result) setNeedsSignIn(true);
+      setFailure(result.message);
+    } catch {
+      setFailure('Не удалось проверить отправку. Попробуйте ещё раз.');
+    } finally {
+      busy.current = false;
+      setChecking(false);
+    }
   }
 
   if (created !== null) {
@@ -250,14 +363,14 @@ export function RepeatRequestForm({
       className="request-form"
       noValidate
       onSubmit={submit}
-      aria-busy={isSubmitting}
+      aria-busy={isSubmitting || checking}
     >
       {failure && (
         <p className="field-error" role="alert">
           {failure}
         </p>
       )}
-      <fieldset className="request-fields" disabled={isSubmitting}>
+      <fieldset className="request-fields" disabled={isSubmitting || checking}>
         {equipment.length === 1 ? (
           <div className={styles.selectedEquipment}>
             <input
@@ -351,10 +464,47 @@ export function RepeatRequestForm({
           loadStatus={consentStatus}
           onRetry={retry}
         />
+        {recovery && (
+          <div className={styles.formGroup}>
+            <p role="status">
+              {recovery.existingId
+                ? `Ранее сохранена заявка № ${recovery.existingId}. Текущие данные не отправлены.`
+                : recovery.checked
+                  ? 'Предыдущая заявка пока не найдена. Если отправить новую, прежняя всё ещё может появиться.'
+                  : 'Результат предыдущей отправки неизвестен. Проверьте её, прежде чем отправлять изменённые данные.'}
+            </p>
+            {recovery.existingId && (
+              <Link
+                className="text-button"
+                href={`${accountSections.requests.href}#request-${recovery.existingId}`}
+              >
+                Открыть сохранённую заявку
+              </Link>
+            )}
+          </div>
+        )}
         {needsSignIn ? (
           <button className="button" type="button" onClick={signInAgain}>
             {draftUnavailable ? 'Войти без черновика' : 'Войти снова'}
           </button>
+        ) : recovery ? (
+          <div className={styles.formGroup}>
+            {!recovery.existingId && (
+              <button className="button" type="button" onClick={checkPrevious}>
+                {checking ? 'Проверяем…' : 'Проверить предыдущую отправку'}
+              </button>
+            )}
+            <button
+              className="text-button"
+              type="button"
+              disabled={consentVersionId === null}
+              onClick={(event) =>
+                handleSubmit((values) => send(values, true))(event)
+              }
+            >
+              Отправить новую заявку
+            </button>
+          </div>
         ) : (
           <SubmitButton
             submitting={isSubmitting}

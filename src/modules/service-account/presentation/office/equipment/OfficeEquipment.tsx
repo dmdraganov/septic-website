@@ -15,7 +15,7 @@ import {
 } from '../../../domain/office-date';
 import { moscowDate } from '../../../domain/service-account';
 import { equipmentList } from '../../../infra/office/equipment.queries';
-import { type Search } from '@/modules/service-account/domain/office-search';
+import { type Search } from '@/shared/domain/office-search';
 import {
   DataTable,
   Empty,

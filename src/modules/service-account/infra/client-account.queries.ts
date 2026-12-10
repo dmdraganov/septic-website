@@ -3,7 +3,6 @@ import {
   desc,
   eq,
   gt,
-  inArray,
   isNotNull,
   isNull,
   lte,
@@ -26,6 +25,7 @@ import {
 } from '@/shared/infra/db/schema';
 import { REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
 import { defaultReminderPreferences } from '../domain/service-account';
+import { activeVisit } from './office/visit-filters';
 
 export function getClientEquipment(userId: number) {
   return db
@@ -65,10 +65,7 @@ export async function getClientRequests(userId: number) {
     .leftJoin(reviewsTable, eq(reviewsTable.requestId, requestsTable.id))
     .leftJoin(
       visitsTable,
-      and(
-        eq(visitsTable.requestId, requestsTable.id),
-        inArray(visitsTable.status, ['scheduled', 'confirmed'])
-      )
+      and(eq(visitsTable.requestId, requestsTable.id), activeVisit)
     )
     .where(eq(requestsTable.userId, userId))
     .orderBy(desc(requestsTable.id));

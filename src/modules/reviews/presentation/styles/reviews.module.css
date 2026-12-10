@@ -14,9 +14,6 @@
   position: absolute;
   inset: 0 0 auto auto;
 }
-.reviewsSection:has(.reviewsEmptyResult) {
-  display: none;
-}
 .reviewsHeading h2 {
   margin-bottom: 0;
 }

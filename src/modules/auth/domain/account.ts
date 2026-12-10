@@ -25,7 +25,7 @@ export const accountChangeSchema = z.discriminatedUnion('field', [
 ]);
 
 export type AccountChangeField = z.infer<typeof accountChangeSchema>['field'];
-export type AccountChange =
+type AccountChange =
   | { field: 'email'; value: string }
   | { field: 'phone'; value: string }
   | { field: 'password'; passwordHash: string };

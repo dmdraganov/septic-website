@@ -1,17 +1,18 @@
 import { OfficeError } from '@/shared/domain/office-operation';
 import { officeAudit } from '@/shared/infra/db/office-operation';
-import { and, asc, eq, gt, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import { manualContactsTable, visitsTable } from '@/shared/infra/db/schema';
 import { queueVisitChange } from '../infra/reminder-queue';
+import { activeVisit, overlapsVisit } from '../infra/office/visit-filters';
+import { moscowTime } from '../domain/office-date';
+import { visitHasDetails } from '../domain/visit';
 import { type OfficeCommand } from '../domain/office-command';
 import type { OfficeCommandResult } from '@/shared/domain/office-operation';
 import {
   event,
   updateRequest,
   getOpenVisit,
-  openVisit,
   changeVisitStatus,
-  moscowTime,
   type RequestCommandContext,
 } from './office-request-state';
 
@@ -89,9 +90,8 @@ export async function processRequestVisitCommand(
         .from(visitsTable)
         .where(
           and(
-            openVisit,
-            lt(visitsTable.startsAt, endsAt),
-            gt(visitsTable.endsAt, startsAt),
+            activeVisit,
+            overlapsVisit(startsAt, endsAt),
             visit ? ne(visitsTable.id, visit.id) : undefined
           )
         )
@@ -212,10 +212,7 @@ export async function processRequestVisitCommand(
         throw new OfficeError('Укажите причину.', false, 'reason');
       if (command.status === 'confirmed' && visit.status === 'confirmed')
         return result;
-      if (
-        command.status === 'confirmed' &&
-        (!visit.endsAt || !visit.address || !visit.contact)
-      )
+      if (command.status === 'confirmed' && !visitHasDetails(visit))
         throw new OfficeError('Сначала уточните интервал, адрес и контакт.');
       if (command.status === 'missed' && visit.startsAt > now)
         throw new OfficeError('Выезд ещё не начался.');

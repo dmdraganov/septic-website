@@ -1,6 +1,6 @@
 import z from 'zod';
 
-export const handoffMessageSchema = z.object({
+const handoffMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string().trim().min(1).max(12000),
 });
@@ -28,4 +28,3 @@ export const handoffDraftSchema = z.object({
 });
 
 export type HandoffMessage = z.infer<typeof handoffMessageSchema>;
-export type HandoffDraft = z.infer<typeof handoffDraftSchema>;

@@ -27,9 +27,13 @@ import {
   visitsTable,
 } from '@/shared/infra/db/schema';
 import { normalizePhone } from '@/shared/domain/phone';
-import { type Search } from '@/modules/service-account/domain/office-search';
+import { type Search } from '@/shared/domain/office-search';
 import { requestFilters } from './request-filters';
-import { totalRows, paginateOffice, rowTotal } from './pagination';
+import {
+  totalRows,
+  paginateOffice,
+  rowTotal,
+} from '@/shared/infra/db/office-pagination';
 import { objectPart, phoneDigits } from './search-sql';
 import { equipmentModel, equipmentPhone } from './equipment.queries';
 

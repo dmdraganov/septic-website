@@ -12,11 +12,12 @@ import {
 } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import { serviceAuditTable, usersTable } from '@/shared/infra/db/schema';
+import { integer, type Search } from '@/shared/domain/office-search';
 import {
-  integer,
-  type Search,
-} from '@/modules/service-account/domain/office-search';
-import { totalRows, paginateOffice, rowTotal } from './pagination';
+  totalRows,
+  paginateOffice,
+  rowTotal,
+} from '@/shared/infra/db/office-pagination';
 import { escapeSearch } from './search-sql';
 import { addDays, dayStart, parseOfficeDate } from '../../domain/office-date';
 import { auditOperations } from '../../domain/office-audit';

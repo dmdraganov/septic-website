@@ -17,7 +17,33 @@ export const repeatRequestSchema = z.object({
   consent: z.boolean().pipe(consentSchema),
 });
 
-export const repeatSubmissionSchema = repeatRequestSchema.extend({
+export const repeatRequestDataSchema = repeatRequestSchema.extend({
   consentVersionId: serviceId,
+});
+
+export const repeatSubmissionSchema = repeatRequestDataSchema.extend({
   submissionId: z.uuid(),
 });
+
+export function repeatRequestData(
+  input: z.infer<typeof repeatRequestDataSchema>
+) {
+  const {
+    equipmentId,
+    name,
+    phone,
+    locality,
+    address,
+    text,
+    consentVersionId,
+  } = input;
+  return {
+    equipmentId,
+    name,
+    phone,
+    locality,
+    address,
+    text,
+    consentVersionId,
+  };
+}

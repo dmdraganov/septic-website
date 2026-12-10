@@ -10,7 +10,7 @@ import {
 } from '@/shared/presentation/components/forms/use-action-validation';
 import { OfficeSearchField } from '../OfficeSearchField';
 import { OfficeSearchSubmit } from '../OfficeSearchSubmit';
-import { integer } from '../../../domain/office-search';
+import { integer } from '@/shared/domain/office-search';
 import { findOfficeAccounts } from './access-actions';
 import {
   officeAccountSearchSchema,

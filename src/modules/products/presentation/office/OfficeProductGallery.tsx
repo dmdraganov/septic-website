@@ -18,7 +18,7 @@ import {
   ActionField,
   HiddenFields,
 } from '@/shared/presentation/components/forms/ActionForm';
-import { OfficeForm } from '@/modules/service-account/presentation/office/OfficeForm';
+import { OfficeProductForm } from './OfficeProductForm';
 import type {
   FormAction,
   FormActionResult,
@@ -418,7 +418,7 @@ function PhotoDescription({
   if (editor)
     return (
       <div className="office-gallery-description-editor" ref={editorElement}>
-        <OfficeForm action={editor.action} submit="Сохранить" inline>
+        <OfficeProductForm action={editor.action} submit="Сохранить" inline>
           <HiddenFields
             fields={{ operation: 'editPhotoAlt', ...editor.fields }}
           />
@@ -437,7 +437,7 @@ function PhotoDescription({
           >
             Отмена
           </button>
-        </OfficeForm>
+        </OfficeProductForm>
       </div>
     );
 

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { Phone } from 'lucide-react';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import { moscowDate } from '../../../domain/service-account';
+import { isActiveVisit } from '../../../domain/visit';
 import {
   productOptions,
   staffDirectory,
@@ -24,11 +25,8 @@ import {
 } from '../../../infra/office/requests.queries';
 import { startResource } from '@/shared/infra/start-resource';
 import { requestLabels } from '../labels';
-import {
-  officeClientPath,
-  officeReturnHref,
-  type Search,
-} from '@/modules/service-account/domain/office-search';
+import { officeReturnHref, type Search } from '@/shared/domain/office-search';
+import { officeClientPath } from '../../../domain/office-request';
 import {
   ActionField as Field,
   HiddenFields as Hidden,
@@ -173,11 +171,7 @@ export function OfficeRequestDetail({
   );
   const visits = startResource(view.then(() => requestVisits(id)));
   const activeVisit = startResource(
-    visits.then((visits) =>
-      visits.find(
-        (visit) => visit.status === 'scheduled' || visit.status === 'confirmed'
-      )
-    )
+    visits.then((visits) => visits.find((visit) => isActiveVisit(visit.status)))
   );
   const events = startResource(view.then(() => requestEvents(id)));
   const staff = startResource(

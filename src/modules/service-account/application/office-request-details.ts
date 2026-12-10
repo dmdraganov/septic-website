@@ -3,6 +3,7 @@ import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
 import { officeAudit } from '@/shared/infra/db/office-operation';
 import { and, eq, inArray } from 'drizzle-orm';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
+import { moscowTime } from '../domain/office-date';
 import {
   requestLinksTable,
   rolesTable,
@@ -15,7 +16,6 @@ import {
   event,
   updateRequest,
   equipmentForRequest,
-  moscowTime,
   type RequestCommandContext,
 } from './office-request-state';
 

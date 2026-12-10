@@ -64,7 +64,8 @@ test(
     const { executeOfficeCommand } = await import('./office-commands');
     const { issueReviewInvite, manageReview } =
       await import('@/modules/reviews/application/review-publication');
-    const { createRepeatRequest } = await import('./repeat-request');
+    const { createRepeatRequest, getRepeatRequestSubmission } =
+      await import('./repeat-request');
     const { deliverReminders } = await import('./deliver-reminders');
     const sql = db.$client.query.bind(db.$client);
     t.after(async () => db.$client.end());
@@ -120,6 +121,9 @@ test(
       if (token === customer) return { userId: 1, authVersion: 0 };
       return null;
     });
+    const { requireRole } =
+      await import('@/modules/auth/application/require-role');
+    const adminActor = await requireRole(adminToken, ['admin']);
 
     await assert.rejects(
       executeOfficeCommand(customer, {
@@ -176,6 +180,39 @@ test(
     assert.ok(submitted.ok && retry.ok);
     const requestId = submitted.id;
     assert.equal(retry.id, requestId);
+    assert.equal(
+      await getRepeatRequestSubmission(1, input.submissionId),
+      requestId
+    );
+    assert.equal(await getRepeatRequestSubmission(2, input.submissionId), null);
+    const changedRequest = await createRepeatRequest(1, {
+      ...input,
+      address: 'Исправленный адрес',
+    });
+    assert.equal(changedRequest.ok, false);
+    assert.equal(
+      'existingId' in changedRequest && changedRequest.existingId,
+      requestId
+    );
+    const [submission] = (
+      await sql('SELECT submission_hash FROM requests WHERE id = $1', [
+        requestId,
+      ])
+    ).rows;
+    assert.match(submission.submission_hash, /^[a-f0-9]{64}$/);
+    await sql('UPDATE requests SET submission_hash = NULL WHERE id = $1', [
+      requestId,
+    ]);
+    try {
+      const legacy = await createRepeatRequest(1, input);
+      assert.equal(legacy.ok, false);
+      assert.equal('existingId' in legacy && legacy.existingId, requestId);
+    } finally {
+      await sql('UPDATE requests SET submission_hash = $1 WHERE id = $2', [
+        submission.submission_hash,
+        requestId,
+      ]);
+    }
     assert.equal(
       (await sql('SELECT address FROM equipment WHERE id = 1')).rows[0].address,
       'Лесная, 10'
@@ -962,7 +999,9 @@ test(
         const paths = await Promise.all(
           ['Вид сбоку', 'Вид сверху'].map((alt) =>
             storeBoundImage('products', webp, async (path) => {
-              await changeOfficeGallery(1, 4, { append: { path, alt } });
+              await changeOfficeGallery(1, adminActor, {
+                append: { path, alt },
+              });
               return path;
             })
           )
@@ -977,7 +1016,7 @@ test(
         const preview = await officeProduct(1);
         assert.ok(preview?.draft);
         await assert.rejects(
-          changeOfficeGallery(1, 4, {
+          changeOfficeGallery(1, adminActor, {
             index: 2,
             operation: 'move',
             to: 3,
@@ -985,14 +1024,14 @@ test(
           }),
           /Позиция недоступна/i
         );
-        await changeOfficeGallery(1, 4, {
+        await changeOfficeGallery(1, adminActor, {
           index: 2,
           operation: 'move',
           to: 0,
           version: preview.version,
         });
         await assert.rejects(
-          changeOfficeGallery(1, 4, {
+          changeOfficeGallery(1, adminActor, {
             index: 0,
             operation: 'move',
             to: 1,
@@ -1002,7 +1041,7 @@ test(
         );
         await assert.rejects(
           publishOfficeProduct(
-            4,
+            adminActor,
             1,
             preview.version,
             productPreviewSignature(preview)
@@ -1012,7 +1051,7 @@ test(
         const moved = await officeProduct(1);
         assert.ok(moved);
         await assert.rejects(
-          changeOfficeGallery(1, 4, {
+          changeOfficeGallery(1, adminActor, {
             index: 0,
             operation: 'editPhotoAlt',
             alt: 'Устаревшее описание',
@@ -1020,7 +1059,7 @@ test(
           }),
           /Галерея изменилась/
         );
-        await changeOfficeGallery(1, 4, {
+        await changeOfficeGallery(1, adminActor, {
           index: 0,
           operation: 'editPhotoAlt',
           alt: 'Фотография обложки',
@@ -1036,7 +1075,7 @@ test(
           extras: '800',
         });
         await saveOfficeProduct(
-          4,
+          adminActor,
           { ...changed.data, price: '14000' },
           1,
           preview.version,
@@ -1046,7 +1085,7 @@ test(
         const final = await officeProduct(1);
         assert.ok(final);
         await publishOfficeProduct(
-          4,
+          adminActor,
           1,
           final.version,
           productPreviewSignature(final)
@@ -1068,17 +1107,17 @@ test(
         );
 
         await assert.rejects(
-          saveOfficeProduct(4, changed.data, 1, 0),
+          saveOfficeProduct(adminActor, changed.data, 1, 0),
           /Черновик изменился/
         );
-        await archiveOfficeProduct(4, 1, true);
+        await archiveOfficeProduct(adminActor, 1, true);
         const archived = await officeProduct(1);
         assert.ok(archived);
-        await saveOfficeProduct(4, archived.data, 1, archived.version);
+        await saveOfficeProduct(adminActor, archived.data, 1, archived.version);
         const archivedDraft = await officeProduct(1);
         assert.ok(archivedDraft);
         await publishOfficeProduct(
-          4,
+          adminActor,
           1,
           archivedDraft.version,
           productPreviewSignature(archivedDraft)
@@ -1087,45 +1126,96 @@ test(
           await productCatalogRepository.findBySlug('test-model'),
           undefined
         );
-        await archiveOfficeProduct(4, 1, false);
+        await archiveOfficeProduct(adminActor, 1, false);
+
+        await mediaTest.test(
+          'catalog upload aborts and removes its file when the role changes before writing',
+          async (roleTest) => {
+            const before = await officeProduct(1);
+            const files = await readdir(join(directory, 'products'));
+            const audit = await sql('SELECT count(*) FROM service_audit');
+            const write = localMedia.write.bind(localMedia);
+            roleTest.mock.method(
+              localMedia,
+              'write',
+              async (...args: Parameters<typeof write>) => {
+                const path = await write(...args);
+                await sql(
+                  "UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'user') WHERE id = $1",
+                  [adminActor.id]
+                );
+                return path;
+              }
+            );
+            try {
+              const result = await POST(
+                uploadRequest(productUrl, 'POST', adminToken),
+                params
+              );
+              assert.equal(result.status, 403);
+              assert.deepEqual(await officeProduct(1), before);
+              assert.deepEqual(
+                await readdir(join(directory, 'products')),
+                files
+              );
+              assert.deepEqual(
+                (await sql('SELECT count(*) FROM service_audit')).rows,
+                audit.rows
+              );
+            } finally {
+              await sql(
+                "UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'admin') WHERE id = $1",
+                [adminActor.id]
+              );
+            }
+          }
+        );
 
         await mediaTest.test('deleting a product draft', async () => {
           const published = await officeProduct(1);
           assert.ok(published);
-          const unpublished = await saveOfficeProduct(4, {
+          const unpublished = await saveOfficeProduct(adminActor, {
             ...published.data,
             name: 'Черновик новой модели',
             slug: 'draft-only-model',
           });
           const unpublishedPhoto = await localMedia.write('products', webp);
-          await changeOfficeGallery(unpublished, 4, {
+          await changeOfficeGallery(unpublished, adminActor, {
             append: { path: unpublishedPhoto, alt: null },
           });
           const onlyDraft = await officeProduct(unpublished);
           assert.ok(onlyDraft?.draft);
-          await deleteOfficeProductDraft(4, unpublished, onlyDraft.version);
-          await deleteOfficeProductDraft(4, unpublished, onlyDraft.version);
+          await deleteOfficeProductDraft(
+            adminActor,
+            unpublished,
+            onlyDraft.version
+          );
+          await deleteOfficeProductDraft(
+            adminActor,
+            unpublished,
+            onlyDraft.version
+          );
           assert.equal(await officeProduct(unpublished), null);
           assert.equal(
             await localMedia.read('products', unpublishedPhoto),
             null
           );
           assert.equal(
-            (await saveOfficeProduct(4, onlyDraft.data)) > unpublished,
+            (await saveOfficeProduct(adminActor, onlyDraft.data)) > unpublished,
             true
           );
 
           const privatePhoto = await localMedia.write('products', webp);
-          await changeOfficeGallery(1, 4, {
+          await changeOfficeGallery(1, adminActor, {
             append: { path: privatePhoto, alt: null },
           });
           const draft = await officeProduct(1);
           assert.ok(draft?.draft);
           await assert.rejects(
-            deleteOfficeProductDraft(4, 1, published.version),
+            deleteOfficeProductDraft(adminActor, 1, published.version),
             /Черновик изменился/
           );
-          await deleteOfficeProductDraft(4, 1, draft.version);
+          await deleteOfficeProductDraft(adminActor, 1, draft.version);
           const restored = await officeProduct(1);
           assert.ok(restored);
           assert.equal(restored.draft, null);
@@ -1140,7 +1230,7 @@ test(
             assert.equal((await getMedia(path)).status, 200);
           await assert.rejects(
             saveOfficeProduct(
-              4,
+              adminActor,
               draft.data,
               1,
               draft.version,
@@ -1150,18 +1240,18 @@ test(
             /Черновик изменился/
           );
 
-          await archiveOfficeProduct(4, 1, true);
+          await archiveOfficeProduct(adminActor, 1, true);
           const archived = await officeProduct(1);
           assert.ok(archived?.product.deletedAt);
           await saveOfficeProduct(
-            4,
+            adminActor,
             { ...archived.data, name: 'Правка архива' },
             1,
             archived.version
           );
           const archivedDraft = await officeProduct(1);
           assert.ok(archivedDraft?.draft);
-          await deleteOfficeProductDraft(4, 1, archivedDraft.version);
+          await deleteOfficeProductDraft(adminActor, 1, archivedDraft.version);
           assert.deepEqual(
             (await officeProduct(1))?.product.deletedAt,
             archived.product.deletedAt
@@ -1170,7 +1260,7 @@ test(
             await productCatalogRepository.findBySlug('test-model'),
             undefined
           );
-          await archiveOfficeProduct(4, 1, false);
+          await archiveOfficeProduct(adminActor, 1, false);
         });
 
         const snapshot = await localMedia.write('reviews', webp);
@@ -1214,6 +1304,32 @@ test(
         await assert.rejects(
           manageReview(adminToken, unconsentedReview.id, 'publish'),
           /действующее согласие/
+        );
+        await mediaTest.test(
+          'moderation and the ready queue reject a whitespace-only review name',
+          async () => {
+            const { reviewRows } =
+              await import('../infra/office/reviews.queries');
+            await sql('UPDATE reviews SET name = $1 WHERE id = $2', [
+              ' \t ',
+              purchaseReview.id,
+            ]);
+            try {
+              const { rows } = await reviewRows({}, purchaseReview.id);
+              assert.equal(rows[0]?.canPublish, false);
+              const ready = await reviewRows({ publication: 'ready' });
+              assert.ok(!ready.rows.some(({ id }) => id === purchaseReview.id));
+              await assert.rejects(
+                manageReview(adminToken, purchaseReview.id, 'publish'),
+                /действующее согласие/
+              );
+            } finally {
+              await sql('UPDATE reviews SET name = $1 WHERE id = $2', [
+                review.name,
+                purchaseReview.id,
+              ]);
+            }
+          }
         );
         const [savedConsent] = (
           await sql(
@@ -1279,6 +1395,7 @@ test(
         );
         const {
           saveOfficeDocument,
+          deleteOfficeDocumentDraft,
           publishOfficeDocument,
           getOfficeDocumentRevision,
           listOfficeDocumentRevisions,
@@ -1291,7 +1408,7 @@ test(
           db,
           'consent'
         ).createDraft('Текст черновика');
-        await saveOfficeDocument(4, 'consent', 'Изменённый текст', {
+        await saveOfficeDocument(adminActor, 'consent', 'Изменённый текст', {
           id: draft.id,
           previousText: draft.text,
         });
@@ -1306,18 +1423,24 @@ test(
           toLength: 'Изменённый текст'.length,
         });
         await assert.rejects(
-          publishOfficeDocument(4, 'consent', draft.id, draft.text, false),
+          publishOfficeDocument(
+            adminActor,
+            'consent',
+            draft.id,
+            draft.text,
+            false
+          ),
           { message: /Загрузите актуальные данные/, reload: true }
         );
         const published = await publishOfficeDocument(
-          4,
+          adminActor,
           'consent',
           draft.id,
           'Изменённый текст',
           false
         );
         const restored = await publishOfficeDocument(
-          4,
+          adminActor,
           'consent',
           1,
           'Test consent',
@@ -1344,6 +1467,54 @@ test(
           'Изменённый текст'
         );
         await mediaTest.test(
+          'document draft deletion rejects stale or published revisions and audits once',
+          async () => {
+            const documents = new LegalDocumentRepository(db, 'consent');
+            const draft = await documents.createDraft('Текст для удаления');
+            const updatedText = 'Изменённый черновик для удаления';
+            await saveOfficeDocument(adminActor, 'consent', updatedText, {
+              id: draft.id,
+              previousText: draft.text,
+            });
+            for (const revision of [draft, published, restored]) {
+              await assert.rejects(
+                deleteOfficeDocumentDraft(
+                  adminActor,
+                  'consent',
+                  revision.id,
+                  revision.text
+                ),
+                { reload: true }
+              );
+            }
+            assert.equal((await documents.find(draft.id))?.text, updatedText);
+
+            const remove = () =>
+              deleteOfficeDocumentDraft(
+                adminActor,
+                'consent',
+                draft.id,
+                updatedText
+              );
+            await Promise.all([remove(), remove()]);
+            assert.equal(await documents.find(draft.id), undefined);
+            assert.equal((await documents.findCurrent())?.id, restored.id);
+            assert.equal(
+              (await documents.find(published.id))?.text,
+              published.text
+            );
+            const audit = await auditRows({
+              auditEntity: 'document',
+              operation: 'deleteDocumentDraft',
+              objectId: String(draft.id),
+            });
+            assert.deepEqual(
+              audit.rows.map(({ entry }) => entry.change),
+              [{ kind: 'consent' }]
+            );
+          }
+        );
+        await mediaTest.test(
           'document publication rejects a stale comparison and preserves the other draft',
           async () => {
             const documents = new LegalDocumentRepository(db, 'consent');
@@ -1354,7 +1525,7 @@ test(
             const results = await Promise.allSettled(
               drafts.map(({ id, text }) =>
                 publishOfficeDocument(
-                  4,
+                  adminActor,
                   'consent',
                   id,
                   text,
@@ -1382,7 +1553,7 @@ test(
             assert.equal((await documents.findCurrent())?.id, winner.id);
             assert.equal((await documents.find(stale.id))?.publishedAt, null);
             const retry = await publishOfficeDocument(
-              4,
+              adminActor,
               'consent',
               stale.id,
               stale.text,
@@ -1406,7 +1577,7 @@ test(
             draft.id,
           ]);
           await publishOfficeDocument(
-            4,
+            adminActor,
             kind,
             draft.id,
             'Исправленный черновик',
@@ -2212,7 +2383,7 @@ test(
           commitArchive.resolve();
           await markedArchived;
           waitForLookup.mock.restore();
-          await archiveOfficeProduct(4, 1, false);
+          await archiveOfficeProduct(adminActor, 1, false);
         }
 
         const productLocked = Promise.withResolvers<void>();
@@ -2242,7 +2413,7 @@ test(
               error instanceof Error &&
               (error.cause as { code?: string } | undefined)?.code === '55P03'
           );
-          archiving = archiveOfficeProduct(4, 1, true);
+          archiving = archiveOfficeProduct(adminActor, 1, true);
           commitRequest.resolve();
           const response = await posting;
           assert.equal(response.status, 201);
@@ -2262,7 +2433,7 @@ test(
           commitRequest.resolve();
           await posting;
           await archiving;
-          await archiveOfficeProduct(4, 1, false);
+          await archiveOfficeProduct(adminActor, 1, false);
         }
       }
     );

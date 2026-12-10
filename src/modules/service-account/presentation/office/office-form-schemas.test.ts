@@ -8,7 +8,8 @@ import {
   parseOfficeDocumentComparisonSearch,
   parseOfficeSearch,
 } from './search-params';
-import { officeClientPath, officeReturnHref } from '../../domain/office-search';
+import { officeReturnHref } from '@/shared/domain/office-search';
+import { officeClientPath } from '../../domain/office-request';
 import {
   officeAccountSearchSchema,
   requestAccountSearchSchema,

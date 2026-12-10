@@ -3,10 +3,7 @@ import Link from 'next/link';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { reviewModerationSnapshot } from '@/modules/reviews/application/review-publication';
 import { publicReviewView } from '@/modules/reviews/domain/public-review-view';
-import {
-  hasNamedReviewConsent,
-  hasReviewPublicationConsent,
-} from '@/modules/reviews/domain/review-consent';
+import { hasReviewPublicationConsent } from '@/modules/reviews/domain/review-consent';
 import { ReviewCard } from '@/modules/reviews/presentation/components/ReviewCard';
 import {
   ActionField,
@@ -118,10 +115,7 @@ export function OfficeReviewCard({
       review.consentVersion,
       review.publicationConsent
     );
-  const canPublish =
-    hasConsentRecord &&
-    Boolean(author) &&
-    hasNamedReviewConsent(review.consentVersion, review.publicationConsent);
+  const { canPublish } = review;
 
   const publication = review.publicationConsent?.author;
   const accepted = review.status === 'accepted';

@@ -1,15 +1,5 @@
 import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
-import {
-  and,
-  asc,
-  count,
-  eq,
-  gte,
-  inArray,
-  isNotNull,
-  lt,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, count, eq, gte, isNotNull, lt, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import {
   equipmentTable,
@@ -27,15 +17,19 @@ import {
   dayStart,
   officeDateRangeError,
 } from '../../domain/office-date';
-import { type Search } from '@/modules/service-account/domain/office-search';
+import { type Search } from '@/shared/domain/office-search';
 import { requestFilters, overdue, unassigned } from './request-filters';
-import { pendingConfirmation, clarifyVisit } from './visit-filters';
+import {
+  activeVisit,
+  pendingConfirmation,
+  clarifyVisit,
+} from './visit-filters';
 import { pastService } from './equipment.queries';
 import { pendingReview } from './reviews.queries';
 import { failedManual } from './notification-filters';
 import { visitRows } from './visits.queries';
 
-export function dashboardPeriod(search: Search, now = new Date()) {
+function dashboardPeriod(search: Search, now = new Date()) {
   const today = moscowDate(now);
   const until = parseOfficeDate(search.to) ?? today;
   const from = parseOfficeDate(search.from) ?? addDays(until, -29);
@@ -197,7 +191,7 @@ export function officeDashboardResources(
         .where(
           and(
             gte(visitsTable.startsAt, dayStart(addDays(today, 1))),
-            inArray(visitsTable.status, ['scheduled', 'confirmed'])
+            activeVisit
           )
         )
         .orderBy(asc(visitsTable.startsAt))

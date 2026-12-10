@@ -24,10 +24,7 @@ import {
   normalizeRequestQueueFilters,
   requestSources,
 } from '../../domain/office-request';
-import {
-  type Search,
-  integer,
-} from '@/modules/service-account/domain/office-search';
+import { type Search, integer } from '@/shared/domain/office-search';
 import { phoneDigits, escapeSearch } from './search-sql';
 
 const open = notInArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES]);

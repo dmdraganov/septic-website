@@ -2,7 +2,6 @@ import { event } from './office-request-state';
 import { OfficeError, staffRoles } from '@/shared/domain/office-operation';
 import { officeAudit } from '@/shared/infra/db/office-operation';
 import { eq, sql } from 'drizzle-orm';
-import { AuthError } from '@/modules/auth/domain/auth-error';
 import { type DbClient } from '@/shared/infra/db/db';
 import {
   requestsTable,
@@ -22,12 +21,6 @@ export async function processStaffCommand(
   command: OfficeCommand<'role'>,
   now: Date
 ): Promise<OfficeCommandResult> {
-  const [actor] = await tx
-    .select({ role: rolesTable.name })
-    .from(usersTable)
-    .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
-    .where(eq(usersTable.id, actorId));
-  if (actor?.role !== 'admin') throw new AuthError('forbidden');
   const [previous] = await tx
     .select({ id: usersTable.id, role: rolesTable.name })
     .from(usersTable)

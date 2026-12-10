@@ -4,7 +4,6 @@ import { and, DrizzleQueryError, eq, sql } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import {
   type CreateUserDto,
-  type FindUserOptions,
   type UpdateUserDto,
   createUserSchema,
   updateUserSchema,
@@ -44,32 +43,6 @@ export class UserRepository {
       .insert(usersTable)
       .values(createUserSchema.parse(input))
       .returning({ id: usersTable.id });
-  }
-
-  async findAll({
-    filters,
-    pagination,
-    sort = { field: 'createdAt', direction: 'desc' },
-  }: FindUserOptions = {}) {
-    const search = filters?.search?.trim().replace(/[\\%_]/g, '\\$&');
-    const match = { ilike: `%${search}%` };
-
-    return this.db.query.users.findMany({
-      ...userSelection,
-      where: {
-        ...(filters?.roleId !== undefined && { roleId: filters.roleId }),
-        ...(search && {
-          OR: [
-            { name: match },
-            { surname: match },
-            { patronymic: match },
-            { email: match },
-          ],
-        }),
-      },
-      orderBy: { [sort.field]: sort.direction, id: sort.direction },
-      ...pagination,
-    });
   }
 
   async findById(id: number) {
@@ -167,13 +140,6 @@ export class UserRepository {
       })
       .where(matchAuthVersion(id, authVersion))
       .returning({ authVersion: usersTable.authVersion });
-  }
-
-  async delete(id: number) {
-    return this.db
-      .delete(usersTable)
-      .where(eq(usersTable.id, id))
-      .returning({ id: usersTable.id });
   }
 }
 

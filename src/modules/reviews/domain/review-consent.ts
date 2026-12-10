@@ -1,6 +1,6 @@
 import z from 'zod';
 
-export const legacyReviewConsentVersion = '1';
+const legacyReviewConsentVersion = '1';
 export const reviewConsentVersion = '2';
 
 export const reviewPublicationIdentitySchema = z.object({
@@ -22,7 +22,7 @@ export const standardReviewPublication = {
   conditions: '',
 } as const;
 
-export type ReviewPublicationAuthor = ReviewPublicationIdentity & {
+type ReviewPublicationAuthor = ReviewPublicationIdentity & {
   showName: boolean;
   showPhoto: boolean;
   restrictReuse?: boolean;
@@ -46,15 +46,4 @@ export function hasReviewPublicationConsent(
   )
     return true;
   return version === reviewConsentVersion && consent !== null;
-}
-
-export function hasNamedReviewConsent(
-  version: string | null,
-  consent: ReviewPublicationConsent | null
-) {
-  return (
-    hasReviewPublicationConsent(version, consent) &&
-    consent?.author?.showName === true &&
-    consent.author.showPhoto === true
-  );
 }

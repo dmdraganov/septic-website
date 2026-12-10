@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { OfficeForm } from '../OfficeForm';
+import { moscowTime } from '../../../domain/office-date';
 import { clock, compactDay, when } from '../office-ui';
 import { scheduleVisit } from './visit-actions';
 import { visitFormTimes } from './visit-schedule-form';
@@ -34,8 +35,9 @@ export function VisitScheduleForm({
                 ...fields,
                 ...visitFormTimes(fields),
               };
-              const start = new Date(startsAt + '+03:00');
-              const end = new Date(endsAt + '+03:00');
+              if (!startsAt || !endsAt) return;
+              const start = moscowTime(startsAt);
+              const end = moscowTime(endsAt);
               if (
                 visit.startsAt.getTime() === start.getTime() &&
                 visit.endsAt?.getTime() === end.getTime()

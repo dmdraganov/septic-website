@@ -4,7 +4,7 @@ import {
   officePageSizes,
   type Search,
   integer,
-} from '@/modules/service-account/domain/office-search';
+} from '../../domain/office-search';
 
 export interface OfficePage {
   page: number;

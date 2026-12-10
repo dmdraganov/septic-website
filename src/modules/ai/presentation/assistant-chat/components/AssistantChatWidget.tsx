@@ -1,14 +1,23 @@
 import { Modal } from '@/shared/presentation/components/Modal';
 import { MessageCircle, Waves } from 'lucide-react';
+import { catchError } from 'next/error';
+import { lazy, Suspense } from 'react';
 import { useAssistantChat } from '../hooks/useAssistantChat';
 import { useChatViewport } from '../hooks/chat-view';
-import { AssistantChatComposer } from './AssistantChatComposer';
-import { AssistantChatHistory } from './AssistantChatHistory';
-import { AssistantChatReset } from './AssistantChatReset';
+import { loadAssistantChatContent } from '../lib/load-chat-content';
 import shellStyles from '../styles/shell.module.css';
+import { AssistantChatReset } from './AssistantChatReset';
+import { AssistantChatSkeleton } from './AssistantChatSkeleton';
+
+const AssistantChatContent = lazy(loadAssistantChatContent);
+const AssistantChatBoundary = catchError(() => (
+  <p className="p-6" role="alert">
+    Не удалось загрузить чат. Обновите страницу и попробуйте снова.
+  </p>
+));
 
 export function AssistantChatWidget() {
-  const { open, close, panel, announcement, openAssistantChat } =
+  const { open, close, panel, openAssistantChat, preloadAssistantChat } =
     useAssistantChat();
   useChatViewport(open, panel);
 
@@ -22,6 +31,8 @@ export function AssistantChatWidget() {
         title="ИИ-консультант"
         aria-haspopup="dialog"
         aria-expanded={open}
+        onMouseEnter={preloadAssistantChat}
+        onFocus={preloadAssistantChat}
         onClick={(event) => openAssistantChat(undefined, event.currentTarget)}
       >
         <MessageCircle size={22} aria-hidden="true" />
@@ -48,16 +59,11 @@ export function AssistantChatWidget() {
             </div>
             <AssistantChatReset />
           </header>
-          <AssistantChatHistory />
-          <div
-            className="sr-only"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            {announcement}
-          </div>
-          <AssistantChatComposer />
+          <AssistantChatBoundary>
+            <Suspense fallback={<AssistantChatSkeleton />}>
+              <AssistantChatContent />
+            </Suspense>
+          </AssistantChatBoundary>
         </div>
       </Modal>
     </>

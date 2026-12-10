@@ -16,7 +16,7 @@ import {
 } from './OfficeFilterBar';
 import Link from 'next/link';
 import { CalendarDays, ChevronRight, ClipboardPlus, Phone } from 'lucide-react';
-import { addDays, dayStart } from '../../domain/office-date';
+import { addDays, dayStart, firstDayOfWeek } from '../../domain/office-date';
 import { moscowDate } from '../../domain/service-account';
 import {
   officeDashboard,
@@ -27,7 +27,7 @@ import {
   staffDirectory,
 } from '../../infra/office/lookups.queries';
 import { sources } from './labels';
-import { type Search } from '@/modules/service-account/domain/office-search';
+import { type Search } from '@/shared/domain/office-search';
 import { closeReasons } from '../../domain/office-request';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeDateField } from './OfficeDateField';
@@ -112,11 +112,6 @@ function periodLabel(start: string, end: string, includeYear = false) {
       ? calendarDate
       : compactDay;
   return formatter.formatRange(dayStart(start), dayStart(end));
-}
-
-function firstDayOfWeek(day: string) {
-  const weekday = new Date(day + 'T12:00:00Z').getUTCDay();
-  return addDays(day, -((weekday + 6) % 7));
 }
 
 export function DashboardContent({

@@ -10,10 +10,14 @@ import type { CatalogOption } from '@/modules/products/presentation/ui/model/cat
 import { type AssistantHandoff } from '@/modules/requests/presentation/ui/model/request';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { DEFAULT_TOPIC } from '../data/start-choices';
+import {
+  loadAssistantChatContent,
+  loadAssistantChatMarkdown,
+} from '../lib/load-chat-content';
 import { messageText, PREPARING_REPLY } from '../lib/messages';
 import { requestAssistantHandoff } from '../lib/handoff';
 import { useChatScroll } from './chat-view';
@@ -33,9 +37,23 @@ const transport = new DefaultChatTransport({
   }),
 });
 
-export function useAssistantChatState(currentProduct?: CatalogOption) {
+function preloadAssistantChat() {
+  void loadAssistantChatContent().catch(() => undefined);
+}
+
+export function useAssistantChatState(pathname: string) {
   const dispatch = useRequestDispatch();
   const { load } = usePublicRequestOptions();
+  const [pageProduct, setPageProduct] = useState<CatalogOption>();
+  const currentProduct =
+    pageProduct && pathname === `/products/${pageProduct.slug}`
+      ? pageProduct
+      : undefined;
+  const registerProduct = useCallback((product: CatalogOption) => {
+    setPageProduct(product);
+    return () =>
+      setPageProduct((current) => (current === product ? undefined : current));
+  }, []);
   const [open, setOpen] = useState(false);
   const [isPreparingHandoff, setIsPreparingHandoff] = useState(false);
   const handoffRequest = useRef<symbol | null>(null);
@@ -57,7 +75,7 @@ export function useAssistantChatState(currentProduct?: CatalogOption) {
   const hasMessages = messages.length > 0;
   const isBusy = status === 'submitted' || status === 'streaming';
   const pendingHandoff = useRef<AssistantHandoff | null>(null);
-  const { scroll, onHistoryScroll, followReply } = useChatScroll(
+  const { history, historyRef, onHistoryScroll, followReply } = useChatScroll(
     open,
     messages,
     status
@@ -89,6 +107,7 @@ export function useAssistantChatState(currentProduct?: CatalogOption) {
   const submitMessage = (text: string) => {
     followReply();
     setAnnouncement(PREPARING_REPLY);
+    void loadAssistantChatMarkdown().catch(() => undefined);
     void chat.sendMessage({ text });
   };
 
@@ -99,7 +118,6 @@ export function useAssistantChatState(currentProduct?: CatalogOption) {
     // Modal restores focus to the element focused before it opens.
     if (!open) trigger?.focus({ preventScroll: true });
     setOpen(true);
-    void load();
     if (product && !isBusy && !handoffRequest.current) {
       setModel(product);
       setTopic(REQUEST_TOPICS.purchase);
@@ -115,7 +133,7 @@ export function useAssistantChatState(currentProduct?: CatalogOption) {
     messageForm.reset();
     if (window.matchMedia('(min-width: 768px)').matches) field.current?.focus();
     else if (document.activeElement !== field.current)
-      scroll.current?.focus({ preventScroll: true });
+      history?.focus({ preventScroll: true });
   };
 
   const reset = async () => {
@@ -172,6 +190,7 @@ export function useAssistantChatState(currentProduct?: CatalogOption) {
 
   return {
     currentProduct,
+    registerProduct,
     open,
     messageForm,
     model,
@@ -182,11 +201,12 @@ export function useAssistantChatState(currentProduct?: CatalogOption) {
     error,
     isBusy,
     isPreparingHandoff,
-    scroll,
+    historyRef,
     onHistoryScroll,
     panel,
     field,
     openAssistantChat,
+    preloadAssistantChat,
     close: () => {
       clearHandoff();
       setOpen(false);

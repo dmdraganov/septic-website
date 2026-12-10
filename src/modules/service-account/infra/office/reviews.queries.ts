@@ -5,14 +5,16 @@ import {
   requestsTable,
   reviewsTable,
 } from '@/shared/infra/db/schema';
+import { integer, type Search } from '@/shared/domain/office-search';
 import {
-  integer,
-  type Search,
-} from '@/modules/service-account/domain/office-search';
-import { totalRows, paginateOffice, rowTotal } from './pagination';
+  totalRows,
+  paginateOffice,
+  rowTotal,
+} from '@/shared/infra/db/office-pagination';
 
 import { escapeSearch } from './search-sql';
 import {
+  canPublishReview,
   publicReview,
   readyForPublication,
 } from '@/modules/reviews/infra/repositories/public-review.queries';
@@ -40,6 +42,7 @@ export function reviewRows(search: Search, id?: string) {
         consentAt: reviewsTable.publicationConsentAt,
         revokedAt: reviewsTable.publicationRevokedAt,
         consentVersion: reviewsTable.publicationConsentVersion,
+        canPublish: canPublishReview,
         publicationConsent: reviewsTable.publicationConsent,
         publicationDocumentId: reviewsTable.publicationConsentDocumentId,
         model: productsTable.name,

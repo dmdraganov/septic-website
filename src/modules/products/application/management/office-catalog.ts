@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import {
+  checkActorRole,
+  type RoleActor,
+} from '@/modules/auth/application/check-actor-role';
 import { db, type DbClient } from '@/shared/infra/db/db';
 import {
   productDraftsTable,
@@ -18,6 +22,7 @@ import {
 import { removeUnreferencedMedia } from '@/shared/infra/media/media-bindings';
 import { ProductGalleryFullError } from '../../domain/gallery-error';
 import { moveGalleryImage } from '../../domain/move-gallery-image';
+import { publicProduct } from '../../infra/product-visibility';
 
 export async function officeProduct(id: number, client: DbClient = db) {
   const [row] = await client
@@ -83,10 +88,7 @@ export function officeProducts({
           ? sql`position(lower(${term}) in lower(${productsTable.name})) > 0 or position(lower(${term}) in lower(${productDraftsTable.data}->>'name')) > 0`
           : undefined,
         publication === 'published'
-          ? and(
-              isNotNull(productsTable.publishedAt),
-              isNull(productsTable.deletedAt)
-            )
+          ? publicProduct(productsTable)
           : publication === 'archived'
             ? isNotNull(productsTable.deletedAt)
             : publication === 'unpublished'
@@ -103,7 +105,7 @@ export function officeProducts({
 }
 
 export async function saveOfficeProduct(
-  actorId: number,
+  actor: RoleActor,
   data: CreateProductDto,
   id?: number,
   expectedVersion = 0,
@@ -112,10 +114,11 @@ export async function saveOfficeProduct(
   initialImage?: { path: string; alt: string | null; digest: string }
 ) {
   return db.transaction(async (tx) => {
+    await checkActorRole(tx, actor, ['admin']);
     if (!id) {
       const result = await runOfficeCommandOnce(
         tx,
-        actorId,
+        actor.id,
         key,
         {
           operation: 'newProduct',
@@ -136,7 +139,7 @@ export async function saveOfficeProduct(
               ? [{ path: initialImage.path, alt: initialImage.alt }]
               : [],
           });
-          await officeAudit(tx, actorId, 'productDraft', product.id, {
+          await officeAudit(tx, actor.id, 'productDraft', product.id, {
             from: null,
             to: data,
           });
@@ -172,7 +175,7 @@ export async function saveOfficeProduct(
       .insert(productDraftsTable)
       .values({ productId: id, ...draft })
       .onConflictDoUpdate({ target: productDraftsTable.productId, set: draft });
-    await officeAudit(tx, actorId, 'productDraft', id, {
+    await officeAudit(tx, actor.id, 'productDraft', id, {
       from: current.data,
       to: data,
     });
@@ -182,7 +185,7 @@ export async function saveOfficeProduct(
 
 export async function changeOfficeGallery(
   id: number,
-  actorId: number,
+  actor: RoleActor,
   change:
     | { append: { path: string; alt: string | null } }
     | { index: number; operation: 'up' | 'down' | 'remove'; version: number }
@@ -195,6 +198,7 @@ export async function changeOfficeGallery(
       }
 ) {
   const result = await db.transaction(async (tx) => {
+    await checkActorRole(tx, actor, ['admin']);
     await tx
       .select({ id: productsTable.id })
       .from(productsTable)
@@ -242,7 +246,7 @@ export async function changeOfficeGallery(
       .insert(productDraftsTable)
       .values({ productId: id, ...draft })
       .onConflictDoUpdate({ target: productDraftsTable.productId, set: draft });
-    await officeAudit(tx, actorId, 'productGallery', id, {
+    await officeAudit(tx, actor.id, 'productGallery', id, {
       from: current.images,
       to: images,
     });
@@ -272,12 +276,13 @@ export function productPreviewSignature(
 }
 
 export async function publishOfficeProduct(
-  actorId: number,
+  actor: RoleActor,
   id: number,
   expectedVersion: number,
   fingerprint: string
 ) {
   const { slug, removed } = await db.transaction(async (tx) => {
+    await checkActorRole(tx, actor, ['admin']);
     await tx
       .select({ id: productsTable.id })
       .from(productsTable)
@@ -320,7 +325,7 @@ export async function publishOfficeProduct(
     await tx
       .delete(productDraftsTable)
       .where(eq(productDraftsTable.productId, id));
-    await officeAudit(tx, actorId, 'publishProduct', id, {
+    await officeAudit(tx, actor.id, 'publishProduct', id, {
       from: {
         data: createProductSchema.parse(current.product),
         publishedAt: current.product.publishedAt,
@@ -342,11 +347,12 @@ export async function publishOfficeProduct(
 }
 
 export async function deleteOfficeProductDraft(
-  actorId: number,
+  actor: RoleActor,
   id: number,
   expectedVersion: number
 ) {
   const paths = await db.transaction(async (tx) => {
+    await checkActorRole(tx, actor, ['admin']);
     await tx
       .select({ id: productsTable.id })
       .from(productsTable)
@@ -381,7 +387,7 @@ export async function deleteOfficeProductDraft(
         })
         .where(eq(productsTable.id, id));
     }
-    await officeAudit(tx, actorId, 'deleteProductDraft', id, {
+    await officeAudit(tx, actor.id, 'deleteProductDraft', id, {
       from: { ...current.data, images: current.images },
       to: null,
       removedProduct,
@@ -394,11 +400,12 @@ export async function deleteOfficeProductDraft(
 }
 
 export async function archiveOfficeProduct(
-  actorId: number,
+  actor: RoleActor,
   id: number,
   archive: boolean
 ) {
   return db.transaction(async (tx) => {
+    await checkActorRole(tx, actor, ['admin']);
     const [product] = await tx
       .select()
       .from(productsTable)
@@ -423,7 +430,7 @@ export async function archiveOfficeProduct(
       .update(productDraftsTable)
       .set({ version: sql`${productDraftsTable.version} + 1` })
       .where(eq(productDraftsTable.productId, id));
-    await officeAudit(tx, actorId, 'archiveProduct', id, {
+    await officeAudit(tx, actor.id, 'archiveProduct', id, {
       from: archive ? 'published' : 'archived',
       to: archive ? 'archived' : 'published',
     });

@@ -11,7 +11,7 @@ import {
   notificationDeliveries,
   notificationQueueHealth,
 } from '../../../infra/office/notifications.queries';
-import { type Search } from '@/modules/service-account/domain/office-search';
+import { type Search } from '@/shared/domain/office-search';
 import {
   DataTable,
   Empty,

@@ -3,7 +3,7 @@ import { consentSchema } from '@/modules/legal-documents/domain/consent-schema';
 
 import { phoneSchema } from '@/shared/domain/phone';
 
-export const requestDraftSchema = z.object({
+const requestDraftSchema = z.object({
   name: z
     .string()
     .trim()

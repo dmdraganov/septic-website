@@ -1,10 +1,8 @@
-import type { DbQueryOptions } from '@/shared/infra/db/model/query-options';
 import { usersTable } from '@/shared/infra/db/schema';
-import { createInsertSchema, createSelectSchema } from 'drizzle-orm/zod';
+import { createInsertSchema } from 'drizzle-orm/zod';
 import z from 'zod';
 import { cyrillicNameSchema } from '@/shared/domain/person-name';
 import { phoneSchema } from '@/shared/domain/phone';
-import { roleSchema } from './role';
 
 export const userColumns = {
   id: true,
@@ -21,10 +19,6 @@ export const userColumns = {
   createdAt: true,
   updatedAt: true,
 } as const;
-
-export const userSchema = createSelectSchema(usersTable)
-  .pick(userColumns)
-  .extend({ role: roleSchema });
 
 export const createUserSchema = createInsertSchema(usersTable, {
   name: (schema) => schema.pipe(cyrillicNameSchema('имя').min(1)),
@@ -48,15 +42,5 @@ export const updateUserSchema = createUserSchema
     }
   );
 
-export type User = z.infer<typeof userSchema>;
 export type CreateUserDto = z.infer<typeof createUserSchema>;
 export type UpdateUserDto = z.infer<typeof updateUserSchema>;
-
-type UserQueryOptions = DbQueryOptions<
-  { search?: string; roleId?: number },
-  'id' | 'name' | 'email' | 'createdAt'
->;
-
-export type FindUserOptions = Omit<UserQueryOptions, 'pagination'> & {
-  pagination?: UserQueryOptions['pagination'];
-};

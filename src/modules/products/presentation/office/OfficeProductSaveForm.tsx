@@ -1,14 +1,14 @@
 'use client';
 
 import type { ComponentProps } from 'react';
-import { OfficeForm } from '@/modules/service-account/presentation/office/OfficeForm';
+import { OfficeProductForm } from './OfficeProductForm';
 import type { FormActionResult } from '@/shared/presentation/components/forms/form-action';
 import { officeImageFormSchema } from '@/modules/products/domain/office-image-form';
 
 export function OfficeProductSaveForm({
   action,
   ...props
-}: ComponentProps<typeof OfficeForm>) {
+}: ComponentProps<typeof OfficeProductForm>) {
   async function save(data: FormData): Promise<FormActionResult> {
     const file = data.get('file');
     if (!(file instanceof File) || (!file.name && !file.size)) {
@@ -47,5 +47,5 @@ export function OfficeProductSaveForm({
     }
     return result;
   }
-  return <OfficeForm {...props} action={save} />;
+  return <OfficeProductForm {...props} action={save} />;
 }

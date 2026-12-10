@@ -19,6 +19,8 @@ pool.on('error', (error) => logUnexpectedError('postgres.idle', error));
 
 export const db = drizzle({ client: pool, relations });
 
-type TransactionClient = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type TransactionClient = Parameters<
+  Parameters<typeof db.transaction>[0]
+>[0];
 
 export type DbClient = typeof db | TransactionClient;

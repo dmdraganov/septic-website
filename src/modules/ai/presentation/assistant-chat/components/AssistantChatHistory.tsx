@@ -1,9 +1,19 @@
 import { type UIMessage } from 'ai';
-import { Streamdown } from 'streamdown';
+import { lazy, Suspense, type ComponentProps, type ComponentType } from 'react';
+import type { Streamdown } from 'streamdown';
 import { useAssistantChat } from '../hooks/useAssistantChat';
+import { loadAssistantChatMarkdown } from '../lib/load-chat-content';
 import { messageText, PREPARING_REPLY } from '../lib/messages';
 import { AssistantChatWelcome } from './AssistantChatWelcome';
 import historyStyles from '../styles/history.module.css';
+
+type MarkdownProps = ComponentProps<typeof Streamdown>;
+
+const AssistantChatMarkdown = lazy<ComponentType<MarkdownProps>>(() =>
+  loadAssistantChatMarkdown().catch(() => ({
+    default: ({ children }: { children?: string }) => <p>{children}</p>,
+  }))
+);
 
 function AssistantChatMessage({
   message,
@@ -28,15 +38,17 @@ function AssistantChatMessage({
         </span>
       )}
       {isAssistant ? (
-        <Streamdown
-          className={historyStyles.assistantChatMarkdown}
-          controls={false}
-          tableMaxHeight={0}
-          isAnimating={isAnimating}
-          skipHtml
-        >
-          {text}
-        </Streamdown>
+        <Suspense fallback={<p>{text}</p>}>
+          <AssistantChatMarkdown
+            className={historyStyles.assistantChatMarkdown}
+            controls={false}
+            tableMaxHeight={0}
+            isAnimating={isAnimating}
+            skipHtml
+          >
+            {text}
+          </AssistantChatMarkdown>
+        </Suspense>
       ) : (
         <p>{text}</p>
       )}
@@ -51,7 +63,7 @@ export function AssistantChatHistory() {
     status,
     isBusy,
     error,
-    scroll,
+    historyRef,
     onHistoryScroll,
     retry,
     reset,
@@ -69,45 +81,49 @@ export function AssistantChatHistory() {
   return (
     <div
       className={historyStyles.assistantChatHistory}
-      ref={scroll}
+      ref={historyRef}
       onScroll={onHistoryScroll}
       role="region"
       aria-label="История диалога"
       tabIndex={0}
     >
-      {model && (
-        <p className={historyStyles.assistantChatContext}>
-          О модели {model.name}
-        </p>
-      )}
-      {!messages.length ? (
-        <AssistantChatWelcome />
-      ) : (
-        messages.map((message) => (
-          <AssistantChatMessage
-            key={message.id}
-            message={message}
-            isAnimating={status === 'streaming' && message.id === lastMessageId}
-          />
-        ))
-      )}
-      {isBusy && (
-        <p className={historyStyles.assistantChatHistoryNote} role="status">
-          {status === 'submitted' ? PREPARING_REPLY : 'Пишу ответ…'}
-        </p>
-      )}
-      {error && (
-        <div className={historyStyles.assistantChatError}>
-          <p role="alert">{errorMessage}</p>
-          <button
-            className="text-button"
-            type="button"
-            onClick={errorStatus === 413 ? reset : retry}
-          >
-            {errorStatus === 413 ? 'Начать новый диалог' : 'Повторить запрос'}
-          </button>
-        </div>
-      )}
+      <div>
+        {model && (
+          <p className={historyStyles.assistantChatContext}>
+            О модели {model.name}
+          </p>
+        )}
+        {!messages.length ? (
+          <AssistantChatWelcome />
+        ) : (
+          messages.map((message) => (
+            <AssistantChatMessage
+              key={message.id}
+              message={message}
+              isAnimating={
+                status === 'streaming' && message.id === lastMessageId
+              }
+            />
+          ))
+        )}
+        {isBusy && (
+          <p className={historyStyles.assistantChatHistoryNote} role="status">
+            {status === 'submitted' ? PREPARING_REPLY : 'Пишу ответ…'}
+          </p>
+        )}
+        {error && (
+          <div className={historyStyles.assistantChatError}>
+            <p role="alert">{errorMessage}</p>
+            <button
+              className="text-button"
+              type="button"
+              onClick={errorStatus === 413 ? reset : retry}
+            >
+              {errorStatus === 413 ? 'Начать новый диалог' : 'Повторить запрос'}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

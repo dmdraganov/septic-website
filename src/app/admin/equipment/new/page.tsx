@@ -1,5 +1,5 @@
 import { OfficeNewEquipment } from '@/modules/service-account/presentation/office/equipment/OfficeEquipmentDetail';
-import { integer } from '@/modules/service-account/domain/office-search';
+import { integer } from '@/shared/domain/office-search';
 import { parseOfficeSearch } from '@/modules/service-account/presentation/office/search-params';
 import { requireOfficePage, type OfficePageProps } from '../../office-page';
 

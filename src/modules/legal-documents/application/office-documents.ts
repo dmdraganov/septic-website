@@ -1,4 +1,8 @@
 import { db } from '@/shared/infra/db/db';
+import {
+  checkActorRole,
+  type RoleActor,
+} from '@/modules/auth/application/check-actor-role';
 import { OfficeError } from '@/shared/domain/office-operation';
 import {
   officeAudit,
@@ -55,7 +59,7 @@ export async function compareOfficeDraft(
 }
 
 export async function saveOfficeDocument(
-  actorId: number,
+  actor: RoleActor,
   kind: LegalDocumentKind,
   text: string,
   {
@@ -66,16 +70,17 @@ export async function saveOfficeDocument(
 ) {
   assertDocumentText(text);
   return db.transaction(async (tx) => {
+    await checkActorRole(tx, actor, ['admin']);
     const documents = new LegalDocumentRepository(tx, kind);
     if (!id) {
       const result = await runOfficeCommandOnce(
         tx,
-        actorId,
+        actor.id,
         key,
         { operation: 'newDocument', kind, text },
         async () => {
           const draft = await documents.createDraft(text);
-          await officeAudit(tx, actorId, 'documentDraft', draft.id, {
+          await officeAudit(tx, actor.id, 'documentDraft', draft.id, {
             kind,
             from: null,
             to: text,
@@ -92,7 +97,7 @@ export async function saveOfficeDocument(
         true
       );
     if (previousText !== text)
-      await officeAudit(tx, actorId, 'documentDraft', document.id, {
+      await officeAudit(tx, actor.id, 'documentDraft', document.id, {
         kind,
         from: previousText ?? null,
         to: text,
@@ -101,8 +106,33 @@ export async function saveOfficeDocument(
   });
 }
 
+export async function deleteOfficeDocumentDraft(
+  actor: RoleActor,
+  kind: LegalDocumentKind,
+  id: number,
+  expectedText: string
+) {
+  await db.transaction(async (tx) => {
+    await checkActorRole(tx, actor, ['admin']);
+    const documents = new LegalDocumentRepository(tx, kind);
+    const deleted = await documents.deleteDraft(id, expectedText);
+    if (!deleted) {
+      if (await documents.find(id))
+        throw new OfficeError(
+          'Редакция изменилась. Загрузите актуальные данные перед удалением.',
+          true
+        );
+      return;
+    }
+
+    await officeAudit(tx, actor.id, 'deleteDocumentDraft', deleted.id, {
+      kind,
+    });
+  });
+}
+
 export async function publishOfficeDocument(
-  actorId: number,
+  actor: RoleActor,
   kind: LegalDocumentKind,
   id: number,
   expectedText: string,
@@ -111,11 +141,12 @@ export async function publishOfficeDocument(
   expectedCurrentId?: number | null
 ) {
   return db.transaction(async (tx) => {
+    await checkActorRole(tx, actor, ['admin']);
     const documents = new LegalDocumentRepository(tx, kind);
     const operation = restore ? 'restoreDocument' : 'publishDocument';
     const result = await runOfficeCommandOnce(
       tx,
-      actorId,
+      actor.id,
       key,
       { operation, kind, id, previewText: expectedText, expectedCurrentId },
       async () => {
@@ -140,9 +171,9 @@ export async function publishOfficeDocument(
           );
         }
         const document = restore
-          ? await documents.createPublished(selected.text, actorId)
-          : await documents.publishDraft(id, actorId);
-        await officeAudit(tx, actorId, operation, document.id, {
+          ? await documents.createPublished(selected.text, actor.id)
+          : await documents.publishDraft(id, actor.id);
+        await officeAudit(tx, actor.id, operation, document.id, {
           kind,
           from: id,
           to: document.id,

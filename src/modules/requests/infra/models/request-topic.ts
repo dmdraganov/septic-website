@@ -1,9 +1,4 @@
-import { requestTopicsTable } from '@/shared/infra/db/schema';
-import { createInsertSchema, createSelectSchema } from 'drizzle-orm/zod';
-import z from 'zod';
+import type { requestTopicsTable } from '@/shared/infra/db/schema';
 
-export const requestTopicSchema = createSelectSchema(requestTopicsTable);
-export const createRequestTopicSchema = createInsertSchema(requestTopicsTable);
-
-export type RequestTopic = z.infer<typeof requestTopicSchema>;
-export type CreateRequestTopicDto = z.infer<typeof createRequestTopicSchema>;
+export type RequestTopic = typeof requestTopicsTable.$inferSelect;
+export type CreateRequestTopicDto = typeof requestTopicsTable.$inferInsert;
