@@ -46,25 +46,22 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
   const at = (offset: number, time = '12:00') =>
     new Date(`${day(offset)}T${time}:00+03:00`);
   const locality = 'Истра';
-  const address = 'Демонстрационная улица, 10';
-  const address2 = 'Демонстрационная улица, 12';
+  const address = 'Сиреневая улица, 10';
+  const address2 = 'Луговая улица, 12';
   const guest = { name: 'Вера', phone: client.phone };
-  const request = createSeedRequestWriter(tx, {
-    ...demo,
-    textPrefix: 'Демо · ',
-  });
+  const request = createSeedRequestWriter(tx, demo);
 
   const incoming = await request(
     topic.selection,
     guest,
-    'Подбор для загородного дома',
+    'Подскажите, какую станцию выбрать для дачи на троих. Приезжаем с весны до осени.',
     now,
     { address, publicSubmissionId: demoSubmissionId }
   );
   const estimate = await request(
     topic.purchase,
     client,
-    'Согласование сметы на покупку и монтаж',
+    'Пришлите, пожалуйста, смету на ТАНОС 3 с доставкой и установкой. Подъезд к участку узкий.',
     at(-4),
     {
       status: 'in_progress',
@@ -81,7 +78,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
   const purchase = await request(
     topic.purchase,
     client,
-    'Подтверждённая покупка',
+    'Подтверждаю заказ ТАНОС 3. Доставку удобно принять в пятницу утром.',
     at(-26),
     {
       status: 'completed',
@@ -103,7 +100,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
         purchaseRequestId: purchase.id,
         locality,
         address,
-        serialNumber: 'DEMO-001',
+        serialNumber: 'TN-3-24081',
         installedOn: day(-16),
         nextServiceOn: day(5),
         createdAt: purchase.closedAt ?? now,
@@ -113,7 +110,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
         productId: tanos5Id,
         locality,
         address: address2,
-        serialNumber: 'DEMO-002',
+        serialNumber: 'TN-5-24126',
         installedOn: day(-180),
         nextServiceOn: day(-2),
         createdAt: at(-180),
@@ -128,7 +125,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
   const installation = await request(
     topic.installation,
     client,
-    'Монтаж и пусконаладка',
+    'Нужно установить станцию, подключить её к дому и проверить работу под нагрузкой.',
     at(-20),
     {
       status: 'completed',
@@ -144,7 +141,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
   const maintenance = await request(
     topic.maintenance,
     client2,
-    'Плановое обслуживание выполнено',
+    'Станция работает уже несколько месяцев. Запишите на плановую очистку камер и проверку аэрации.',
     at(-14),
     {
       status: 'completed',
@@ -175,7 +172,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
   const upcoming = await request(
     topic.maintenance,
     client,
-    'Назначен выезд для обслуживания',
+    'После установки обещали осмотреть станцию через несколько недель. Удобно в первой половине дня.',
     at(-6),
     {
       status: 'in_progress',
@@ -190,7 +187,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
   const confirmed = await request(
     topic.maintenance,
     client2,
-    'Подтверждён выезд для диагностики',
+    'Слышен непривычный шум в отсеке компрессора. Можно приехать после обеда?',
     at(-5),
     {
       status: 'in_progress',
@@ -205,7 +202,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
   const duplicate = await request(
     topic.selection,
     guest,
-    'Повторное обращение по тому же объекту',
+    'Оставляла заявку на подбор станции для дачи. Уточните, когда сможете перезвонить.',
     at(-1),
     {
       source: 'phone',
@@ -221,17 +218,23 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
     requestId: incoming.id,
     relatedId: duplicate.id,
   });
-  await request(topic.other, client, 'Консультация по эксплуатации', at(-9), {
-    status: 'completed',
-    assigneeId: managerId,
-    closedAt: at(-8),
-    performedOn: day(-8),
-    outcome: 'Даны рекомендации по эксплуатации септика.',
-  });
+  await request(
+    topic.other,
+    client,
+    'Подскажите, как оставить станцию на зиму, если уезжаем с дачи на два месяца.',
+    at(-9),
+    {
+      status: 'completed',
+      assigneeId: managerId,
+      closedAt: at(-8),
+      performedOn: day(-8),
+      outcome: 'Даны рекомендации по эксплуатации септика.',
+    }
+  );
   const guestReview = await request(
     topic.selection,
     guest,
-    'Подбор модели завершён, можно оставить отзыв',
+    'Сравниваем ТАНОС 3 и ТАНОС 5. На даче обычно двое, иногда приезжают гости на выходные.',
     at(-10),
     {
       source: 'messenger',
@@ -313,7 +316,7 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
       eventAt: secondVisit.startsAt,
       availableAt: at(-2),
       failedAt: at(-2),
-      failureReason: 'Демо · почта недоступна',
+      failureReason: 'Почтовый сервер не ответил после трёх попыток отправки',
       attempts: 3,
     },
   ]);
@@ -321,7 +324,8 @@ export async function seedDemoRequests(tx: DbClient, demo: DemoRequests) {
     requestId: confirmed.id,
     visitId: secondVisit.id,
     visitVersion: secondVisit.version,
-    reason: 'Демо · сообщить клиенту время визита вручную',
+    reason:
+      'Письмо не доставлено — позвонить клиенту и подтвердить время визита',
   });
 
   await tx.insert(requestEventsTable).values([

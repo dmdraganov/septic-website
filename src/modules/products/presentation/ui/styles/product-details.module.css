@@ -4,6 +4,13 @@
 .productCatalogNavigation {
   display: none;
 }
+.productCatalogNavigation[data-return-to-results] {
+  display: block;
+  margin-bottom: 24px;
+}
+.productPage > :global(.breadcrumbs):has(+ [data-return-to-results]) {
+  margin-bottom: 8px;
+}
 .productDetailGrid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));

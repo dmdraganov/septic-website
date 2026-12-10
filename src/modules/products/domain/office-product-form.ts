@@ -84,6 +84,7 @@ export const officeProductFormSchema = z.discriminatedUnion('operation', [
       })
     ),
   z.object({ operation: z.enum(['archive', 'restore']), id }),
+  z.object({ operation: z.enum(['recommend', 'unrecommend']), id }),
   z.object({
     operation: z.literal('deleteDraft'),
     id,

@@ -43,6 +43,10 @@ export const auditOperations: Record<
   productDraft: { entity: 'product', label: 'Изменён черновик модели' },
   deleteProductDraft: { entity: 'product', label: 'Удалён черновик модели' },
   productGallery: { entity: 'product', label: 'Изменена галерея' },
+  productRecommendation: {
+    entity: 'product',
+    label: 'Изменена рекомендация на главной',
+  },
   documentDraft: { entity: 'document', label: 'Изменён черновик документа' },
   deleteDocumentDraft: {
     entity: 'document',

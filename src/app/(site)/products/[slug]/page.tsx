@@ -17,14 +17,20 @@ import { getSiteOrigin } from '@/shared/config/site-origin';
 import { mediaFilename } from '@/shared/domain/media/image';
 import { breadcrumbList } from '@/shared/presentation/structured-data/breadcrumbs';
 import { JsonLd } from '@/shared/presentation/structured-data/JsonLd';
-import { PageTitle } from '@/shared/presentation/widgets/PageTitle';
+import {
+  catalogReturnHref,
+  type CatalogSearchParams,
+} from '@/modules/products/domain/public-catalog';
+import { readPublicCatalogHref } from '@/modules/products/presentation/public-catalog-data';
+import { catalogLabel } from '@/shared/presentation/data/navigation';
 import productDetailsStyles from '@/modules/products/presentation/ui/styles/product-details.module.css';
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<CatalogSearchParams>;
+};
 
 const unavailableTitle = 'Модель сейчас недоступна в каталоге';
-
-export const revalidate = 3600;
 
 const getProduct = cache(async (slug: string) => {
   const parsed = slugSchema.safeParse(slug);
@@ -34,10 +40,6 @@ const getProduct = cache(async (slug: string) => {
   if (slug !== result.slug) permanentRedirect(`/products/${result.slug}`);
   return result;
 });
-
-export function generateStaticParams() {
-  return [];
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -72,16 +74,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-export default async function Product({ params }: Props) {
+export default async function Product({ params, searchParams }: Props) {
   const { slug } = await params;
-  const result = await getProduct(slug);
+  const [result, catalogHref, { from }] = await Promise.all([
+    getProduct(slug),
+    readPublicCatalogHref(),
+    searchParams,
+  ]);
+  const returnHref = catalogReturnHref(from);
   if (result.status === 'archived') {
     return (
       <>
-        <PageTitle
-          title={unavailableTitle}
-          parent={{ href: '/#products', label: 'Продукция' }}
-        />
+        <div className={`${productDetailsStyles.productPage} container`}>
+          <ProductNavigation
+            name={result.name}
+            catalogHref={catalogHref}
+            returnHref={returnHref}
+          />
+          <h1>{unavailableTitle}</h1>
+        </div>
         <FinalCta />
       </>
     );
@@ -96,12 +107,19 @@ export default async function Product({ params }: Props) {
         <JsonLd
           nodes={[
             productStructuredData(url, product),
-            breadcrumbList(url, product.name),
+            breadcrumbList(url, product.name, {
+              href: catalogHref,
+              label: catalogLabel,
+            }),
           ]}
         />
       )}
       <div className={`${productDetailsStyles.productPage} container`}>
-        <ProductNavigation name={product.name} />
+        <ProductNavigation
+          name={product.name}
+          catalogHref={catalogHref}
+          returnHref={returnHref}
+        />
         <div className={productDetailsStyles.productDetailGrid}>
           <ProductGallery name={product.name} images={product.images} />
           <div className={productDetailsStyles.productPrimary}>

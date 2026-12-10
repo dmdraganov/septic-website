@@ -15,7 +15,7 @@ export const productSchema = createSelectSchema(
   productsTable,
   productSchemaRefine
 )
-  .omit({ publishedAt: true, officeRevision: true })
+  .omit({ publishedAt: true, officeRevision: true, recommended: true })
   .extend({
     images: productImageSchema.omit({ productId: true }).array(),
   });

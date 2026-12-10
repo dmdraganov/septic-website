@@ -58,8 +58,14 @@ export async function officeProduct(id: number, client: DbClient = db) {
 export function officeProducts({
   q,
   publication,
+  recommendation,
   sort,
-}: { q?: string; publication?: string; sort?: string } = {}) {
+}: {
+  q?: string;
+  publication?: string;
+  recommendation?: string;
+  sort?: string;
+} = {}) {
   const term = q?.trim().slice(0, 100);
   const publishedPrice = sql`case when ${productsTable.publishedAt} is not null then ${productsTable.price} end`;
   const nameOrder =
@@ -98,10 +104,45 @@ export function officeProducts({
                 )
               : publication === 'draft'
                 ? isNotNull(productDraftsTable.productId)
-                : undefined
+                : undefined,
+        recommendation === 'yes' || recommendation === 'no'
+          ? and(
+              publicProduct(productsTable),
+              eq(productsTable.recommended, recommendation === 'yes')
+            )
+          : undefined
       )
     )
     .orderBy(order, asc(productsTable.id));
+}
+
+export async function setOfficeProductRecommendation(
+  actor: RoleActor,
+  id: number,
+  recommended: boolean
+) {
+  await db.transaction(async (tx) => {
+    await checkActorRole(tx, actor, ['admin']);
+    const [product] = await tx
+      .select({ recommended: productsTable.recommended })
+      .from(productsTable)
+      .where(and(eq(productsTable.id, id), publicProduct(productsTable)))
+      .for('update');
+    if (!product)
+      throw new OfficeError(
+        'В подборку можно включать только опубликованные модели вне архива.',
+        true
+      );
+    if (product.recommended === recommended) return;
+    await tx
+      .update(productsTable)
+      .set({ recommended, updatedAt: productsTable.updatedAt })
+      .where(eq(productsTable.id, id));
+    await officeAudit(tx, actor.id, 'productRecommendation', id, {
+      from: { recommended: product.recommended },
+      to: { recommended },
+    });
+  });
 }
 
 export async function saveOfficeProduct(

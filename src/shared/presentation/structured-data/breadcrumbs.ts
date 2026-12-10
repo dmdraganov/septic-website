@@ -1,9 +1,16 @@
 import type { BreadcrumbList } from 'schema-dts';
 import { homeBreadcrumb } from '../data/navigation';
 
-export function breadcrumbList(url: URL, title: string): BreadcrumbList {
+export function breadcrumbList(
+  url: URL,
+  title: string,
+  parent?: { href: string; label: string }
+): BreadcrumbList {
   const crumbs = [
     { name: homeBreadcrumb.label, url: new URL(homeBreadcrumb.href, url).href },
+    ...(parent
+      ? [{ name: parent.label, url: new URL(parent.href, url).href }]
+      : []),
     { name: title, url: url.href },
   ];
 

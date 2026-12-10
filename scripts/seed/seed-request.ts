@@ -15,12 +15,10 @@ export function createSeedRequestWriter(
     topics,
     consentId,
     managerId,
-    textPrefix = '',
   }: {
     topics: ReadonlyMap<string, number>;
     consentId: number;
     managerId?: number;
-    textPrefix?: string;
   }
 ) {
   return async function request(
@@ -40,7 +38,7 @@ export function createSeedRequestWriter(
       consentDocumentId: consentId,
       locality: values.locality ?? 'Истра',
       address: values.address,
-      text: textPrefix + text,
+      text,
     };
     const submission = values.publicSubmissionId
       ? publicSubmissionFor(values.publicSubmissionId, input)

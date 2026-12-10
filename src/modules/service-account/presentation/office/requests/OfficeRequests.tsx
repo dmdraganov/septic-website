@@ -122,6 +122,12 @@ export function OfficeRequestList({
             direction: 'ascending',
           },
           {
+            column: 'Следующий контакт',
+            value: 'contact-desc',
+            label: 'По самому позднему сроку',
+            direction: 'descending',
+          },
+          {
             column: 'Поступила',
             value: 'newest',
             label: 'Сначала новые',

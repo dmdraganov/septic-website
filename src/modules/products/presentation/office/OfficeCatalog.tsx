@@ -23,6 +23,7 @@ import {
   Panel,
   Status,
 } from '@/modules/service-account/presentation/office/office-ui';
+import styles from './office-catalog.module.css';
 
 export function OfficeCatalog({
   search: { draftDeleted, ...search },
@@ -65,7 +66,7 @@ export function OfficeCatalog({
   ]);
   const table = {
     columns: catalogColumns,
-    columnWidths: [32, 25, 22, 21],
+    columnWidths: [27, 23, 30, 20],
     sortColumns: sorting.columns,
     numericColumns: [1],
   };
@@ -74,13 +75,18 @@ export function OfficeCatalog({
     (limit, offset) => officeProducts(search).limit(limit).offset(offset),
     rowTotal
   );
-  const filtered = search.q || search.publication;
+  const filtered = search.q || search.publication || search.recommendation;
   const publicationOptions = [
     { value: '', label: 'Все модели' },
     { value: 'published', label: 'Опубликованы' },
     { value: 'draft', label: 'Есть черновик' },
     { value: 'unpublished', label: 'Не опубликованы' },
     { value: 'archived', label: 'В архиве' },
+  ];
+  const recommendationOptions = [
+    { value: '', label: 'Все модели' },
+    { value: 'yes', label: 'Да' },
+    { value: 'no', label: 'Нет' },
   ];
   return (
     <>
@@ -125,14 +131,29 @@ export function OfficeCatalog({
               ({ value }) => value === search.publication
             )?.label,
           },
+          {
+            name: 'recommendation',
+            label: 'На главной',
+            value: recommendationOptions.find(
+              ({ value }) => value === search.recommendation
+            )?.label,
+          },
         ]}
         advanced={
-          <Field
-            name="publication"
-            label="Публикация"
-            initial={search.publication}
-            options={publicationOptions}
-          />
+          <>
+            <Field
+              name="publication"
+              label="Публикация"
+              initial={search.publication}
+              options={publicationOptions}
+            />
+            <Field
+              name="recommendation"
+              label="На главной"
+              initial={search.recommendation}
+              options={recommendationOptions}
+            />
+          </>
         }
       />
       <Panel title="Модели" id={officeResultsId}>
@@ -147,43 +168,44 @@ export function OfficeCatalog({
                 {list.rows.length ? (
                   <DataTable
                     {...table}
-                    rows={list.rows.map(({ product, draft, draftName }) => ({
-                      key: product.id,
-                      cells: [
-                        <div key="name">
-                          <Link
-                            key="name"
-                            className="office-record-link"
-                            href={officeHref(path + '/' + product.id, {
-                              back: officeHref(path, search),
-                            })}
-                          >
-                            {product.name}
-                          </Link>
-                          {draftName && draftName !== product.name && (
-                            <small>Черновик: {draftName}</small>
-                          )}
-                        </div>,
-                        product.publishedAt
-                          ? money.format(Number(product.price))
-                          : 'Пока нет',
-                        <Status
-                          key="status"
-                          tone={
-                            product.publishedAt && !product.deletedAt
-                              ? 'good'
-                              : 'neutral'
-                          }
-                        >
-                          {product.deletedAt
-                            ? 'Архив'
-                            : product.publishedAt
-                              ? 'Опубликована'
-                              : 'Не опубликована'}
-                        </Status>,
-                        draft ? 'Есть изменения' : 'Нет',
-                      ],
-                    }))}
+                    rows={list.rows.map(({ product, draft, draftName }) => {
+                      const published =
+                        product.publishedAt && !product.deletedAt;
+                      return {
+                        key: product.id,
+                        cells: [
+                          <div key="name">
+                            <Link
+                              className="office-record-link"
+                              href={officeHref(path + '/' + product.id, {
+                                back: officeHref(path, search),
+                              })}
+                            >
+                              {product.name}
+                            </Link>
+                            {draftName && draftName !== product.name && (
+                              <small>Черновик: {draftName}</small>
+                            )}
+                          </div>,
+                          product.publishedAt
+                            ? money.format(Number(product.price))
+                            : 'Пока нет',
+                          <div key="status" className={styles.publicationTags}>
+                            <Status tone={published ? 'good' : 'neutral'}>
+                              {product.deletedAt
+                                ? 'Архив'
+                                : published
+                                  ? 'Опубликована'
+                                  : 'Не опубликована'}
+                            </Status>
+                            {published && product.recommended && (
+                              <Status>На главной</Status>
+                            )}
+                          </div>,
+                          draft ? 'Есть изменения' : 'Нет',
+                        ],
+                      };
+                    })}
                   />
                 ) : (
                   <Empty>

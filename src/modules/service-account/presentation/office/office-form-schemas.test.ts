@@ -138,10 +138,27 @@ test('a manual request accepts only the +7 dialing format', () => {
   assert.equal(invalid.error?.issues[0].path[0], 'phone');
 });
 
-test('office search and filter forms retain reverse alphabetical sorting', () => {
-  const params = { q: 'ТАНОС', sort: 'name-desc' };
+test('office catalog search retains sorting and the recommendation filter', () => {
+  const params = { q: 'ТАНОС', sort: 'name-desc', recommendation: 'yes' };
   assert.deepEqual(parseOfficeSearch(params), params);
   assert.deepEqual(officeFilterSchema('/admin/catalog').parse(params), params);
+  assert.deepEqual(parseOfficeSearch({ recommendation: 'no' }), {
+    recommendation: 'no',
+  });
+  assert.deepEqual(parseOfficeSearch({ recommendation: 'unknown' }), {});
+});
+
+test('reverse table sorting survives both URL parsing and filter form validation', () => {
+  for (const [path, sort] of [
+    ['/admin/equipment', 'service-desc'],
+    ['/admin/equipment', 'oldest'],
+    ['/admin/requests', 'contact-desc'],
+    ['/admin/notifications/deliveries', 'delivery-desc'],
+  ]) {
+    const params = { sort, pageSize: '15' };
+    assert.deepEqual(parseOfficeSearch(params), params);
+    assert.deepEqual(officeFilterSchema(path).parse(params), params);
+  }
 });
 
 test('date-range filters report errors near the end and revisions use numeric IDs', () => {

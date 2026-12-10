@@ -9,6 +9,7 @@ export type ProductFilters = {
   maxPrice?: string;
   minPerformanceM3PerDay?: number;
   minPeakFlowL?: number;
+  recommended?: boolean;
 };
 
 type ProductQueryOptions = DbQueryOptions<
@@ -20,7 +21,10 @@ export type FindProductOptions = Omit<ProductQueryOptions, 'pagination'> & {
   pagination?: ProductQueryOptions['pagination'];
 };
 
-export function productWhere(filters: ProductFilters = {}) {
+export function productWhere(
+  product: typeof productsTable,
+  filters: ProductFilters = {}
+) {
   const {
     name,
     dischargeType,
@@ -29,28 +33,36 @@ export function productWhere(filters: ProductFilters = {}) {
     maxPrice,
     minPerformanceM3PerDay,
     minPeakFlowL,
+    recommended,
   } = filters;
   const search = name?.trim().replace(/[\\%_]/g, '\\$&');
-  const price = {
-    ...(minPrice !== undefined && { gte: minPrice }),
-    ...(maxPrice !== undefined && { lte: maxPrice }),
-  };
+  return and(
+    search ? ilike(product.name, `%${search}%`) : undefined,
+    dischargeType === undefined
+      ? undefined
+      : eq(product.dischargeType, dischargeType),
+    users === undefined ? undefined : lte(product.usersMin, users),
+    users === undefined ? undefined : gte(product.usersMax, users),
+    minPrice === undefined ? undefined : gte(product.price, minPrice),
+    maxPrice === undefined ? undefined : lte(product.price, maxPrice),
+    minPerformanceM3PerDay === undefined
+      ? undefined
+      : gte(product.performanceM3PerDay, minPerformanceM3PerDay),
+    minPeakFlowL === undefined
+      ? undefined
+      : gte(product.peakFlowL, minPeakFlowL),
+    recommended === undefined ? undefined : eq(product.recommended, recommended)
+  );
+}
 
+export function productOrderBy(
+  sort: NonNullable<FindProductOptions['sort']>,
+  idDirection = sort.direction
+) {
   return {
-    ...(search && { name: { ilike: `%${search}%` } }),
-    ...(dischargeType !== undefined && { dischargeType }),
-    ...(users !== undefined && {
-      usersMin: { lte: users },
-      usersMax: { gte: users },
-    }),
-    ...((minPrice !== undefined || maxPrice !== undefined) && { price }),
-    ...(minPerformanceM3PerDay !== undefined && {
-      performanceM3PerDay: { gte: minPerformanceM3PerDay },
-    }),
-    ...(minPeakFlowL !== undefined && { peakFlowL: { gte: minPeakFlowL } }),
+    [sort.field]: sort.direction,
+    ...(sort.field !== 'id' && { id: idDirection }),
   };
 }
-
-export function productOrderBy(sort: NonNullable<FindProductOptions['sort']>) {
-  return { [sort.field]: sort.direction, id: sort.direction };
-}
+import { and, gte, ilike, lte, eq } from 'drizzle-orm';
+import type { productsTable } from '@/shared/infra/db/schema';

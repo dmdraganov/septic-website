@@ -362,6 +362,14 @@ test(
       overdue.rows.map(({ request }) => request.id),
       [2, requestId]
     );
+    const latestContactFirst = await requestList(
+      { view: 'overdue', sort: 'contact-desc' },
+      3
+    );
+    assert.deepEqual(
+      latestContactFirst.rows.map(({ request }) => request.id),
+      [requestId, 2]
+    );
 
     const messageKeys: string[] = [];
     const now = new Date();

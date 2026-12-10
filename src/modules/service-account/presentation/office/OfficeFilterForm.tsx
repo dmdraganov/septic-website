@@ -1,29 +1,18 @@
 'use client';
 
-import {
-  createContext,
-  useContext,
-  useRef,
-  useState,
-  useTransition,
-  type ComponentProps,
-} from 'react';
-import { useRouter } from 'next/navigation';
-import { ArrowDownUp, ChevronDown } from 'lucide-react';
+import type { ComponentProps } from 'react';
+import { ArrowDownUp, ChevronDown, LoaderCircle } from 'lucide-react';
 import { OfficeSearchSubmit } from './OfficeSearchSubmit';
 import {
-  actionFieldErrors,
-  focusInvalidActionField,
-  useActionValidation,
-} from '@/shared/presentation/components/forms/use-action-validation';
+  FilterForm,
+  useFilterPending,
+} from '@/shared/presentation/components/forms/FilterForm';
 import { officeFilterSchema } from './search-params';
 
 type FilterFormProps = Omit<
-  ComponentProps<'form'>,
-  'action' | 'method' | 'onSubmit'
-> & { action: string; preserveScroll?: boolean; onApplied?: () => void };
-
-const filterPending = createContext(false);
+  ComponentProps<typeof FilterForm>,
+  'validate' | 'formHref'
+>;
 
 export function OfficeFilterSubmit({
   children,
@@ -36,7 +25,7 @@ export function OfficeFilterSubmit({
   search?: boolean;
   iconOnly?: boolean;
 }) {
-  const pending = useContext(filterPending);
+  const pending = useFilterPending();
   return (
     <OfficeSearchSubmit
       pending={pending}
@@ -55,10 +44,20 @@ export function OfficeFilterSort({
   initial?: string;
   options: { value: string; label: string }[];
 }) {
+  const pending = useFilterPending();
+
   return (
     <label className="office-filter-sort">
       <span className="sr-only">Сортировка</span>
-      <ArrowDownUp size={17} aria-hidden />
+      {pending ? (
+        <LoaderCircle
+          size={17}
+          className="motion-safe:animate-spin"
+          aria-hidden
+        />
+      ) : (
+        <ArrowDownUp size={17} aria-hidden />
+      )}
       <select
         name="sort"
         defaultValue={initial ?? ''}
@@ -76,77 +75,15 @@ export function OfficeFilterSort({
 }
 
 export function OfficeFilterForm({
-  action,
-  children,
-  preserveScroll,
-  onApplied,
+  pendingLabel = 'Применяем фильтры…',
   ...props
 }: FilterFormProps) {
-  const router = useRouter();
-  const [formError, setFormError] = useState(false);
-  const [pending, start] = useTransition();
-  const submitting = useRef(false);
-  const { formRef, errors, handleSubmit, onBlur, onInput, isSubmitting } =
-    useActionValidation(() => officeFilterSchema(action));
-  const busy = pending || isSubmitting;
-
   return (
-    <form
+    <FilterForm
       {...props}
-      ref={formRef}
-      action={action}
-      method="get"
-      autoComplete="off"
-      noValidate
       data-confirm-navigation
-      aria-busy={busy}
-      onBlur={onBlur}
-      onInput={onInput}
-      onSubmit={(event) => {
-        if (event.defaultPrevented) return;
-        if (busy || submitting.current) {
-          event.preventDefault();
-          return;
-        }
-        submitting.current = true;
-        const form = event.currentTarget;
-        const submitter = (event.nativeEvent as SubmitEvent).submitter;
-        void handleSubmit(
-          () => {
-            setFormError(false);
-            const address = new URL(action, location.origin);
-            address.search = new URLSearchParams(
-              Array.from(new FormData(form, submitter), ([key, value]) => [
-                key,
-                String(value),
-              ])
-            ).toString();
-            start(() =>
-              router.push(address.pathname + address.search + address.hash, {
-                scroll: preserveScroll ? false : undefined,
-              })
-            );
-            onApplied?.();
-          },
-          (fields) => {
-            setFormError(!focusInvalidActionField(form, fields));
-          }
-        )(event).finally(() => {
-          submitting.current = false;
-        });
-      }}
-    >
-      <actionFieldErrors.Provider value={{ ...errors }}>
-        <filterPending.Provider value={busy}>{children}</filterPending.Provider>
-      </actionFieldErrors.Provider>
-      {formError && (
-        <p role="alert" className="action-alert">
-          Сбросьте фильтры и задайте их заново.
-        </p>
-      )}
-      <span role="status" className="sr-only">
-        {pending && 'Применяем фильтры…'}
-      </span>
-    </form>
+      validate={() => officeFilterSchema(props.action)}
+      pendingLabel={pendingLabel}
+    />
   );
 }

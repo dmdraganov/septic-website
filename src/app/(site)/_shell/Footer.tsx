@@ -8,7 +8,7 @@ import { MessengerLinks } from '@/shared/presentation/components/contacts/Messen
 import { NavigationLinks } from '@/shared/presentation/components/navigation/NavigationLinks';
 import footerStyles from './footer.module.css';
 
-export function Footer() {
+export function Footer({ catalogHref }: { catalogHref: string }) {
   return (
     <footer className={footerStyles.siteFooter}>
       <div className="container">
@@ -21,7 +21,7 @@ export function Footer() {
             </p>
           </div>
           <nav aria-label="Навигация в подвале">
-            <NavigationLinks />
+            <NavigationLinks catalogHref={catalogHref} />
           </nav>
           <div className={footerStyles.footerContact}>
             <div className={footerStyles.footerContactGroup}>

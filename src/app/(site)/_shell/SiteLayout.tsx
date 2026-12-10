@@ -17,6 +17,7 @@ export function SiteLayout({
   retrySession,
   pathname,
   invitation,
+  catalogHref,
 }: {
   children: ReactNode;
   signedIn: boolean;
@@ -25,6 +26,7 @@ export function SiteLayout({
   retrySession: () => void;
   pathname: string;
   invitation: boolean;
+  catalogHref: string;
 }) {
   const openRequest = useOpenRequest();
   return (
@@ -53,12 +55,13 @@ export function SiteLayout({
           showOfficeLink={showOfficeLink}
           sessionStatus={sessionStatus}
           retrySession={retrySession}
+          catalogHref={catalogHref}
         />
       )}
       <main className={styles.main} id="main-content" tabIndex={-1}>
         {children}
       </main>
-      {invitation ? null : <Footer />}
+      {invitation ? null : <Footer catalogHref={catalogHref} />}
     </div>
   );
 }

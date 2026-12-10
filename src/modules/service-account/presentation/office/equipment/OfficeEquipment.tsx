@@ -45,14 +45,26 @@ export function OfficeEquipment({ search }: { search: Search }) {
     {
       column: 'Следующее обслуживание',
       value: '',
-      label: 'По сроку обслуживания',
+      label: 'Сначала ближайшее обслуживание',
       direction: 'ascending',
+    },
+    {
+      column: 'Следующее обслуживание',
+      value: 'service-desc',
+      label: 'Сначала позднее обслуживание',
+      direction: 'descending',
     },
     {
       column: '№ установки',
       value: 'newest',
       label: 'Сначала добавленные установки',
       direction: 'descending',
+    },
+    {
+      column: '№ установки',
+      value: 'oldest',
+      label: 'Сначала ранее добавленные установки',
+      direction: 'ascending',
     },
     {
       column: 'Модель установки',

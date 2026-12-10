@@ -40,11 +40,12 @@ import { equipmentModel, equipmentPhone } from './equipment.queries';
 export async function requestList(search: Search, actorId: number) {
   const now = new Date();
   const where = requestFilters(search, actorId, now);
+  const contactOrder = search.sort === 'contact-desc' ? desc : asc;
   const sort =
     search.sort === 'oldest'
       ? [asc(requestsTable.createdAt), asc(requestsTable.id)]
       : search.view === 'overdue' && search.sort !== 'newest'
-        ? [asc(requestsTable.nextContactAt), asc(requestsTable.id)]
+        ? [contactOrder(requestsTable.nextContactAt), asc(requestsTable.id)]
         : [desc(requestsTable.createdAt), desc(requestsTable.id)];
   const fetchPage = (limit: number, offset: number) =>
     db

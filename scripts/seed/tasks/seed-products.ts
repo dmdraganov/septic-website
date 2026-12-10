@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { DbClient } from '@/shared/infra/db/db';
 import {
   equipmentTable,
@@ -45,6 +45,22 @@ export async function seedProducts(db: DbClient, writeImage: WriteSeedImage) {
       await migrateSeedImages(db, existing.id, images, writeImage);
   }
   await archiveLegacyDemoProduct(db);
+
+  const recommended = and(
+    inArray(
+      productsTable.slug,
+      PRODUCTS.map(({ slug }) => slug)
+    ),
+    isNotNull(productsTable.publishedAt),
+    isNull(productsTable.deletedAt)
+  );
+  await db
+    .update(productsTable)
+    .set({
+      recommended: sql<boolean>`(${recommended})`,
+      updatedAt: productsTable.updatedAt,
+    })
+    .where(sql`${productsTable.recommended} is distinct from (${recommended})`);
 }
 
 async function renameSeedProduct(db: DbClient, slug: string) {

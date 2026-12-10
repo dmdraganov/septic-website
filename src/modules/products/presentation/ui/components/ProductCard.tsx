@@ -1,5 +1,3 @@
-'use client';
-
 import { type Product } from '@/modules/products/infra/models/product';
 import { mediaFilename } from '@/shared/domain/media/image';
 import {
@@ -18,14 +16,18 @@ export function ProductCard({
   product,
   previewHref,
   previewImageSrc,
+  from,
 }: {
   product: Omit<Product, 'images'> & {
     images: Pick<Product['images'][number], 'path'>[];
   };
   previewHref?: string;
   previewImageSrc?: string;
+  from?: string;
 }) {
-  const href = previewHref ?? `/products/${product.slug}`;
+  const href =
+    previewHref ??
+    `/products/${product.slug}${from ? `?${new URLSearchParams({ from })}` : ''}`;
   const users = formatProductUsers(product);
   const capacity = formatSpec(product.performanceM3PerDay, 'м³/сутки');
   const drainage = formatProductDischarge(product);
@@ -47,7 +49,7 @@ export function ProductCard({
             alt=""
           />
         ) : (
-          <span className="caption">Фото скоро появится</span>
+          <span className="caption">Фото готовится</span>
         )}
       </Link>
       <div className="product-card-lead">
@@ -81,7 +83,7 @@ export function ProductCard({
         <p className={priceStyles.price}>
           {formatPrice(Number(product.price))}
         </p>
-        <p className="caption">Оборудование, без монтажа</p>
+        <p className="caption">Оборудование, без доставки и монтажа</p>
         <Link
           className="button secondary wide"
           href={href}

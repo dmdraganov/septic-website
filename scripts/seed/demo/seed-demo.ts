@@ -18,17 +18,21 @@ import { seedProducts } from '../tasks/seed-products';
 import { seedRequestTopics } from '../tasks/seed-request-topics';
 import { seedRoles } from '../tasks/seed-roles';
 import type { WriteSeedImage } from '../seed-images';
-import { seedDemoDocuments, seedDemoProductDraft } from './content';
+import {
+  refreshLegacyProductDraft,
+  seedDemoDocuments,
+  seedDemoProductDraft,
+} from './content';
 import { seedDemoPagination } from './pagination';
 import { seedDemoRequests, demoSubmissionId } from './requests';
 
-const managerEmail = 'manager@septima-demo.test';
+const managerEmail = 'manager@septima.test';
 
 export const demoAccounts = [
   {
     role: 'admin',
     name: 'Алексей',
-    email: 'admin@septima-demo.test',
+    email: 'admin@septima.test',
     phone: '+7 (000) 000-00-01',
   },
   {
@@ -40,13 +44,13 @@ export const demoAccounts = [
   {
     role: 'user',
     name: 'Анна',
-    email: 'client@septima-demo.test',
+    email: 'client@septima.test',
     phone: '+7 (000) 000-00-03',
   },
   {
     role: 'user',
     name: 'Илья',
-    email: 'client2@septima-demo.test',
+    email: 'client2@septima.test',
     phone: '+7 (000) 000-00-04',
   },
 ] as const;
@@ -72,6 +76,11 @@ export async function seedDemo(
   const invitation = seeded ? undefined : await seedInitialDemo(tx, password);
   if (seeded) {
     for (const { email, phone } of demoAccounts) {
+      const legacyEmail = email.replace('@septima.test', '@septima-demo.test');
+      await tx
+        .update(usersTable)
+        .set({ email })
+        .where(eq(usersTable.email, legacyEmail));
       await tx
         .update(usersTable)
         .set({ phone })
@@ -82,6 +91,7 @@ export async function seedDemo(
           )
         );
     }
+    await refreshLegacyProductDraft(tx);
   }
   const paginationAdded = await seedDemoPagination(
     tx,

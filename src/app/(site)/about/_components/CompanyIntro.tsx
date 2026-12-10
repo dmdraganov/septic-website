@@ -2,8 +2,9 @@ import { images } from '@/shared/presentation/data/images';
 import Image from 'next/image';
 import Link from 'next/link';
 import aboutStyles from '../about.module.css';
+import { readPublicCatalogHref } from '@/modules/products/presentation/public-catalog-data';
 
-export function CompanyIntro() {
+export async function CompanyIntro() {
   return (
     <section className={`${aboutStyles.aboutMain} container`}>
       <Image
@@ -27,7 +28,7 @@ export function CompanyIntro() {
           пользователей, расход воды, грунт и место отвода. Предлагаем модель и
           согласовываем комплектацию, доставку и монтаж.
         </p>
-        <Link className="text-button" href="/#products">
+        <Link className="text-button" href={await readPublicCatalogHref()}>
           Смотреть каталог септиков
         </Link>
       </div>

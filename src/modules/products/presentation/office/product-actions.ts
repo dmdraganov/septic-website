@@ -6,12 +6,16 @@ import {
   deleteOfficeProductDraft,
   publishOfficeProduct,
   saveOfficeProduct,
+  setOfficeProductRecommendation,
 } from '@/modules/products/application/management/office-catalog';
 import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
 import type { FormActionResult } from '@/shared/presentation/components/forms/form-action';
 import { requireOfficeAdmin } from '@/modules/auth/presentation/require-office-admin';
 import { officeHref, officeReturnHref } from '@/shared/domain/office-search';
-import { revalidatePublicProduct } from './revalidate-public-product';
+import {
+  revalidatePublicCatalog,
+  revalidatePublicProduct,
+} from './revalidate-public-product';
 import { productActionFailure } from './product-action-failure';
 
 export async function productAction(data: FormData): Promise<FormActionResult> {
@@ -66,6 +70,18 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
           operation === 'archive'
             ? 'Модель скрыта из каталога. По прежней ссылке доступен подбор.'
             : 'Модель снова доступна на сайте.',
+      };
+    }
+    if (operation === 'recommend' || operation === 'unrecommend') {
+      const recommended = operation === 'recommend';
+      await setOfficeProductRecommendation(actor, id, recommended);
+      revalidatePath('/admin/catalog');
+      revalidatePath('/admin/catalog/' + id);
+      revalidatePublicCatalog();
+      return {
+        message: recommended
+          ? 'Модель добавлена в подборку на главной.'
+          : 'Модель убрана из подборки на главной.',
       };
     }
     if ('index' in input) {

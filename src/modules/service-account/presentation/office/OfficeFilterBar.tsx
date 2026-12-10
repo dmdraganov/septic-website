@@ -12,6 +12,10 @@ import {
 } from './OfficeFilterForm';
 import { calendarDate, officeHref } from './office-ui';
 import { OfficeFilterDrawer } from './OfficeFilterDrawer';
+import {
+  activeFilterGroups,
+  withoutFilterGroup,
+} from '@/shared/presentation/lib/filter-groups';
 
 export const recentFirstSort = [
   { value: '', label: 'Сначала новые' },
@@ -102,9 +106,7 @@ export function OfficeFilterBar({
   openAdvanced?: boolean;
   context?: Search;
 }) {
-  const applied = filters.filter(({ name, related }) =>
-    Boolean(search[name] || related?.some((key) => search[key]))
-  );
+  const applied = activeFilterGroups(search, filters);
   const filterCount = applied.filter(({ name }) => name !== 'q').length;
   const formKey = officeHref(action, search);
   const formContext: Search = { ...context, pageSize: search.pageSize };
@@ -157,6 +159,7 @@ export function OfficeFilterBar({
           className="office-filter-sort-form"
           action={action}
           preserveScroll
+          pendingLabel="Сортируем…"
         >
           <HiddenFields fields={{ ...appliedFields, q: search.q }} />
           <OfficeFilterSort initial={search.sort} options={sort} />
@@ -165,9 +168,7 @@ export function OfficeFilterBar({
       {applied.length > 0 && (
         <ul className="office-applied-filters" aria-label="Применённые условия">
           {applied.map(({ name, label, value, related = [] }) => {
-            const remaining: Search = { ...search, page: undefined };
-            delete remaining[name];
-            for (const key of related) delete remaining[key];
+            const remaining = withoutFilterGroup(search, { name, related });
             return (
               <li key={name}>
                 <Link href={officeHref(action, remaining)} scroll={false}>

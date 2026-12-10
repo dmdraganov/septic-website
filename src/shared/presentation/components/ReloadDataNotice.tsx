@@ -3,7 +3,13 @@
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 
-export function ReloadDataNotice({ message }: { message: string }) {
+export function ReloadDataNotice({
+  message,
+  retryLabel = 'Повторить загрузку',
+}: {
+  message: string;
+  retryLabel?: string;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
@@ -15,7 +21,7 @@ export function ReloadDataNotice({ message }: { message: string }) {
         disabled={pending}
         onClick={() => start(() => router.refresh())}
       >
-        Повторить загрузку
+        {retryLabel}
       </button>
     </div>
   );

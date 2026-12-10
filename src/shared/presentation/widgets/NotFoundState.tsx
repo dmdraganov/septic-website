@@ -1,9 +1,7 @@
-'use client';
-
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
-export function NotFoundState() {
+export function NotFoundState({ catalogHref }: { catalogHref: string }) {
   return (
     <section className="utility-page container">
       <p className="section-label">
@@ -20,7 +18,7 @@ export function NotFoundState() {
         поможем с выбором.
       </p>
       <div className="button-row">
-        <Link className="button" href="/#products">
+        <Link className="button" href={catalogHref}>
           Смотреть модели
           <ArrowRight aria-hidden="true" />
         </Link>

@@ -693,30 +693,48 @@ function ProductVisibilityAndDraft({
   current: ProductSnapshot;
   catalog: string;
 }) {
-  const id = current.product.id;
+  const { id, publishedAt, deletedAt, recommended } = current.product;
   const visibility = productVisibility(current);
   return (
     <>
-      {current.product.publishedAt && (
+      {publishedAt && (
         <Panel id="product-visibility" title="Видимость модели">
+          {!deletedAt && (
+            <OfficeProductForm
+              action={productAction}
+              submit={recommended ? 'Убрать с главной' : 'Добавить на главную'}
+              secondary
+              protectChanges={false}
+            >
+              <p className="office-muted">
+                {recommended
+                  ? 'Модель показывается в подборке на главной.'
+                  : 'Модель не показывается в подборке на главной.'}
+              </p>
+              <Hidden
+                fields={{
+                  operation: recommended ? 'unrecommend' : 'recommend',
+                  id,
+                }}
+              />
+            </OfficeProductForm>
+          )}
           <OfficeProductForm
             action={productAction}
             submit={
-              current.product.deletedAt
-                ? 'Восстановить публикацию'
-                : 'Архивировать модель'
+              deletedAt ? 'Восстановить публикацию' : 'Архивировать модель'
             }
             secondary
             protectChanges={false}
             confirmation={
-              current.product.deletedAt
+              deletedAt
                 ? 'На сайте появится последняя опубликованная версия.'
                 : 'Модель исчезнет из каталога. По прежней ссылке посетитель увидит, что модель недоступна, и сможет запросить подбор.'
             }
           >
             <Hidden
               fields={{
-                operation: current.product.deletedAt ? 'restore' : 'archive',
+                operation: deletedAt ? 'restore' : 'archive',
                 id,
               }}
             />

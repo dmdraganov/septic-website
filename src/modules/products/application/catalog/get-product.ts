@@ -6,6 +6,10 @@ export async function getProduct(slug: string) {
   });
   if (!product) return undefined;
   if (product.deletedAt)
-    return { status: 'archived', slug: product.slug } as const;
+    return {
+      status: 'archived',
+      slug: product.slug,
+      name: product.name,
+    } as const;
   return { status: 'published', slug: product.slug, product } as const;
 }

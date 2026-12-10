@@ -26,6 +26,9 @@ export function isOpenRequestQueue(view: Search['view']) {
 }
 
 export function normalizeRequestQueueFilters(search: Search): Search {
+  if (search.sort === 'contact-desc' && search.view !== 'overdue') {
+    search = { ...search, sort: undefined };
+  }
   if (!isOpenRequestQueue(search.view)) return search;
   return {
     ...search,

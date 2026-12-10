@@ -1,0 +1,51 @@
+.navigation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.counter {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  margin-inline-end: 16px;
+}
+
+.arrow {
+  border: 1px solid var(--control-border);
+  color: var(--primary);
+}
+
+.arrow[aria-disabled='true'] {
+  border-color: var(--border);
+  color: var(--disabled-text);
+  background: var(--disabled-bg);
+  cursor: default;
+}
+
+.track {
+  display: grid;
+  grid-auto-flow: column;
+  margin-inline: -5px;
+  padding: 5px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 5px;
+  scroll-snap-type: x mandatory;
+}
+
+.track[data-carousel-overflow] {
+  scrollbar-width: none;
+}
+
+.slide {
+  min-width: 0;
+  display: flex;
+  scroll-snap-align: start;
+}
+
+@media (max-width: 767px) {
+  .counter {
+    margin-inline-end: auto;
+  }
+}

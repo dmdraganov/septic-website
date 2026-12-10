@@ -7,7 +7,13 @@ import { RequestProvider } from '@/modules/requests/presentation/ui/providers/Re
 import { SiteLayout } from './SiteLayout';
 import { useSiteSession } from './useSiteSession';
 
-export function SiteShell({ children }: { children: ReactNode }) {
+export function SiteShell({
+  children,
+  catalogHref,
+}: {
+  children: ReactNode;
+  catalogHref: string;
+}) {
   const pathname = usePathname() ?? '/';
   const invitation = pathname.startsWith('/reviews/invite/');
   const session = useSiteSession();
@@ -34,6 +40,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
           retrySession={session.retry}
           pathname={pathname}
           invitation={invitation}
+          catalogHref={catalogHref}
         >
           {children}
         </SiteLayout>

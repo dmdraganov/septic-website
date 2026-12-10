@@ -24,6 +24,7 @@ type HeaderProps = {
   showOfficeLink: boolean;
   sessionStatus: 'loading' | 'unavailable' | 'ready';
   retrySession: () => void;
+  catalogHref: string;
 };
 
 export function Header({
@@ -32,6 +33,7 @@ export function Header({
   showOfficeLink,
   sessionStatus,
   retrySession,
+  catalogHref,
 }: HeaderProps) {
   const [openMenu, setOpenMenu] = useState<'account' | 'navigation' | null>(
     null
@@ -99,7 +101,11 @@ export function Header({
           className={headerStyles.desktopNav}
           aria-label="Основная навигация"
         >
-          <NavigationLinks active onNavigate={() => setOpenMenu(null)} />
+          <NavigationLinks
+            catalogHref={catalogHref}
+            active
+            onNavigate={() => setOpenMenu(null)}
+          />
         </nav>
         <div className={headerStyles.headerActions}>
           <a
@@ -277,7 +283,11 @@ export function Header({
           className={`${headerStyles.mobileNavigation} container`}
           aria-label="Мобильная навигация"
         >
-          <NavigationLinks active onNavigate={() => setOpenMenu(null)} />
+          <NavigationLinks
+            catalogHref={catalogHref}
+            active
+            onNavigate={() => setOpenMenu(null)}
+          />
           <a href={phone.href}>{phone.label}</a>
           <span className="caption">С 9:00 до 19:00</span>
           <button

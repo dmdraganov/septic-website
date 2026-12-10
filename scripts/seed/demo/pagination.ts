@@ -1,7 +1,6 @@
 import { eq, inArray } from 'drizzle-orm';
 import { hashPassword } from '@/modules/auth/infra/password';
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
-import { createProductSchema } from '@/modules/products/infra/models/product';
 import { REQUEST_TOPICS as topic } from '@/modules/requests/domain/request-topic';
 import { addDays } from '@/modules/service-account/domain/office-date';
 import { moscowDate } from '@/modules/service-account/domain/service-account';
@@ -10,7 +9,6 @@ import { officeAudit } from '@/shared/infra/db/office-operation';
 import {
   equipmentTable,
   manualContactsTable,
-  productDraftsTable,
   productsTable,
   remindersTable,
   requestsTable,
@@ -20,38 +18,80 @@ import {
   usersTable,
   visitsTable,
 } from '@/shared/infra/db/schema';
-import { PRODUCTS, PRODUCT_SLUGS } from '../data/products';
+import { PRODUCT_SLUGS } from '../data/products';
 import type { WriteSeedImage } from '../seed-images';
 import { createSeedRequestWriter } from '../seed-request';
+import { seedCatalogDrafts, seedPublicCatalog } from './catalog';
 
 const examples = [
   {
-    name: 'Ольга',
+    name: 'Ольга Крылова',
     locality: 'Истра',
+    street: 'Полевая улица',
     productSlug: PRODUCT_SLUGS.tanos3,
     source: 'site',
     avatar: 'olga.webp',
-    review: 'Подсказали, как подготовить участок к монтажу.',
+    purchase:
+      'На даче живём с мая по сентябрь. Нужен септик для троих и монтаж до начала сезона.',
+    service:
+      'Станция всю зиму была отключена. Хотим проверить компрессор и почистить фильтр.',
+    review:
+      'Перед монтажом предупредили, что нужно освободить проезд. За день всё установили и показали, как запустить станцию.',
   },
   {
-    name: 'Александр',
+    name: 'Александр Беляев',
     locality: 'Клин',
+    street: 'Лесная улица',
     productSlug: PRODUCT_SLUGS.tanos5,
     source: 'phone',
     avatar: 'alexander.webp',
-    review: 'Объяснили, какой объём нужен для постоянного проживания.',
+    purchase:
+      'Переезжаем в дом на постоянное проживание. Нужна станция на пятерых с установкой под ключ.',
+    service:
+      'Станция работает штатно. Прошу провести плановое обслуживание и проверить уровень осадка.',
+    review:
+      'В смете отдельно указали станцию, доставку и земляные работы. После монтажа итоговая сумма совпала со сметой.',
+  },
+  {
+    name: 'Марина Волкова',
+    locality: 'Руза',
+    street: 'Садовая улица',
+    productSlug: PRODUCT_SLUGS.tanos8,
+    source: 'messenger',
+    avatar: 'marina.webp',
+    purchase:
+      'В доме две ванные, а летом приезжают гости. Нужна станция с запасом и насосом для отвода воды.',
+    service:
+      'Просьба проверить поплавок насоса: сброс воды стал срабатывать реже.',
+    review:
+      'На участке не хватало уклона, поэтому поставили модель с насосом. Место сброса согласовали до начала земляных работ.',
+  },
+  {
+    name: 'Дмитрий Орлов',
+    locality: 'Дедовск',
+    street: 'Берёзовая улица',
+    productSlug: PRODUCT_SLUGS.tanos5,
+    source: 'site',
+    avatar: 'dmitry.webp',
+    purchase:
+      'Меняем старый накопитель. Подводящая труба уже проложена, нужно проверить её глубину перед заказом.',
+    service:
+      'Нужно очистить камеры и проверить аэрацию. В будни могу открыть ворота после обеда.',
+    review:
+      'На замере нашли старую трубу и предложили сохранить её. Двор после работ привели в порядок.',
   },
 ] as const;
 
 const demoCases = Array.from({ length: 36 }, (_, index) => {
   const number = String(index + 1).padStart(3, '0');
+  const example = examples[index % examples.length];
   return {
-    ...examples[index % examples.length],
+    ...example,
     index,
     number,
-    email: `client-${number}@septima-demo.test`,
+    email: `client-${number}@septima.test`,
     phone: `+7 (000) 000-1${number[0]}-${number.slice(1)}`,
-    address: `Демонстрационная улица, ${100 + index}`,
+    address: `${example.street}, ${8 + 3 * Math.floor(index / examples.length)}`,
     submissionId: `ffc7af2b-a8b5-48ed-81df-9d9cfed04${number}`,
   };
 });
@@ -62,7 +102,8 @@ export async function seedDemoPagination(
   managerEmail: string,
   writeImage: WriteSeedImage
 ) {
-  const catalogAdded = await seedCatalogDrafts(tx);
+  const productsAdded = await seedPublicCatalog(tx, writeImage);
+  const draftsAdded = await seedCatalogDrafts(tx);
   const seeded = await tx
     .select({ id: requestsTable.publicSubmissionId })
     .from(requestsTable)
@@ -76,7 +117,7 @@ export async function seedDemoPagination(
   const pending = demoCases.filter(
     ({ submissionId }) => !seededIds.has(submissionId)
   );
-  if (!pending.length) return catalogAdded;
+  if (!pending.length) return productsAdded || draftsAdded;
 
   const consent = await new ConsentDocumentRepository(tx).findCurrent();
   const [manager] = await tx
@@ -113,7 +154,6 @@ export async function seedDemoPagination(
     topics: new Map(topics.map(({ code, id }) => [code, id])),
     consentId: consent.id,
     managerId: manager.id,
-    textPrefix: 'Демо · ',
   });
   const now = new Date();
   const today = moscowDate(now);
@@ -121,12 +161,19 @@ export async function seedDemoPagination(
   const at = (offset: number) => new Date(`${day(offset)}T12:00:00+03:00`);
 
   for (const example of pending) {
-    const { index, number, email, phone, locality, address, submissionId } =
-      example;
+    const {
+      index,
+      number,
+      name,
+      email,
+      phone,
+      locality,
+      address,
+      submissionId,
+    } = example;
     const product = productBySlug.get(example.productSlug);
     if (!product)
       throw new Error(`В каталоге отсутствует ${example.productSlug}.`);
-    const name = `${example.name} (демо ${number})`;
     const [client] = await tx
       .insert(usersTable)
       .values({
@@ -151,7 +198,7 @@ export async function seedDemoPagination(
     const purchase = await request(
       topic.purchase,
       contact,
-      'Покупка септика для загородного дома',
+      example.purchase,
       at(-110 - index),
       {
         ...object,
@@ -170,7 +217,7 @@ export async function seedDemoPagination(
         ...object,
         userId: client.id,
         purchaseRequestId: purchase.id,
-        serialNumber: `DEMO-PAGE-${number}`,
+        serialNumber: `TN-${product.slug.slice('tanos-'.length)}-24${number}`,
         installedOn,
         nextServiceOn: day(2 + index),
         createdAt: closedAt,
@@ -186,7 +233,7 @@ export async function seedDemoPagination(
     const service = await request(
       topic.maintenance,
       contact,
-      'Плановое обслуживание: уточнить длительность выезда',
+      example.service,
       at(-6 - index),
       {
         ...object,
@@ -215,7 +262,7 @@ export async function seedDemoPagination(
     };
     await tx.insert(manualContactsTable).values({
       ...visitEvent,
-      reason: 'Демо · согласовать длительность выезда с клиентом',
+      reason: 'Подтвердить время визита и уточнить, как попасть на участок',
       createdAt: scheduledAt,
     });
     await tx.insert(remindersTable).values({
@@ -237,50 +284,10 @@ export async function seedDemoPagination(
       requestId: purchase.id,
       consentDocumentId: consent.id,
       avatarPath: await writeImage('reviews', example.avatar),
-      text: `Демо · ${example.review}`,
+      text: example.review,
       isExample: true,
       createdAt: at(-99 - index),
     });
   }
-  return true;
-}
-
-async function seedCatalogDrafts(tx: DbClient) {
-  const drafts = demoCases.map(({ index, number }) => {
-    const template = PRODUCTS[index % PRODUCTS.length];
-    return createProductSchema.parse({
-      ...template,
-      slug: `demo-catalog-${number}`,
-      name: `Демо ${number} · ${template.name}`,
-      summary: 'Демонстрационный черновик карточки',
-    });
-  });
-  const existing = await tx
-    .select({ slug: productsTable.slug })
-    .from(productsTable)
-    .where(
-      inArray(
-        productsTable.slug,
-        drafts.map(({ slug }) => slug)
-      )
-    );
-  const seededSlugs = new Set(existing.map(({ slug }) => slug));
-  const data = drafts.filter(({ slug }) => !seededSlugs.has(slug));
-  if (!data.length) return false;
-
-  const products = await tx
-    .insert(productsTable)
-    .values(data.map((draft) => ({ ...draft, publishedAt: null })))
-    .onConflictDoNothing({ target: productsTable.slug })
-    .returning({ id: productsTable.id, slug: productsTable.slug });
-  if (!products.length) return false;
-  const draftBySlug = new Map(data.map((draft) => [draft.slug, draft]));
-  await tx.insert(productDraftsTable).values(
-    products.map(({ id, slug }) => ({
-      productId: id,
-      data: draftBySlug.get(slug)!,
-      images: [],
-    }))
-  );
   return true;
 }

@@ -1,0 +1,113 @@
+.pagination,
+.pagination-pages {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.pagination-pages {
+  display: var(--pager-pages, flex);
+}
+
+.pagination .pagination-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.pagination a.pagination-control {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.pagination a.pagination-control:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.pagination a.pagination-control[aria-current='page'] {
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.pagination .pagination-control[aria-disabled='true'] {
+  color: var(--disabled-text);
+}
+
+.pagination-gap {
+  min-inline-size: 1.125rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.pagination-position {
+  display: var(--pager-position, none);
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 5.5rem;
+  min-block-size: 2.75rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--radius-control);
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pagination-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.pagination-size-control {
+  position: relative;
+  display: inline-flex;
+}
+
+.pagination-size-control select {
+  appearance: none;
+  min-block-size: 3rem;
+  padding-inline: 0.75rem 2rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pagination-size-control select[aria-busy='true'] {
+  cursor: wait;
+}
+
+.pagination-size-control svg {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.625rem;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+@container (width < 52rem) {
+  .pagination {
+    --pager-pages: none;
+    --pager-position: inline-flex;
+  }
+}

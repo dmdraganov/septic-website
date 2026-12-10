@@ -101,11 +101,12 @@ export function notificationContacts(search: Search) {
 
 export function notificationDeliveries(search: Search, now: Date) {
   const overdue = search.delivery === 'overdue';
+  const deadlineOrder = search.sort === 'delivery-desc' ? desc : asc;
   const sort =
     search.sort === 'oldest'
       ? [asc(remindersTable.id)]
       : overdue && search.sort !== 'newest'
-        ? [asc(remindersTable.availableAt), desc(remindersTable.id)]
+        ? [deadlineOrder(remindersTable.availableAt), desc(remindersTable.id)]
         : [desc(remindersTable.id)];
   const queueRows = (limit: number, offset: number) =>
     db

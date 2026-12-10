@@ -9,6 +9,7 @@ import { publicPageMetadata } from '@/shared/config/public-page-metadata';
 import { getSiteOrigin } from '@/shared/config/site-origin';
 import { JsonLd } from '@/shared/presentation/structured-data/JsonLd';
 import { siteStructuredData } from '@/shared/presentation/structured-data/site';
+import { readPublicCatalogHref } from '@/modules/products/presentation/public-catalog-data';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,13 +19,13 @@ export const metadata = publicPageMetadata('/', {
     'Подберите септик для частного дома или дачи в Москве и Московской области. Сравните модели по числу пользователей, способу отвода воды и цене.',
 });
 
-export default function Home() {
+export default async function Home() {
   const origin = getSiteOrigin();
 
   return (
     <>
       {origin && <JsonLd nodes={siteStructuredData(origin)} />}
-      <HomeHero />
+      <HomeHero catalogHref={await readPublicCatalogHref()} />
       <ProductsSection />
       <ServicesSection />
       <StepsSection />

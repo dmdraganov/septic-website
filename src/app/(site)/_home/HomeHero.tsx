@@ -7,7 +7,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import heroStyles from './hero.module.css';
 
-export function HomeHero() {
+export function HomeHero({ catalogHref }: { catalogHref: string }) {
   return (
     <section
       className={`${heroStyles.hero} container`}
@@ -21,7 +21,7 @@ export function HomeHero() {
           </p>
           <div className={heroStyles.heroActions}>
             <RequestButton id="home-request-action" arrow={false} />
-            <Link className={heroStyles.heroCatalogLink} href="/#products">
+            <Link className={heroStyles.heroCatalogLink} href={catalogHref}>
               Смотреть модели
             </Link>
           </div>

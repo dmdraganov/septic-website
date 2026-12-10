@@ -146,8 +146,7 @@ test('missing database images and descriptions do not render mock content', () =
       <ProductDescription description={null} />
     </>
   );
-  assert.match(html, /Фото скоро появится/);
-  assert.match(html, /Фото готовится/);
+  assert.equal((html.match(/Фото готовится/g) ?? []).length, 2);
   assert.doesNotMatch(html, /<img/);
   assert.doesNotMatch(html, /id="description-title"/);
 });

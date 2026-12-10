@@ -33,6 +33,26 @@ export const equipmentPhone = sql<
   string | null
 >`coalesce(${requestsTable.phone}, ${equipmentTable.contactPhone}, ${usersTable.phone})`;
 
+function equipmentOrder(sort: Search['sort']) {
+  switch (sort) {
+    case 'newest':
+      return [desc(equipmentTable.id)];
+    case 'oldest':
+      return [asc(equipmentTable.id)];
+    case 'name':
+      return [asc(equipmentModel), desc(equipmentTable.id)];
+    case 'name-desc':
+      return [desc(equipmentModel), desc(equipmentTable.id)];
+    case 'service-desc':
+      return [
+        sql`${desc(equipmentTable.nextServiceOn)} nulls last`,
+        desc(equipmentTable.id),
+      ];
+    default:
+      return [asc(equipmentTable.nextServiceOn), desc(equipmentTable.id)];
+  }
+}
+
 export function equipmentRows(search: Search) {
   const from = isoDay(search.from);
   const to = isoDay(search.to);
@@ -46,17 +66,6 @@ export function equipmentRows(search: Search) {
     query && /^[+\d\s().-]+$/.test(query) && digits.length >= 3
       ? ilike(phoneDigits(equipmentPhone), `%${digits.slice(-10)}%`)
       : undefined;
-  const modelOrder =
-    search.sort === 'name-desc' ? desc(equipmentModel) : asc(equipmentModel);
-  const sort =
-    search.sort === 'newest'
-      ? [desc(equipmentTable.id)]
-      : [
-          search.sort === 'name' || search.sort === 'name-desc'
-            ? modelOrder
-            : asc(equipmentTable.nextServiceOn),
-          desc(equipmentTable.id),
-        ];
   return db
     .select({
       equipment: equipmentTable,
@@ -92,7 +101,7 @@ export function equipmentRows(search: Search) {
           : undefined
       )
     )
-    .orderBy(...sort);
+    .orderBy(...equipmentOrder(search.sort));
 }
 
 export function equipmentList(search: Search) {

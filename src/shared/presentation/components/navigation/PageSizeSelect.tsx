@@ -3,9 +3,8 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
-import styles from './office-results.module.css';
 
-export function OfficePageSizeSelect({
+export function PageSizeSelect({
   size,
   options,
 }: {
@@ -17,9 +16,9 @@ export function OfficePageSizeSelect({
   const [requestedSize, setRequestedSize] = useState(size);
 
   return (
-    <label className={styles.pageSize}>
+    <label className="pagination-size">
       На странице
-      <span className={styles.pageSizeControl}>
+      <span className="pagination-size-control">
         <select
           name="pageSize"
           value={pending ? requestedSize : size}
@@ -39,7 +38,7 @@ export function OfficePageSizeSelect({
             </option>
           ))}
         </select>
-        <ChevronDown size={16} aria-hidden />
+        <ChevronDown size={20} aria-hidden />
       </span>
     </label>
   );

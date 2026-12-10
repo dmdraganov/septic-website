@@ -13,6 +13,7 @@ import { moscowDate } from '../../domain/service-account';
 import { visitHasDetails } from '../../domain/visit';
 import { visitLabels } from './labels';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import { OfficeTableSortIcon } from './OfficeTableSortIcon';
 
 export { officeHref };
 
@@ -331,10 +332,13 @@ export function DataTable({
                       className="office-table-sort"
                       href={sort.href}
                       aria-label={sort.label}
+                      prefetch={false}
                       scroll={false}
                     >
                       <span>{column}</span>
-                      <SortIcon size={15} aria-hidden />
+                      <OfficeTableSortIcon>
+                        <SortIcon size={15} aria-hidden />
+                      </OfficeTableSortIcon>
                     </Link>
                   </>
                 ) : sort?.direction ? (

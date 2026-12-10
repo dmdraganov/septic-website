@@ -226,7 +226,7 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
   ];
   const state = {
     delivery,
-    sort: search.sort,
+    sort: !overdue && search.sort === 'delivery-desc' ? undefined : search.sort,
     page: search.page ?? search.deliveryPage,
     pageSize: search.pageSize,
   };
@@ -240,6 +240,12 @@ export function OfficeNotificationDeliveries({ search }: { search: Search }) {
             value: '',
             label: 'По ближайшему сроку',
             direction: 'ascending',
+          },
+          {
+            column: 'Срок отправки',
+            value: 'delivery-desc',
+            label: 'По самому позднему сроку',
+            direction: 'descending',
           },
           {
             column: '№ отправки',

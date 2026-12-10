@@ -33,6 +33,7 @@ export const productsTable = snakeCase.table(
     ...timestamps,
     officeRevision: t.integer().notNull().default(0),
     publishedAt: t.timestamp({ withTimezone: true }),
+    recommended: t.boolean().notNull().default(false),
   }),
   (table) => [
     index('product_name_tgrm_idx').using('gin', table.name.op('gin_trgm_ops')),

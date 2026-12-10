@@ -84,6 +84,19 @@ test('table fallback renders the loaded column widths and sortable headers', asy
   assert.match(pending, /<tbody role="rowgroup" aria-hidden="true">/);
 });
 
+test('changing the sort keeps the same results boundary while a new filter resets it', async () => {
+  const { officeResultsKey } = await import('./OfficeResults');
+  const previous = { view: 'overdue', page: '2', pageSize: '15' };
+  assert.equal(
+    officeResultsKey(previous),
+    officeResultsKey({ ...previous, sort: 'contact-desc', page: undefined })
+  );
+  assert.notEqual(
+    officeResultsKey(previous),
+    officeResultsKey({ ...previous, view: undefined })
+  );
+});
+
 test('dashboard exposes real headings and queue labels before any data resolves', async () => {
   const { DashboardContent } = await import('./OfficeDashboard');
   const never = new Promise<never>(() => {});

@@ -1,45 +1,112 @@
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { ReloadDataNotice } from '@/shared/presentation/components/ReloadDataNotice';
-import { LinesSkeleton } from '@/shared/presentation/components/DataSkeleton';
-import { ProductsSectionHeading } from './ProductsSectionHeading';
+import { CardCarousel } from '@/shared/presentation/components/CardCarousel';
+import { RequestButton } from '@/modules/requests/presentation/ui/components/RequestButton';
+import Link from 'next/link';
+import {
+  catalogHrefForOverview,
+  catalogPath,
+} from '../../../domain/public-catalog';
+import { readRecommendations } from '../../public-catalog-data';
+import { ProductCard } from '../components/ProductCard';
+import { ProductGridSkeleton } from '../components/ProductGridSkeleton';
 import { CatalogHelp } from './CatalogHelp';
-import { productCatalogController } from '../../controllers/catalog.controller';
-import { ProductsSectionContent } from './ProductsSectionContent';
 import catalogStyles from '../styles/catalog.module.css';
+
+const titleId = 'products-title';
+const title = 'Рекомендуемые модели';
+
+function Unavailable() {
+  return (
+    <>
+      <h2 id={titleId}>{title}</h2>
+      <div className={catalogStyles.emptyCatalog}>
+        <ReloadDataNotice
+          message="Не удалось загрузить каталог"
+          retryLabel="Повторить"
+        />
+        <RequestButton arrow={false} />
+      </div>
+    </>
+  );
+}
 
 export function ProductsSection() {
   return (
     <section
       className={`section ${catalogStyles.productsSection}`}
       id="products"
-      aria-labelledby="products-title"
+      aria-labelledby={titleId}
     >
       <div className="container">
-        <ProductsSectionHeading />
         <AsyncRegion
-          value={productCatalogController.getAllProducts()}
+          value={readRecommendations()}
           label="Загружаем каталог…"
           fallback={
-            <div className={catalogStyles.productGrid} aria-hidden="true">
-              {[1, 2, 3].map((item) => (
-                <div
-                  className={`${catalogStyles.productCard} ${catalogStyles.productSkeleton}`}
-                  key={item}
-                >
-                  <div className={catalogStyles.productPhoto} />
-                  <LinesSkeleton lines={5} />
-                </div>
-              ))}
-            </div>
+            <>
+              <h2 id={titleId}>{title}</h2>
+              <ProductGridSkeleton />
+            </>
           }
           errorOperation="products.load_catalog"
-          errorFallback={
-            <ReloadDataNotice message="Не удалось загрузить каталог." />
-          }
+          errorFallback={<Unavailable />}
         >
-          {(products) => <ProductsSectionContent products={products} />}
+          {({ products, overview }) => {
+            const catalogHref = catalogHrefForOverview(overview);
+            const heading = (
+              <div className={catalogStyles.sectionHeading}>
+                <h2 id={titleId}>
+                  {products.length ? title : 'Подбор оборудования'}
+                </h2>
+                {catalogHref === catalogPath && (
+                  <Link href={catalogHref} className="text-button">
+                    Все модели ({overview.total})
+                  </Link>
+                )}
+              </div>
+            );
+            if (!products.length)
+              return (
+                <>
+                  {heading}
+                  <p className="section-intro">
+                    Поможем найти решение для вашего участка.
+                  </p>
+                  <div className={catalogStyles.emptyCatalog}>
+                    <RequestButton arrow={false} />
+                  </div>
+                </>
+              );
+            return (
+              <>
+                {heading}
+                <p className="section-intro">
+                  Подходящая модель зависит от числа пользователей и условий на
+                  участке.
+                </p>
+                <div className={catalogStyles.homeCarousel}>
+                  <CardCarousel
+                    titleId={titleId}
+                    trackClassName={catalogStyles.homeTrack}
+                    controlsClassName={catalogStyles.homeControls}
+                    labels={{
+                      navigation: 'Навигация по моделям',
+                      counter: 'Модели',
+                      slide: 'Модель',
+                      previous: 'Предыдущие модели',
+                      next: 'Следующие модели',
+                    }}
+                    items={products.map((product) => ({
+                      key: product.id,
+                      content: <ProductCard product={product} />,
+                    }))}
+                  />
+                </div>
+                <CatalogHelp />
+              </>
+            );
+          }}
         </AsyncRegion>
-        <CatalogHelp />
       </div>
     </section>
   );
