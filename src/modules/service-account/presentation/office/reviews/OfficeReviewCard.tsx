@@ -2,17 +2,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { reviewModerationSnapshot } from '@/modules/reviews/application/review-publication';
-import { publicReviewView } from '@/modules/reviews/domain/public-review-view';
-import { hasReviewPublicationConsent } from '@/modules/reviews/domain/review-consent';
-import { ReviewCard } from '@/modules/reviews/presentation/components/ReviewCard';
-import {
-  ActionField,
-  HiddenFields,
-} from '@/shared/presentation/components/forms/ActionForm';
+import { reviewPublicationDocumentHref } from '@/modules/legal-documents/domain/legal-document-kind';
+import { HiddenFields } from '@/shared/presentation/components/forms/ActionForm';
 import type { reviewRows } from '../../../infra/office/reviews.queries';
 import { Disclosure, officeHref, Panel, Status, when } from '../office-ui';
 import { OfficeReviewAction } from './OfficeReviewActions';
-import { saveReviewConditions, updateReview } from './review-actions';
+import { updateReview } from './review-actions';
 import styles from './reviews.module.css';
 
 type OfficeReview = Awaited<ReturnType<typeof reviewRows>>['rows'][number];
@@ -43,10 +38,10 @@ const actions = {
     confirmation: 'Текст и фото будут скрыты с сайта.',
   },
   revokeConsent: {
-    label: 'Зафиксировать отзыв разрешения на публикацию',
-    pending: 'Фиксируем отзыв разрешения…',
+    label: 'Отозвать согласие',
+    pending: 'Фиксируем отзыв согласия…',
     confirmation:
-      'Примените это действие по требованию автора. Отзыв и фото будут скрыты с сайта. Повторно опубликовать отзыв по этому разрешению будет нельзя.',
+      'Отзыв и фото будут скрыты. Повторная публикация по этому согласию будет недоступна.',
   },
 } satisfies Record<
   string,
@@ -108,39 +103,23 @@ export function OfficeReviewCard({
   const hasConsentRecord = Boolean(
     review.consentAt && review.consentVersion && !review.revokedAt
   );
-  const hasConsent =
-    hasConsentRecord &&
-    Boolean(review.publicationConsent?.author) &&
-    hasReviewPublicationConsent(
-      review.consentVersion,
-      review.publicationConsent
-    );
-  const { canPublish } = review;
+  const { canPublish, hasConsent } = review;
 
   const publication = review.publicationConsent?.author;
   const accepted = review.status === 'accepted';
   const canReject =
     review.status !== 'rejected' && (admin || !review.publishedAt);
-  const canEditConditions = admin && canPublish && !review.publishedAt;
+  const publicationHold = review.publicationConsent?.publicationHold;
   const expectedState = reviewModerationSnapshot(review);
-  const fields = { reviewId: review.id, expectedState };
+  const fields = { reviewId: review.id, expectedState, operation: 'review' };
 
   const consentLabel = review.revokedAt
     ? 'Согласие отозвано'
     : hasConsent
       ? 'Согласие подтверждено'
       : hasConsentRecord
-        ? 'Согласие требует обновления'
+        ? 'Согласие не подтверждено'
         : 'Нет согласия на публикацию';
-  const publicPreview =
-    admin && accepted && (canPublish || review.publicPublishedAt)
-      ? publicReviewView({
-          ...review,
-          publication: review.publicationConsent,
-          slug: review.modelSlug,
-          productName: review.model,
-        })
-      : null;
 
   function actionForm(action: keyof typeof actions) {
     const config: (typeof actions)[keyof typeof actions] = actions[action];
@@ -164,7 +143,7 @@ export function OfficeReviewCard({
               : undefined
         }
       >
-        <HiddenFields fields={{ ...fields, operation: 'review', action }} />
+        <HiddenFields fields={{ ...fields, action }} />
       </OfficeReviewAction>
     );
   }
@@ -228,136 +207,82 @@ export function OfficeReviewCard({
       <div className={styles.actions}>
         <div className="action-row">
           {!accepted && actionForm('accept')}
-          {canReject && !review.publishedAt && actionForm('reject')}
-        </div>
-        <div className="action-row">
           {admin &&
             accepted &&
             canPublish &&
             !review.publishedAt &&
             actionForm('publish')}
           {admin && review.publishedAt && actionForm('unpublish')}
+          {canReject && !review.publishedAt && actionForm('reject')}
         </div>
         <div className={styles.consent}>
           <Status tone={hasConsent ? 'good' : 'neutral'}>{consentLabel}</Status>
           {accepted && !review.publishedAt && canPublish && !admin && (
             <p>Опубликовать может администратор.</p>
           )}
-          {accepted && !review.publishedAt && !canPublish && (
-            <p>Проверьте условия ниже перед публикацией.</p>
+          {publicationHold && (
+            <Status tone="attention">Публикация заблокирована</Status>
+          )}
+          {accepted && hasConsent && !canPublish && !publicationHold && (
+            <p>Для публикации нужно имя автора.</p>
           )}
         </div>
       </div>
-      {publicPreview && (
-        <Disclosure title="Предпросмотр на сайте">
-          <ReviewCard
-            review={publicPreview}
-            previewAvatarSrc={'/api/admin' + publicPreview.avatar}
-          />
-        </Disclosure>
-      )}
-      <Disclosure title="Условия публикации">
-        <dl className={styles.permissions}>
-          <div>
-            <dt>Имя для сайта</dt>
-            <dd>{author || 'Не указано'}</dd>
-          </div>
-          <div>
-            <dt>Показ имени</dt>
-            <dd>
-              {!hasConsent
-                ? 'Действующее разрешение не подтверждено'
-                : publication?.showName
-                  ? 'Разрешён'
-                  : 'Автор не разрешил'}
-            </dd>
-          </div>
-          <div>
-            <dt>Показ фото</dt>
-            <dd>
-              {!hasConsent
-                ? 'Действующее разрешение не подтверждено'
-                : publication?.showPhoto
-                  ? 'Разрешён'
-                  : 'Автор не разрешил'}
-            </dd>
-          </div>
-        </dl>
-        {accepted && !canPublish && !review.publishedAt && (
-          <p className="office-muted">
-            {review.revokedAt
-              ? 'Автор отозвал разрешение. Оставьте отзыв скрытым.'
-              : 'Если автор хочет опубликовать отзыв, попросите его подтвердить имя для сайта и разрешение на показ имени и фото.'}
-          </p>
-        )}
-        {publication && (
+      {(publication ||
+        review.publicationDocumentId ||
+        review.revokedAt ||
+        hasConsentRecord ||
+        (canReject && review.publishedAt)) && (
+        <Disclosure title="Сведения о согласии">
           <div className={styles.conditions}>
-            <p>
-              Подтверждение автора · {publication.fullName} ·{' '}
-              {publication.email}
-            </p>
-            {admin && review.publicationDocumentId && (
+            {review.consentAt && (
+              <p>
+                Дата согласия ·{' '}
+                <time dateTime={review.consentAt.toISOString()}>
+                  {when.format(review.consentAt)} МСК
+                </time>
+              </p>
+            )}
+            {publication && (
+              <p>
+                ФИО и почта · {publication.fullName} · {publication.email}
+              </p>
+            )}
+            {review.revokedAt && (
+              <p>
+                Отзыв согласия зафиксирован ·{' '}
+                <time dateTime={review.revokedAt.toISOString()}>
+                  {when.format(review.revokedAt)} МСК
+                </time>
+              </p>
+            )}
+            {review.publicationDocumentId && (
               <Link
                 className={`office-text-link ${styles.documentLink}`}
-                href={
-                  '/admin/documents/review-publication/' +
+                href={reviewPublicationDocumentHref(
                   review.publicationDocumentId
-                }
+                )}
                 target="_blank"
                 rel="noreferrer"
               >
                 Редакция согласия №{review.publicationDocumentId}
               </Link>
             )}
-            {publication.restrictReuse && (
+            {publication?.restrictReuse && (
               <p>{review.publicationConsent?.restriction}</p>
             )}
-            {publication.conditions && (
+            {publication?.conditions && (
               <p className={styles.text}>{publication.conditions}</p>
             )}
           </div>
-        )}
-        {canEditConditions && (
-          <div className={styles.conditionsForm}>
-            <OfficeReviewAction
-              action={saveReviewConditions}
-              requestId={review.requestId}
-              submit="Сохранить условия"
-              pendingLabel="Сохраняем условия…"
-              secondary
-            >
-              <HiddenFields
-                fields={{
-                  ...fields,
-                  operation: 'recordReviewPublicationConditions',
-                }}
-              />
-              <ActionField
-                label="Условия автора"
-                name="conditions"
-                type="textarea"
-                initial={publication?.conditions}
-                required
-                maxLength={400}
-                hint="Укажите согласованный с автором текст для публикации рядом с отзывом."
-              />
-              <ActionField
-                label="Подтверждение автора"
-                name="confirmationReference"
-                required
-                maxLength={200}
-                hint="Укажите дату и тему письма или ссылку на подтверждение. Это увидят только сотрудники."
-              />
-            </OfficeReviewAction>
-          </div>
-        )}
-        {(hasConsentRecord || (canReject && review.publishedAt)) && (
-          <div className="action-row">
-            {hasConsentRecord && actionForm('revokeConsent')}
-            {canReject && review.publishedAt && actionForm('reject')}
-          </div>
-        )}
-      </Disclosure>
+          {(hasConsentRecord || (canReject && review.publishedAt)) && (
+            <div className="action-row">
+              {hasConsentRecord && actionForm('revokeConsent')}
+              {canReject && review.publishedAt && actionForm('reject')}
+            </div>
+          )}
+        </Disclosure>
+      )}
     </Panel>
   );
 }

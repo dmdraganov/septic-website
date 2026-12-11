@@ -12,7 +12,6 @@ import { failure, token } from '../office-action-support';
 import {
   issueReviewInviteFormSchema,
   manageReviewFormSchema,
-  reviewConditionsFormSchema,
   revokeReviewInviteFormSchema,
 } from '../office-form-schemas';
 
@@ -55,27 +54,9 @@ export async function revokeReviewInvite(
   }
 }
 
-export async function saveReviewConditions(
-  data: FormData
-): Promise<FormActionResult> {
-  try {
-    const { reviewId, conditions, confirmationReference, expectedState } =
-      reviewConditionsFormSchema.parse(Object.fromEntries(data));
-    await manageReview(
-      await token(),
-      reviewId,
-      { conditions, confirmationReference },
-      expectedState
-    );
-    return { message: 'Условия публикации сохранены.' };
-  } catch (error) {
-    return failure(error);
-  }
-}
-
 export async function updateReview(data: FormData): Promise<FormActionResult> {
   try {
-    const { reviewId, action, expectedState } = manageReviewFormSchema.parse(
+    const { reviewId, expectedState, action } = manageReviewFormSchema.parse(
       Object.fromEntries(data)
     );
     await manageReview(await token(), reviewId, action, expectedState);

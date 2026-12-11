@@ -28,21 +28,6 @@ export const issueReviewInviteFormSchema = z.object({
 
 export const revokeReviewInviteFormSchema = z.object({ inviteId: id });
 
-export const reviewConditionsFormSchema = z.object({
-  reviewId: z.uuid(),
-  expectedState: z.hash('sha256'),
-  conditions: z
-    .string()
-    .trim()
-    .min(1, 'Укажите согласованные условия.')
-    .max(400, 'Сократите условия до 400 символов.'),
-  confirmationReference: z
-    .string()
-    .trim()
-    .min(1, 'Укажите, где найти подтверждение автора.')
-    .max(200, 'Сократите ссылку или описание до 200 символов.'),
-});
-
 export const manageReviewFormSchema = z.object({
   reviewId: z.uuid(),
   expectedState: z.hash('sha256'),
@@ -58,8 +43,6 @@ export function officeFormSchema(data: FormData) {
       return issueReviewInviteFormSchema;
     case 'revokeReviewInvite':
       return revokeReviewInviteFormSchema;
-    case 'recordReviewPublicationConditions':
-      return reviewConditionsFormSchema;
     case 'review':
       return manageReviewFormSchema;
     case 'scheduleVisit':

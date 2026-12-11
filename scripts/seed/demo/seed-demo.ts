@@ -1,14 +1,19 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { hashPassword } from '@/modules/auth/infra/password';
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
 import { PrivacyDocumentRepository } from '@/modules/legal-documents/infra/repositories/privacy-document.repo';
 import { LegalDocumentRepository } from '@/modules/legal-documents/infra/repositories/legal-document.repo';
 import { reviewRepository } from '@/modules/reviews/infra/repositories/review.repo';
+import {
+  reviewConsentVersion,
+  standardReviewPublication,
+} from '@/modules/reviews/domain/review-consent';
 import type { DbClient } from '@/shared/infra/db/db';
 import {
   productsTable,
   requestsTable,
   requestTopicsTable,
+  reviewsTable,
   rolesTable,
   usersTable,
 } from '@/shared/infra/db/schema';
@@ -27,6 +32,20 @@ import { seedDemoPagination } from './pagination';
 import { seedDemoRequests, demoSubmissionId } from './requests';
 
 const managerEmail = 'manager@septima.test';
+const demoReviewEmail = 'review-demo@example.test';
+const demoReviewFullNames = {
+  Александр: 'Беляев Александр Викторович',
+  'Александр Беляев': 'Беляев Александр Викторович',
+  Андрей: 'Соколов Андрей Олегович',
+  Анна: 'Смирнова Анна Сергеевна',
+  Дмитрий: 'Орлов Дмитрий Павлович',
+  'Дмитрий Орлов': 'Орлов Дмитрий Павлович',
+  Илья: 'Морозов Илья Андреевич',
+  Марина: 'Волкова Марина Александровна',
+  'Марина Волкова': 'Волкова Марина Александровна',
+  Ольга: 'Крылова Ольга Николаевна',
+  'Ольга Крылова': 'Крылова Ольга Николаевна',
+};
 
 export const demoAccounts = [
   {
@@ -99,6 +118,52 @@ export async function seedDemo(
     managerEmail,
     writeImage
   );
+  const publicationDocument = await new LegalDocumentRepository(
+    tx,
+    'review-publication'
+  ).findCurrent();
+  if (!publicationDocument)
+    throw new Error('Не найдено опубликованное согласие на отзыв.');
+
+  const fullName = sql<string>`coalesce(
+    ${JSON.stringify(demoReviewFullNames)}::jsonb ->> ${reviewsTable.name},
+    ${reviewsTable.name}
+  )`;
+  await tx
+    .update(reviewsTable)
+    .set({
+      publicationConsentAt: sql`coalesce(${reviewsTable.publicationConsentAt}, clock_timestamp())`,
+      publicationConsentVersion: reviewConsentVersion,
+      publicationConsentDocumentId: publicationDocument.id,
+      publicationConsent: sql`jsonb_build_object(
+        'author', ${JSON.stringify(standardReviewPublication)}::jsonb
+          || jsonb_build_object('fullName', ${fullName}, 'email', ${demoReviewEmail}::text)
+      )`,
+    })
+    .where(
+      and(
+        eq(reviewsTable.isExample, true),
+        isNull(reviewsTable.publicationConsent),
+        isNull(reviewsTable.publicationRevokedAt),
+        sql`${reviewsTable.name} ~ '[^[:space:]]'`
+      )
+    );
+
+  await tx
+    .update(reviewsTable)
+    .set({
+      publicationConsent: sql`jsonb_set(
+        ${reviewsTable.publicationConsent}, '{author,fullName}', to_jsonb(${fullName})
+      )`,
+    })
+    .where(
+      and(
+        eq(reviewsTable.isExample, true),
+        sql`${reviewsTable.publicationConsent}->'author'->>'email' = ${demoReviewEmail}`,
+        sql`${reviewsTable.publicationConsent}->'author'->>'fullName' = ${reviewsTable.name}`,
+        sql`${reviewsTable.name} <> ${fullName}`
+      )
+    );
   return { invitation, paginationAdded };
 }
 

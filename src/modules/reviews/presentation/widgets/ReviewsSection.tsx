@@ -3,7 +3,6 @@ import { ResolvedRegion } from '@/shared/presentation/components/AsyncRegion';
 import { ReloadDataNotice } from '@/shared/presentation/components/ReloadDataNotice';
 import { readPublicReviews } from '../public-reviews-cache';
 import { ReviewsCarousel } from './ReviewsCarousel';
-import reviewsStyles from '../styles/reviews.module.css';
 
 export function ReviewsSection({
   productSlug,
@@ -20,7 +19,7 @@ export function ReviewsSection({
         id="reviews"
         aria-labelledby={titleId}
       >
-        <div className={`${reviewsStyles.reviewsContent} container`}>
+        <div className="container">
           <h2 id={titleId}>
             {productName ? 'Отзывы о модели ' + productName : 'Отзывы клиентов'}
           </h2>

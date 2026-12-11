@@ -4,6 +4,7 @@ import { AccountListSkeleton } from './AccountListSkeleton';
 import Link from 'next/link';
 import { MessageSquare } from 'lucide-react';
 import { accountSections } from '@/shared/presentation/data/account-sections';
+import { reviewPublicationDocumentHref } from '@/modules/legal-documents/domain/legal-document-kind';
 import { getClientReviews } from '../../infra/client-account.queries';
 import styles from './service-dashboard.module.css';
 import { date } from './AccountEquipment';
@@ -48,6 +49,12 @@ async function AccountReviewsData({ userId }: { userId: number }) {
                 <span className={styles.badge} data-status={review.status}>
                   {reviewStatus[review.status]}
                 </span>
+                <span
+                  className={styles.badge}
+                  data-status={review.published ? 'accepted' : undefined}
+                >
+                  {review.published ? 'На сайте' : 'Не опубликован'}
+                </span>
               </div>
               <p className={styles.reviewText}>{review.text}</p>
             </li>
@@ -64,6 +71,15 @@ async function AccountReviewsData({ userId }: { userId: number }) {
             </Link>
           </div>
         </div>
+      )}
+      {reviews.length > 0 && (
+        <p className="caption">
+          Чтобы прекратить публикацию отзыва, воспользуйтесь контактом из{' '}
+          <Link href={reviewPublicationDocumentHref()}>
+            согласия на публикацию
+          </Link>
+          .
+        </p>
       )}
     </>
   );

@@ -2,15 +2,13 @@ import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { OfficeCountSkeleton } from '@/modules/service-account/presentation/office/OfficeSkeletons';
 import { OfficeRegionLoading } from '@/modules/service-account/presentation/office/OfficeSkeletons';
-import { ProductGallery } from '../ui/widgets/ProductGallery';
-import { ProductOverview } from '../ui/widgets/ProductOverview';
-import { ProductCharacteristics } from '../ui/widgets/ProductCharacteristics';
-import { ProductDescription } from '../ui/widgets/ProductDescription';
+import { ProductPageContent } from '../ui/widgets/ProductPageContent';
 import { ProductCard } from '../ui/components/ProductCard';
 import { formatProductDischarge, formatSpec } from '../ui/lib/format';
 import Image from 'next/image';
 import Link from 'next/link';
 import { randomUUID } from 'node:crypto';
+import { OfficePreviewLayout } from '@/modules/service-account/presentation/office/layouts/OfficePreviewLayout';
 import { mediaFilename } from '@/shared/domain/media/image';
 import { notFound } from 'next/navigation';
 import { officeReturnHref } from '@/shared/domain/office-search';
@@ -41,7 +39,7 @@ import {
   OfficeViewNav,
   Panel,
 } from '@/modules/service-account/presentation/office/office-ui';
-import productDetailsStyles from '../ui/styles/product-details.module.css';
+import previewStyles from './product-preview.module.css';
 
 const saveFormId = 'office-publication-save-product';
 
@@ -68,17 +66,17 @@ type EditorLinks = {
   previewHref: string;
 };
 
+type PreviewView = { view: 'card' } | { view: 'page'; catalogHref: string };
+
 export function OfficeProductEditor({
   id,
-  preview = false,
+  preview,
   backToCatalog,
-  previewCard,
   result,
 }: {
   id?: number;
-  preview?: boolean;
+  preview?: PreviewView;
   backToCatalog?: string;
-  previewCard?: boolean;
   result?: string;
 }) {
   const path = id ? '/admin/catalog/' + id : '/admin/catalog/new';
@@ -98,11 +96,7 @@ export function OfficeProductEditor({
 
   const render = (current: ProductSnapshot | undefined) =>
     preview ? (
-      <ProductPreview
-        current={current}
-        links={links}
-        previewCard={previewCard}
-      />
+      <ProductPreview current={current} links={links} preview={preview} />
     ) : (
       <ProductEditor links={links} current={current} result={result} id={id} />
     );
@@ -171,65 +165,76 @@ function productPublishAction(
 function ProductPreview({
   current,
   links: { path, back, previewHref },
-  previewCard,
+  preview,
 }: {
   current: ProductSnapshot | undefined;
   links: EditorLinks;
-  previewCard?: boolean;
+  preview: PreviewView;
 }) {
-  let description;
-  if (current?.draft) description = 'Сохранённый черновик карточки';
+  let status;
+  if (current?.draft) status = 'Сохранённый черновик';
   else if (current?.product.deletedAt)
-    description = 'Последняя публикация. Модель скрыта с сайта.';
-  else if (current?.product.publishedAt)
-    description = 'Опубликованная версия карточки';
-  else if (current) description = 'Модель скрыта с сайта.';
+    status = 'Последняя публикация. Модель скрыта с сайта.';
+  else if (current?.product.publishedAt) status = 'Опубликованная версия';
+  else if (current) status = 'Модель скрыта с сайта.';
 
+  const product = current && {
+    ...current.product,
+    ...current.data,
+    summary: current.data.summary ?? null,
+    description: current.data.description ?? null,
+    images: editorImages(current),
+  };
   return (
-    <>
-      <Heading
-        title="Предпросмотр модели"
-        description={description}
-        back={{ href: officeHref(path, { back }), label: 'К редактированию' }}
-      />
-      <OfficeViewNav
-        label="Вид предпросмотра модели"
-        items={[
-          {
-            href: officeHref(path + '/preview', {
-              back,
-              catalogPreview: 'card',
-            }),
-            label: 'Карточка в каталоге',
-            current: previewCard,
-          },
-          {
-            href: previewHref,
-            label: 'Страница модели',
-            current: !previewCard,
-          },
-        ]}
-      />
-      {current ? (
-        <>
-          {current.draft && <ProductComparison current={current} />}
-          <ProductPreviewBody
-            current={current}
-            previewCard={previewCard}
-            previewHref={previewHref}
+    <OfficePreviewLayout
+      backHref={officeHref(path, { back })}
+      title="Предпросмотр модели"
+      status={status}
+      navigation={
+        <OfficeViewNav
+          label="Вид предпросмотра модели"
+          items={[
+            {
+              href: officeHref(path + '/preview', {
+                back,
+                catalogPreview: 'card',
+              }),
+              label: 'Карточка в каталоге',
+              current: preview.view === 'card',
+            },
+            {
+              href: previewHref,
+              label: 'Страница модели',
+              current: preview.view === 'page',
+            },
+          ]}
+        />
+      }
+    >
+      <div className={previewStyles.content}>
+        {!product ? (
+          <div className="container">
+            <OfficeRegionLoading>Загружаем предпросмотр…</OfficeRegionLoading>
+          </div>
+        ) : preview.view === 'page' ? (
+          <ProductPageContent
+            key={current.version}
+            product={product}
+            catalogHref={preview.catalogHref}
+            preview
           />
-          {current.draft && (
-            <OfficeProductPublication
-              action={productPublishAction(current, { path, back })}
-              visibility={productVisibility(current)}
-              hasDraft
+        ) : (
+          <div className={`container ${previewStyles.card}`}>
+            <h1 className="sr-only">Карточка в каталоге</h1>
+            <ProductCard
+              product={product}
+              previewHref={previewHref}
+              previewImageSrc={product.images[0]?.path}
             />
-          )}
-        </>
-      ) : (
-        <OfficeRegionLoading>Загружаем предпросмотр…</OfficeRegionLoading>
-      )}
-    </>
+          </div>
+        )}
+      </div>
+    </OfficePreviewLayout>
   );
 }
 
@@ -366,48 +371,6 @@ function ProductComparison({ current }: { current: ProductSnapshot }) {
         <p>Сохранённый черновик совпадает с последней публикацией.</p>
       )}
     </Panel>
-  );
-}
-
-function ProductPreviewBody({
-  current,
-  previewCard,
-  previewHref,
-}: {
-  current: ProductSnapshot;
-  previewCard?: boolean;
-  previewHref: string;
-}) {
-  const images = editorImages(current);
-  const model = {
-    ...current.product,
-    ...current.data,
-    summary: current.data.summary ?? null,
-    description: current.data.description ?? null,
-    images,
-  };
-  if (previewCard) {
-    return (
-      <div className="office-product-card-preview">
-        <ProductCard
-          product={model}
-          previewHref={previewHref}
-          previewImageSrc={images[0]?.path}
-        />
-      </div>
-    );
-  }
-  return (
-    <article
-      className={`${productDetailsStyles.productPage} office-product-preview`}
-    >
-      <div className={productDetailsStyles.productDetailGrid}>
-        <ProductGallery name={model.name} images={images} />
-        <ProductOverview product={model} preview />
-      </div>
-      <ProductCharacteristics product={model} />
-      <ProductDescription description={model.description} />
-    </article>
   );
 }
 

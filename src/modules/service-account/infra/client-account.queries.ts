@@ -24,6 +24,7 @@ import {
   visitsTable,
 } from '@/shared/infra/db/schema';
 import { REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
+import { publicReview } from '@/modules/reviews/infra/repositories/public-review.queries';
 import { defaultReminderPreferences } from '../domain/service-account';
 import { activeVisit } from './office/visit-filters';
 
@@ -141,6 +142,7 @@ export function getClientReviews(userId: number) {
       id: reviewsTable.id,
       text: reviewsTable.text,
       status: reviewsTable.status,
+      published: sql<boolean>`(${publicReview}) is true`,
       createdAt: reviewsTable.createdAt,
     })
     .from(reviewsTable)

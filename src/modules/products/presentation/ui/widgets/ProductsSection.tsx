@@ -1,4 +1,4 @@
-import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { ResolvedRegion } from '@/shared/presentation/components/AsyncRegion';
 import { ReloadDataNotice } from '@/shared/presentation/components/ReloadDataNotice';
 import { CardCarousel } from '@/shared/presentation/components/CardCarousel';
 import { RequestButton } from '@/modules/requests/presentation/ui/components/RequestButton';
@@ -9,7 +9,6 @@ import {
 } from '../../../domain/public-catalog';
 import { readRecommendations } from '../../public-catalog-data';
 import { ProductCard } from '../components/ProductCard';
-import { ProductGridSkeleton } from '../components/ProductGridSkeleton';
 import { CatalogHelp } from './CatalogHelp';
 import catalogStyles from '../styles/catalog.module.css';
 
@@ -39,15 +38,8 @@ export function ProductsSection() {
       aria-labelledby={titleId}
     >
       <div className="container">
-        <AsyncRegion
+        <ResolvedRegion
           value={readRecommendations()}
-          label="Загружаем каталог…"
-          fallback={
-            <>
-              <h2 id={titleId}>{title}</h2>
-              <ProductGridSkeleton />
-            </>
-          }
           errorOperation="products.load_catalog"
           errorFallback={<Unavailable />}
         >
@@ -84,29 +76,25 @@ export function ProductsSection() {
                   Подходящая модель зависит от числа пользователей и условий на
                   участке.
                 </p>
-                <div className={catalogStyles.homeCarousel}>
-                  <CardCarousel
-                    titleId={titleId}
-                    trackClassName={catalogStyles.homeTrack}
-                    controlsClassName={catalogStyles.homeControls}
-                    labels={{
-                      navigation: 'Навигация по моделям',
-                      counter: 'Модели',
-                      slide: 'Модель',
-                      previous: 'Предыдущие модели',
-                      next: 'Следующие модели',
-                    }}
-                    items={products.map((product) => ({
-                      key: product.id,
-                      content: <ProductCard product={product} />,
-                    }))}
-                  />
-                </div>
+                <CardCarousel
+                  titleId={titleId}
+                  labels={{
+                    navigation: 'Навигация по моделям',
+                    counter: 'Модели',
+                    slide: 'Модель',
+                    previous: 'Предыдущие модели',
+                    next: 'Следующие модели',
+                  }}
+                  items={products.map((product) => ({
+                    key: product.id,
+                    content: <ProductCard product={product} />,
+                  }))}
+                />
                 <CatalogHelp />
               </>
             );
           }}
-        </AsyncRegion>
+        </ResolvedRegion>
       </div>
     </section>
   );

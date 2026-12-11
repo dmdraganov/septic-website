@@ -4,5 +4,5 @@ export const catalogLabel = 'Продукция';
 export const navigation = [
   { label: 'Услуги', href: '/services' },
   { label: 'О компании', href: '/about' },
-  { label: 'Продукция', href: '/contacts' },
+  { label: 'Контакты', href: '/contacts' },
 ];

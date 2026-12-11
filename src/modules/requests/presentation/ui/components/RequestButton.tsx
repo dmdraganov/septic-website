@@ -5,32 +5,53 @@ import type { ComponentProps } from 'react';
 import { useOpenRequest } from '../hooks/useRequest';
 import type { RequestTopicCode } from '../../../domain/request-topic';
 
+type RequestButtonProps = ComponentProps<'button'> & {
+  topicCode?: RequestTopicCode;
+  productId?: number | null;
+};
+
 export function RequestButton({
-  topicCode,
-  productId,
   arrow = true,
   children = 'Подобрать септик',
   className = 'button',
+  preview = false,
+  ...props
+}: RequestButtonProps & { arrow?: boolean; preview?: boolean }) {
+  const content = (
+    <>
+      {children}
+      {arrow && <ArrowRight aria-hidden="true" />}
+    </>
+  );
+  if (preview) {
+    return (
+      <span className={className} role="button" aria-disabled="true">
+        {content}
+      </span>
+    );
+  }
+  return (
+    <InteractiveRequestButton {...props} className={className}>
+      {content}
+    </InteractiveRequestButton>
+  );
+}
+
+function InteractiveRequestButton({
+  topicCode,
+  productId,
   onClick,
   ...props
-}: ComponentProps<'button'> & {
-  topicCode?: RequestTopicCode;
-  productId?: number | null;
-  arrow?: boolean;
-}) {
+}: RequestButtonProps) {
   const openRequest = useOpenRequest();
   return (
     <button
       {...props}
       type="button"
-      className={className}
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) openRequest(topicCode, productId);
       }}
-    >
-      {children}
-      {arrow ? <ArrowRight aria-hidden="true" /> : null}
-    </button>
+    />
   );
 }

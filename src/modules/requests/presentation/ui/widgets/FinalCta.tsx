@@ -3,7 +3,7 @@
 import { RequestButton } from '../components/RequestButton';
 import finalCtaStyles from '../styles/final-cta.module.css';
 
-export function FinalCta() {
+export function FinalCta({ preview = false }: { preview?: boolean }) {
   return (
     <section
       className={`${finalCtaStyles.ctaSection} container`}
@@ -17,7 +17,11 @@ export function FinalCta() {
           </h2>
           <p>Расскажите о доме и участке. Мы предложим подходящее решение.</p>
         </div>
-        <RequestButton className="button accent" arrow={false} />
+        <RequestButton
+          className="button accent"
+          arrow={false}
+          preview={preview}
+        />
       </div>
     </section>
   );

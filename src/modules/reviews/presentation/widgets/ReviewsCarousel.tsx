@@ -1,7 +1,6 @@
 import { CardCarousel } from '@/shared/presentation/components/CardCarousel';
 import type { Review } from '../../domain/review';
 import { ReviewCard } from '../components/ReviewCard';
-import styles from '../styles/reviews.module.css';
 
 export function ReviewsCarousel({
   reviews,
@@ -13,9 +12,6 @@ export function ReviewsCarousel({
   return (
     <CardCarousel
       titleId={titleId}
-      trackClassName={styles.reviewsTrack}
-      controlsClassName={styles.reviewsControls}
-      groupStep
       labels={{
         navigation: 'Навигация по отзывам',
         counter: 'Отзывы',

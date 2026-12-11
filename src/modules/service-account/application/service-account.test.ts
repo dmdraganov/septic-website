@@ -752,7 +752,10 @@ test(
     await manageReview(actor, purchaseReview.id, 'accept');
     assert.ok(
       (await getClientDashboard(1)).reviews.some(
-        (item) => item.id === purchaseReview.id && item.status === 'accepted'
+        (item) =>
+          item.id === purchaseReview.id &&
+          item.status === 'accepted' &&
+          !item.published
       )
     );
     assert.deepEqual((await getClientDashboard(2)).reviews, []);
@@ -1354,38 +1357,69 @@ test(
           publicationConsentAt
         );
         assert.equal(savedConsent.publication_consent_document_id, 1);
-        const conditions = {
-          conditions: 'Показывать на странице отзыва.',
-          confirmationReference: 'Письмо автора о согласии',
-        };
-        await assert.rejects(
-          manageReview(actor, purchaseReview.id, conditions)
+        await sql(
+          'UPDATE reviews SET publication_consent_document_id = null WHERE id = $1',
+          [purchaseReview.id]
         );
-        await manageReview(adminToken, purchaseReview.id, conditions);
-        await manageReview(adminToken, purchaseReview.id, 'publish');
         await assert.rejects(
-          manageReview(adminToken, purchaseReview.id, conditions),
-          /до публикации/
+          manageReview(adminToken, purchaseReview.id, 'publish'),
+          /действующее согласие/
+        );
+        await sql(
+          'UPDATE reviews SET publication_consent_document_id = $1 WHERE id = $2',
+          [savedConsent.publication_consent_document_id, purchaseReview.id]
+        );
+        await manageReview(adminToken, purchaseReview.id, 'publish');
+        assert.ok(
+          (await getClientDashboard(1)).reviews.some(
+            (item) => item.id === purchaseReview.id && item.published
+          )
         );
         assert.equal((await getMedia(snapshot)).status, 200);
         const [publicReview] = await publishedReviewRows('test-model');
         assert.equal(publicReview?.id, purchaseReview.id);
         assert.equal(publicReview?.author, review.name);
         assert.equal(publicReview?.avatar, snapshot);
-        assert.match(
-          publicReview?.publicationConditions ?? '',
-          /Показывать на странице отзыва/
-        );
+        assert.equal(publicReview?.publicationConditions, '');
         await mediaTest.test(
           'unpublishing a review hides its photo and keeps it for moderation',
           async () => {
             await manageReview(adminToken, purchaseReview.id, 'unpublish');
             assert.equal((await getMedia(snapshot)).status, 404);
             assert.deepEqual(await publishedReviewRows('test-model'), []);
+            assert.ok(
+              (await getClientDashboard(1)).reviews.some(
+                (item) =>
+                  item.id === purchaseReview.id &&
+                  item.status === 'accepted' &&
+                  !item.published
+              )
+            );
             const { removeUnreferencedMedia } =
               await import('@/shared/infra/media/media-bindings');
             await removeUnreferencedMedia('reviews', snapshot);
             assert.deepEqual(await localMedia.read('reviews', snapshot), webp);
+          }
+        );
+        await mediaTest.test(
+          'a previously recorded publication block still prevents republication',
+          async () => {
+            await sql(
+              `UPDATE reviews
+               SET publication_consent = publication_consent || '{"publicationHold":"Не показывать фото."}'::jsonb
+               WHERE id = $1`,
+              [purchaseReview.id]
+            );
+            assert.equal((await getMedia(snapshot)).status, 404);
+            assert.deepEqual(await publishedReviewRows('test-model'), []);
+            await assert.rejects(
+              manageReview(adminToken, purchaseReview.id, 'publish'),
+              /заблокирована/
+            );
+            await sql(
+              "UPDATE reviews SET publication_consent = publication_consent - 'publicationHold' WHERE id = $1",
+              [purchaseReview.id]
+            );
           }
         );
         await mediaTest.test(
@@ -1395,6 +1429,13 @@ test(
             await manageReview(adminToken, purchaseReview.id, 'revokeConsent');
             assert.equal((await getMedia(snapshot)).status, 404);
             assert.deepEqual(await publishedReviewRows('test-model'), []);
+            const [entry] = (
+              await sql(
+                "SELECT change FROM service_audit WHERE operation = 'revokeReviewConsent' AND target_id = $1",
+                [purchaseReview.id]
+              )
+            ).rows;
+            assert.ok(entry?.change.to.revokedAt);
             await assert.rejects(
               manageReview(adminToken, purchaseReview.id, 'publish'),
               /действующее согласие/
@@ -2653,7 +2694,8 @@ test(
         await sql(
           `
         update reviews set status = 'accepted', publication_consent_at = now(),
-          publication_consent_version = $2, publication_consent = $3,
+           publication_consent_version = $2, publication_consent = $3,
+          publication_consent_document_id = $4,
           published_at = now()
         where id = $1
       `,
@@ -2664,6 +2706,7 @@ test(
               ...publicationConsent,
               author: { ...publicationConsent.author, showPhoto: false },
             },
+            initialPublicationDocument?.id,
           ]
         );
         assert.ok(

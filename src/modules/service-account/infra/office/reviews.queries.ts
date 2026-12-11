@@ -15,6 +15,7 @@ import {
 import { escapeSearch } from './search-sql';
 import {
   canPublishReview,
+  confirmedPublicationConsent,
   publicReview,
   readyForPublication,
 } from '@/modules/reviews/infra/repositories/public-review.queries';
@@ -32,7 +33,6 @@ export function reviewRows(search: Search, id?: string) {
       .select({
         id: reviewsTable.id,
         name: reviewsTable.name,
-        isExample: reviewsTable.isExample,
         text: reviewsTable.text,
         status: reviewsTable.status,
         avatar: reviewsTable.avatarPath,
@@ -43,10 +43,10 @@ export function reviewRows(search: Search, id?: string) {
         revokedAt: reviewsTable.publicationRevokedAt,
         consentVersion: reviewsTable.publicationConsentVersion,
         canPublish: canPublishReview,
+        hasConsent: confirmedPublicationConsent,
         publicationConsent: reviewsTable.publicationConsent,
         publicationDocumentId: reviewsTable.publicationConsentDocumentId,
         model: productsTable.name,
-        modelSlug: productsTable.slug,
         total: totalRows,
         publishedAt: reviewsTable.publishedAt,
         publicPublishedAt:

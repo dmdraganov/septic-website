@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { X } from 'lucide-react';
-import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
+import { ResolvedRegion } from '@/shared/presentation/components/AsyncRegion';
 import { ReloadDataNotice } from '@/shared/presentation/components/ReloadDataNotice';
 import { Pagination } from '@/shared/presentation/components/navigation/Pagination';
 import { PaginationHeading } from '@/shared/presentation/components/navigation/PaginationHeading';
@@ -9,6 +9,8 @@ import {
   activeFilterGroups,
   withoutFilterGroup,
 } from '@/shared/presentation/lib/filter-groups';
+import { breadcrumbList } from '@/shared/presentation/structured-data/breadcrumbs';
+import { JsonLd } from '@/shared/presentation/structured-data/JsonLd';
 import {
   catalogHref,
   catalogPageSize,
@@ -20,7 +22,6 @@ import {
 import type { readCatalogResults } from '../../public-catalog-data';
 import { CatalogResultAnnouncement } from '../components/CatalogResultAnnouncement';
 import { ProductCard } from '../components/ProductCard';
-import { ProductGridSkeleton } from '../components/ProductGridSkeleton';
 import { catalogFilterGroups } from '../lib/catalog-filter-groups';
 import catalogStyles from '../styles/catalog.module.css';
 import styles from '../styles/catalog-page.module.css';
@@ -33,10 +34,12 @@ export function CatalogResults({
   value,
   query,
   applied,
+  structuredData,
 }: {
   value: ReturnType<typeof readCatalogResults>;
   query: CatalogQuery;
   applied: ReturnType<typeof appliedCatalogFilters>;
+  structuredData?: { url: URL; title: string };
 }) {
   const href = catalogHref(query);
   const sizeOptions = catalogPageSizes.map((value) => ({
@@ -103,11 +106,8 @@ export function CatalogResults({
         <p className={styles.paginationPending} role="status">
           Загружаем страницу…
         </p>
-        <AsyncRegion
+        <ResolvedRegion
           value={value}
-          label="Загружаем каталог…"
-          resetKey={href}
-          fallback={<ProductGridSkeleton />}
           errorOperation="products.load_public_page"
           errorFallback={
             <>
@@ -147,6 +147,27 @@ export function CatalogResults({
                 : `${number.format(total)} ${modelNoun(total)}`;
             return (
               <>
+                {structuredData ? (
+                  <JsonLd
+                    nodes={[
+                      breadcrumbList(structuredData.url, structuredData.title),
+                      {
+                        '@type': 'ItemList',
+                        url: structuredData.url.href,
+                        numberOfItems: rows.length,
+                        itemListElement: rows.map(({ slug, name }, index) => ({
+                          '@type': 'ListItem',
+                          position: index + 1,
+                          name,
+                          url: new URL(
+                            `${catalogPath}/${slug}`,
+                            structuredData.url
+                          ).href,
+                        })),
+                      },
+                    ]}
+                  />
+                ) : null}
                 <p className={styles.range}>{range}</p>
                 <CatalogResultAnnouncement message={range} />
                 <div
@@ -177,7 +198,7 @@ export function CatalogResults({
               </>
             );
           }}
-        </AsyncRegion>
+        </ResolvedRegion>
       </section>
     </>
   );

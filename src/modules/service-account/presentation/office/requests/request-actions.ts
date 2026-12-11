@@ -3,6 +3,7 @@
 import z from 'zod';
 import { requireRole } from '@/modules/auth/application/require-role';
 import { staffRoles } from '@/shared/domain/office-operation';
+import { invalidatePublicReviews } from '@/modules/reviews/presentation/public-reviews-cache';
 import { normalizePhone, russianPhoneSchema } from '@/shared/domain/phone';
 import { db } from '@/shared/infra/db/db';
 import { findOpenDuplicateRequests } from '../../../infra/office/requests.queries';
@@ -143,7 +144,10 @@ export async function closeRequest(data: FormData) {
 }
 
 export async function correctRequestOutcome(data: FormData) {
-  return runOfficeForm(data, 'correct');
+  return runOfficeForm(data, 'correct', () => {
+    invalidatePublicReviews();
+    return { message: 'Изменения сохранены.' };
+  });
 }
 
 export async function reopenRequest(data: FormData) {

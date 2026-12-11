@@ -387,20 +387,6 @@
   background: var(--disabled-bg);
   color: var(--disabled-text);
 }
-.office .office-product-preview {
-  min-width: 0;
-  padding: clamp(1rem, 3vw, 2rem);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-.office .product-preview-title {
-  font-size: clamp(2rem, 3vw, 2.5rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
 .office-pre-wrap {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

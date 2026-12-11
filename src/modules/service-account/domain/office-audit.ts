@@ -64,6 +64,10 @@ export const auditOperations: Record<
   restoreDocument: { entity: 'document', label: 'Восстановлена редакция' },
   grantReviewConsent: { entity: 'review', label: 'Получено согласие автора' },
   revokeReviewConsent: { entity: 'review', label: 'Автор отозвал согласие' },
+  holdReviewPublication: {
+    entity: 'review',
+    label: 'Публикация заблокирована по условию автора',
+  },
   recordReviewPublicationConditions: {
     entity: 'review',
     label: 'Условия публикации отзыва',

@@ -5,23 +5,11 @@ import { ReviewAvatar } from './ReviewAvatar';
 import { ReviewDate } from './ReviewDate';
 import { Modal } from '@/shared/presentation/components/Modal';
 import Link from 'next/link';
-import { reviewPublicationDocumentHref } from '@/modules/legal-documents/domain/legal-document-kind';
 import { useLayoutEffect, useRef, useState } from 'react';
 import reviewsStyles from '../styles/reviews.module.css';
 
-export function ReviewCard({
-  review,
-  previewAvatarSrc,
-}: {
-  review: Review;
-  previewAvatarSrc?: string;
-}) {
-  const {
-    productName,
-    productSlug,
-    publicationConditions,
-    publicationDocumentId,
-  } = review;
+export function ReviewCard({ review }: { review: Review }) {
+  const { productName, productSlug, publicationConditions } = review;
   const [open, setOpen] = useState(false);
   const [truncated, setTruncated] = useState(false);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -37,22 +25,9 @@ export function ReviewCard({
     return () => observer.disconnect();
   }, [review.text]);
 
-  const publicationNotice =
-    publicationConditions || publicationDocumentId ? (
-      <p className="caption">
-        {publicationConditions}
-        {publicationConditions && publicationDocumentId ? ' ' : null}
-        {publicationDocumentId ? (
-          <Link
-            href={reviewPublicationDocumentHref(publicationDocumentId)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Условия публикации
-          </Link>
-        ) : null}
-      </p>
-    ) : null;
+  const publicationNotice = publicationConditions ? (
+    <p className="caption">{publicationConditions}</p>
+  ) : null;
 
   return (
     <article
@@ -61,7 +36,7 @@ export function ReviewCard({
     >
       <header className={reviewsStyles.reviewCardTop}>
         <div className={reviewsStyles.reviewCardAuthor}>
-          <ReviewAvatar review={review} lazy previewSrc={previewAvatarSrc} />
+          <ReviewAvatar review={review} lazy />
           <div>
             <h3>{review.author}</h3>
             <div className={reviewsStyles.reviewCardMeta}>
@@ -104,7 +79,7 @@ export function ReviewCard({
           Отзыв: {review.author}
         </h2>
         <div className={reviewsStyles.reviewDialogMeta}>
-          <ReviewAvatar review={review} previewSrc={previewAvatarSrc} />
+          <ReviewAvatar review={review} />
           <div>
             <ReviewDate date={review.date} />
             {productName ? <p className="caption">{productName}</p> : null}

@@ -71,7 +71,6 @@ const titles: Record<LegalDocumentKind, string> = {
 type DocumentProps = {
   kind?: LegalDocumentKind;
   version?: string;
-  preview?: boolean;
   search: Search;
 };
 
@@ -97,7 +96,6 @@ function DocumentOverview() {
 
 function DocumentDetails({
   kind,
-  preview = false,
   search,
   revision,
 }: Omit<DocumentProps, 'kind' | 'version'> & {
@@ -108,7 +106,6 @@ function DocumentDetails({
   const auditBack = officeReturnHref(search.back, ['/admin/audit']);
 
   const { id, text, publishedAt, currentId, restoredFromId } = revision;
-  const editorHref = officeHref(path + '/' + id, { back: auditBack });
   const listHref = auditBack ?? path;
   const listLabel = auditBack ? 'К журналу' : 'К редакциям';
   const restore = Boolean(publishedAt);
@@ -146,50 +143,19 @@ function DocumentDetails({
         : 'Это будет первая публикация документа.',
     ].join(' '),
   };
-  const draftComparison =
-    !publishedAt && currentId ? (
-      <Panel title="Изменения черновика">
-        <Disclosure title="Сравнить с действующей редакцией">
-          <p className="office-muted">
-            Действующая редакция №{currentId} и сохранённый черновик №{id}.
-          </p>
-          <AsyncRegion
-            value={compareOfficeDraft(kind, currentId, text)}
-            fallback={
-              <OfficeRegionLoading>Сравниваем редакции…</OfficeRegionLoading>
-            }
-          >
-            {(comparison) =>
-              comparison ? (
-                <DocumentDiff comparison={comparison} />
-              ) : (
-                <Empty>
-                  Обновите страницу, чтобы сверить действующую редакцию.
-                </Empty>
-              )
-            }
-          </AsyncRegion>
-        </Disclosure>
-      </Panel>
-    ) : null;
-
-  if (preview || publishedAt) {
+  if (publishedAt) {
     return (
       <>
         <div className="office-meta">
-          <Link className="office-back" href={restore ? listHref : editorHref}>
+          <Link className="office-back" href={listHref}>
             <ArrowLeft size={18} aria-hidden />
-            {restore ? listLabel : 'К редактированию'}
+            {listLabel}
           </Link>
           {active && status}
-          <span>
-            {restore ? 'Редакция №' + id : 'Предпросмотр черновика №' + id}
-          </span>
-          {publishedAt && (
-            <time dateTime={publishedAt.toISOString()}>
-              {when.format(publishedAt)} МСК
-            </time>
-          )}
+          <span>Редакция №{id}</span>
+          <time dateTime={publishedAt.toISOString()}>
+            {when.format(publishedAt)} МСК
+          </time>
         </div>
         {active && search.documentResult === 'published' && (
           <p className="action-message" role="status">
@@ -204,10 +170,9 @@ function DocumentDetails({
         <div className="office-legal-document">
           <LegalDocumentPage kind={kind} previewText={text} />
         </div>
-        {draftComparison}
         {!active && (
           <OfficePublicationBar
-            label={restore ? 'Восстановление редакции' : 'Публикация документа'}
+            label="Восстановление редакции"
             status={status}
             canPublish
             publish={publication}
@@ -242,7 +207,31 @@ function DocumentDetails({
           <OfficeMarkdown initial={text} />
         </OfficeDocumentForm>
       </Panel>
-      {draftComparison}
+      {currentId && (
+        <Panel title="Изменения черновика">
+          <Disclosure title="Сравнить с действующей редакцией">
+            <p className="office-muted">
+              Действующая редакция №{currentId} и сохранённый черновик №{id}.
+            </p>
+            <AsyncRegion
+              value={compareOfficeDraft(kind, currentId, text)}
+              fallback={
+                <OfficeRegionLoading>Сравниваем редакции…</OfficeRegionLoading>
+              }
+            >
+              {(comparison) =>
+                comparison ? (
+                  <DocumentDiff comparison={comparison} />
+                ) : (
+                  <Empty>
+                    Обновите страницу, чтобы сверить действующую редакцию.
+                  </Empty>
+                )
+              }
+            </AsyncRegion>
+          </Disclosure>
+        </Panel>
+      )}
       <Panel title="Черновик документа">
         <OfficeActionForm
           action={deleteDraft}
@@ -358,12 +347,7 @@ export function OfficeLegalDocuments(props: DocumentProps) {
         {(revision) => {
           if (!revision) notFound();
           return (
-            <DocumentDetails
-              kind={kind}
-              preview={props.preview}
-              search={search}
-              revision={revision}
-            />
+            <DocumentDetails kind={kind} search={search} revision={revision} />
           );
         }}
       </AsyncRegion>

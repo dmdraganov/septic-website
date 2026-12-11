@@ -19,11 +19,8 @@
     'gallery-details gallery-details gallery-details gallery-details gallery-details gallery-details gallery-details primary primary primary primary primary';
   gap: 16px 24px;
 }
-.productPrimary,
-.productDetailGrid > .productOverview {
-  grid-area: primary;
-}
 .productPrimary {
+  grid-area: primary;
   align-self: start;
 }
 .productGallery {
@@ -97,10 +94,6 @@
 }
 .productPurchaseAction > :global(.button) {
   margin-top: 24px;
-}
-.productPurchase .productPreviewButton:global(.button) {
-  cursor: default;
-  justify-content: center;
 }
 .installationLink {
   display: inline-flex;

@@ -28,6 +28,7 @@ export function reviewModerationSnapshot(state: {
   status: string;
   publishedAt: Date | null;
   consentAt: Date | null;
+  publicationDocumentId: number | null;
   revokedAt: Date | null;
   userId: number | null;
   publicationConsent: ReviewPublicationConsent | null;
@@ -36,6 +37,7 @@ export function reviewModerationSnapshot(state: {
     status,
     publishedAt,
     consentAt,
+    publicationDocumentId,
     revokedAt,
     userId,
     publicationConsent,
@@ -46,9 +48,10 @@ export function reviewModerationSnapshot(state: {
         status,
         publishedAt,
         consentAt,
+        publicationDocumentId,
         revokedAt,
         userId,
-        publicationConsent?.author?.conditions,
+        publicationConsent,
       ])
     )
     .digest('hex');
@@ -65,7 +68,6 @@ export async function publishedReviewRows(
       text: reviewsTable.text,
       avatar: reviewsTable.avatarPath,
       publication: reviewsTable.publicationConsent,
-      publicationDocumentId: reviewsTable.publicationConsentDocumentId,
       createdAt: reviewsTable.createdAt,
       slug: productsTable.slug,
       productName: productsTable.name,
@@ -85,27 +87,18 @@ export async function publishedReviewRows(
         productSlug ? eq(productsTable.slug, productSlug) : undefined
       )
     )
-    .orderBy(desc(reviewsTable.createdAt), desc(reviewsTable.id))
-    .limit(60);
+    .orderBy(desc(reviewsTable.createdAt), desc(reviewsTable.id));
   return rows.map(publicReviewView);
 }
 
 export async function manageReview(
   token: string | undefined,
   id: string,
-  operation:
-    | 'accept'
-    | 'reject'
-    | 'publish'
-    | 'unpublish'
-    | 'revokeConsent'
-    | { conditions: string; confirmationReference: string },
+  operation: 'accept' | 'reject' | 'publish' | 'unpublish' | 'revokeConsent',
   expectedState?: string
 ) {
   const allowed =
-    operation === 'publish' ||
-    operation === 'unpublish' ||
-    typeof operation === 'object'
+    operation === 'publish' || operation === 'unpublish'
       ? ['admin']
       : staffRoles;
   const actor = await requireRole(token, allowed);
@@ -124,6 +117,7 @@ export async function manageReview(
         reviewModerationSnapshot({
           ...review,
           consentAt: review.publicationConsentAt,
+          publicationDocumentId: review.publicationConsentDocumentId,
           revokedAt: review.publicationRevokedAt,
         })
     )
@@ -131,34 +125,14 @@ export async function manageReview(
         'Отзыв изменился. Загрузите актуальные данные перед повторным действием.',
         true
       );
-    const consent = review.publicationConsent;
-    if (typeof operation === 'object') {
-      if (!canPublish || !consent || review.publishedAt)
-        throw new OfficeError(
-          'Условия можно зафиксировать для отзыва с действующим согласием до публикации.'
-        );
-      await tx
-        .update(reviewsTable)
-        .set({
-          publicationConsent: {
-            ...consent,
-            author: { ...consent.author, conditions: operation.conditions },
-          },
-        })
-        .where(eq(reviewsTable.id, id));
-      await officeAudit(tx, actor.id, 'recordReviewPublicationConditions', id, {
-        from: consent.author.conditions,
-        to: operation.conditions,
-        reason: `Подтверждение автора · ${operation.confirmationReference}`,
-      });
-      return;
-    }
     if (
       operation === 'publish' &&
       (review.status !== 'accepted' || !canPublish)
     ) {
       throw new OfficeError(
-        'Для публикации нужны одобрение и действующее согласие на показ имени и фото автора.'
+        review.publicationConsent?.publicationHold
+          ? 'Публикация этого отзыва заблокирована.'
+          : 'Для публикации нужны одобрение и действующее согласие на публикацию отзыва.'
       );
     }
     if (operation === 'reject' && review.publishedAt && role !== 'admin') {

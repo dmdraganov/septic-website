@@ -17,7 +17,6 @@ export function ProductOverview({
   product: Omit<Product, 'images'>;
   preview?: boolean;
 }) {
-  const Title = preview ? 'h2' : 'h1';
   const purchaseBar = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -38,24 +37,18 @@ export function ProductOverview({
       observer.disconnect();
       root.style.removeProperty(property);
     };
-  }, [preview]);
+  }, []);
 
   return (
     <div className={productDetailsStyles.productOverview}>
-      <Title className={preview ? 'product-preview-title' : undefined}>
-        {product.name}
-      </Title>
+      <h1>{product.name}</h1>
       {product.summary && <p className="intro">{product.summary}</p>}
       <ProductHighlights product={product} />
       <div className={productDetailsStyles.productPurchase}>
         <div
-          ref={preview ? undefined : purchaseBar}
-          data-product-purchase-bar={preview ? undefined : true}
-          className={
-            preview
-              ? productDetailsStyles.productPurchaseAction
-              : `${productDetailsStyles.productPurchaseAction} ${productDetailsStyles.productPurchaseBar}`
-          }
+          ref={purchaseBar}
+          data-product-purchase-bar
+          className={`${productDetailsStyles.productPurchaseAction} ${productDetailsStyles.productPurchaseBar}`}
         >
           <p
             className={`${priceStyles.price} ${productDetailsStyles.productPrice}`}
@@ -65,30 +58,21 @@ export function ProductOverview({
           <p className={`caption ${productDetailsStyles.productPriceNote}`}>
             Оборудование, без доставки и монтажа
           </p>
-          {preview ? (
-            <span
-              className={`button wide ${productDetailsStyles.productPreviewButton}`}
-            >
-              Оставить заявку
-            </span>
-          ) : (
-            <RequestButton
-              className="button wide"
-              topicCode={REQUEST_TOPICS.purchase}
-              productId={product.id}
-            >
-              Оставить заявку
-            </RequestButton>
-          )}
-        </div>
-        {!preview && (
-          <Link
-            href="/services#installation"
-            className={productDetailsStyles.installationLink}
+          <RequestButton
+            className="button wide"
+            topicCode={REQUEST_TOPICS.purchase}
+            productId={product.id}
+            preview={preview}
           >
-            Как рассчитывается монтаж
-          </Link>
-        )}
+            Оставить заявку
+          </RequestButton>
+        </div>
+        <Link
+          href="/services#installation"
+          className={productDetailsStyles.installationLink}
+        >
+          Как рассчитывается монтаж
+        </Link>
       </div>
     </div>
   );

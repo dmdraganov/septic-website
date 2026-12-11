@@ -1,11 +1,17 @@
-import { OfficeLegalDocuments } from '@/modules/legal-documents/presentation/office/OfficeLegalDocuments';
+import type { Metadata } from 'next';
+import { requireDocumentKind } from '@/app/admin/documents/document-kind';
+import { OfficeLegalDocumentPreview } from '@/modules/legal-documents/presentation/office/OfficeLegalDocumentPreview';
 import { parseOfficeSearch } from '@/modules/service-account/presentation/office/search-params';
 import {
   requireOfficeId,
   requireOfficePage,
   type OfficeItemPageProps,
-} from '../../../../office-page';
-import { requireDocumentKind } from '../../../document-kind';
+} from '@/app/admin/office-page';
+
+export const metadata: Metadata = {
+  title: 'Предпросмотр документа',
+  robots: { index: false, follow: false },
+};
 
 export default async function DocumentPreviewPage({
   params,
@@ -18,10 +24,9 @@ export default async function DocumentPreviewPage({
     'admin'
   );
   return (
-    <OfficeLegalDocuments
+    <OfficeLegalDocumentPreview
       kind={requireDocumentKind(kind)}
-      version={String(requireOfficeId(version))}
-      preview
+      id={requireOfficeId(version)}
       search={parseOfficeSearch(query, ['back', 'documentResult', 'from'])}
     />
   );

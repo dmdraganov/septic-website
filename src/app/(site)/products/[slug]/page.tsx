@@ -1,13 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { ProductAssistantButton } from '@/modules/products/presentation/ui/widgets/ProductAssistantButton';
-import { ProductCharacteristics } from '@/modules/products/presentation/ui/widgets/ProductCharacteristics';
-import { ProductDescription } from '@/modules/products/presentation/ui/widgets/ProductDescription';
-import { ProductGallery } from '@/modules/products/presentation/ui/widgets/ProductGallery';
 import { ProductNavigation } from '@/modules/products/presentation/ui/widgets/ProductNavigation';
-import { ProductOverview } from '@/modules/products/presentation/ui/widgets/ProductOverview';
+import { ProductPageContent } from '@/modules/products/presentation/ui/widgets/ProductPageContent';
 import { FinalCta } from '@/modules/requests/presentation/ui/widgets/FinalCta';
-import { ReviewsSection } from '@/modules/reviews/presentation/widgets/ReviewsSection';
 import { cache, Fragment } from 'react';
 import { productCatalogController } from '@/modules/products/presentation/controllers/catalog.controller';
 import { productStructuredData } from '@/modules/products/presentation/product-structured-data';
@@ -114,24 +109,11 @@ export default async function Product({ params, searchParams }: Props) {
           ]}
         />
       )}
-      <div className={`${productDetailsStyles.productPage} container`}>
-        <ProductNavigation
-          name={product.name}
-          catalogHref={catalogHref}
-          returnHref={returnHref}
-        />
-        <div className={productDetailsStyles.productDetailGrid}>
-          <ProductGallery name={product.name} images={product.images} />
-          <div className={productDetailsStyles.productPrimary}>
-            <ProductOverview product={product} />
-            <ProductAssistantButton product={product} />
-          </div>
-        </div>
-        <ProductDescription description={product.description} />
-        <ProductCharacteristics product={product} />
-      </div>
-      <ReviewsSection productSlug={product.slug} productName={product.name} />
-      <FinalCta />
+      <ProductPageContent
+        product={product}
+        catalogHref={catalogHref}
+        returnHref={returnHref}
+      />
     </Fragment>
   );
 }

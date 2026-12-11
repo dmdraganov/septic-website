@@ -1,6 +1,5 @@
 import z from 'zod';
 
-const legacyReviewConsentVersion = '1';
 export const reviewConsentVersion = '2';
 
 export const reviewPublicationIdentitySchema = z.object({
@@ -32,18 +31,6 @@ type ReviewPublicationAuthor = ReviewPublicationIdentity & {
 export type ReviewPublicationConsent = {
   author: ReviewPublicationAuthor;
   restriction?: string;
+  // Keep the publication block for previously recorded author restrictions.
+  publicationHold?: string;
 };
-
-export function hasReviewPublicationConsent(
-  version: string | null,
-  consent: ReviewPublicationConsent | null
-) {
-  if (
-    process.env.NODE_ENV !== 'production' &&
-    (version === legacyReviewConsentVersion ||
-      version === reviewConsentVersion) &&
-    consent === null
-  )
-    return true;
-  return version === reviewConsentVersion && consent !== null;
-}

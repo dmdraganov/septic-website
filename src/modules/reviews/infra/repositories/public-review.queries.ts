@@ -1,19 +1,34 @@
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
-import { reviewsTable } from '@/shared/infra/db/schema';
+import {
+  reviewPublicationDocumentsTable,
+  reviewsTable,
+} from '@/shared/infra/db/schema';
 import { reviewConsentVersion } from '../../domain/review-consent';
+
+const publicationDocument = sql`exists (
+  select 1 from ${reviewPublicationDocumentsTable}
+  where ${reviewPublicationDocumentsTable.id} = ${reviewsTable.publicationConsentDocumentId}
+    and ${reviewPublicationDocumentsTable.publishedAt} is not null
+)`;
 
 const namedPublicationConsent = and(
   isNotNull(reviewsTable.publicationConsentAt),
   eq(reviewsTable.publicationConsentVersion, reviewConsentVersion),
-  sql`${reviewsTable.name} ~ '[^[:space:]]'`,
+  publicationDocument,
   sql`${reviewsTable.publicationConsent}->'author'->'showName' = 'true'::jsonb`,
   sql`${reviewsTable.publicationConsent}->'author'->'showPhoto' = 'true'::jsonb`
 );
 
-export const canPublishReview = sql<boolean>`(${and(
+export const confirmedPublicationConsent = sql<boolean>`(${and(
   namedPublicationConsent,
   isNull(reviewsTable.publicationRevokedAt)
+)}) is true`;
+
+export const canPublishReview = sql<boolean>`(${and(
+  confirmedPublicationConsent,
+  sql`${reviewsTable.name} ~ '[^[:space:]]'`,
+  sql`${reviewsTable.publicationConsent}->>'publicationHold' is null`
 )}) is true`;
 
 export const readyForPublication = and(
@@ -28,6 +43,7 @@ export const publicReview = and(
     canPublishReview,
     and(
       eq(reviewsTable.isExample, true),
+      isNull(reviewsTable.publicationConsent),
       isNull(reviewsTable.publicationRevokedAt)
     )
   ),

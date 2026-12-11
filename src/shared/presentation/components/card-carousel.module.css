@@ -1,14 +1,25 @@
+.carousel {
+  container: card-carousel / inline-size;
+  margin-block-start: 32px;
+}
+
 .navigation {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+  margin-block-end: 12px;
 }
 
 .counter {
   color: var(--muted);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
-  margin-inline-end: 16px;
+}
+
+.initialTwo,
+.initialThree {
+  display: none;
 }
 
 .arrow {
@@ -24,18 +35,28 @@
 }
 
 .track {
+  --columns: 1;
+  --gap: 16px;
+  --peek-space: 0px;
+
   display: grid;
   grid-auto-flow: column;
+  grid-auto-columns: calc(
+    (100% - (var(--columns) - 1) * var(--gap) - var(--peek-space)) /
+      var(--columns)
+  );
+  gap: var(--gap);
   margin-inline: -5px;
   padding: 5px;
   overflow-x: auto;
+  scrollbar-width: none;
   overscroll-behavior-x: contain;
   scroll-padding-inline: 5px;
   scroll-snap-type: x mandatory;
 }
 
-.track[data-carousel-overflow] {
-  scrollbar-width: none;
+.track::-webkit-scrollbar {
+  display: none;
 }
 
 .slide {
@@ -44,8 +65,69 @@
   scroll-snap-align: start;
 }
 
+.slide:last-child {
+  scroll-snap-align: end;
+}
+
+.slide:only-child {
+  max-inline-size: 384px;
+}
+
+.slide > * {
+  width: 100%;
+}
+
+/* Preserve the minimum card width before reserving a gap and 32–40px for a peek. */
+@container card-carousel (calc(17.5rem + 48px) <= width < calc(36rem + 24px)) {
+  .track:has(> .slide:nth-child(2)) {
+    --peek-space: min(56px, 100% - 17.5rem);
+  }
+}
+
+@container card-carousel (width >= calc(36rem + 24px)) {
+  .track {
+    --columns: 2;
+    --gap: 24px;
+  }
+
+  .carousel:not(:has(> .track > .slide:nth-child(3))) > .navigation {
+    display: none;
+  }
+
+  .initialTwo {
+    display: inline;
+  }
+}
+
+@container card-carousel (calc(36rem + 80px) <= width < calc(54rem + 48px)) {
+  .track:has(> .slide:nth-child(3)) {
+    --peek-space: min(64px, 100% - 36rem - 24px);
+  }
+}
+
+@container card-carousel (width >= calc(54rem + 48px)) {
+  .track {
+    --columns: 3;
+  }
+
+  .carousel:not(:has(> .track > .slide:nth-child(4))) > .navigation,
+  .initialTwo {
+    display: none;
+  }
+
+  .initialThree {
+    display: inline;
+  }
+}
+
+@container card-carousel (width >= calc(54rem + 104px)) {
+  .track:has(> .slide:nth-child(4)) {
+    --peek-space: min(64px, 100% - 54rem - 48px);
+  }
+}
+
 @media (max-width: 767px) {
-  .counter {
-    margin-inline-end: auto;
+  .carousel {
+    margin-block-start: 24px;
   }
 }

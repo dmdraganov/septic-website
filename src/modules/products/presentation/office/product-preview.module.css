@@ -1,0 +1,15 @@
+.content {
+  padding-block-end: var(--product-purchase-space, 0px);
+}
+
+.card {
+  padding-block: 1.5rem 3rem;
+}
+
+.card > article {
+  max-width: 24rem;
+}
+
+.content :is(:global(.button), :global(.text-button))[aria-disabled='true'] {
+  pointer-events: none;
+}
