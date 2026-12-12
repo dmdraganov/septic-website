@@ -1,7 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { DbClient } from '@/shared/infra/db/db';
 import {
-  equipmentTable,
   productDraftsTable,
   productImagesTable,
   productsTable,
@@ -109,50 +108,6 @@ async function archiveLegacyDemoProduct(db: DbClient) {
       revision: sql`${requestsTable.revision} + 1`,
     })
     .where(eq(requestsTable.productId, legacy.id));
-  await db
-    .update(equipmentTable)
-    .set({
-      productId: product.id,
-      revision: sql`${equipmentTable.revision} + 1`,
-    })
-    .where(eq(equipmentTable.productId, legacy.id));
-
-  const [tanos5] = await db
-    .select({ id: productsTable.id })
-    .from(productsTable)
-    .where(eq(productsTable.slug, PRODUCT_SLUGS.tanos5));
-  const migratedEquipment = await db
-    .update(equipmentTable)
-    .set({
-      productId: tanos5.id,
-      externalModel: null,
-      revision: sql`${equipmentTable.revision} + 1`,
-    })
-    .where(
-      and(
-        eq(equipmentTable.serialNumber, 'DEMO-002'),
-        eq(equipmentTable.externalModel, 'ТАНОС 5 · демо'),
-        isNull(equipmentTable.productId)
-      )
-    )
-    .returning({ id: equipmentTable.id });
-  if (migratedEquipment.length) {
-    await db
-      .update(requestsTable)
-      .set({
-        productId: tanos5.id,
-        revision: sql`${requestsTable.revision} + 1`,
-      })
-      .where(
-        and(
-          inArray(
-            requestsTable.equipmentId,
-            migratedEquipment.map(({ id }) => id)
-          ),
-          isNull(requestsTable.productId)
-        )
-      );
-  }
   if (!legacy.deletedAt) {
     const [draft] = await db
       .select({ data: productDraftsTable.data })

@@ -12,8 +12,6 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Bell,
-  CalendarDays,
   CircleUserRound,
   ClipboardList,
   FileText,
@@ -26,7 +24,6 @@ import {
   PanelLeftOpen,
   ShieldCheck,
   Users,
-  Wrench,
 } from 'lucide-react';
 import { LogoutForm } from '@/modules/auth/presentation/components/LogoutForm';
 import { BrandMark, brandName } from '@/shared/presentation/components/Brand';
@@ -35,11 +32,8 @@ import { Modal } from '@/shared/presentation/components/Modal';
 const operations = [
   { href: '/admin', label: 'Сегодня', Icon: House },
   { href: '/admin/requests', label: 'Заявки', Icon: ClipboardList },
-  { href: '/admin/visits', label: 'Выезды', Icon: CalendarDays },
   { href: '/admin/clients', label: 'Клиенты', Icon: Users },
-  { href: '/admin/equipment', label: 'Оборудование', Icon: Wrench },
   { href: '/admin/reviews', label: 'Отзывы', Icon: MessageSquare },
-  { href: '/admin/notifications', label: 'Связь с клиентами', Icon: Bell },
 ];
 const management = [
   { href: '/admin/catalog', label: 'Каталог', Icon: Package },

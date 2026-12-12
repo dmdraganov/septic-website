@@ -29,20 +29,10 @@
   min-height: 2.75rem;
   align-content: center;
 }
-.office-definition-placeholder {
-  display: flex;
-  min-height: 1.5rem;
-  align-items: center;
-}
 .office-chart-placeholder-tabs {
   gap: 1.5rem;
   min-height: 2.75rem;
   padding-inline: 0.5rem;
-}
-.office-calendar-placeholder {
-  width: 65%;
-  height: 0.75rem;
-  margin-block: 0.375rem;
 }
 .office-request-form-placeholder {
   display: grid;

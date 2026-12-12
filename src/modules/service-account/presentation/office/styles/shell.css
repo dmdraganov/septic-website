@@ -504,15 +504,11 @@
   max-width: 52rem;
   width: 100%;
 }
-.office-daily,
 .office-grid {
   display: grid;
   align-items: start;
   gap: 1rem;
   min-width: 0;
-}
-.office-daily {
-  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
 }
 .office-route-state {
   margin: 1rem auto;

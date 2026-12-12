@@ -1,14 +1,11 @@
 import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
-import { and, asc, count, eq, gte, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, count, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import {
-  equipmentTable,
-  manualContactsTable,
   requestEventsTable,
   requestsTable,
   requestTopicsTable,
   reviewsTable,
-  visitsTable,
 } from '@/shared/infra/db/schema';
 import { moscowDate } from '../../domain/service-account';
 import {
@@ -19,15 +16,7 @@ import {
 } from '../../domain/office-date';
 import { type Search } from '@/shared/domain/office-search';
 import { requestFilters, overdue, unassigned } from './request-filters';
-import {
-  activeVisit,
-  pendingConfirmation,
-  clarifyVisit,
-} from './visit-filters';
-import { pastService } from './equipment.queries';
 import { pendingReview } from './reviews.queries';
-import { failedManual } from './notification-filters';
-import { visitRows } from './visits.queries';
 
 function dashboardPeriod(search: Search, now = new Date()) {
   const today = moscowDate(now);
@@ -68,8 +57,6 @@ export function officeDashboardResources(
   const dateGrouping = grouped ? 'week' : 'day';
   const bucket = sql<string>`to_char(date_trunc(${dateGrouping}, ${requestsTable.createdAt} at time zone 'Europe/Moscow'), 'YYYY-MM-DD')`;
   const cohort = dateError ? sql`false` : requestFilters(filters, actorId, now);
-  const seven = addDays(today, 6);
-  const weeks = addDays(today, 27);
   return {
     today,
     from,
@@ -80,21 +67,12 @@ export function officeDashboardResources(
       db.execute<{
         overdue: number;
         unassigned: number;
-        unconfirmed: number;
-        clarify: number;
-        service: number;
         reviews: number;
-        failed: number;
       }>(sql`select
       (select count(*)::int from ${requestsTable} where ${overdue(now)}) as overdue,
       (select count(*)::int from ${requestsTable} where ${unassigned}) as unassigned,
-      (select count(*)::int from ${visitsTable} where ${pendingConfirmation} and ${visitsTable.startsAt} >= ${dayStart(today).toISOString()}::timestamptz and ${visitsTable.startsAt} < ${dayStart(addDays(today, 1)).toISOString()}::timestamptz) as unconfirmed,
-      (select count(*)::int from ${visitsTable} where ${clarifyVisit}) as clarify,
-      (select count(*)::int from ${equipmentTable} where ${pastService(today)}) as service,
-      (select count(*)::int from ${reviewsTable} where ${pendingReview}) as reviews,
-      (select count(*)::int from ${manualContactsTable} where ${failedManual}) as failed`)
+      (select count(*)::int from ${reviewsTable} where ${pendingReview}) as reviews`)
     ).then((value) => value?.rows[0] ?? null),
-    visits: settle(async () => visitRows(today, today)),
     arrivals: settle(async () =>
       db
         .select({ day: bucket, source: requestsTable.source, total: count() })
@@ -102,19 +80,6 @@ export function officeDashboardResources(
         .where(cohort)
         .groupBy(sql`1`, requestsTable.source)
         .orderBy(sql`1`)
-    ),
-    loadVisits: settle(async () => visitRows(today, seven, 'workload')),
-    services: settle(async () =>
-      db
-        .select({ day: equipmentTable.nextServiceOn, total: count() })
-        .from(equipmentTable)
-        .where(
-          and(
-            gte(equipmentTable.nextServiceOn, today),
-            lt(equipmentTable.nextServiceOn, addDays(weeks, 1))
-          )
-        )
-        .groupBy(equipmentTable.nextServiceOn)
     ),
     contacts: settle(async () =>
       db
@@ -149,7 +114,6 @@ export function officeDashboardResources(
         .select({
           status: requestsTable.status,
           total: count(),
-          confirmed: sql<number>`count(*) filter (where exists (select 1 from ${equipmentTable} where ${equipmentTable.purchaseRequestId} = ${requestsTable.id}))::int`,
         })
         .from(requestsTable)
         .innerJoin(
@@ -184,19 +148,6 @@ export function officeDashboardResources(
         )
         .groupBy(requestsTable.closeReason)
     ),
-    nextVisit: settle(async () =>
-      db
-        .select({ startsAt: visitsTable.startsAt })
-        .from(visitsTable)
-        .where(
-          and(
-            gte(visitsTable.startsAt, dayStart(addDays(today, 1))),
-            activeVisit
-          )
-        )
-        .orderBy(asc(visitsTable.startsAt))
-        .limit(1)
-    ).then((value) => value?.[0]?.startsAt ?? null),
   };
 }
 export async function officeDashboard(
@@ -205,26 +156,12 @@ export async function officeDashboard(
   now = new Date()
 ) {
   const r = officeDashboardResources(search, actorId, now);
-  const [
-    counts,
-    visits,
-    arrivals,
-    loadVisits,
-    services,
-    contacts,
-    purchases,
-    reasons,
-    nextVisit,
-  ] = await Promise.all([
+  const [counts, arrivals, contacts, purchases, reasons] = await Promise.all([
     r.counts,
-    r.visits,
     r.arrivals,
-    r.loadVisits,
-    r.services,
     r.contacts,
     r.purchases,
     r.reasons,
-    r.nextVisit,
   ]);
   return {
     today: r.today,
@@ -233,14 +170,10 @@ export async function officeDashboard(
     dateError: r.dateError,
     grouped: r.grouped,
     counts,
-    visits,
     arrivals,
-    loadVisits,
-    services,
     contacts,
     purchases,
     reasons,
-    nextVisit,
   };
 }
 async function settle<T>(query: () => PromiseLike<T>): Promise<T | null> {

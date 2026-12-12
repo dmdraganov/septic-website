@@ -1,6 +1,5 @@
 import z from 'zod';
 import { officeCommandSchema } from '../../domain/office-command';
-import { visitScheduleFormSchema } from './visits/visit-schedule-form';
 
 const id = z.coerce.number().int().positive().max(2147483647);
 
@@ -11,13 +10,6 @@ const accountQuery = z
 
 export const requestAccountSearchSchema = z.object({
   query: accountQuery.min(1, 'Введите имя, телефон, почту или номер аккаунта.'),
-});
-
-export const officeAccountSearchSchema = z.object({
-  query: accountQuery.min(
-    3,
-    'Введите хотя бы 3 символа имени, телефона или почты.'
-  ),
 });
 
 export const issueReviewInviteFormSchema = z.object({
@@ -45,8 +37,6 @@ export function officeFormSchema(data: FormData) {
       return revokeReviewInviteFormSchema;
     case 'review':
       return manageReviewFormSchema;
-    case 'scheduleVisit':
-      return visitScheduleFormSchema;
     default:
       return officeCommandSchema;
   }

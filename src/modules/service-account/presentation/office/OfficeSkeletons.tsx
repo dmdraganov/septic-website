@@ -39,21 +39,6 @@ export function OfficeListSkeleton({
   );
 }
 
-export function OfficeDefinitionSkeleton({ labels }: { labels: string[] }) {
-  return (
-    <dl className="office-definition" aria-hidden="true">
-      {labels.map((label) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd className="office-definition-placeholder">
-            <Skeleton className="h-3 w-28" />
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 export function OfficeChartSkeleton() {
   return (
     <>

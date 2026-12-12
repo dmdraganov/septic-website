@@ -12,7 +12,6 @@ export const requestStatusHistoryTable = snakeCase.table(
       onDelete: 'cascade',
     }),
     status: requestStatusEnum().notNull(),
-    scheduledAt: t.timestamp({ withTimezone: true }),
     changedAt: t
       .timestamp({ withTimezone: true })
       .default(sql`clock_timestamp()`)

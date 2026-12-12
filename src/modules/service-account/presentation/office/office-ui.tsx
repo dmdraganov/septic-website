@@ -9,64 +9,14 @@ import {
 } from 'lucide-react';
 import { officeHref, type Search } from '@/shared/domain/office-search';
 import { dayStart } from '../../domain/office-date';
-import { moscowDate } from '../../domain/service-account';
-import { visitHasDetails } from '../../domain/visit';
-import { visitLabels } from './labels';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { OfficeTableSortIcon } from './OfficeTableSortIcon';
 
 export { officeHref };
 
-export function officeVisitStatus(visit: {
-  status: keyof typeof visitLabels;
-  endsAt: Date | null;
-  address: string | null;
-  contact: string | null;
-}) {
-  return {
-    label:
-      visit.status === 'scheduled' && !visitHasDetails(visit)
-        ? 'Уточнить выезд'
-        : visitLabels[visit.status],
-    tone:
-      visit.status === 'scheduled'
-        ? 'attention'
-        : visit.status === 'confirmed'
-          ? 'good'
-          : 'neutral',
-  } as const;
-}
-
-export function OfficeVisitTime({
-  day,
-  start,
-  end,
-}: {
-  day: string;
-  start: Date;
-  end: Date | null;
-}) {
-  const stamp = (date: Date) => (
-    <time dateTime={date.toISOString()}>
-      {(moscowDate(date) === day ? clock : when).format(date)}
-    </time>
-  );
-  return (
-    <>
-      {stamp(start)}
-      {end && <>–{stamp(end)}</>}
-    </>
-  );
-}
-
 export const when = new Intl.DateTimeFormat('ru-RU', {
   dateStyle: 'short',
   timeStyle: 'short',
-  timeZone: 'Europe/Moscow',
-});
-export const clock = new Intl.DateTimeFormat('ru-RU', {
-  hour: '2-digit',
-  minute: '2-digit',
   timeZone: 'Europe/Moscow',
 });
 export const fullDay = new Intl.DateTimeFormat('ru-RU', {
@@ -404,49 +354,5 @@ export function TableSkeleton({
         )),
       }))}
     />
-  );
-}
-
-export function notificationState(item: {
-  deliveredAt: Date | null;
-  sentAt: Date | null;
-  cancelledAt: Date | null;
-  failedAt: Date | null;
-  channel: string;
-  attempts: number;
-}) {
-  if (item.deliveredAt) return 'Доставлено';
-  if (item.failedAt) return 'Ошибка отправки';
-  if (item.cancelledAt && item.sentAt && item.channel === 'email')
-    return 'Отменено, письмо принято почтовым сервисом';
-  if (item.cancelledAt) return 'Отменено';
-  if (item.sentAt)
-    return item.channel === 'email'
-      ? 'Принято почтовым сервисом'
-      : 'Доступно в кабинете';
-  return item.attempts ? 'Ожидает повтора' : 'В очереди';
-}
-
-export const notificationKind = {
-  visit_scheduled: 'Назначение выезда',
-  visit_due: 'Напоминание о выезде',
-  visit_changed: 'Перенос выезда',
-  visit_cancelled: 'Отмена выезда',
-  service_due: 'Следующее обслуживание',
-};
-
-export function notificationTime(item: {
-  deliveredAt: Date | null;
-  failedAt: Date | null;
-  cancelledAt: Date | null;
-  sentAt: Date | null;
-  availableAt: Date;
-}) {
-  return (
-    item.deliveredAt ??
-    item.failedAt ??
-    item.cancelledAt ??
-    item.sentAt ??
-    item.availableAt
   );
 }

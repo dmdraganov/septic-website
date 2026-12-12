@@ -10,12 +10,12 @@ import {
   getClientRequests,
 } from '../../infra/client-account.queries';
 import {
+  accountDate as date,
   isReviewable,
   moscowDateTime,
   requestStatusLabels,
 } from '../../domain/service-account';
 import styles from './service-dashboard.module.css';
-import { date, localDate } from './AccountEquipment';
 
 export function AccountRequests({ userId }: { userId: number }) {
   return (
@@ -64,27 +64,13 @@ async function AccountRequestsData({ userId }: { userId: number }) {
                 {item.status === 'completed' && item.outcome && (
                   <p>{item.outcome}</p>
                 )}
-                {item.scheduledAt &&
-                  (item.status === 'scheduled' ||
-                    item.status === 'in_progress') && (
-                    <p className={styles.location}>
-                      <CalendarClock size={20} aria-hidden="true" />
-                      <span>
-                        Визит{' '}
-                        <time dateTime={item.scheduledAt.toISOString()}>
-                          {moscowDateTime.format(item.scheduledAt)}
-                        </time>{' '}
-                        (мск)
-                      </span>
-                    </p>
-                  )}
                 {item.performedOn && (
                   <p className={styles.location}>
                     <CalendarClock size={20} aria-hidden="true" />
                     <span>
-                      Работы выполнены{' '}
+                      Заявка выполнена{' '}
                       <time dateTime={item.performedOn}>
-                        {localDate(item.performedOn)}
+                        {date.format(new Date(item.performedOn))}
                       </time>
                     </span>
                   </p>
@@ -102,18 +88,6 @@ async function AccountRequestsData({ userId }: { userId: number }) {
                             {moscowDateTime.format(entry.changedAt)} (мск)
                           </time>
                           <p>{requestStatusLabels[entry.status]}</p>
-                          {entry.scheduledAt &&
-                            entry.status === 'scheduled' && (
-                              <p className="caption">
-                                Визит{' '}
-                                <time
-                                  dateTime={entry.scheduledAt.toISOString()}
-                                >
-                                  {moscowDateTime.format(entry.scheduledAt)}
-                                </time>{' '}
-                                (мск)
-                              </p>
-                            )}
                         </li>
                       ))}
                     </ol>
@@ -142,7 +116,10 @@ async function AccountRequestsData({ userId }: { userId: number }) {
           <ClipboardList size={24} aria-hidden="true" />
           <div>
             <h2>Обращений пока нет</h2>
-            <p>Здесь появятся заявки, отправленные после входа в аккаунт.</p>
+            <p>
+              Здесь появятся заявки, отправленные после входа или привязанные
+              сотрудником.
+            </p>
             <RequestButton className="text-button" arrow={false}>
               Создать заявку
             </RequestButton>

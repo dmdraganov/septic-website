@@ -20,14 +20,7 @@ export default async function RequestPage({
       id={requireOfficeId(id)}
       actorId={actorId}
       admin={admin}
-      search={parseOfficeSearch(query, [
-        'back',
-        'account',
-        'task',
-        'focus',
-        'visitDay',
-        'installation',
-      ])}
+      search={parseOfficeSearch(query, ['back', 'account', 'focus'])}
     />
   );
 }

@@ -55,65 +55,6 @@
   background: var(--warning-bg);
   color: var(--warning);
 }
-.office-visits-today > .office-panel-heading {
-  flex-wrap: wrap;
-}
-.office-visits-today > .office-panel-heading a {
-  font-size: 0.875rem;
-}
-.office-timeline {
-  position: relative;
-}
-.office-timeline li {
-  position: relative;
-}
-.office-timeline li + li {
-  border-top: 1px solid var(--border);
-}
-.office-timeline a {
-  display: grid;
-  grid-template-columns: 6.75rem minmax(0, 1fr) auto;
-  gap: 0.75rem;
-  padding: 1rem 0;
-  text-decoration: none;
-  color: var(--text);
-}
-.office-timeline a:hover strong {
-  text-decoration: underline;
-}
-.office-timeline-time {
-  align-self: start;
-  padding-left: 0.75rem;
-  border-left: 2px solid var(--primary);
-  color: var(--primary);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.office-timeline-body {
-  display: grid;
-  gap: 0.25rem;
-  line-height: 1.45;
-}
-.office-timeline-body > span {
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-.office-next-visit {
-  display: grid;
-  justify-items: start;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-.office-next-visit time {
-  display: block;
-}
-.office-next-visit time::first-letter {
-  text-transform: uppercase;
-}
 .office-analytics {
   display: grid;
   gap: 1rem;

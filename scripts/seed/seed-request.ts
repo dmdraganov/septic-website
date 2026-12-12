@@ -61,7 +61,6 @@ export function createSeedRequestWriter(
       await tx.insert(requestStatusHistoryTable).values({
         requestId: row.id,
         status: row.status,
-        scheduledAt: row.scheduledAt,
         changedAt: row.closedAt ?? row.updatedAt ?? createdAt,
         changedBy: managerId,
       });

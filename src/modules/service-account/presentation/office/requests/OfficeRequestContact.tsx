@@ -11,18 +11,12 @@ import {
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
 import { assignRequest, changeRequestObject } from './request-actions';
-import { RequestContactTask } from './RequestContactTask';
 import { RequestContactForm } from './RequestContactForm';
 import {
   datetimeField,
   Disclosure,
-  Empty,
-  notificationState,
-  notificationTime,
-  notificationKind,
   officeHref,
   Panel,
-  Status,
   when,
 } from '../office-ui';
 
@@ -201,129 +195,6 @@ export function RequestContactPanelBody({
           back={back}
         />
       </Disclosure>
-    </>
-  );
-}
-
-export function RequestNotificationsPanelFrame({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  return (
-    <Panel id="request-notifications" title="Связь по выездам">
-      {children}
-    </Panel>
-  );
-}
-export function RequestNotificationsPanelBody({
-  data,
-  task,
-  snapshot,
-  active,
-  nextContactAt,
-  staff,
-  back,
-}: {
-  data: Pick<RequestDetailData, 'notices' | 'manual'>;
-  task?: string;
-  snapshot: RequestSnapshot;
-  active: boolean;
-  nextContactAt: Date | null;
-  staff: Staff;
-  back?: string;
-}) {
-  return (
-    <>
-      {data.manual
-        .filter(({ visitId }) => visitId !== null)
-        .map((item) => (
-          <RequestContactTask
-            key={item.id}
-            id={'manual-contact-' + item.id}
-            resolved={Boolean(item.resolvedAt)}
-          >
-            {item.resolvedAt ? (
-              <small>
-                {when.format(item.resolvedAt)}
-                {item.resolution && ' · ' + item.resolution}
-              </small>
-            ) : (
-              <Disclosure
-                open={task === String(item.id) || undefined}
-                title="Записать результат контакта"
-              >
-                <p>{item.reason}</p>
-                {item.visitAt && (
-                  <p className="office-muted">
-                    Выезд №{item.visitId} —{' '}
-                    <time dateTime={item.visitAt.toISOString()}>
-                      {when.format(item.visitAt)}, МСК
-                    </time>
-                  </p>
-                )}
-                <RequestContactForm
-                  snapshot={snapshot}
-                  commandKey={randomUUID()}
-                  manualTask={{
-                    id: item.id,
-                    retryAt: item.retryAt,
-                    retryAssigneeId: item.retryAssigneeId,
-                  }}
-                  staff={staff}
-                  active={active}
-                  overdue={Boolean(
-                    nextContactAt && nextContactAt <= new Date()
-                  )}
-                  deadline={
-                    (nextContactAt && when.format(nextContactAt)) || undefined
-                  }
-                  back={back}
-                />
-              </Disclosure>
-            )}
-          </RequestContactTask>
-        ))}
-      {data.notices.length ? (
-        <ul className="office-detail-list">
-          {data.notices.map((item) => (
-            <li key={item.id}>
-              <div>
-                <div className="office-meta">
-                  <strong>{notificationKind[item.kind]}</strong>
-                  <Status
-                    tone={
-                      item.failedAt
-                        ? 'danger'
-                        : item.deliveredAt
-                          ? 'good'
-                          : 'neutral'
-                    }
-                  >
-                    {notificationState(item)}
-                  </Status>
-                </div>
-                <small className="office-meta">
-                  <time dateTime={item.eventAt.toISOString()}>
-                    {when.format(item.eventAt)}
-                  </time>
-                  {item.visitId && <span>Выезд №{item.visitId}</span>}
-                </small>
-                <small className="office-meta">
-                  <span>{item.channel === 'email' ? 'Email' : 'Кабинет'}</span>
-                  <span>{when.format(notificationTime(item))}</span>
-                  <span>Попыток: {item.attempts}</span>
-                </small>
-                {(item.failureReason || item.cancelReason) && (
-                  <small>{item.failureReason || item.cancelReason}</small>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>Автоматических уведомлений пока нет.</Empty>
-      )}
     </>
   );
 }

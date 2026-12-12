@@ -16,15 +16,6 @@ export const sources = {
 export const requestLabels = {
   new: 'Новая',
   in_progress: 'В работе',
-  scheduled: 'В работе',
-  completed: 'Завершена',
+  completed: 'Выполнена',
   cancelled: 'Закрыта без результата',
 } as const satisfies Record<RequestStatus, string>;
-
-export const visitLabels = {
-  scheduled: 'Ждёт подтверждения',
-  confirmed: 'Подтверждён',
-  completed: 'Выполнен',
-  cancelled: 'Отменён',
-  missed: 'Не состоялся',
-} as const;

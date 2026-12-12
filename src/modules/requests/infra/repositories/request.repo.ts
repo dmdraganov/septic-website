@@ -8,7 +8,7 @@ import {
   requestStatusHistoryTable,
   requestsTable,
 } from '@/shared/infra/db/schema';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { DbQueryOptions } from '@/shared/infra/db/model/query-options';
 import type { RequestStatus } from '../../domain/request-status';
 import {
@@ -39,32 +39,13 @@ export class RequestRepository {
     return { id: request.id };
   }
 
-  async findAccountSubmission(userId: number, submissionId: string) {
-    const [request] = await this.db
-      .select({ id: requestsTable.id, hash: requestsTable.submissionHash })
-      .from(requestsTable)
-      .where(
-        and(
-          eq(requestsTable.userId, userId),
-          eq(requestsTable.submissionId, submissionId)
-        )
-      );
-    return request;
-  }
-
   async insertWithHistory(
     input: CreateRequestDto,
-    options?:
-      | { publicSubmission: PublicSubmission }
-      | { submissionHash: string }
-      | { changedBy: number }
+    options: { publicSubmission: PublicSubmission } | { changedBy: number }
   ) {
     const publicSubmission =
-      options && 'publicSubmission' in options
-        ? options.publicSubmission
-        : undefined;
-    const changedBy =
-      options && 'changedBy' in options ? options.changedBy : undefined;
+      'publicSubmission' in options ? options.publicSubmission : undefined;
+    const changedBy = 'changedBy' in options ? options.changedBy : undefined;
     const insert = this.db.insert(requestsTable).values(
       publicSubmission
         ? {
@@ -72,18 +53,14 @@ export class RequestRepository {
             publicSubmissionId: publicSubmission.id,
             publicSubmissionHash: publicSubmission.hash,
           }
-        : options && 'submissionHash' in options
-          ? { ...input, submissionHash: options.submissionHash }
-          : input
+        : input
     );
     const [request] = await (
-      changedBy !== undefined
-        ? insert
-        : insert.onConflictDoNothing({
-            target: publicSubmission
-              ? requestsTable.publicSubmissionId
-              : [requestsTable.userId, requestsTable.submissionId],
+      publicSubmission
+        ? insert.onConflictDoNothing({
+            target: requestsTable.publicSubmissionId,
           })
+        : insert
     ).returning({
       id: requestsTable.id,
       status: requestsTable.status,

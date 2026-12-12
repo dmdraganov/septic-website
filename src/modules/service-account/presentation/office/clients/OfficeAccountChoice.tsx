@@ -10,12 +10,8 @@ import {
 } from '@/shared/presentation/components/forms/use-action-validation';
 import { OfficeSearchField } from '../OfficeSearchField';
 import { OfficeSearchSubmit } from '../OfficeSearchSubmit';
-import { integer } from '@/shared/domain/office-search';
 import { findOfficeAccounts } from './access-actions';
-import {
-  officeAccountSearchSchema,
-  requestAccountSearchSchema,
-} from '../office-form-schemas';
+import { requestAccountSearchSchema } from '../office-form-schemas';
 
 export type OfficeAccount = {
   id: number;
@@ -24,12 +20,7 @@ export type OfficeAccount = {
   phone: string | null;
 };
 
-type Contact = { name?: string | null; phone?: string | null };
-
-type Lookup =
-  | { kind: 'request'; initial: string }
-  | { kind: 'equipment' }
-  | { kind: 'candidates'; accounts: OfficeAccount[] };
+type Contact = { name: string; phone: string };
 
 type Result =
   | { state: 'pending' }
@@ -47,41 +38,19 @@ function AccountIdentity({ account }: { account: OfficeAccount }) {
   );
 }
 
-function matchingAccounts(accounts: OfficeAccount[], query: string) {
-  const normalized = query.trim().toLocaleLowerCase('ru-RU');
-  if (!normalized) return accounts;
-  if (/^[№#]/u.test(normalized)) {
-    const id = integer(normalized.slice(1).trim());
-    return accounts.filter((account) => account.id === id);
-  }
-  const digits = normalized.replace(/\D/g, '');
-  return accounts.filter(
-    ({ id, name, email, phone }) =>
-      [String(id), name, email, phone].some((value) =>
-        value?.toLocaleLowerCase('ru-RU').includes(normalized)
-      ) ||
-      (digits &&
-        /^[+\d\s().-]+$/.test(normalized) &&
-        phone?.replace(/\D/g, '').includes(digits.slice(-10)))
-  );
-}
-
 export function OfficeAccountChoice({
-  lookup,
+  initialQuery,
+  initialSelection,
   contact,
-  optional = false,
   onSelect,
 }: {
-  lookup: Lookup;
-  contact?: Contact;
-  optional?: boolean;
-  onSelect?: (account: OfficeAccount | undefined) => void;
+  initialQuery: string;
+  initialSelection?: OfficeAccount;
+  contact: Contact;
+  onSelect: (account: OfficeAccount) => void;
 }) {
-  const [selected, setSelected] = useState<OfficeAccount>();
-  const [dialog, setDialog] = useState<{
-    host: HTMLElement;
-    contact?: Contact;
-  }>();
+  const [selected, setSelected] = useState(initialSelection);
+  const [dialog, setDialog] = useState<HTMLElement>();
   const [result, setResult] = useState<Result>();
   const [queryError, setQueryError] = useState<string>();
   const requestNumber = useRef(0);
@@ -90,22 +59,12 @@ export function OfficeAccountChoice({
   const dialogId = useId();
   const contactId = useId();
   const error = useActionFieldError('userId');
-  const initial = lookup.kind === 'request' ? lookup.initial : '';
   const pending = result?.state === 'pending';
 
   async function search(raw: string, field?: HTMLInputElement) {
     const request = ++requestNumber.current;
     setQueryError(undefined);
-    if (lookup.kind === 'candidates') {
-      const accounts = matchingAccounts(lookup.accounts, raw);
-      setResult({ state: 'ready', accounts, total: accounts.length });
-      return;
-    }
-    const schema =
-      lookup.kind === 'request'
-        ? requestAccountSearchSchema
-        : officeAccountSearchSchema;
-    const parsed = schema.safeParse({ query: raw });
+    const parsed = requestAccountSearchSchema.safeParse({ query: raw });
     if (!parsed.success) {
       setResult(undefined);
       setQueryError(parsed.error.issues[0]?.message);
@@ -114,10 +73,7 @@ export function OfficeAccountChoice({
     }
     setResult({ state: 'pending' });
     try {
-      const response = await findOfficeAccounts(
-        parsed.data.query,
-        lookup.kind === 'request'
-      );
+      const response = await findOfficeAccounts(parsed.data.query);
       if (request === requestNumber.current) {
         setResult({ state: 'ready', ...response });
       }
@@ -136,12 +92,12 @@ export function OfficeAccountChoice({
     setDialog(undefined);
   }
 
-  function select(account?: OfficeAccount) {
-    if (account?.id !== selected?.id) {
+  function select(account: OfficeAccount) {
+    if (account.id !== selected?.id) {
       // The parent form reads FormData when the input event reaches it.
       flushSync(() => {
         setSelected(account);
-        onSelect?.(account);
+        onSelect(account);
       });
       value.current?.dispatchEvent(new Event('input', { bubbles: true }));
     }
@@ -176,41 +132,15 @@ export function OfficeAccountChoice({
           onClick={(event) => {
             const trigger = event.currentTarget;
             trigger.focus();
-            let shownContact = contact;
-            if (optional && trigger.form) {
-              const fields = new FormData(trigger.form);
-              shownContact = {
-                name: String(fields.get('customerName') || '').trim(),
-                phone: String(fields.get('contactPhone') || '').trim(),
-              };
-            }
-            setDialog({
-              host: trigger.closest<HTMLElement>('.office') ?? document.body,
-              contact: shownContact,
-            });
+            setDialog(trigger.closest<HTMLElement>('.office') ?? document.body);
             setQueryError(undefined);
             setResult(undefined);
-            if (lookup.kind === 'candidates' || initial.trim())
-              void search(initial);
+            if (initialQuery.trim()) void search(initialQuery);
           }}
         >
           <Search size={18} aria-hidden />
           {selected ? 'Выбрать другой' : 'Выбрать аккаунт'}
         </button>
-        {optional && selected && (
-          <button
-            type="button"
-            className="office-text-link"
-            onClick={(event) => {
-              event.currentTarget.parentElement
-                ?.querySelector('button')
-                ?.focus();
-              select();
-            }}
-          >
-            Снять выбор
-          </button>
-        )}
       </div>
       {error && (
         <p id={errorId} className="action-alert" role="alert">
@@ -224,32 +154,17 @@ export function OfficeAccountChoice({
             open
             onClose={close}
             title="Выбрать аккаунт"
-            descriptionId={
-              dialog.contact?.name || dialog.contact?.phone
-                ? contactId
-                : undefined
-            }
+            descriptionId={contactId}
             className="office-account-dialog"
           >
             <h2 tabIndex={-1} data-initial-focus>
               Выбрать аккаунт
             </h2>
-            {(dialog.contact?.name || dialog.contact?.phone) && (
-              <div id={contactId} className="office-account-contact">
-                <span>
-                  {lookup.kind === 'request'
-                    ? 'Контакт в заявке'
-                    : 'Контакт установки'}
-                </span>
-                <strong>{dialog.contact.name}</strong>
-                <span>{dialog.contact.phone}</span>
-              </div>
-            )}
-            {lookup.kind === 'candidates' && (
-              <p className="office-muted">
-                Доступны аккаунты с телефоном из карточки установки.
-              </p>
-            )}
+            <div id={contactId} className="office-account-contact">
+              <span>Контакт в заявке</span>
+              <strong>{contact.name}</strong>
+              <span>{contact.phone}</span>
+            </div>
             <form
               role="search"
               aria-label="Поиск аккаунта"
@@ -288,7 +203,7 @@ export function OfficeAccountChoice({
                   name="query"
                   label="Поиск аккаунта"
                   placeholder="Имя, телефон, почта или №123"
-                  initial={initial}
+                  initial={initialQuery}
                 />
               </actionFieldErrors.Provider>
               <OfficeSearchSubmit pending={pending} />
@@ -335,7 +250,7 @@ export function OfficeAccountChoice({
               )}
             </div>
           </Modal>,
-          dialog.host
+          dialog
         )}
     </div>
   );

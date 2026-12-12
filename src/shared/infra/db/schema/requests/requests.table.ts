@@ -1,18 +1,10 @@
-import {
-  index,
-  uniqueIndex,
-  pgEnum,
-  snakeCase,
-  type AnyPgColumn,
-} from 'drizzle-orm/pg-core';
+import { index, uniqueIndex, pgEnum, snakeCase } from 'drizzle-orm/pg-core';
 import { ids, nonNullableInt, timestamps } from '../../columns';
 import { requestTopicsTable } from './request-topics.table';
 import { productsTable } from '@/shared/infra/db/schema/products/products.table';
 import { consentDocumentsTable } from '../legal-documents/consent-documents';
 import { usersTable } from '../users/users.table';
 import { REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
-
-import { equipmentTable } from '../service/equipment.table';
 
 export const requestStatusEnum = pgEnum('request_status', REQUEST_STATUSES);
 
@@ -28,13 +20,9 @@ export const requestsTable = snakeCase.table(
     status: requestStatusEnum().default(REQUEST_STATUSES.new).notNull(),
     topicId: nonNullableInt().references(() => requestTopicsTable.id),
     locality: t.varchar({ length: 50 }).notNull(),
-    submissionId: t.uuid(),
-    submissionHash: t.varchar({ length: 64 }),
     publicSubmissionId: t.uuid(),
     publicSubmissionHash: t.varchar({ length: 64 }),
     address: t.varchar({ length: 255 }),
-    equipmentId: t.integer().references((): AnyPgColumn => equipmentTable.id),
-    scheduledAt: t.timestamp({ withTimezone: true }),
     assigneeId: t
       .integer()
       .references(() => usersTable.id, { onDelete: 'set null' }),
@@ -61,8 +49,6 @@ export const requestsTable = snakeCase.table(
     index('requests_assignee_idx').on(t.assigneeId),
     index('requests_next_contact_idx').on(t.nextContactAt),
     index('requests_created_idx').on(t.createdAt),
-    index('requests_equipment_id_idx').on(t.equipmentId),
-    uniqueIndex('requests_user_submission_idx').on(t.userId, t.submissionId),
     uniqueIndex('requests_public_submission_idx').on(t.publicSubmissionId),
   ]
 );

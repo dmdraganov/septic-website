@@ -30,25 +30,12 @@ export function auditRows(search: Search) {
     .map(([value]) => value);
   const objectId = search.objectId;
   const eventId = integer(search.eventId);
-  const directObject = and(
+  const objectFilter = and(
     search.auditEntity
       ? inArray(serviceAuditTable.operation, entityOperations)
       : undefined,
     objectId ? eq(serviceAuditTable.targetId, objectId) : undefined
   );
-  const requestVisitOperations = Object.entries(auditOperations)
-    .filter(([, item]) => item.entity === 'visit')
-    .map(([value]) => value);
-  const objectFilter =
-    search.auditEntity === 'request' && objectId
-      ? or(
-          directObject,
-          and(
-            inArray(serviceAuditTable.operation, requestVisitOperations),
-            sql`${serviceAuditTable.change}->'to'->>'requestId' = ${objectId}`
-          )
-        )
-      : directObject;
   const from = parseOfficeDate(search.from);
   const to = parseOfficeDate(search.to);
   const direction = search.sort === 'oldest' ? asc : desc;

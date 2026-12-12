@@ -19,11 +19,9 @@ export default async function RequestsPage({ searchParams }: OfficePageProps) {
     'closedFrom',
     'closedTo',
     'reason',
-    'customer',
     'sort',
     'page',
     'pageSize',
-    'visitDay',
     'back',
   ]);
   return <OfficeRequestList search={search} actorId={actorId} />;

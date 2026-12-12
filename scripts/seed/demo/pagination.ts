@@ -5,18 +5,13 @@ import { REQUEST_TOPICS as topic } from '@/modules/requests/domain/request-topic
 import { addDays } from '@/modules/service-account/domain/office-date';
 import { moscowDate } from '@/modules/service-account/domain/service-account';
 import type { DbClient } from '@/shared/infra/db/db';
-import { officeAudit } from '@/shared/infra/db/office-operation';
 import {
-  equipmentTable,
-  manualContactsTable,
   productsTable,
-  remindersTable,
   requestsTable,
   requestTopicsTable,
   reviewsTable,
   rolesTable,
   usersTable,
-  visitsTable,
 } from '@/shared/infra/db/schema';
 import { PRODUCT_SLUGS } from '../data/products';
 import type { WriteSeedImage } from '../seed-images';
@@ -88,7 +83,6 @@ const demoCases = Array.from({ length: 36 }, (_, index) => {
   return {
     ...example,
     index,
-    number,
     email: `client-${number}@septima.test`,
     phone: `+7 (000) 000-1${number[0]}-${number.slice(1)}`,
     address: `${example.street}, ${8 + 3 * Math.floor(index / examples.length)}`,
@@ -161,16 +155,8 @@ export async function seedDemoPagination(
   const at = (offset: number) => new Date(`${day(offset)}T12:00:00+03:00`);
 
   for (const example of pending) {
-    const {
-      index,
-      number,
-      name,
-      email,
-      phone,
-      locality,
-      address,
-      submissionId,
-    } = example;
+    const { index, name, email, phone, locality, address, submissionId } =
+      example;
     const product = productBySlug.get(example.productSlug);
     if (!product)
       throw new Error(`В каталоге отсутствует ${example.productSlug}.`);
@@ -211,72 +197,13 @@ export async function seedDemoPagination(
         estimateEquipment: product.price,
       }
     );
-    const [equipment] = await tx
-      .insert(equipmentTable)
-      .values({
-        ...object,
-        userId: client.id,
-        purchaseRequestId: purchase.id,
-        serialNumber: `TN-${product.slug.slice('tanos-'.length)}-24${number}`,
-        installedOn,
-        nextServiceOn: day(2 + index),
-        createdAt: closedAt,
-      })
-      .returning({ id: equipmentTable.id });
-    await tx
-      .update(requestsTable)
-      .set({ equipmentId: equipment.id, updatedAt: closedAt })
-      .where(eq(requestsTable.id, purchase.id));
-
-    const startsAt = at(2 + index);
-    const scheduledAt = at(-5 - index);
-    const service = await request(
-      topic.maintenance,
-      contact,
-      example.service,
-      at(-6 - index),
-      {
-        ...object,
-        source: example.source,
-        assigneeId,
-        equipmentId: equipment.id,
-        status: 'scheduled',
-        updatedAt: scheduledAt,
-        scheduledAt: startsAt,
-      }
-    );
-    const [visit] = await tx
-      .insert(visitsTable)
-      .values({
-        requestId: service.id,
-        startsAt,
-        address,
-        contact: `${name}, ${phone}`,
-        createdAt: scheduledAt,
-      })
-      .returning();
-    const visitEvent = {
-      requestId: service.id,
-      visitId: visit.id,
-      visitVersion: visit.version,
-    };
-    await tx.insert(manualContactsTable).values({
-      ...visitEvent,
-      reason: 'Подтвердить время визита и уточнить, как попасть на участок',
-      createdAt: scheduledAt,
-    });
-    await tx.insert(remindersTable).values({
-      ...visitEvent,
-      userId: client.id,
-      kind: 'visit_scheduled',
-      channel: 'account',
-      eventAt: startsAt,
-      availableAt: scheduledAt,
-      sentAt: scheduledAt,
-    });
-    await officeAudit(tx, assigneeId, 'scheduleVisit', visit.id, {
-      from: null,
-      to: visit,
+    await request(topic.maintenance, contact, example.service, at(-6 - index), {
+      ...object,
+      source: example.source,
+      assigneeId,
+      status: 'in_progress',
+      updatedAt: at(-5 - index),
+      nextContactAt: at(2 + index),
     });
     await tx.insert(reviewsTable).values({
       userId: client.id,

@@ -12,7 +12,6 @@ export const createRequestSchema = createInsertSchema(
   requestSchemaRefine
 ).omit({
   status: true,
-  submissionHash: true,
   publicSubmissionId: true,
   publicSubmissionHash: true,
   updatedAt: true,
@@ -22,9 +21,6 @@ export const createRequestSchema = createInsertSchema(
 export const updateRequestSchema = createRequestSchema
   .omit({
     userId: true,
-    submissionId: true,
-    equipmentId: true,
-    scheduledAt: true,
     performedOn: true,
   })
   .partial()

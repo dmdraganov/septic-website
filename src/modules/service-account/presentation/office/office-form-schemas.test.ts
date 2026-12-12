@@ -10,10 +10,7 @@ import {
 } from './search-params';
 import { officeReturnHref } from '@/shared/domain/office-search';
 import { officeClientPath } from '../../domain/office-request';
-import {
-  officeAccountSearchSchema,
-  requestAccountSearchSchema,
-} from './office-form-schemas';
+import { requestAccountSearchSchema } from './office-form-schemas';
 
 test('request account lookup accepts short names and exact account numbers', () => {
   for (const query of ['Ли', '№2', '#2']) {
@@ -21,32 +18,34 @@ test('request account lookup accepts short names and exact account numbers', () 
       requestAccountSearchSchema.parse({ query: ` ${query} ` }).query,
       query
     );
-    assert.equal(officeAccountSearchSchema.safeParse({ query }).success, false);
   }
-  for (const schema of [
-    requestAccountSearchSchema,
-    officeAccountSearchSchema,
-  ]) {
-    assert.equal(schema.safeParse({ query: ' ' }).success, false);
-    assert.equal(schema.safeParse({ query: 'а'.repeat(101) }).success, false);
-    assert.equal(
-      schema.safeParse({ query: 'клиент@example.test' }).success,
-      true
-    );
-  }
+  assert.equal(
+    requestAccountSearchSchema.safeParse({ query: ' ' }).success,
+    false
+  );
+  assert.equal(
+    requestAccountSearchSchema.safeParse({ query: 'а'.repeat(101) }).success,
+    false
+  );
+  assert.equal(
+    requestAccountSearchSchema.safeParse({ query: 'клиент@example.test' })
+      .success,
+    true
+  );
   assert.deepEqual(parseOfficeSearch({ account: '№2' }), { account: '№2' });
 });
 
 test('office return links retain the list context and stay on allowed routes', () => {
-  const allowed = ['/admin/visits', officeClientPath];
-  const calendar = '/admin/visits?from=2026-11-17#calendar-visit-2026-11-17-2';
-  assert.equal(officeReturnHref(calendar, allowed), calendar);
-  const client = '/admin/clients/5?back=%2Fadmin%2Fclients%3Fq%3D5#client-work';
+  const allowed = ['/admin/requests', officeClientPath];
+  const queue = '/admin/requests?view=overdue#office-results';
+  assert.equal(officeReturnHref(queue, allowed), queue);
+  const client =
+    '/admin/clients/5?back=%2Fadmin%2Fclients%3Fq%3D5#client-requests';
   assert.equal(officeReturnHref(client, allowed), client);
   for (const href of [
-    '//example.test/admin/visits',
-    '/admin/visits/../../account',
-    '/admin/visits%2f..%2faccess',
+    '//example.test/admin/requests',
+    '/admin/requests/../../account',
+    '/admin/requests%2f..%2faccess',
     '/admin/audit#changes',
   ])
     assert.equal(officeReturnHref(href, allowed), undefined);
@@ -85,26 +84,6 @@ test('the product editor reports the price and capacity against their fields', (
   assert.equal(valid.operation, 'save');
   assert.equal(valid.draft.price, '89990.50');
   assert.equal(valid.draft.performanceM3PerDay, 0.8);
-});
-
-test('equipment accepts a Russian phone number and a model selected from the catalog', () => {
-  const input = {
-    operation: 'editEquipment',
-    productId: '7',
-    customerName: 'Клиент',
-    contactPhone: '+7 (999) 123-45-67',
-    locality: 'Истра',
-    address: 'Лесная, 5',
-    serialNumber: '',
-  };
-  const valid = officeCommandSchema.parse(input);
-  assert.equal(valid.operation, 'editEquipment');
-  assert.equal(valid.externalModel, '');
-  const invalid = officeCommandSchema.safeParse({
-    ...input,
-    contactPhone: '+375 (29) 123-45-67',
-  });
-  assert.equal(invalid.error?.issues[0].path[0], 'contactPhone');
 });
 
 test('a manual request accepts only the +7 dialing format', () => {
@@ -150,10 +129,9 @@ test('office catalog search retains sorting and the recommendation filter', () =
 
 test('reverse table sorting survives both URL parsing and filter form validation', () => {
   for (const [path, sort] of [
-    ['/admin/equipment', 'service-desc'],
-    ['/admin/equipment', 'oldest'],
+    ['/admin/catalog', 'price-desc'],
+    ['/admin/requests', 'oldest'],
     ['/admin/requests', 'contact-desc'],
-    ['/admin/notifications/deliveries', 'delivery-desc'],
   ]) {
     const params = { sort, pageSize: '15' };
     assert.deepEqual(parseOfficeSearch(params), params);
@@ -162,7 +140,7 @@ test('reverse table sorting survives both URL parsing and filter form validation
 });
 
 test('date-range filters report errors near the end and revisions use numeric IDs', () => {
-  const range = officeFilterSchema('/admin/visits').safeParse({
+  const range = officeFilterSchema('/admin/requests').safeParse({
     from: '2026-11-18',
     to: '2026-11-16',
   });
@@ -201,17 +179,4 @@ test('an empty product photo and overlong alt text have distinct field errors', 
     invalid.error?.issues.map(({ path }) => path[0]),
     ['file', 'alt']
   );
-});
-
-test('a visit can be scheduled with a time, address and site contact', () => {
-  const command = officeCommandSchema.parse({
-    operation: 'scheduleVisit',
-    requestId: '1',
-    startsAt: '2026-11-17T12:00',
-    endsAt: '2026-11-17T13:00',
-    address: 'Истра, Лесная, 10',
-    contact: '+7 999 123-45-67',
-    key: '7936c994-8300-49c3-85cc-f3bd8cff77a5',
-  });
-  assert.equal(command.operation, 'scheduleVisit');
 });

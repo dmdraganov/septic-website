@@ -1,6 +1,4 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
-import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
-import { notFound } from 'next/navigation';
 import {
   OfficeResults,
   officeResultsId,
@@ -8,7 +6,6 @@ import {
 } from '../OfficeResults';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
-import { formatPhoneInput } from '@/shared/presentation/lib/phone-input';
 import { TableSkeleton } from '../office-ui';
 import {
   OfficeFilterBar,
@@ -18,7 +15,6 @@ import {
 } from '../OfficeFilterBar';
 import { OfficeSearchField } from '../OfficeSearchField';
 import {
-  dayStart,
   officeDateRangeError,
   parseOfficeDate,
 } from '../../../domain/office-date';
@@ -34,7 +30,6 @@ import {
 } from '../../../domain/office-request';
 import { requestLabels, sources } from '../labels';
 import { requestList } from '../../../infra/office/requests.queries';
-import { equipmentOverview } from '../../../infra/office/equipment.queries';
 import {
   requestTopics,
   staffDirectory,
@@ -46,13 +41,9 @@ import {
   HiddenFields as Hidden,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeForm } from '../OfficeForm';
-import {
-  createManualRequest,
-  findManualRequestMatches,
-} from './request-actions';
+import { createManualRequest } from './request-actions';
 import { ManualRequestFields } from './ManualRequestFields';
 import {
-  calendarDate,
   DataTable,
   Empty,
   Heading,
@@ -85,9 +76,7 @@ export function OfficeRequestList({
     'Следующий контакт',
   ];
 
-  const search = normalizeRequestQueueFilters(
-    input.visitDay ? { ...input, status: 'open' } : input
-  );
+  const search = normalizeRequestQueueFilters(input);
   const listPromise = requestList(search, actorId);
   const resetKey = officeResultsKey(search);
   const staffPromise = staffDirectory();
@@ -160,7 +149,6 @@ export function OfficeRequestList({
     columnWidths: [28, 16, 16, 18, 22],
     sortColumns: sorting.columns,
   };
-  const visitDay = parseOfficeDate(search.visitDay);
   const clientBack = officeReturnHref(search.back, [
     '/admin/clients',
     officeClientPath,
@@ -193,39 +181,21 @@ export function OfficeRequestList({
     <>
       <Heading
         title="Заявки"
-        description={
-          visitDay
-            ? 'Выберите заявку для выезда ' +
-              calendarDate.format(dayStart(visitDay))
-            : clientBack && search.assignee
-              ? 'Открытые заявки сотрудника'
-              : undefined
-        }
         back={
-          visitDay
+          clientBack
             ? {
-                href: officeHref('/admin/visits', {
-                  from: visitDay,
-                  to: visitDay,
-                }),
-                label: 'К календарю',
+                href: clientBack,
+                label: clientBack.startsWith('/admin/access/')
+                  ? 'К роли сотрудника'
+                  : 'К клиентам',
               }
-            : clientBack
-              ? {
-                  href: clientBack,
-                  label: clientBack.startsWith('/admin/access/')
-                    ? 'К роли сотрудника'
-                    : 'К клиентам',
-                }
-              : undefined
+            : undefined
         }
         action={
-          !visitDay && (
-            <Link className="action-button" href="/admin/requests/new">
-              <ClipboardPlus size={19} aria-hidden />
-              Новая заявка
-            </Link>
-          )
+          <Link className="action-button" href="/admin/requests/new">
+            <ClipboardPlus size={19} aria-hidden />
+            Новая заявка
+          </Link>
         }
       />
       <OfficeViewNav
@@ -257,8 +227,8 @@ export function OfficeRequestList({
         }
         sort={sorting.options}
         sortInTable
-        reset={{ view, visitDay, back: clientBack }}
-        context={{ view, visitDay, back: clientBack }}
+        reset={{ view, back: clientBack }}
+        context={{ view, back: clientBack }}
         filters={[
           { name: 'q', label: 'Поиск' },
           {
@@ -322,11 +292,7 @@ export function OfficeRequestList({
                   },
                   ...(openQueue ? [] : [{ value: 'open', label: 'Открытые' }]),
                   ...Object.entries(requestLabels)
-                    .filter(
-                      ([key]) =>
-                        key !== 'scheduled' &&
-                        (!openQueue || !isClosedRequest(key))
-                    )
+                    .filter(([key]) => !openQueue || !isClosedRequest(key))
                     .map(([value, label]) => ({ value, label })),
                 ]}
               />
@@ -474,18 +440,9 @@ export function OfficeRequestList({
                         <>
                           <Link
                             className="office-record-link"
-                            href={
-                              officeHref('/admin/requests/' + request.id, {
-                                back: visitDay
-                                  ? officeHref('/admin/visits', {
-                                      from: visitDay,
-                                      to: visitDay,
-                                    })
-                                  : href,
-                                visitDay,
-                                focus: visitDay ? 'schedule' : undefined,
-                              }) + (visitDay ? '#request-schedule' : '')
-                            }
+                            href={officeHref('/admin/requests/' + request.id, {
+                              back: href,
+                            })}
                           >
                             {topic} №{request.id}
                           </Link>
@@ -543,54 +500,13 @@ export function OfficeRequestList({
   );
 }
 
-export function OfficeNewRequest({
-  installationId,
-}: {
-  installationId?: number;
-}) {
-  const context = Promise.all([
-    getCurrentConsentDocument(),
-    requestTopics(),
-    installationId
-      ? equipmentOverview(installationId).then((row) => {
-          if (!row) notFound();
-          return row;
-        })
-      : null,
-  ]).then(async ([consent, topics, installation]) => {
-    const initial = {
-      name: installation?.customer ?? '',
-      phone: formatPhoneInput(installation?.phone ?? null),
-      topicId: installation
-        ? String(
-            topics.find(({ code }) => code === REQUEST_TOPICS.maintenance)
-              ?.id ?? ''
-          )
-        : '',
-      locality: installation?.equipment.locality ?? '',
-      address: installation?.equipment.address ?? '',
-    };
-    const initialResult =
-      installation && initial.phone && initial.topicId
-        ? await findManualRequestMatches({
-            ...initial,
-            equipmentId: installation.equipment.id,
-          })
-        : { matches: [] };
-    return { consent, topics, installation, initial, initialResult };
-  });
+export function OfficeNewRequest() {
+  const context = Promise.all([getCurrentConsentDocument(), requestTopics()]);
   return (
     <>
       <Heading
-        title={installationId ? 'Заявка на обслуживание' : 'Новая заявка'}
-        back={
-          installationId
-            ? {
-                href: '/admin/equipment/' + installationId,
-                label: 'К установке',
-              }
-            : { href: '/admin/requests', label: 'К заявкам' }
-        }
+        title="Новая заявка"
+        back={{ href: '/admin/requests', label: 'К заявкам' }}
         description="Зарегистрируйте обращение, которое получили по телефону или в мессенджере."
       />
       <Panel title="Обращение клиента" className="office-form-panel">
@@ -617,14 +533,8 @@ export function OfficeNewRequest({
             </div>
           }
         >
-          {({ consent, topics, installation, initial, initialResult }) => (
+          {([consent, topics]) => (
             <>
-              {installation && !formatPhoneInput(installation.phone) && (
-                <p className="office-muted">
-                  Чтобы создать заявку на обслуживание, сначала сохраните
-                  телефон в карточке установки.
-                </p>
-              )}
               {!consent && (
                 <p role="alert" className="action-alert">
                   Создание заявки станет доступно после публикации согласия.
@@ -635,31 +545,22 @@ export function OfficeNewRequest({
                 submit="Создать заявку"
                 pendingLabel="Создаём заявку…"
                 protectChanges
-                submitDisabled={
-                  !consent ||
-                  Boolean(installation && !formatPhoneInput(installation.phone))
-                }
+                submitDisabled={!consent}
               >
                 <Hidden
                   fields={{
                     operation: 'manualRequest',
                     key: randomUUID(),
                     consentVersionId: consent?.id,
-                    equipmentId: installation?.equipment.id,
                   }}
                 />
                 <ManualRequestFields
-                  initial={initial}
-                  initialResult={initialResult}
-                  equipmentId={installation?.equipment.id}
                   topicOptions={[
                     blank,
-                    ...topics
-                      .filter(
-                        ({ code }) =>
-                          !installation || code === REQUEST_TOPICS.maintenance
-                      )
-                      .map(({ id, name }) => ({ value: id, label: name })),
+                    ...topics.map(({ id, name }) => ({
+                      value: id,
+                      label: name,
+                    })),
                   ]}
                 />
                 <Field

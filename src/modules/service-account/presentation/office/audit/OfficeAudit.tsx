@@ -74,7 +74,7 @@ export function OfficeAudit({ search }: { search: Search }) {
   const listPromise = dateError ? Promise.resolve(null) : auditRows(search);
   const back = officeReturnHref(search.back, [
     officeClientPath,
-    /^\/admin\/(?:requests|catalog|equipment)\/[1-9]\d*$/u,
+    /^\/admin\/(?:requests|catalog)\/[1-9]\d*$/u,
   ]);
 
   const filtered =
@@ -289,8 +289,6 @@ function auditTarget(
   let href: string | undefined;
   if (entity === 'product' && numericId && change.removedProduct !== true) {
     href = officeHref('/admin/catalog/' + numericId, { back });
-  } else if (entity === 'equipment' && numericId) {
-    href = officeHref('/admin/equipment/' + numericId, { back });
   } else if (
     entity === 'document' &&
     numericId &&
@@ -308,17 +306,6 @@ function auditTarget(
       officeHref('/admin/reviews/' + encodeURIComponent(targetId), { back }) +
       '#review-' +
       encodeURIComponent(targetId);
-  } else if (entity === 'visit' && numericId) {
-    const value = change.to;
-    const requestId =
-      value && typeof value === 'object' && 'requestId' in value
-        ? integer(String(value.requestId))
-        : undefined;
-    if (requestId)
-      href =
-        officeHref('/admin/requests/' + requestId, { back }) +
-        '#visit-' +
-        numericId;
   } else if (entity === 'request' && numericId) {
     href = officeHref('/admin/requests/' + numericId, { back });
     if (operation === 'issueReviewInvite') href += '#review-invitation';

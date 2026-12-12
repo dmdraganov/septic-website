@@ -13,20 +13,16 @@ import { OfficeSearchField } from '../OfficeSearchField';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
-  clientDetail,
   clientDetailResources,
   hasAnotherAdmin,
   pagedClientList,
 } from '../../../infra/office/clients.queries';
-import { staffDirectory } from '../../../infra/office/lookups.queries';
-import { previewStaffAssignments } from '../../../infra/office/staff-assignments';
 import { officeRoleLabels as roleLabels, requestLabels } from '../labels';
 import { officeReturnHref, type Search } from '@/shared/domain/office-search';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeRoleForm } from './OfficeRoleForm';
 import {
   DataTable,
-  OfficeDate,
   Disclosure,
   Empty,
   Heading,
@@ -99,7 +95,7 @@ export function OfficeClients({
         description={
           access
             ? 'Выдавайте и отзывайте доступ сотрудников.'
-            : 'Найдите аккаунт клиента, его заявки и установки. Гостевые обращения ищите в «Заявках» по телефону.'
+            : 'Найдите аккаунт клиента и его заявки. Гостевые обращения ищите в «Заявках» по телефону.'
         }
       />
       <OfficeFilterBar
@@ -237,42 +233,18 @@ export function OfficeClient({
   const roleForm = admin
     ? resources.then(async ({ user }) => {
         const lastAdmin = user.role === 'admin' && !(await hasAnotherAdmin(id));
-        const assignments =
-          !lastAdmin && user.role !== 'user'
-            ? await Promise.all([
-                previewStaffAssignments(id),
-                staffDirectory(),
-              ]).then(([snapshot, staff]) => ({
-                ...snapshot,
-                href: officeHref('/admin/requests', {
-                  status: 'open',
-                  assignee: String(id),
-                  back: officeHref(path + '/' + id, { back }) + '#access-role',
-                }),
-                recipients: staff
-                  .filter((employee) => employee.id !== id)
-                  .map((employee) => ({
-                    value: String(employee.id),
-                    label: employee.name
-                      ? `${employee.name} · ${employee.email}`
-                      : employee.email,
-                  })),
-              }))
-            : undefined;
         return (
           <OfficeRoleForm
             key={id}
             user={user}
             ownAccount={actorId === id}
             lastAdmin={lastAdmin}
-            assignments={assignments}
           />
         );
       })
     : undefined;
   function slot(
     name: keyof ReturnType<typeof clientSlots>,
-    key: 'requests' | 'equipment' | 'records',
     fallback: ReactNode
   ) {
     const value = resources.then(async (data) => {
@@ -280,12 +252,7 @@ export function OfficeClient({
         id,
         search,
         access,
-        data: {
-          requests: [],
-          equipment: [],
-          records: [],
-          [key]: await data[key],
-        },
+        requests: await data.requests,
       })[name];
     });
     return (
@@ -401,16 +368,10 @@ export function OfficeClient({
           id="client-requests"
           title={access ? 'Обращения как клиента' : 'Открытые заявки'}
         >
-          {slot('requests', 'requests', <OfficeListSkeleton />)}
-        </Panel>
-        <Panel id="client-installations" title="Установки">
-          {slot('equipment', 'equipment', <OfficeListSkeleton />)}
-        </Panel>
-        <Panel id="client-work" title="Работы">
-          {slot('records', 'records', <OfficeListSkeleton />)}
+          {slot('requests', <OfficeListSkeleton />)}
         </Panel>
       </div>
-      {slot('archive', 'requests', null)}
+      {slot('archive', null)}
     </>
   );
 }
@@ -418,26 +379,20 @@ function clientSlots({
   id,
   search,
   access,
-  data,
+  requests,
 }: {
   id: number;
   search: Search;
   access: boolean;
-  data: Pick<
-    NonNullable<Awaited<ReturnType<typeof clientDetail>>>,
-    'requests' | 'equipment' | 'records'
+  requests: Awaited<
+    NonNullable<Awaited<ReturnType<typeof clientDetailResources>>>['requests']
   >;
 }) {
-  const { requests, equipment, records } = data;
   const path = access ? '/admin/access' : '/admin/clients';
   const back = officeReturnHref(search.back, [path, '/admin/audit']) ?? path;
   const detailHref = officeHref(path + '/' + id, { back });
   const requestLink = (requestId: number, anchor: string) =>
     officeHref('/admin/requests/' + requestId, {
-      back: detailHref + '#' + anchor,
-    });
-  const equipmentLink = (equipmentId: number, anchor: string) =>
-    officeHref('/admin/equipment/' + equipmentId, {
       back: detailHref + '#' + anchor,
     });
   const activeRequests = requests.filter(
@@ -475,60 +430,6 @@ function clientSlots({
           requestItems(activeRequests, 'client-requests')
         ) : (
           <Empty>У клиента нет открытых заявок.</Empty>
-        )}
-      </>
-    ),
-    equipment: (
-      <>
-        {equipment.length ? (
-          <ul className="office-detail-list">
-            {equipment.map(({ equipment, product }) => (
-              <li key={equipment.id}>
-                <div>
-                  <Link
-                    href={equipmentLink(equipment.id, 'client-installations')}
-                  >
-                    {product} №{equipment.id}
-                  </Link>
-                  <small>{equipment.address}</small>
-                  <small>
-                    Следующее обслуживание:{' '}
-                    {equipment.nextServiceOn ? (
-                      <OfficeDate day={equipment.nextServiceOn} />
-                    ) : (
-                      'не назначено'
-                    )}
-                  </small>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Empty>У аккаунта пока нет установок.</Empty>
-        )}
-      </>
-    ),
-    records: (
-      <>
-        {records.length ? (
-          <ul className="office-detail-list">
-            {records.map(({ item, product, address }) => (
-              <li key={item.id}>
-                <div>
-                  <strong>
-                    <OfficeDate day={item.performedOn} />
-                  </strong>
-                  <Link href={equipmentLink(item.equipmentId, 'client-work')}>
-                    {product} №{item.equipmentId}
-                  </Link>
-                  <small>{address}</small>
-                  <p>{item.summary}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Empty>Работы пока не зафиксированы.</Empty>
         )}
       </>
     ),

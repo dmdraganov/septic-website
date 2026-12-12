@@ -46,45 +46,38 @@ export function RequestAccountForm({
   commandKey,
   requestContact,
   initialQuery,
+  suggestedAccount,
   replacement,
 }: {
   snapshot: RequestSnapshot;
   commandKey: string;
   requestContact: { name: string; phone: string };
   initialQuery: string;
+  suggestedAccount?: OfficeAccount;
   replacement?: {
     currentId: number;
-    equipmentId?: number;
-    relatedIds: number[];
   };
 }) {
-  const [selected, setSelected] = useState<OfficeAccount>();
-  const matchingPhone =
-    normalizePhone(selected?.phone ?? '') ===
-    normalizePhone(requestContact.phone);
+  const [selected, setSelected] = useState(suggestedAccount);
+  const phone = normalizePhone(requestContact.phone);
+  const matchingPhone = Boolean(
+    phone && normalizePhone(selected?.phone ?? '') === phone
+  );
   const affected = replacement
-    ? [
-        'У прежнего кабинета закроется доступ к заявке. Ожидающие напоминания и действующие приглашения по затронутым записям будут отменены.',
-        replacement.equipmentId &&
-          `Установка №${replacement.equipmentId} перейдёт в выбранный кабинет.`,
-        replacement.relatedIds.length > 0 &&
-          `Заявки ${replacement.relatedIds.map((id) => '№' + id).join(', ')} потребуется привязать отдельно.`,
-      ]
-        .filter(Boolean)
-        .join(' ')
+    ? 'У прежнего кабинета закроется доступ к заявке. Действующие приглашения на отзыв будут отозваны.'
     : '';
 
   return (
     <OfficeForm
       action={replacement ? relinkRequestAccount : linkRequestAccount}
-      submit={replacement ? 'Перенести доступ' : 'Открыть доступ к заявке'}
+      submit={replacement ? 'Перенести доступ' : 'Привязать аккаунт'}
       submitDisabled={!selected || selected.id === replacement?.currentId}
       confirmation={
         selected
           ? [
               `Заявка №${snapshot.requestId} станет доступна в кабинете ${selected.email} (аккаунт №${selected.id}).`,
               matchingPhone
-                ? ''
+                ? 'Подтвердите, что сверили аккаунт с клиентом.'
                 : 'Телефон кабинета отличается от телефона заявки. Убедитесь, что это тот же клиент.',
               affected,
             ]
@@ -98,12 +91,11 @@ export function RequestAccountForm({
           ...snapshot,
           operation: replacement ? 'relinkAccount' : 'linkAccount',
           key: commandKey,
-          expectedEquipmentId: replacement?.equipmentId,
-          expectedRelatedIds: replacement?.relatedIds.join(','),
         }}
       />
       <OfficeAccountChoice
-        lookup={{ kind: 'request', initial: initialQuery }}
+        initialQuery={initialQuery}
+        initialSelection={suggestedAccount}
         onSelect={setSelected}
         contact={requestContact}
       />

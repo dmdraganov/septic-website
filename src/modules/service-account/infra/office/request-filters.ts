@@ -11,10 +11,11 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import {
-  equipmentTable,
   requestEventsTable,
   requestsTable,
+  requestTopicsTable,
 } from '@/shared/infra/db/schema';
+import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import {
   CLOSED_REQUEST_STATUSES,
   requestStatusSchema,
@@ -52,7 +53,10 @@ export function requestFilters(input: Search, actorId: number, now: Date) {
   const contactRecorded = sql`exists (select 1 from ${requestEventsTable} where ${requestEventsTable.requestId} = ${requestsTable.id} and ${requestEventsTable.kind} = 'contact')`;
   const filters: (SQL | undefined)[] = [
     tab === 'confirmed-purchase'
-      ? sql`exists (select 1 from ${equipmentTable} where ${equipmentTable.purchaseRequestId} = ${requestsTable.id})`
+      ? and(
+          eq(requestsTable.status, 'completed'),
+          eq(requestTopicsTable.code, REQUEST_TOPICS.purchase)
+        )
       : undefined,
     tab === 'uncontacted'
       ? sql`not ${contactRecorded}`

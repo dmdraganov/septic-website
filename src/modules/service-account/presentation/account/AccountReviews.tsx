@@ -7,7 +7,7 @@ import { accountSections } from '@/shared/presentation/data/account-sections';
 import { reviewPublicationDocumentHref } from '@/modules/legal-documents/domain/legal-document-kind';
 import { getClientReviews } from '../../infra/client-account.queries';
 import styles from './service-dashboard.module.css';
-import { date } from './AccountEquipment';
+import { accountDate as date } from '../../domain/service-account';
 
 const reviewStatus = {
   new: 'На модерации',

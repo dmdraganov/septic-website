@@ -1,35 +1,20 @@
 import { closeReasons } from '../../../domain/office-request';
-import {
-  officeRoleLabels,
-  requestLabels,
-  sources,
-  visitLabels,
-} from '../labels';
+import { officeRoleLabels, requestLabels, sources } from '../labels';
 import { money, OfficeDate, when } from '../office-ui';
 
 const labels: Record<string, string> = {
   assigneeId: 'Ответственный',
   nextContactAt: 'Следующий контакт',
   status: 'Статус',
-  startsAt: 'Начало выезда',
-  endsAt: 'Окончание выезда',
   requestId: 'Заявка',
-  equipmentId: 'Установка',
   userId: 'Аккаунт',
   productId: 'Модель',
-  contact: 'Контакт на объекте',
-  contactPhone: 'Телефон',
-  customerName: 'Клиент',
   address: 'Адрес',
   locality: 'Населённый пункт',
   outcome: 'Итог обращения',
   performedOn: 'Дата работ',
   closeReason: 'Причина закрытия',
   closedAt: 'Дата закрытия',
-  installedOn: 'Дата установки',
-  nextServiceOn: 'Дата обслуживания',
-  serialNumber: 'Серийный номер',
-  externalModel: 'Название модели',
   name: 'Название',
   active: 'Доступность',
   publishedAt: 'Дата публикации',
@@ -62,16 +47,10 @@ const labels: Record<string, string> = {
 const scalarLabels: Record<string, string> = {
   role: 'Роль',
   assign: 'Ответственный',
-  setService: 'Дата обслуживания',
-  linkEquipment: 'Установка',
   linkAccount: 'Аккаунт клиента',
-  duplicate: 'Связанная заявка',
-  unlinkDuplicate: 'Связанная заявка',
-  linkEquipmentAccount: 'Кабинет установки',
   issueReviewInvite: 'Приглашение',
   revokeReviewInvite: 'Приглашение',
   recordReviewPublicationConditions: 'Условия публикации',
-  resolveServiceContact: 'Результат контакта',
 };
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -85,12 +64,11 @@ function labelValue(key: string, value: unknown, operation: string) {
   if (typeof value === 'boolean') return value ? 'Да' : 'Нет';
   if (key === 'role') return officeRoleLabels[String(value)] ?? String(value);
   if (key === 'status') {
-    const statuses: Record<string, string> =
-      operation === 'scheduleVisit' ||
-      operation === 'visitStatus' ||
-      operation === 'editVisitDetails'
-        ? visitLabels
-        : { ...requestLabels, accepted: 'Одобрен', rejected: 'Отклонён' };
+    const statuses: Record<string, string> = {
+      ...requestLabels,
+      accepted: 'Одобрен',
+      rejected: 'Отклонён',
+    };
     if (
       value === 'new' &&
       ['accept', 'reject', 'publish', 'unpublish'].includes(operation)

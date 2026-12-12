@@ -1,10 +1,6 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
 import { OfficeCountSkeleton } from './OfficeSkeletons';
-import {
-  OfficeChartSkeleton,
-  OfficeListSkeleton,
-  OfficeRegionLoading,
-} from './OfficeSkeletons';
+import { OfficeChartSkeleton, OfficeRegionLoading } from './OfficeSkeletons';
 import type { ReactNode } from 'react';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
@@ -15,9 +11,8 @@ import {
   officeFilterPeriod,
 } from './OfficeFilterBar';
 import Link from 'next/link';
-import { CalendarDays, ChevronRight, ClipboardPlus, Phone } from 'lucide-react';
+import { ChevronRight, ClipboardPlus, Phone } from 'lucide-react';
 import { addDays, dayStart, firstDayOfWeek } from '../../domain/office-date';
-import { moscowDate } from '../../domain/service-account';
 import {
   officeDashboard,
   officeDashboardResources,
@@ -40,10 +35,7 @@ import {
   fullDay,
   Heading,
   officeHref,
-  officeVisitStatus,
-  OfficeVisitTime,
   Panel,
-  Status,
 } from './office-ui';
 
 export function OfficeDashboard({
@@ -73,8 +65,6 @@ function loadDashboardResources(search: Search, actorId: number) {
     topics: requestTopics().catch(() => null),
   };
 }
-const weekdays = 7;
-const dayMs = 86400000;
 const sourceOptions = Object.entries(sources).map(([value, label]) => ({
   value,
   label,
@@ -136,14 +126,10 @@ export function DashboardContent({
     dateError,
     grouped,
     counts: null,
-    visits: null,
     arrivals: null,
-    loadVisits: null,
-    services: null,
     contacts: null,
     purchases: null,
     reasons: null,
-    nextVisit: null,
   };
   function slot(
     name: keyof ReturnType<typeof dashboardSlots>,
@@ -188,71 +174,54 @@ export function DashboardContent({
           </Link>
         }
       />
-      <div className="office-daily">
-        <Panel title="Требуют внимания" className="office-attention">
-          {tasks}
-          <ul className="office-task-list" aria-label="Очереди задач">
-            {workQueues(today).map(({ key, title, href }) => (
-              <li key={key}>
-                <Link href={href}>
-                  <span>{title}</span>
-                  <AsyncRegion
-                    value={resources.counts}
-                    fallback={
-                      <span className="office-task-count">
-                        <OfficeCountSkeleton />
-                      </span>
-                    }
-                    errorFallback={
+      <Panel title="Требуют внимания" className="office-attention">
+        {tasks}
+        <ul className="office-task-list" aria-label="Очереди задач">
+          {workQueues.map(({ key, title, href }) => (
+            <li key={key}>
+              <Link href={href}>
+                <span>{title}</span>
+                <AsyncRegion
+                  value={resources.counts}
+                  fallback={
+                    <span className="office-task-count">
+                      <OfficeCountSkeleton />
+                    </span>
+                  }
+                  errorFallback={
+                    <span
+                      className="office-task-count"
+                      aria-label="Данные недоступны"
+                    >
+                      —
+                    </span>
+                  }
+                  label={null}
+                >
+                  {(counts) =>
+                    counts ? (
                       <span
                         className="office-task-count"
-                        aria-label="Данные недоступны"
+                        data-active={counts[key] > 0}
+                      >
+                        {counts[key]}
+                      </span>
+                    ) : (
+                      <span
+                        className="office-task-count"
+                        aria-label="Счётчик недоступен"
                       >
                         —
                       </span>
-                    }
-                    label={null}
-                  >
-                    {(counts) =>
-                      counts ? (
-                        <span
-                          className="office-task-count"
-                          data-active={counts[key] > 0}
-                        >
-                          {counts[key]}
-                        </span>
-                      ) : (
-                        <span
-                          className="office-task-count"
-                          aria-label="Счётчик недоступен"
-                        >
-                          —
-                        </span>
-                      )
-                    }
-                  </AsyncRegion>
-                  <ChevronRight size={16} aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-        <Panel
-          title="Выезды сегодня"
-          className="office-visits-today"
-          action={
-            <Link
-              className="office-text-link"
-              href={officeHref('/admin/visits', { from: today, to: today })}
-            >
-              <CalendarDays size={18} aria-hidden />
-              Календарь на сегодня
-            </Link>
-          }
-        >
-          {slot('visits', ['visits', 'nextVisit'], <OfficeListSkeleton />)}
-        </Panel>
-      </div>
+                    )
+                  }
+                </AsyncRegion>
+                <ChevronRight size={16} aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Panel>
       <section className="office-analytics" aria-labelledby="analytics-heading">
         <div className="office-analytics-heading">
           <h2 id="analytics-heading">Поток заявок</h2>
@@ -391,33 +360,16 @@ export function DashboardContent({
           </>
         )}
       </section>
-      <section className="office-analytics" aria-labelledby="planning-heading">
-        <div className="office-analytics-heading">
-          <h2 id="planning-heading">Планирование работ</h2>
-        </div>
-        <div className="office-grid office-grid-two">
-          <Panel title="Часы выездов на 7 дней" heading="h3">
-            {slot('load', ['loadVisits'], <OfficeChartSkeleton />)}
-          </Panel>
-          <Panel title="Обслуживание на 4 недели" heading="h3">
-            {slot('services', ['services'], <OfficeChartSkeleton />)}
-          </Panel>
-        </div>
-      </section>
     </>
   );
 }
 type DashboardData = Awaited<ReturnType<typeof officeDashboard>>;
 type ResourceKey =
   | 'counts'
-  | 'visits'
-  | 'nextVisit'
   | 'arrivals'
   | 'contacts'
   | 'purchases'
   | 'reasons'
-  | 'loadVisits'
-  | 'services'
   | 'staff'
   | 'topics';
 type ResolvedResources = Partial<DashboardData> & {
@@ -435,8 +387,7 @@ function dashboardSlots({
   staff: ResolvedResources['staff'];
   topics: ResolvedResources['topics'];
 }) {
-  const { today, from, until, visits, grouped, dateError } = data;
-  const nextVisitDay = data.nextVisit && moscowDate(data.nextVisit);
+  const { from, until, grouped, dateError } = data;
 
   const days: string[] = [];
   for (
@@ -494,43 +445,6 @@ function dashboardSlots({
       ),
     };
   });
-  const active = data.loadVisits ?? [];
-  const load: ChartRow[] = Array.from({ length: weekdays }, (_, offset) => {
-    const day = addDays(today, offset);
-    const start = dayStart(day).getTime();
-    const plannedMs = active.reduce((total, { visit }) => {
-      if (!visit.endsAt) return total;
-      const from = Math.max(start, visit.startsAt.getTime());
-      const to = Math.min(start + dayMs, visit.endsAt.getTime());
-      return total + Math.max(0, to - from);
-    }, 0);
-    return {
-      label: compactDay.format(start),
-      points: { total: Number((plannedMs / 3600000).toFixed(2)) },
-      links: {
-        total: officeHref('/admin/visits', {
-          from: day,
-          to: day,
-          view: 'workload',
-        }),
-      },
-    };
-  });
-  const services: ChartRow[] = Array.from({ length: 4 }, (_, offset) => {
-    const start = addDays(today, offset * 7);
-    const end = addDays(start, 6);
-    return {
-      label: periodLabel(start, end),
-      points: {
-        total: (data.services ?? [])
-          .filter(({ day }) => day && day >= start && day <= end)
-          .reduce((total, point) => total + point.total, 0),
-      },
-      links: {
-        total: officeHref('/admin/equipment', { from: start, to: end }),
-      },
-    };
-  });
   const reasons: ChartRow[] = (data.reasons ?? []).flatMap(
     ({ reason, total }) => {
       if (!reason || !Object.hasOwn(closeReasons, reason)) return [];
@@ -556,8 +470,7 @@ function dashboardSlots({
     0
   );
   const purchases =
-    data.purchases?.find(({ status }) => status === 'completed')?.confirmed ??
-    0;
+    data.purchases?.find(({ status }) => status === 'completed')?.total ?? 0;
   const purchasing = (data.purchases ?? [])
     .filter(({ status }) => !isClosedRequest(status))
     .reduce((total, row) => total + row.total, 0);
@@ -570,69 +483,6 @@ function dashboardSlots({
   });
 
   return {
-    visits: (
-      <>
-        {visits === null ? (
-          <p className="action-alert" role="alert">
-            Не удалось загрузить выезды.
-          </p>
-        ) : visits.length ? (
-          <ol className="office-timeline">
-            {visits.map(({ visit, topic, customer }) => {
-              const status = officeVisitStatus(visit);
-              const anchor = 'today-visit-' + visit.id;
-              return (
-                <li key={visit.id} id={anchor}>
-                  <Link
-                    href={
-                      officeHref('/admin/requests/' + visit.requestId, {
-                        back: officeHref('/admin', search) + '#' + anchor,
-                      }) +
-                      '#visit-' +
-                      visit.id
-                    }
-                  >
-                    <span className="office-timeline-time">
-                      <OfficeVisitTime
-                        day={today}
-                        start={visit.startsAt}
-                        end={visit.endsAt}
-                      />
-                    </span>
-                    <span className="office-timeline-body">
-                      <strong>
-                        {topic} №{visit.requestId}
-                      </strong>
-                      <span>{visit.address || customer}</span>
-                    </span>
-                    <Status tone={status.tone}>{status.label}</Status>
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
-        ) : (
-          <Empty>На сегодня выездов нет.</Empty>
-        )}
-        {nextVisitDay && (
-          <div className="office-next-visit">
-            <span>Следующий день с выездами</span>
-            <Link
-              className="office-text-link"
-              href={officeHref('/admin/visits', {
-                from: nextVisitDay,
-                to: nextVisitDay,
-              })}
-            >
-              <time dateTime={nextVisitDay}>
-                {fullDay.format(dayStart(nextVisitDay))}
-              </time>
-              <ChevronRight size={16} aria-hidden />
-            </Link>
-          </div>
-        )}
-      </>
-    ),
     arrivals: (
       <>
         {data.arrivals === null ? (
@@ -669,37 +519,6 @@ function dashboardSlots({
           <Empty>
             За этот период нет заявок с зафиксированной причиной закрытия.
           </Empty>
-        )}
-      </>
-    ),
-    load: (
-      <>
-        {data.loadVisits === null ? (
-          <p className="action-alert" role="alert">
-            Не удалось получить расписание.
-          </p>
-        ) : (
-          <OfficeChart
-            title="Запланированное время выездов"
-            rows={load}
-            series={[{ key: 'total', label: 'Выезды' }]}
-            unit="ч"
-          />
-        )}
-      </>
-    ),
-    services: (
-      <>
-        {data.services === null ? (
-          <p className="action-alert" role="alert">
-            Не удалось загрузить обслуживание.
-          </p>
-        ) : (
-          <OfficeChart
-            title="Предстоящее обслуживание"
-            rows={services}
-            series={[{ key: 'total', label: 'Установки' }]}
-          />
         )}
       </>
     ),
@@ -828,46 +647,20 @@ function dashboardSlots({
   };
 }
 
-function workQueues(today: string) {
-  return [
-    {
-      title: 'Просрочен контакт',
-      key: 'overdue',
-      href: '/admin/requests?view=overdue',
-    },
-    {
-      title: 'Без ответственного',
-      key: 'unassigned',
-      href: '/admin/requests?view=unassigned',
-    },
-    {
-      title: 'Ждут подтверждения сегодня',
-      key: 'unconfirmed',
-      href: officeHref('/admin/visits', {
-        from: today,
-        to: today,
-        view: 'pending',
-      }),
-    },
-    {
-      title: 'Просрочено обслуживание',
-      key: 'service',
-      href: '/admin/equipment?view=overdue',
-    },
-    {
-      title: 'Отзывы на модерации',
-      key: 'reviews',
-      href: '/admin/reviews?moderation=new',
-    },
-    {
-      title: 'Связаться после ошибки отправки',
-      key: 'failed',
-      href: '/admin/notifications?view=failed',
-    },
-    {
-      title: 'Уточнить выезд',
-      key: 'clarify',
-      href: '/admin/visits?view=clarify&scope=all',
-    },
-  ] as const;
-}
+const workQueues = [
+  {
+    title: 'Просрочен контакт',
+    key: 'overdue',
+    href: '/admin/requests?view=overdue',
+  },
+  {
+    title: 'Без ответственного',
+    key: 'unassigned',
+    href: '/admin/requests?view=unassigned',
+  },
+  {
+    title: 'Отзывы на модерации',
+    key: 'reviews',
+    href: '/admin/reviews?moderation=new',
+  },
+] as const;

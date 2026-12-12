@@ -1,6 +1,6 @@
 .office-request-overview {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: start;
   gap: 1rem 1.5rem;
   padding: 1rem 1.25rem;
@@ -18,15 +18,7 @@
   align-items: center;
   min-height: 2.75rem;
 }
-:where(.office)
-  :is(
-    #request-contact,
-    #request-visits,
-    #request-outcome,
-    #request-history,
-    #request-schedule,
-    #visit-actions
-  ) {
+:where(.office) :is(#request-contact, #request-outcome, #request-history) {
   scroll-margin-block-start: 4.75rem;
 }
 .office-request-overview-item,
@@ -37,25 +29,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.office-deadline time,
-.office-calendar-day time,
-.office-availability li {
+.office-deadline time {
   font-variant-numeric: tabular-nums;
-}
-.office-availability {
-  display: grid;
-  gap: 0.5rem;
-  min-width: 0;
-  padding: 0.75rem 1rem;
-  border-left: 2px solid var(--control-border);
-  background: var(--surface-muted);
-}
-.office-availability p {
-  color: var(--muted);
-}
-.office-availability ul {
-  display: grid;
-  gap: 0.25rem;
 }
 .office-definition dd a {
   display: inline-flex;
@@ -220,12 +195,6 @@
 .office-detail-list li + li {
   border-top: 1px solid var(--border);
 }
-:where(.office) #visits li[id] {
-  scroll-margin-block-start: 1rem;
-}
-:where(.office) #visits li[id]:target {
-  background: var(--primary-subtle);
-}
 .office-history {
   display: grid;
   gap: 0.75rem;
@@ -274,60 +243,6 @@
 .office-panel[id],
 .office-disclosure[id] {
   scroll-margin-block-start: 1rem;
-}
-.office-visit-schedule > .office-panel-heading {
-  display: grid;
-  gap: 0.5rem;
-}
-.office-calendar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
-}
-.office-calendar[data-single='false'] {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-}
-.office-calendar-day {
-  min-width: 0;
-  border-top: 2px solid var(--border);
-  padding: 0.625rem 0.5rem;
-  background: var(--background);
-}
-.office-calendar-day:is([data-today='true'], :has(> [data-next])) {
-  border-color: var(--primary);
-}
-.office-calendar-day > small {
-  display: block;
-  color: var(--primary);
-}
-.office-calendar-day h3 {
-  font-size: 0.875rem;
-  margin-bottom: 0.5rem;
-}
-.office-calendar-day p {
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-.office-calendar-day a {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.625rem 0;
-  color: var(--text);
-  text-decoration: none;
-  font-size: 0.875rem;
-}
-.office-calendar-day a:hover {
-  text-decoration: underline;
-}
-.office-calendar-day a.office-text-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--primary);
-  text-decoration: underline;
-}
-.office-calendar-day li + li {
-  border-top: 1px solid var(--border);
 }
 .office-image-picker {
   position: relative;
@@ -390,10 +305,6 @@
 .office-pre-wrap {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.office-delivery-health .office-definition > div:last-child dd {
-  min-height: 2.75rem;
-  align-content: center;
 }
 .office-revision-actions {
   display: grid;
@@ -479,14 +390,4 @@
 }
 .office-compare > [data-change='added']:has(pre) {
   background: var(--success-bg);
-}
-
-.office-service-summary > .office-definition {
-  max-width: 30rem;
-}
-.office-service-summary .action-form {
-  max-width: 30rem;
-}
-:where(.office) :is([id^='calendar-visit-'], [id^='today-visit-']) {
-  scroll-margin-block: 1.5rem;
 }

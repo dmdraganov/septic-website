@@ -4,6 +4,7 @@ const phoneError = 'Проверьте номер: от 10 до 15 цифр';
 
 const phoneMaxLength = 30;
 const phonePattern = String.raw`(?=(?:\D*\d){10,15}\D*$)[+\d\s\(\).\-]+`;
+export const internationalPhonePrefix = /^[^+0-9]*[+]/;
 
 export const phoneSchema = z
   .string()
@@ -28,6 +29,7 @@ export const russianPhoneSchema = z
 export function normalizePhone(value: string) {
   if (!phoneSchema.safeParse(value).success) return null;
   const digits = value.replace(/\D/g, '');
+  if (internationalPhonePrefix.test(value)) return '+' + digits;
   if (digits.length === 11 && /^[78]/.test(digits))
     return '+7' + digits.slice(1);
   if (digits.length === 10) return '+7' + digits;

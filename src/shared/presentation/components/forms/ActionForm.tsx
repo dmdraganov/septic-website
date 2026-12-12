@@ -383,19 +383,6 @@ export function ActionForm({
             tabIndex={externalSubmit ? -1 : undefined}
           >
             {result.error}
-            {result.errorLink && (
-              <>
-                {' '}
-                <a
-                  className="underline"
-                  href={result.errorLink.href}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {result.errorLink.label}
-                </a>
-              </>
-            )}
           </p>
         )}
         {result.reload && (

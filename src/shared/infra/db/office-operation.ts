@@ -53,9 +53,7 @@ export async function runOfficeCommandOnce(
     fingerprint,
     result: {
       id: result.id,
-      equipmentId: result.equipmentId,
       nextContactAt: result.nextContactAt,
-      manualRetryAt: result.manualRetryAt,
     },
   });
   return result;

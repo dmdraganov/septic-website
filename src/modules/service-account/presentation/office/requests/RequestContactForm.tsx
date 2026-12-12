@@ -9,11 +9,7 @@ import {
 import { OfficeDateField } from '../OfficeDateField';
 import { OfficeForm } from '../OfficeForm';
 import { recordContact } from './request-actions';
-import type { RequestSnapshot, Staff } from './office-request-detail-types';
-import {
-  ManualContactOutcomeFields,
-  type ManualContactTask,
-} from './ManualContactOutcomeFields';
+import type { RequestSnapshot } from './office-request-detail-types';
 
 export function RequestContactForm({
   snapshot,
@@ -21,8 +17,6 @@ export function RequestContactForm({
   active,
   deadline,
   overdue,
-  manualTask,
-  staff = [],
   back,
 }: {
   snapshot: RequestSnapshot;
@@ -30,8 +24,6 @@ export function RequestContactForm({
   active: boolean;
   deadline?: string;
   overdue: boolean;
-  manualTask?: ManualContactTask;
-  staff?: Staff;
   back?: string;
 }) {
   const [deadlineAction, setDeadlineAction] = useState<string>();
@@ -55,13 +47,9 @@ export function RequestContactForm({
             ...snapshot,
             operation: 'contact',
             key: commandKey,
-            manualId: manualTask?.id,
             back,
           }}
         />
-        {manualTask && (
-          <ManualContactOutcomeFields task={manualTask} staff={staff} />
-        )}
         <Field
           name="summary"
           label="Результат звонка или сообщения"
@@ -109,7 +97,6 @@ export function RequestContactForm({
               label="После записи контакта"
               options={[
                 { value: '', label: 'Остаться в карточке' },
-                { value: 'schedule', label: 'Перейти к планированию выезда' },
                 { value: 'outcome', label: 'Перейти к итогу заявки' },
               ]}
             />

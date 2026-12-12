@@ -107,14 +107,10 @@ test('dashboard exposes real headings and queue labels before any data resolves'
     grouped: false,
     dateError: undefined,
     counts: never,
-    visits: never,
-    nextVisit: never,
     arrivals: never,
     contacts: never,
     purchases: never,
     reasons: never,
-    loadVisits: never,
-    services: never,
     staff: never,
     topics: never,
   };
@@ -123,10 +119,8 @@ test('dashboard exposes real headings and queue labels before any data resolves'
   for (const title of [
     'Сегодня',
     'Требуют внимания',
-    'Выезды сегодня',
     'Поступление заявок',
     'Причины закрытия',
-    'Обслуживание на 4 недели',
   ]) {
     assert.ok(titles.includes(title), title);
   }
@@ -138,7 +132,7 @@ test('dashboard exposes real headings and queue labels before any data resolves'
   assert.ok(elements.some((node) => node.type === 'h3'));
 });
 
-test('an analytics region resolves while the visits region is still pending', async () => {
+test('the arrival chart resolves while the reasons chart is still pending', async () => {
   const { DashboardContent } = await import('./OfficeDashboard');
   const never = new Promise<never>(() => {});
   const arrivals = deferred<[]>();
@@ -149,14 +143,10 @@ test('an analytics region resolves while the visits region is still pending', as
     grouped: false,
     dateError: undefined,
     counts: never,
-    visits: never,
-    nextVisit: never,
     arrivals: arrivals.promise,
     contacts: never,
     purchases: never,
     reasons: never,
-    loadVisits: never,
-    services: never,
     staff: never,
     topics: never,
   };
@@ -164,23 +154,25 @@ test('an analytics region resolves while the visits region is still pending', as
   const chart = elements.find(
     (node) => node.props.title === 'Поступление заявок'
   );
-  const visits = elements.find((node) => node.props.title === 'Выезды сегодня');
+  const reasons = elements.find(
+    (node) => node.props.title === 'Причины закрытия'
+  );
   const chartRegion = descendants(chart?.props.children).find(
     (node) => node.props.value
   );
-  const visitRegion = descendants(visits?.props.children).find(
+  const reasonRegion = descendants(reasons?.props.children).find(
     (node) => node.props.value
   );
   assert.ok(chartRegion?.props.value);
-  assert.ok(visitRegion?.props.value);
-  let visitsResolved = false;
-  void visitRegion.props.value.then(() => {
-    visitsResolved = true;
+  assert.ok(reasonRegion?.props.value);
+  let reasonsResolved = false;
+  void reasonRegion.props.value.then(() => {
+    reasonsResolved = true;
   });
   arrivals.resolve([]);
   const value = await chartRegion.props.value;
   assert.deepEqual(value, { arrivals: [] });
-  assert.equal(visitsResolved, false);
+  assert.equal(reasonsResolved, false);
 });
 
 test(
@@ -193,8 +185,6 @@ test(
     const { OfficeRequestDetail } =
       await import('./requests/OfficeRequestDetail');
     const { OfficeClient } = await import('./clients/OfficeClients');
-    const { OfficeEquipmentDetail } =
-      await import('./equipment/OfficeEquipmentDetail');
     const { OfficeProductEditor } =
       await import('@/modules/products/presentation/office/OfficeProductEditor');
 
@@ -212,7 +202,6 @@ test(
           <body>
             <OfficeRequestDetail id={id} search={search} admin actorId={id} />
             <OfficeClient id={id} search={search} admin actorId={id} />
-            <OfficeEquipmentDetail id={id} search={search} />
             <OfficeProductEditor id={id} />
           </body>
         </html>,
@@ -234,17 +223,15 @@ test(
 
     for (const label of [
       '<small>Следующий контакт, МСК</small>',
-      '<h2>Связанные заявки</h2>',
+      '<h2>Доступ клиента к заявке</h2>',
       '<dt>Электронная почта</dt>',
       '<h2>Открытые заявки</h2>',
-      '<h2>Следующее обслуживание</h2>',
-      '<h2>История работ</h2>',
       '<h2>Карточка модели</h2>',
     ]) {
       assert.ok(html.includes(label), `${label} (HTML length: ${html.length})`);
     }
     assert.match(html, /class="office-detail-list" aria-hidden="true"/);
     assert.doesNotMatch(html, /<h2>Приглашение оставить отзыв<\/h2>/);
-    assert.equal(query.mock.callCount(), 4);
+    assert.equal(query.mock.callCount(), 3);
   }
 );

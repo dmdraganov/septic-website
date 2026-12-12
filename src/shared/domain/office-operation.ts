@@ -12,9 +12,7 @@ export class OfficeError extends Error {
 
 export type OfficeCommandResult = {
   id: number;
-  equipmentId?: number;
   nextContactAt?: string | null;
-  manualRetryAt?: string;
   path?: string;
   replayed?: boolean;
   ownRoleChanged?: boolean;

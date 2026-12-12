@@ -27,7 +27,6 @@ const amount = z
 const revision = z.coerce.number().int().nonnegative().max(2147483647);
 const key = z.uuid().optional();
 const base = { requestId: id, revision: revision.optional() };
-const versioned = { ...base, visitId: id, version: id };
 export const officeCommandSchema = z.discriminatedUnion('operation', [
   z
     .object({
@@ -36,7 +35,6 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
       name: line(100),
       phone: russianPhoneSchema,
       topicId: id,
-      equipmentId: optionalId,
       locality: line(50),
       address: z.string().trim().max(255),
       text: z.string().trim().max(255),
@@ -68,27 +66,16 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     nextContactAt: optionalTime,
     nextContactAction: z.preprocess(
       (value) => value || undefined,
-      z.enum(['keep', 'retry', 'clear', 'schedule', 'outcome']).optional()
+      z.enum(['keep', 'retry', 'clear']).optional()
     ),
     continueTo: z.preprocess(
       (value) => value || undefined,
-      z.enum(['schedule', 'outcome']).optional()
+      z.literal('outcome').optional()
     ),
-    manualId: optionalId,
-    manualAction: z.enum(['retry', 'resolve']).optional(),
-    manualRetryAt: optionalTime,
-    manualAssigneeId: optionalId,
     contactAt: optionalTime,
     key,
   }),
   z.object({ operation: z.literal('note'), ...base, summary: line(2000), key }),
-  z.object({ operation: z.literal('duplicate'), ...base, relatedId: id }),
-  z.object({
-    operation: z.literal('unlinkDuplicate'),
-    ...base,
-    relatedId: id,
-    reason: line(500),
-  }),
   z.object({
     operation: z.literal('changeObject'),
     ...base,
@@ -96,7 +83,6 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     address: z.string().trim().max(255),
   }),
   z.object({ operation: z.literal('reopen'), ...base, reason: line(500) }),
-  z.object({ operation: z.literal('linkEquipment'), ...base, equipmentId: id }),
   z.object({
     operation: z.literal('estimate'),
     ...base,
@@ -105,56 +91,16 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     extras: amount,
   }),
   z.object({
-    operation: z.literal('scheduleVisit'),
-    ...base,
-    key: z.uuid(),
-    visitId: optionalId,
-    version: optionalId,
-    startsAt: time,
-    endsAt: time,
-    address: line(255),
-    contact: line(150),
-    reason: z.string().trim().max(500).default(''),
-  }),
-  z.object({
-    operation: z.literal('editVisitDetails'),
-    ...versioned,
-    address: line(255),
-    contact: line(150),
-  }),
-  z.object({
-    operation: z.literal('visitStatus'),
-    ...versioned,
-    status: z.enum(['confirmed', 'cancelled', 'missed']),
-    reason: z.string().trim().max(500).default(''),
-  }),
-  z.object({
     operation: z.literal('finish'),
     ...base,
-    visitId: optionalId,
-    version: optionalId,
     key: z.uuid(),
     outcome: line(2000),
-    performedOn: date,
+    performedOn: z.preprocess((value) => value || undefined, date.optional()),
     productId: optionalId,
-    equipmentId: optionalId,
-    address: z.string().trim().max(255).optional(),
-    serialNumber: z.string().trim().max(100).optional(),
-    nextServiceOn: z.preprocess((value) => value || undefined, date.optional()),
-    visitOutcome: z.preprocess(
-      (value) => value || undefined,
-      z
-        .enum(['completed', 'cancelled'], {
-          error: 'Выберите, как завершить выезд.',
-        })
-        .optional()
-    ),
   }),
   z.object({
     operation: z.literal('close'),
     ...base,
-    visitId: optionalId,
-    version: optionalId,
     closeReason: z.enum(['declined', 'duplicate', 'unreachable', 'other']),
     summary: line(2000),
   }),
@@ -168,64 +114,13 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
       z.enum(['declined', 'duplicate', 'unreachable', 'other']).optional()
     ),
     performedOn: z.preprocess((v) => v || undefined, date.optional()),
-    equipmentId: optionalId,
-  }),
-  z.object({
-    operation: z.literal('editEquipment'),
-    equipmentId: optionalId,
-    revision: revision.optional(),
-    userId: optionalId,
     productId: optionalId,
-    externalModel: z.string().trim().max(100).default(''),
-    customerName: z.string().trim().max(100),
-    contactPhone: z
-      .string()
-      .trim()
-      .pipe(z.union([z.literal(''), russianPhoneSchema])),
-    locality: line(50),
-    address: line(255),
-    serialNumber: z.string().trim().max(100),
-    installedOn: z.preprocess((value) => value || undefined, date.optional()),
-    key,
-  }),
-  z.object({
-    operation: z.literal('resolveServiceContact'),
-    equipmentId: id,
-    manualId: id,
-    manualAction: z.enum(['retry', 'resolve']),
-    manualRetryAt: optionalTime,
-    manualAssigneeId: optionalId,
-    summary: line(2000),
-    key,
-  }),
-  z.object({
-    operation: z.literal('linkEquipmentAccount'),
-    equipmentId: id,
-    revision,
-    userId: id,
-  }),
-  z.object({
-    operation: z.literal('setService'),
-    equipmentId: id,
-    revision: revision.optional(),
-    nextServiceOn: date,
-  }),
-  z.object({
-    operation: z.literal('clearService'),
-    equipmentId: id,
-    revision,
   }),
   z.object({
     operation: z.literal('role'),
     userId: id,
     expectedRole: z.enum(['user', 'manager', 'admin']),
     role: z.enum(['user', 'manager', 'admin']),
-    expectedAssignments: z.hash('sha256').optional(),
-    assignmentDestination: z
-      .union([z.literal('unassigned'), id], {
-        error: 'Выберите сотрудника или оставьте заявки без ответственного.',
-      })
-      .optional(),
   }),
   z.object({
     operation: z.literal('linkAccount'),
@@ -241,8 +136,6 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     revision,
     userId: id,
     reason: line(500),
-    expectedEquipmentId: optionalId,
-    expectedRelatedIds: z.string().regex(/^(\d+(,\d+)*)?$/),
     key: z.uuid(),
   }),
 ]);

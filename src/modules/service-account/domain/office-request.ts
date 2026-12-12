@@ -1,16 +1,7 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
-import { OfficeError } from '@/shared/domain/office-operation';
 import type { Search } from '@/shared/domain/office-search';
 
 export const officeClientPath = /^\/admin\/(?:clients|access)\/[1-9]\d*$/u;
-
-export class ExistingOfficeRequest extends OfficeError {
-  constructor(readonly requestId: number) {
-    super(
-      'Найдена открытая заявка с совпадающими данными. Сверьте её тему и объект.'
-    );
-  }
-}
 
 export const closeReasons = {
   declined: 'Отказ клиента',

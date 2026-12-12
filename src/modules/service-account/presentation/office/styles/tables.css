@@ -141,8 +141,7 @@
   display: block;
 }
 .office-table td a,
-.office-detail-list a,
-.office-link-list a {
+.office-detail-list a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;

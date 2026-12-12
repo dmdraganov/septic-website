@@ -8,20 +8,16 @@ import Link from 'next/link';
 import { Phone } from 'lucide-react';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import { moscowDate } from '../../../domain/service-account';
-import { isActiveVisit } from '../../../domain/visit';
+import { clientAccountsByPhone } from '../../../infra/office/clients.queries';
 import {
   productOptions,
   staffDirectory,
 } from '../../../infra/office/lookups.queries';
 import {
-  requestEquipment,
   requestEvents,
-  requestNotifications,
   requestOverview,
-  requestRelations,
   requestReviewInvitation,
   requestStatusHistory,
-  requestVisits,
 } from '../../../infra/office/requests.queries';
 import { startResource } from '@/shared/infra/start-resource';
 import { requestLabels } from '../labels';
@@ -38,7 +34,6 @@ import {
   Disclosure,
   Heading,
   officeHref,
-  officeVisitStatus,
   Panel,
   Status,
   when,
@@ -47,13 +42,7 @@ import { sourceLabel, ContactDeadline } from './office-request-ui';
 import {
   RequestContactPanelBody,
   RequestContactPanelFrame,
-  RequestNotificationsPanelBody,
-  RequestNotificationsPanelFrame,
 } from './OfficeRequestContact';
-import {
-  RequestVisitsPanelBody,
-  RequestVisitsPanelFrame,
-} from './OfficeRequestVisits';
 import {
   RequestOutcomePanelBody,
   RequestOutcomePanelFrame,
@@ -62,17 +51,12 @@ import {
 } from './OfficeRequestOutcome';
 import {
   RequestAccountPanel,
-  RelatedRequestsPanelBody,
-  RelatedRequestsPanelFrame,
   ReviewInvitationPanel,
 } from './OfficeRequestRelations';
 
 const eventNames: Record<string, string> = {
   contact: 'Попытка контакта',
-  equipment: 'Связанная установка',
   note: 'Внутренняя заметка',
-  duplicate: 'Связанная заявка',
-  visit: 'Выезд',
   finished: 'Результат',
   closed: 'Закрытие',
   correction: 'Исправление',
@@ -90,32 +74,15 @@ function formatRequestEvent(
   text: string,
   details?: Record<string, unknown> | null
 ) {
-  function interval(value: unknown) {
-    if (!value || typeof value !== 'object' || !('startsAt' in value))
-      return null;
-    const start = eventTime(value.startsAt);
-    const end = 'endsAt' in value ? eventTime(value.endsAt) : null;
-    return start && (end ? when.formatRange(start, end) : when.format(start));
-  }
-  const from = interval(details?.from);
-  const to = interval(details?.to);
   const reason = typeof details?.reason === 'string' ? details.reason : '';
-  return [
-    text,
-    from && 'Было: ' + from,
-    to && 'Стало: ' + to,
-    reason && 'Причина: ' + reason,
-  ].filter(Boolean);
+  return [text, reason && 'Причина: ' + reason].filter(Boolean);
 }
 
 const backLabels: Record<string, string> = {
-  visits: 'К календарю',
-  notifications: 'К задачам связи',
   reviews: 'К отзывам',
   audit: 'К журналу',
   clients: 'К клиенту',
   access: 'К аккаунту',
-  equipment: 'К установке',
   requests: 'К заявкам',
 };
 
@@ -134,20 +101,15 @@ export function OfficeRequestDetail({
     '/admin',
     '/admin/requests',
     '/admin/requests/new',
-    '/admin/visits',
-    '/admin/notifications',
-    '/admin/notifications/deliveries',
     '/admin/reviews',
     /^\/admin\/reviews\/[0-9a-f-]{36}$/iu,
     '/admin/audit',
     officeClientPath,
-    /^\/admin\/equipment\/[1-9]\d*$/u,
   ]);
   const back = backValue ?? '/admin/requests';
   const backPath = back.split(/[?#]/u, 1)[0];
   const backSection = backPath.split('/')[2];
   const returnHref = officeHref('/admin/requests/' + id, { back: backValue });
-  const resetKey = JSON.stringify([id, search]);
   const now = new Date();
   const view = startResource(
     requestOverview(id).then((row) => {
@@ -162,16 +124,14 @@ export function OfficeRequestDetail({
           active &&
           request.nextContactAt !== null &&
           request.nextContactAt < now,
-        works:
-          topicCode === REQUEST_TOPICS.installation ||
-          topicCode === REQUEST_TOPICS.maintenance,
         purchase: topicCode === REQUEST_TOPICS.purchase,
       };
     })
   );
-  const visits = startResource(view.then(() => requestVisits(id)));
-  const activeVisit = startResource(
-    visits.then((visits) => visits.find((visit) => isActiveVisit(visit.status)))
+  const accountMatches = startResource(
+    view.then(({ request }) =>
+      request.userId === null ? clientAccountsByPhone(request.phone) : []
+    )
   );
   const events = startResource(view.then(() => requestEvents(id)));
   const staff = startResource(
@@ -215,11 +175,9 @@ export function OfficeRequestDetail({
           label:
             backPath === '/admin/requests/new'
               ? 'К новой заявке'
-              : backPath === '/admin/notifications/deliveries'
-                ? 'К истории отправок'
-                : backSection
-                  ? backLabels[backSection]
-                  : 'К сводке за сегодня',
+              : backSection
+                ? backLabels[backSection]
+                : 'К сводке за сегодня',
         }}
       />
       <section
@@ -303,32 +261,8 @@ export function OfficeRequestDetail({
             )}
           </AsyncRegion>
         </div>
-        <div className="office-request-overview-item">
-          <small>Ближайший выезд, МСК</small>
-          <AsyncRegion value={activeVisit} fallback={null} label={null}>
-            {(activeVisit) =>
-              activeVisit ? (
-                <>
-                  <Link
-                    className="office-text-link"
-                    href={'#visit-' + activeVisit.id}
-                  >
-                    {when.format(activeVisit.startsAt)}
-                  </Link>
-                  <small>{officeVisitStatus(activeVisit).label}</small>
-                </>
-              ) : (
-                'Не назначен'
-              )
-            }
-          </AsyncRegion>
-        </div>
-        <AsyncRegion
-          value={Promise.all([view, activeVisit])}
-          fallback={null}
-          label={null}
-        >
-          {([{ request, snapshot, active, overdue, works }, visit]) =>
+        <AsyncRegion value={view} fallback={null} label={null}>
+          {({ request, snapshot, active, overdue }) =>
             active && (
               <div className="action-row">
                 {request.status === 'new' && request.assigneeId === null ? (
@@ -364,29 +298,6 @@ export function OfficeRequestDetail({
                       secondary
                     />
                   </>
-                ) : visit && visit.startsAt <= now ? (
-                  <Link
-                    className="action-button"
-                    href={
-                      officeHref('/admin/requests/' + id, {
-                        back: backValue,
-                        focus: 'outcome',
-                      }) + '#request-outcome'
-                    }
-                  >
-                    Записать итог выезда
-                  </Link>
-                ) : visit?.status === 'scheduled' ? (
-                  <a className="action-button" href="#visit-actions">
-                    {visit.endsAt && visit.address && visit.contact
-                      ? 'Подтвердить выезд'
-                      : 'Уточнить выезд'}
-                  </a>
-                ) : works && !visit ? (
-                  <OfficeActionTrigger
-                    id="request-schedule"
-                    label="Назначить выезд"
-                  />
                 ) : (
                   <OfficeActionTrigger
                     id="request-contact"
@@ -404,9 +315,6 @@ export function OfficeRequestDetail({
       >
         <a className="office-text-link" href="#request-contact">
           Связь с клиентом
-        </a>
-        <a className="office-text-link" href="#request-visits">
-          Выезды
         </a>
         <a className="office-text-link" href="#request-outcome">
           Результат
@@ -438,58 +346,29 @@ export function OfficeRequestDetail({
               )}
             </AsyncRegion>
           </RequestContactPanelFrame>
-          <RequestVisitsPanelFrame>
-            <AsyncRegion
-              value={Promise.all([view, visits, activeVisit])}
-              fallback={<OfficeListSkeleton />}
-            >
-              {([{ request, snapshot, active }, visits, activeVisit]) => (
-                <RequestVisitsPanelBody
-                  request={request}
-                  snapshot={snapshot}
-                  active={active}
-                  data={{ visits }}
-                  visit={activeVisit}
-                  now={now}
-                  scheduleOpen={search.focus === 'schedule' || undefined}
-                  visitDay={search.visitDay}
-                />
-              )}
-            </AsyncRegion>
-          </RequestVisitsPanelFrame>
           <RequestOutcomePanelFrame>
             <AsyncRegion value={view} fallback={<OfficeRegionLoading />}>
-              {({ request, snapshot, active, works, purchase }) => (
+              {({ request, snapshot, active, purchase, productName }) => (
                 <AsyncRegion
-                  value={Promise.all([
-                    active ? activeVisit : undefined,
-                    works &&
-                    (active ||
-                      (admin &&
-                        request.status === 'completed' &&
-                        request.equipmentId))
-                      ? requestEquipment(request)
-                      : [],
-                    active && purchase ? productOptions() : [],
-                  ])}
+                  value={Promise.resolve(
+                    (active && purchase) ||
+                      (admin && request.status === 'completed')
+                      ? productOptions()
+                      : []
+                  )}
                   fallback={<OfficeRegionLoading />}
                 >
-                  {([activeVisit, equipment, products]) => (
+                  {(products) => (
                     <RequestOutcomePanelBody
                       request={request}
                       snapshot={snapshot}
                       active={active}
-                      works={works}
                       purchase={purchase}
-                      visit={activeVisit}
-                      now={now}
+                      productName={productName}
                       today={moscowDate(now)}
-                      data={{ equipment }}
                       products={products}
                       admin={admin}
-                      returnHref={returnHref}
                       finishOpen={search.focus === 'outcome' || undefined}
-                      installation={search.installation}
                     />
                   )}
                 </AsyncRegion>
@@ -512,37 +391,6 @@ export function OfficeRequestDetail({
               <RequestEstimatePanel request={request} snapshot={snapshot} />
             )}
           </AsyncRegion>
-          <RequestNotificationsPanelFrame>
-            <AsyncRegion
-              value={view.then(async ({ snapshot, active, request }) => {
-                const data = await requestNotifications(id);
-                const hasPending = data.manual.some(
-                  (task) => task.visitId !== null && !task.resolvedAt
-                );
-                return {
-                  snapshot,
-                  active,
-                  nextContactAt: request.nextContactAt,
-                  staff: hasPending
-                    ? await (active || request.assigneeId !== null
-                        ? staff
-                        : staffDirectory())
-                    : [],
-                  data,
-                };
-              })}
-              resetKey={resetKey}
-              fallback={<OfficeRegionLoading />}
-            >
-              {(data) => (
-                <RequestNotificationsPanelBody
-                  task={search.task}
-                  back={back}
-                  {...data}
-                />
-              )}
-            </AsyncRegion>
-          </RequestNotificationsPanelFrame>
           <AsyncRegion value={view} fallback={null} label={null}>
             {({ request }) =>
               request.status === 'completed' && (
@@ -567,14 +415,14 @@ export function OfficeRequestDetail({
             }
           </AsyncRegion>
           <AsyncRegion
-            value={view}
+            value={Promise.all([view, accountMatches])}
             fallback={
               <Panel title="Доступ клиента к заявке">
                 <OfficeRegionLoading />
               </Panel>
             }
           >
-            {({ request, account, snapshot }) => (
+            {([{ request, account, snapshot }, matches]) => (
               <RequestAccountPanel
                 key={request.id}
                 request={request}
@@ -582,38 +430,10 @@ export function OfficeRequestDetail({
                 admin={admin}
                 snapshot={snapshot}
                 accountQuery={(search.account ?? request.phone).trim()}
+                matches={matches}
               />
             )}
           </AsyncRegion>
-          <RelatedRequestsPanelFrame>
-            <AsyncRegion
-              value={view.then(async ({ request, snapshot, topic }) => ({
-                request,
-                topic,
-                snapshot,
-                ...(await requestRelations(request)),
-              }))}
-              fallback={<OfficeListSkeleton />}
-            >
-              {({ request, topic, snapshot, links, candidates }) => {
-                const linkedIds = links.map((link) =>
-                  link.requestId === id ? link.relatedId : link.requestId
-                );
-                return (
-                  <RelatedRequestsPanelBody
-                    linkedIds={linkedIds}
-                    admin={admin}
-                    snapshot={snapshot}
-                    request={request}
-                    topic={topic}
-                    duplicates={candidates.filter(
-                      ({ id }) => !linkedIds.includes(id)
-                    )}
-                  />
-                );
-              }}
-            </AsyncRegion>
-          </RelatedRequestsPanelFrame>
         </div>
       </div>
       <Panel
