@@ -169,7 +169,7 @@
   gap: 0.75rem;
   margin: 0;
 }
-.office-definition div {
+.office-definition > div {
   display: grid;
   grid-template-columns: minmax(7rem, 0.75fr) minmax(0, 1fr);
   align-items: baseline;
@@ -184,7 +184,7 @@
 }
 
 @container office-definition (width < 21rem) {
-  .office-definition div {
+  .office-definition > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
   }

@@ -6,7 +6,8 @@ import {
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeDateField } from '../OfficeDateField';
 import { OfficeForm } from '../OfficeForm';
-import { Disclosure, money, Panel } from '../office-ui';
+import { money, Panel } from '../office-ui';
+import { OfficeActionDialog } from '../OfficeActionDialog';
 import { blank, reasonOptions } from './office-request-ui';
 import {
   closeRequest,
@@ -84,8 +85,13 @@ export function RequestOutcomePanelBody({
         </p>
       )}
       {active ? (
-        <>
-          <Disclosure title={finishLabel} open={finishOpen}>
+        <div className="action-row">
+          <OfficeActionDialog
+            key={finishOpen ? 'focused' : 'finish'}
+            title={finishLabel}
+            initiallyOpen={finishOpen}
+            variant="primary"
+          >
             <OfficeForm
               action={finishRequest}
               submit={finishLabel}
@@ -117,8 +123,8 @@ export function RequestOutcomePanelBody({
                 max={today}
               />
             </OfficeForm>
-          </Disclosure>
-          <Disclosure title="Закрыть без результата">
+          </OfficeActionDialog>
+          <OfficeActionDialog title="Закрыть без результата">
             <OfficeForm
               action={closeRequest}
               submit="Закрыть без результата"
@@ -146,11 +152,11 @@ export function RequestOutcomePanelBody({
                 hint="Если заполнить, клиент увидит этот текст в личном кабинете."
               />
             </OfficeForm>
-          </Disclosure>
-        </>
+          </OfficeActionDialog>
+        </div>
       ) : (
         admin && (
-          <Disclosure title="Исправить записанный итог">
+          <OfficeActionDialog title="Исправить записанный итог">
             <OfficeForm
               action={correctRequestOutcome}
               submit="Сохранить исправление"
@@ -205,7 +211,7 @@ export function RequestOutcomePanelBody({
                 maxLength={500}
               />
             </OfficeForm>
-          </Disclosure>
+          </OfficeActionDialog>
         )
       )}
     </>
@@ -251,19 +257,24 @@ export function RequestEstimatePanel({ request, snapshot }: RequestProps) {
     },
     { name: 'extras', label: 'Допработы', value: request.estimateExtras },
   ];
+  const empty = amounts.every(({ value }) => value == null);
   return (
     <Panel title="Смета">
-      <dl className="office-definition">
-        {amounts.map(({ name, label, value }) => (
-          <div key={name}>
-            <dt>{label}</dt>
-            <dd>
-              {value == null ? 'Не согласовано' : money.format(Number(value))}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <Disclosure title="Сохранить согласованные суммы">
+      {empty ? (
+        <p className="office-muted">Суммы пока не согласованы.</p>
+      ) : (
+        <dl className="office-definition">
+          {amounts.map(({ name, label, value }) => (
+            <div key={name}>
+              <dt>{label}</dt>
+              <dd>
+                {value == null ? 'Не согласовано' : money.format(Number(value))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <OfficeActionDialog title={empty ? 'Добавить суммы' : 'Изменить смету'}>
         <OfficeForm
           action={saveRequestEstimate}
           submit="Сохранить смету"
@@ -280,7 +291,7 @@ export function RequestEstimatePanel({ request, snapshot }: RequestProps) {
             />
           ))}
         </OfficeForm>
-      </Disclosure>
+      </OfficeActionDialog>
     </Panel>
   );
 }

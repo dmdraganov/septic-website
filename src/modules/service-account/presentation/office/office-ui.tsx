@@ -169,7 +169,7 @@ export function Status({
   tone = 'neutral',
 }: {
   children: ReactNode;
-  tone?: 'neutral' | 'good' | 'attention' | 'danger';
+  tone?: 'neutral' | 'good' | 'attention' | 'danger' | 'info';
 }) {
   return (
     <span className="office-status" data-tone={tone}>

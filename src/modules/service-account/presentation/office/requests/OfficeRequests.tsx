@@ -51,11 +51,15 @@ import {
   officeHref,
   officeTableSort,
   Panel,
-  Status,
   when,
   OfficeViewNav,
 } from '../office-ui';
-import { blank, sourceLabel, ContactDeadline } from './office-request-ui';
+import {
+  blank,
+  sourceLabel,
+  ContactDeadline,
+  RequestBadge,
+} from './office-request-ui';
 
 const allSources = Object.entries(sources).map(([value, label]) => ({
   value,
@@ -494,18 +498,7 @@ export function OfficeRequestList({
                         [request.locality?.trim(), request.address?.trim()]
                           .filter(Boolean)
                           .join(', ') || 'Не указан',
-                        <Status
-                          key="status"
-                          tone={
-                            request.status === 'new'
-                              ? 'attention'
-                              : request.status === 'completed'
-                                ? 'good'
-                                : 'neutral'
-                          }
-                        >
-                          {requestLabels[request.status]}
-                        </Status>,
+                        <RequestBadge key="status" status={request.status} />,
                         showClosure ? (
                           request.closedAt ? (
                             <time

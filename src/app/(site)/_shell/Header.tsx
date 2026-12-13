@@ -1,6 +1,6 @@
 'use client';
 
-import { phone } from '@/shared/presentation/data/contacts';
+import { businessHours, phone } from '@/shared/presentation/data/contacts';
 import {
   accountHome,
   accountSections,
@@ -113,8 +113,28 @@ export function Header({
     };
   }, [openMenu]);
 
+  useEffect(() => {
+    if (!navigationOpen) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const close = () => setOpenMenu(null);
+    desktop.addEventListener('change', close);
+    return () => desktop.removeEventListener('change', close);
+  }, [navigationOpen]);
+
   return (
-    <header className={headerStyles.siteHeader} ref={header}>
+    <header
+      className={headerStyles.siteHeader}
+      ref={header}
+      onBlur={(event) => {
+        if (
+          navigationOpen &&
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          setOpenMenu(null);
+        }
+      }}
+    >
       <div
         className={`${headerStyles.headerInner} ${headerStyles.headerMain} container`}
       >
@@ -300,31 +320,49 @@ export function Header({
         </div>
       </div>
       {navigationOpen ? (
-        <nav
-          id="mobile-navigation"
-          className={`${headerStyles.mobileNavigation} container`}
-          aria-label="Мобильная навигация"
+        <div
+          className={headerStyles.mobileOverlay}
+          onClick={(event) => {
+            if (event.target !== event.currentTarget) return;
+            navigationToggle.current?.focus({ preventScroll: true });
+            setOpenMenu(null);
+          }}
         >
-          <NavigationLinks
-            catalogHref={catalogHref}
-            active
-            onNavigate={() => setOpenMenu(null)}
-          />
-          <a href={phone.href}>{phone.label}</a>
-          <span className="caption">С 9:00 до 19:00</span>
-          <button
-            type="button"
-            className="button"
-            onClick={() => {
-              // The menu item unmounts before the dialog captures focus.
-              navigationToggle.current?.focus({ preventScroll: true });
-              setOpenMenu(null);
-              onRequest();
-            }}
+          <nav
+            id="mobile-navigation"
+            className={headerStyles.mobileNavigation}
+            aria-label="Мобильная навигация"
           >
-            Подобрать септик
-          </button>
-        </nav>
+            <div className={`${headerStyles.mobileLinks} container`}>
+              <NavigationLinks
+                catalogHref={catalogHref}
+                active
+                onNavigate={() => setOpenMenu(null)}
+              />
+            </div>
+            <div className={headerStyles.mobileContact}>
+              <div className={`${headerStyles.mobileActions} container`}>
+                <a className={headerStyles.mobilePhone} href={phone.href}>
+                  <Phone size={22} aria-hidden="true" />
+                  <span>{phone.label}</span>
+                  <span className="caption">Часы работы: {businessHours}</span>
+                </a>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => {
+                    // The menu item unmounts before the dialog captures focus.
+                    navigationToggle.current?.focus({ preventScroll: true });
+                    setOpenMenu(null);
+                    onRequest();
+                  }}
+                >
+                  Подобрать септик
+                </button>
+              </div>
+            </div>
+          </nav>
+        </div>
       ) : null}
     </header>
   );

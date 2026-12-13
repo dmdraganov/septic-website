@@ -84,23 +84,28 @@ export function ActionFormGroup({
   );
 }
 
-function LeaveFormDialog({
+export function LeaveFormDialog({
   navigation,
+  closing = false,
 }: {
   navigation: ReturnType<typeof useUnsavedChangesGuard>;
+  closing?: boolean;
 }) {
   const description = useId();
+  const action = closing ? 'Закрыть без сохранения' : 'Уйти без сохранения';
   return (
     <Modal
       open={navigation.isConfirming}
       onClose={navigation.cancelNavigation}
-      title="Уйти без сохранения?"
+      title={action + '?'}
       descriptionId={description}
       className="compact-modal action-confirm"
     >
-      <h2>Уйти без сохранения?</h2>
+      <h2>{action}?</h2>
       <p id={description}>
-        Несохранённые данные на этой странице будут потеряны.
+        {closing
+          ? 'Введённые данные в этой форме будут потеряны.'
+          : 'Несохранённые данные на этой странице будут потеряны.'}
       </p>
       <div className="action-row">
         <button
@@ -116,7 +121,7 @@ function LeaveFormDialog({
           className="action-button"
           onClick={navigation.confirmNavigation}
         >
-          Уйти без сохранения
+          {action}
         </button>
       </div>
     </Modal>
@@ -139,6 +144,7 @@ export function ActionForm({
   snapshotFields = [],
   pendingLabel = 'Сохраняем…',
   successLabel,
+  onSuccess,
   validate,
   fieldDependencies,
   icon,
@@ -159,6 +165,7 @@ export function ActionForm({
   snapshotFields?: readonly string[];
   pendingLabel?: string;
   successLabel?: string;
+  onSuccess?: (result: FormActionResult) => void;
   validate?: ActionValidator;
   fieldDependencies?: ActionFieldDependencies;
   icon?: ReactNode;
@@ -244,6 +251,7 @@ export function ActionForm({
         original.current = null;
         markDirty(false);
         if (resetOnSuccess) formRef.current?.reset();
+        onSuccess?.(response);
         if (response.href) router.push(response.href);
         router.refresh();
       } catch {

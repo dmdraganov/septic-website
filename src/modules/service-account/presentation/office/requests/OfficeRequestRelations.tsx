@@ -10,7 +10,8 @@ import {
   issueReviewInvite,
   revokeReviewInvite,
 } from '../reviews/review-actions';
-import { Disclosure, officeHref, Panel, Status, when } from '../office-ui';
+import { officeHref, Panel, Status, when } from '../office-ui';
+import { OfficeActionDialog } from '../OfficeActionDialog';
 import { RequestAccountForm, RequestAccountRegion } from './RequestAccountForm';
 import type { OfficeAccount } from '../clients/OfficeAccountChoice';
 
@@ -36,6 +37,7 @@ function inviteStatus(
 export function RequestAccountPanel({
   request,
   account,
+  clientHref,
   admin,
   snapshot,
   accountQuery,
@@ -43,6 +45,7 @@ export function RequestAccountPanel({
 }: {
   request: RequestDetailData['request'];
   account: RequestDetailData['account'];
+  clientHref: (accountId: number) => string;
   admin: boolean;
   snapshot: RequestSnapshot;
   accountQuery: string;
@@ -67,7 +70,7 @@ export function RequestAccountPanel({
                 <Link
                   className="office-text-link"
                   data-linked-account
-                  href={'/admin/clients/' + account.id}
+                  href={clientHref(account.id)}
                 >
                   {account.name || account.email} (№{account.id})
                 </Link>
@@ -75,8 +78,11 @@ export function RequestAccountPanel({
                 {account.phone && <span>{account.phone}</span>}
               </div>
               {admin && (
-                <>
-                  <Disclosure title="Перенести доступ в другой кабинет">
+                <div className="action-row">
+                  <OfficeActionDialog
+                    title="Перенести доступ в другой кабинет"
+                    label="Перенести доступ"
+                  >
                     <RequestAccountForm
                       key={account.id}
                       snapshot={snapshot}
@@ -88,11 +94,16 @@ export function RequestAccountPanel({
                       initialQuery={accountQuery}
                       replacement={{ currentId: account.id }}
                     />
-                  </Disclosure>
-                  <Disclosure title="Закрыть доступ из кабинета">
+                  </OfficeActionDialog>
+                  <OfficeActionDialog
+                    title="Закрыть доступ из кабинета"
+                    label="Отозвать доступ"
+                    variant="danger"
+                  >
                     <OfficeForm
                       action={unlinkRequestAccount}
                       submit="Отвязать аккаунт"
+                      destructive
                       confirmation="Прежний аккаунт потеряет доступ к заявке. Действующие приглашения на отзыв будут отозваны."
                     >
                       <Hidden fields={{ ...snapshot, operation: 'unlink' }} />
@@ -103,8 +114,8 @@ export function RequestAccountPanel({
                         maxLength={500}
                       />
                     </OfficeForm>
-                  </Disclosure>
-                </>
+                  </OfficeActionDialog>
+                </div>
               )}
             </>
           ) : (
@@ -190,7 +201,7 @@ export function ReviewInvitationPanel({
                   <OfficeForm
                     action={revokeReviewInvite}
                     submit="Отозвать"
-                    secondary
+                    destructive
                     inline
                     confirmation="По этой ссылке больше нельзя будет отправить отзыв."
                   >

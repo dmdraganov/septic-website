@@ -167,6 +167,7 @@ export async function clientDetailResources(id: number) {
     .select({
       id: usersTable.id,
       name: usersTable.name,
+      surname: usersTable.surname,
       email: usersTable.email,
       phone: usersTable.phone,
       role: rolesTable.name,
@@ -184,8 +185,11 @@ export async function clientDetailResources(id: number) {
           status: requestsTable.status,
           topic: requestTopicsTable.name,
           nextContactAt: requestsTable.nextContactAt,
+          assignee: usersTable.name,
+          assigneeEmail: usersTable.email,
         })
         .from(requestsTable)
+        .leftJoin(usersTable, eq(usersTable.id, requestsTable.assigneeId))
         .innerJoin(
           requestTopicsTable,
           eq(requestTopicsTable.id, requestsTable.topicId)

@@ -85,7 +85,7 @@ export function OfficeDashboardTasks({
                             href={
                               officeHref(path, {
                                 back: returnTo,
-                                focus: overdue ? 'contact' : undefined,
+                                focus: overdue ? 'contact' : 'assignment',
                               }) +
                               (overdue
                                 ? '#request-contact'

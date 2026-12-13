@@ -1,0 +1,109 @@
+.profile {
+  display: grid;
+  min-width: 0;
+  gap: var(--office-content-gap);
+  overflow-wrap: anywhere;
+}
+.profile :global(.office-heading-row) {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.profile :global(.office-heading-row) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.contacts,
+.contacts a,
+.sections li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.contacts {
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-size: 1.5rem;
+}
+.contacts a {
+  min-height: 2.75rem;
+}
+.contacts svg,
+.sections svg {
+  flex: none;
+  color: var(--primary);
+}
+.profile .roles {
+  gap: var(--office-content-gap);
+  align-items: stretch;
+}
+.roles form {
+  max-width: 30rem;
+}
+.effect {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-control);
+  color: var(--info);
+  background: var(--info-bg);
+}
+.effect[data-warning='true'] {
+  color: var(--warning);
+  background: var(--warning-bg);
+}
+.sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 1rem;
+}
+.requests li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(
+      8rem,
+      auto
+    );
+  gap: 0.5rem 1rem;
+  padding-block: 1rem;
+}
+.requests li + li {
+  border-top: 1px solid var(--border);
+}
+.requests li > span {
+  grid-column: -2;
+  grid-row: 1;
+  align-self: center;
+  justify-self: end;
+}
+.requests small {
+  display: block;
+  color: var(--muted);
+}
+@container office-content (width < 54rem) {
+  .requests li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container office-content (width < 32rem) {
+  .profile :global(.office-heading-row) {
+    align-items: flex-start;
+  }
+  .requests li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .requests li > span {
+    grid-area: auto;
+    justify-self: start;
+  }
+  .profile :global(.office-view-nav) {
+    --tab-inline-padding: 0.25rem;
+    --tabs-column-gap: 0.5rem;
+  }
+}

@@ -1,6 +1,44 @@
-@media (max-width: 63.9375rem) {
+@container office-content (width < 56rem) {
+  .office-request-sections {
+    display: flex;
+  }
   .office-detail-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .office-request-overview:has(.action-row) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .office-request-overview > .action-row {
+    justify-content: flex-start;
+  }
+}
+@container office-content (width < 42rem) {
+  .office-note fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-request-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .office-history li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-request-sections small {
+    flex-basis: 100%;
+  }
+}
+@container office-content (width < 29rem) {
+  .office-request-overview,
+  .office-request-overview:has(.action-row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-request-overview-item:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.75rem;
+  }
+  .office-request-overview-item:first-child small {
+    width: 100%;
   }
 }
 
@@ -165,9 +203,6 @@
 }
 
 @media (max-width: 27.9375rem) {
-  .office-request-overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .office-filters:not(.office-filter-bar *) .action-field {
     flex-basis: 100%;
     max-width: 100%;

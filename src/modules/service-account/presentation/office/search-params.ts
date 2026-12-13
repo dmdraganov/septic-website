@@ -38,7 +38,7 @@ const searchFields = z
     ]),
     moderation: z.enum(['', 'new', 'accepted', 'rejected']),
     account: z.string().max(100),
-    focus: z.enum(['contact', 'outcome']),
+    focus: z.enum(['contact', 'outcome', 'assignment']),
     assignee: optionalId,
     topic: optionalId,
     page: id,

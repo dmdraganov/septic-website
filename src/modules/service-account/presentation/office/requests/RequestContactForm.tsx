@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import {
   ActionField as Field,
   HiddenFields as Hidden,
@@ -103,11 +102,6 @@ export function RequestContactForm({
           </>
         )}
       </OfficeForm>
-      {back && (
-        <Link className="office-text-link" href={back}>
-          Вернуться
-        </Link>
-      )}
     </div>
   );
 }

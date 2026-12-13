@@ -13,34 +13,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   CircleUserRound,
-  ClipboardList,
-  FileText,
-  History,
-  House,
   Menu,
-  MessageSquare,
-  Package,
   PanelLeftClose,
   PanelLeftOpen,
-  ShieldCheck,
-  Users,
 } from 'lucide-react';
 import { LogoutForm } from '@/modules/auth/presentation/components/LogoutForm';
 import { BrandMark, brandName } from '@/shared/presentation/components/Brand';
 import { Modal } from '@/shared/presentation/components/Modal';
 
-const operations = [
-  { href: '/admin', label: 'Сегодня', Icon: House },
-  { href: '/admin/requests', label: 'Заявки', Icon: ClipboardList },
-  { href: '/admin/clients', label: 'Клиенты', Icon: Users },
-  { href: '/admin/reviews', label: 'Отзывы', Icon: MessageSquare },
-];
-const management = [
-  { href: '/admin/catalog', label: 'Каталог', Icon: Package },
-  { href: '/admin/documents', label: 'Документы', Icon: FileText },
-  { href: '/admin/access', label: 'Доступ', Icon: ShieldCheck },
-  { href: '/admin/audit', label: 'Журнал', Icon: History },
-];
+import { operations, management } from './data/sections';
 
 // Sidebar dimensions in rem.
 const collapsedWidth = 4.5;

@@ -4,7 +4,9 @@ import {
   officeResultsId,
   officeResultsKey,
 } from '../OfficeResults';
-import type { ReactNode } from 'react';
+import { Mail, Phone, ShieldCheck } from 'lucide-react';
+import { ContactDeadline, RequestBadge } from '../requests/office-request-ui';
+import styles from './profile.module.css';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { OfficeListSkeleton, OfficeRegionLoading } from '../OfficeSkeletons';
 import { TableSkeleton } from '../office-ui';
@@ -17,21 +19,24 @@ import {
   hasAnotherAdmin,
   pagedClientList,
 } from '../../../infra/office/clients.queries';
-import { officeRoleLabels as roleLabels, requestLabels } from '../labels';
+import { officeRoleLabels as roleLabels } from '../labels';
 import { officeReturnHref, type Search } from '@/shared/domain/office-search';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeRoleForm } from './OfficeRoleForm';
 import {
   DataTable,
-  Disclosure,
+  OfficeViewNav,
   Empty,
   Heading,
   officeHref,
   officeTableSort,
   Panel,
   Status,
-  when,
 } from '../office-ui';
+
+function fullName(user: { name: string | null; surname: string | null }) {
+  return [user.name?.trim(), user.surname?.trim()].filter(Boolean).join(' ');
+}
 
 export function OfficeClients({
   search,
@@ -204,10 +209,7 @@ export function OfficeClients({
                   <DataTable
                     {...table}
                     rows={clients.map((client) => {
-                      const name =
-                        [client.name?.trim(), client.surname?.trim()]
-                          .filter(Boolean)
-                          .join(' ') || 'Без имени';
+                      const name = fullName(client) || 'Без имени';
                       const details = officeHref(path + '/' + client.id, {
                         back: officeHref(path, search),
                       });
@@ -289,41 +291,46 @@ export function OfficeClient({
     return result;
   });
   const path = access ? '/admin/access' : '/admin/clients';
-  const back = officeReturnHref(search.back, [path, '/admin/audit']) ?? path;
-  const resetKey = JSON.stringify([id, search]);
-  const roleForm = admin
-    ? resources.then(async ({ user }) => {
-        const lastAdmin = user.role === 'admin' && !(await hasAnotherAdmin(id));
-        return (
-          <OfficeRoleForm
-            key={id}
-            user={user}
-            ownAccount={actorId === id}
-            lastAdmin={lastAdmin}
-          />
-        );
-      })
-    : undefined;
-  function slot(
-    name: keyof ReturnType<typeof clientSlots>,
-    fallback: ReactNode
-  ) {
-    const value = resources.then(async (data) => {
-      return clientSlots({
-        id,
-        search,
-        access,
-        requests: await data.requests,
-      })[name];
+  const back =
+    officeReturnHref(search.back, [
+      path,
+      '/admin/audit',
+      /^\/admin\/requests\/[1-9]\d*$/u,
+      ...(access ? [`/admin/clients/${id}`] : []),
+    ]) ?? path;
+  const fromRequest = back.startsWith('/admin/requests/');
+  const detailPath = `${path}/${id}`;
+  const closed = search.status === 'closed';
+  const detailHref = (archive: boolean, returnTo: string | undefined = back) =>
+    officeHref(detailPath, {
+      back: returnTo,
+      status: archive ? 'closed' : undefined,
     });
-    return (
-      <AsyncRegion value={value} resetKey={resetKey} fallback={fallback}>
-        {(content) => content}
-      </AsyncRegion>
-    );
-  }
+  const requestBack =
+    detailHref(closed, fromRequest ? '' : back) + '#client-requests';
+  const resetKey = JSON.stringify([id, search]);
+  const roleForm =
+    access && admin
+      ? resources.then(async ({ user }) => {
+          const lastAdmin =
+            user.role === 'admin' && !(await hasAnotherAdmin(id));
+          return (
+            <OfficeRoleForm
+              key={id}
+              user={{
+                id,
+                name: fullName(user),
+                email: user.email,
+                role: user.role,
+              }}
+              ownAccount={actorId === id}
+              lastAdmin={lastAdmin}
+            />
+          );
+        })
+      : undefined;
   return (
-    <>
+    <div className={styles.profile}>
       <Heading
         title={
           <AsyncRegion
@@ -332,7 +339,20 @@ export function OfficeClient({
             fallback="Аккаунт"
             errorFallback="Аккаунт"
           >
-            {({ user }) => user.name ?? user.email}
+            {({ user }) => {
+              const name = fullName(user);
+              return (
+                <span className="office-record-title">
+                  <span aria-hidden className={styles.avatar}>
+                    {(name || user.email).slice(0, 1).toUpperCase()}
+                  </span>
+                  {name || 'Без имени'}
+                  <Status tone={user.role === 'user' ? 'neutral' : 'info'}>
+                    {roleLabels[user.role] ?? user.role}
+                  </Status>
+                </span>
+              );
+            }}
           </AsyncRegion>
         }
         description={
@@ -342,25 +362,59 @@ export function OfficeClient({
             fallback={`Аккаунт №${id}`}
             errorFallback={`Аккаунт №${id}`}
           >
-            {({ user }) =>
-              `Аккаунт №${id}. ${roleLabels[user.role] ?? user.role}`
-            }
+            {({ user }) => (
+              <span className={styles.contacts}>
+                <span>
+                  Аккаунт №{id}
+                  {actorId === id && ' (ваш аккаунт)'}
+                </span>
+                {user.phone ? (
+                  <a href={'tel:' + user.phone}>
+                    <Phone size={16} aria-hidden />
+                    {user.phone}
+                  </a>
+                ) : (
+                  'Телефон не указан'
+                )}
+                <a href={'mailto:' + user.email}>
+                  <Mail size={16} aria-hidden />
+                  {user.email}
+                </a>
+              </span>
+            )}
           </AsyncRegion>
+        }
+        action={
+          !access &&
+          admin && (
+            <Link
+              className="action-button action-secondary"
+              href={officeHref(`/admin/access/${id}`, {
+                back: detailHref(closed),
+              })}
+            >
+              <ShieldCheck size={18} aria-hidden /> Управление доступом
+            </Link>
+          )
         }
         back={{
           href: back,
-          label: back.startsWith('/admin/audit')
-            ? 'К журналу'
-            : access
-              ? 'К ролям'
-              : 'К клиентам',
+          label: fromRequest
+            ? 'К заявке'
+            : back.startsWith('/admin/clients/')
+              ? 'К клиенту'
+              : back.startsWith('/admin/audit')
+                ? 'К журналу'
+                : access
+                  ? 'К списку аккаунтов'
+                  : 'К клиентам',
         }}
       />
-      {access && roleForm && (
-        <Panel id="access-role" title="Роль и права">
+      {roleForm && (
+        <div id="access-role">
           <AsyncRegion
             value={roleForm}
-            resetKey={resetKey}
+            resetKey={String(id)}
             fallback={
               <OfficeRegionLoading>
                 Загружаем настройки доступа…
@@ -369,141 +423,90 @@ export function OfficeClient({
           >
             {(form) => form}
           </AsyncRegion>
-        </Panel>
+        </div>
       )}
-      <div className="office-grid office-grid-two">
-        <Panel title="Контакты">
-          <dl className="office-definition">
-            <div>
-              <dt>Электронная почта</dt>
-              <dd>
-                <AsyncRegion
-                  value={resources}
-                  label={null}
-                  fallback="…"
-                  errorFallback="Недоступно"
-                >
-                  {({ user }) => (
-                    <a href={'mailto:' + user.email}>{user.email}</a>
-                  )}
-                </AsyncRegion>
-              </dd>
-            </div>
-            <div>
-              <dt>Телефон</dt>
-              <dd>
-                <AsyncRegion
-                  value={resources}
-                  label={null}
-                  fallback="…"
-                  errorFallback="Недоступно"
-                >
-                  {({ user }) =>
-                    user.phone ? (
-                      <a href={'tel:' + user.phone}>{user.phone}</a>
-                    ) : (
-                      'Не указан'
-                    )
-                  }
-                </AsyncRegion>
-              </dd>
-            </div>
-          </dl>
-          {!access && roleForm && (
-            <Disclosure id="access-role" title="Изменить роль">
-              <AsyncRegion
-                value={roleForm}
-                resetKey={resetKey}
-                fallback={
-                  <OfficeRegionLoading>
-                    Загружаем настройки доступа…
-                  </OfficeRegionLoading>
-                }
-              >
-                {(form) => form}
-              </AsyncRegion>
-            </Disclosure>
-          )}
-        </Panel>
-        <Panel
-          id="client-requests"
-          title={access ? 'Обращения как клиента' : 'Открытые заявки'}
+      <div id="client-requests">
+        <AsyncRegion
+          value={resources.then((data) => data.requests)}
+          resetKey={resetKey}
+          fallback={<OfficeListSkeleton />}
         >
-          {slot('requests', <OfficeListSkeleton />)}
-        </Panel>
+          {(requests) => {
+            if (!requests.length)
+              return (
+                <Empty>
+                  {access
+                    ? 'Обращений как клиента пока нет.'
+                    : 'У клиента пока нет заявок.'}
+                </Empty>
+              );
+            const items = requests.filter(
+              (item) => isClosedRequest(item.status) === closed
+            );
+            const closedCount = closed
+              ? items.length
+              : requests.length - items.length;
+            const now = new Date();
+            return (
+              <Panel
+                title={access ? 'Обращения как клиента' : 'Заявки'}
+                count={requests.length}
+              >
+                <OfficeViewNav
+                  label="Статус заявок"
+                  items={[
+                    {
+                      href: detailHref(false) + '#client-requests',
+                      label: `Открытые (${requests.length - closedCount})`,
+                      current: !closed,
+                    },
+                    {
+                      href: detailHref(true) + '#client-requests',
+                      label: `Закрытые (${closedCount})`,
+                      current: closed,
+                    },
+                  ]}
+                />
+                {items.length ? (
+                  <ul className={styles.requests}>
+                    {items.map((item) => (
+                      <li key={item.id}>
+                        <Link
+                          className="office-text-link"
+                          href={officeHref('/admin/requests/' + item.id, {
+                            back: requestBack,
+                          })}
+                        >
+                          {item.topic} №{item.id}
+                        </Link>
+                        <RequestBadge status={item.status} />
+                        <div>
+                          <small>Ответственный</small>
+                          {item.assignee ?? item.assigneeEmail ?? 'Не назначен'}
+                        </div>
+                        {!closed && (
+                          <div>
+                            <small>Следующий контакт, МСК</small>
+                            <ContactDeadline
+                              date={item.nextContactAt}
+                              now={now}
+                              active
+                            />
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <Empty>
+                    {closed ? 'Закрытых заявок нет.' : 'Открытых заявок нет.'}
+                  </Empty>
+                )}
+              </Panel>
+            );
+          }}
+        </AsyncRegion>
       </div>
-      {slot('archive', null)}
-    </>
+    </div>
   );
-}
-function clientSlots({
-  id,
-  search,
-  access,
-  requests,
-}: {
-  id: number;
-  search: Search;
-  access: boolean;
-  requests: Awaited<
-    NonNullable<Awaited<ReturnType<typeof clientDetailResources>>>['requests']
-  >;
-}) {
-  const path = access ? '/admin/access' : '/admin/clients';
-  const back = officeReturnHref(search.back, [path, '/admin/audit']) ?? path;
-  const detailHref = officeHref(path + '/' + id, { back });
-  const requestLink = (requestId: number, anchor: string) =>
-    officeHref('/admin/requests/' + requestId, {
-      back: detailHref + '#' + anchor,
-    });
-  const activeRequests = requests.filter(
-    ({ status }) => !isClosedRequest(status)
-  );
-  const archivedRequests = requests.filter(({ status }) =>
-    isClosedRequest(status)
-  );
-  const requestItems = (items: typeof requests, anchor: string) => (
-    <ul className="office-detail-list">
-      {items.map((item) => (
-        <li key={item.id}>
-          <div>
-            <Link href={requestLink(item.id, anchor)}>
-              {item.topic} №{item.id}
-            </Link>
-            {item.nextContactAt && (
-              <small>
-                Следующий контакт:{' '}
-                <time dateTime={item.nextContactAt.toISOString()}>
-                  {when.format(item.nextContactAt)}
-                </time>
-              </small>
-            )}
-          </div>
-          <Status>{requestLabels[item.status]}</Status>
-        </li>
-      ))}
-    </ul>
-  );
-  return {
-    requests: (
-      <>
-        {activeRequests.length ? (
-          requestItems(activeRequests, 'client-requests')
-        ) : (
-          <Empty>У клиента нет открытых заявок.</Empty>
-        )}
-      </>
-    ),
-    archive: (
-      <>
-        {!!archivedRequests.length && (
-          <Panel id="client-request-history" title="История заявок">
-            <Disclosure title={`Закрытые заявки (${archivedRequests.length})`}>
-              {requestItems(archivedRequests, 'client-request-history')}
-            </Disclosure>
-          </Panel>
-        )}
-      </>
-    ),
-  };
 }

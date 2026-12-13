@@ -1,6 +1,21 @@
 import { closeReasons } from '../../../domain/office-request';
-import { sources } from '../labels';
+import { requestLabels, sources } from '../labels';
 import { Status, when } from '../office-ui';
+
+const requestTones = {
+  new: 'attention',
+  in_progress: 'info',
+  completed: 'good',
+  cancelled: 'neutral',
+} as const;
+
+export function RequestBadge({
+  status,
+}: {
+  status: keyof typeof requestLabels;
+}) {
+  return <Status tone={requestTones[status]}>{requestLabels[status]}</Status>;
+}
 
 export const blank = { value: '', label: 'Выберите' };
 export const reasonOptions = Object.entries(closeReasons).map(

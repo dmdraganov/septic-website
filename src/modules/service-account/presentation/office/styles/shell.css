@@ -535,7 +535,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .office-detail-grid {
-  grid-template-columns: minmax(0, 1.6fr) minmax(17rem, 1fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(21rem, 1fr);
 }
 .office-stack {
   display: grid;

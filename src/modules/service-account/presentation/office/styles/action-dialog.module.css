@@ -1,0 +1,23 @@
+.dialog[open] {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.dialog :global(.modal-header) h2 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.edit {
+  flex: none;
+  color: var(--primary);
+}
+.edit:hover {
+  background: var(--primary-subtle);
+}
+.feedback {
+  flex-basis: 100%;
+  font-size: 0.875rem;
+  color: var(--success);
+}

@@ -8,9 +8,14 @@ import {
 import { OfficeForm } from '../OfficeForm';
 import { changeOfficeRole } from './access-actions';
 import { officeRoleLabels } from '../labels';
+import { operations, management } from '../data/sections';
+import { Panel } from '../office-ui';
+import styles from './profile.module.css';
 
-const adminSections = '«Доступ», «Журнал», каталог и документы';
-const managerSections = 'заявки, клиенты и отзывы';
+const sectionNames = (sections: typeof operations) =>
+  sections.map(({ label }) => `«${label}»`).join(', ');
+const adminSections = sectionNames(management);
+const managerSections = sectionNames(operations);
 
 function effectOfRoleChange(current: string, next: string) {
   if (current === next) return '';
@@ -53,58 +58,90 @@ export function OfficeRoleForm({
   const transition = `${person}, аккаунт №${user.id}. Роль изменится с «${currentLabel}» на «${targetLabel}».`;
 
   return (
-    <>
-      <div className="office-meta">
-        <strong>{person}</strong>
-        <span>Текущая роль: {currentLabel}</span>
-        {ownAccount && <span>Ваш аккаунт</span>}
-      </div>
-      {lastAdmin ? (
-        <p className="office-muted">
-          Это единственный администратор. Сначала назначьте другого
-          администратора, чтобы изменить эту роль.
-        </p>
-      ) : (
-        <OfficeForm
-          action={changeOfficeRole}
-          submit={revoke ? 'Отозвать доступ' : 'Назначить роль'}
-          pendingLabel={revoke ? 'Отзываем доступ…' : 'Назначаем роль…'}
-          submitDisabled={selected === user.role}
-          confirmation={[transition, consequences, destination]
-            .filter(Boolean)
-            .join(' ')}
-          snapshotFields={['expectedRole']}
-        >
-          <Hidden
-            fields={{
-              operation: 'role',
-              userId: user.id,
-              expectedRole: user.role,
-            }}
-          />
-          <Field
-            key={user.role}
-            name="role"
-            label="Новая роль"
-            initial={user.role}
-            required
-            hint={
-              [consequences, destination].filter(Boolean).join(' ') ||
-              'Выберите новую роль, чтобы увидеть, какие права изменятся.'
-            }
-            options={Object.entries(officeRoleLabels).map(([value, label]) => ({
-              value,
-              label,
-            }))}
-            onChange={(event) => {
-              setSelection({
-                base: user.role,
-                value: event.currentTarget.value,
-              });
-            }}
-          />
-        </OfficeForm>
-      )}
-    </>
+    <div className={`office-grid office-grid-two ${styles.roles}`}>
+      <Panel title="Управление доступом">
+        {lastAdmin ? (
+          <p className="office-muted">
+            Это единственный администратор. Сначала назначьте другого
+            администратора, чтобы изменить эту роль.
+          </p>
+        ) : (
+          <OfficeForm
+            action={changeOfficeRole}
+            destructive={revoke}
+            submit={revoke ? 'Отозвать доступ' : 'Назначить роль'}
+            pendingLabel={revoke ? 'Отзываем доступ…' : 'Назначаем роль…'}
+            submitDisabled={selected === user.role}
+            confirmation={[transition, consequences, destination]
+              .filter(Boolean)
+              .join(' ')}
+            snapshotFields={['expectedRole']}
+          >
+            <Hidden
+              fields={{
+                operation: 'role',
+                userId: user.id,
+                expectedRole: user.role,
+              }}
+            />
+            <Field
+              key={user.role}
+              name="role"
+              label="Новая роль"
+              initial={user.role}
+              required
+              options={Object.entries(officeRoleLabels).map(
+                ([value, label]) => ({
+                  value,
+                  label,
+                })
+              )}
+              onChange={(event) => {
+                setSelection({
+                  base: user.role,
+                  value: event.currentTarget.value,
+                });
+              }}
+            />
+            <div aria-live="polite">
+              {consequences ? (
+                <p
+                  className={styles.effect}
+                  data-warning={revoke || user.role === 'admin'}
+                >
+                  {consequences} {destination}
+                </p>
+              ) : (
+                <p className="office-muted">
+                  Выберите новую роль, чтобы увидеть, какие права изменятся.
+                </p>
+              )}
+            </div>
+          </OfficeForm>
+        )}
+      </Panel>
+      <Panel
+        title={
+          selected === user.role ? 'Доступные разделы' : 'После смены роли'
+        }
+      >
+        {selected === 'user' ? (
+          <p className="office-muted">
+            Только личный кабинет. Нет доступа к рабочей панели.
+          </p>
+        ) : (
+          <ul className={styles.sections}>
+            {[...operations, ...(selected === 'admin' ? management : [])].map(
+              ({ href, label, Icon }) => (
+                <li key={href}>
+                  <Icon aria-hidden size={18} />
+                  {label}
+                </li>
+              )
+            )}
+          </ul>
+        )}
+      </Panel>
+    </div>
   );
 }

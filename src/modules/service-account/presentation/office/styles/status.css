@@ -1,3 +1,7 @@
+.office-status[data-tone='info'] {
+  color: var(--info);
+  background: var(--info-bg);
+}
 .office-status {
   display: inline-flex;
   align-items: center;

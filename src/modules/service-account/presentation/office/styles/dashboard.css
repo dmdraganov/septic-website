@@ -19,8 +19,12 @@
 .office-task-preview .office-detail-list li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: 0.25rem 0.75rem;
   padding-block: 0.25rem;
+}
+.office-task-preview .office-detail-list li > .office-text-link {
+  min-height: 3rem;
 }
 .office-task-details > a {
   min-height: 1.75rem;
