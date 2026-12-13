@@ -141,13 +141,14 @@ test(
     const { userRepository } =
       await import('@/modules/users/infra/repositories/user.repo');
     const { AuthError } = await import('../domain/auth-error');
+    let consentVersionId = 1;
     const input = (email: string) => ({
       name: 'Анна',
       email,
       phone: '+7 (999) 123-45-67',
       password: 'initial-password',
       consent: true,
-      consentVersionId: 1,
+      consentVersionId,
     });
     const codeInput = (id: string) => ({ id, code: messages.get(id)! });
     const errorCode = (code: string) => (error: unknown) =>
@@ -366,15 +367,15 @@ test(
           errorCode('code_expired')
         );
         const stale = await register(input('consent@example.test'));
-        await db.$client.query(
-          "INSERT INTO consent_documents(text,published_at) VALUES ('Consent v2',now()+interval '1 second')"
+        const published = await db.$client.query(
+          "INSERT INTO consent_documents(text,published_at) VALUES ('Consent v2',now()+interval '1 second') RETURNING id"
         );
+        consentVersionId = published.rows[0].id;
         await assert.rejects(
           confirmRegistration(codeInput(stale.id)),
           errorCode('consent_changed')
         );
         assert.equal(await userRepository.findByEmail(stale.email), undefined);
-        await db.$client.query('DELETE FROM consent_documents WHERE id=2');
       }
     );
 

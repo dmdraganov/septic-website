@@ -1,109 +1,129 @@
 import Link from 'next/link';
-import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { HiddenFields } from '@/shared/presentation/components/forms/ActionForm';
-import { requestList } from '../../infra/office/requests.queries';
+import { ReloadDataNotice } from '@/shared/presentation/components/ReloadDataNotice';
+import type { officeDashboard } from '../../infra/office/dashboard.queries';
 import { OfficeForm } from './OfficeForm';
-import { requestQueueLabels } from './labels';
 import { officeHref, when } from './office-ui';
 import { assignRequest } from './requests/request-actions';
+import styles from './OfficeDashboard.module.css';
 
-const previewSize = 2;
+type Tasks = Awaited<ReturnType<typeof officeDashboard>>['counts'];
+
+function lateness(now: Date, due: Date) {
+  const minutes = Math.floor((now.getTime() - due.getTime()) / 60000);
+  if (!minutes) return 'меньше минуты';
+  const hours = Math.floor(minutes / 60);
+  return [hours && `${hours} ч`, minutes % 60 && `${minutes % 60} мин`]
+    .filter(Boolean)
+    .join(' ');
+}
 
 export function OfficeDashboardTasks({
-  actorId,
+  tasks,
+  view,
   back,
 }: {
-  actorId: number;
+  tasks: Tasks;
+  view: keyof Tasks['previews'];
   back: string;
 }) {
+  const { actorId, now, previews } = tasks;
+  if (!previews[view])
+    return <ReloadDataNotice message="Не удалось загрузить очередь." />;
+  if (!tasks[view]) return null;
+  if (view === 'reviews') {
+    return (
+      <ul className={styles.rows}>
+        {previews.reviews?.map((review) => (
+          <li key={review.id}>
+            <div>
+              <strong>{review.name}</strong>
+              <small>
+                Заявка №{review.requestId} · {when.format(review.createdAt)} МСК
+              </small>
+            </div>
+            <Link
+              href={`/admin/reviews?moderation=new&sort=oldest#review-${review.id}`}
+            >
+              Проверить
+            </Link>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  const call = view !== 'unassigned';
+  const focus = call ? 'contact' : 'assignment';
   return (
-    <div className="office-task-previews">
-      {(['overdue', 'unassigned'] as const).map((view) => (
-        <AsyncRegion
-          key={view}
-          value={requestList({ view }, actorId)}
-          fallback={null}
-          label={null}
-        >
-          {({ rows }) =>
-            rows.length > 0 && (
-              <section className="office-task-preview">
-                <h3>{requestQueueLabels[view]}</h3>
-                <ul className="office-detail-list">
-                  {rows.slice(0, previewSize).map((row) => {
-                    const { request, topic, assignee, assigneeEmail } = row;
-                    const overdue = view === 'overdue';
-                    const canTake = !overdue && request.status === 'new';
-                    const anchor = `today-task-${view}-${request.id}`;
-                    const path = `/admin/requests/${request.id}`;
-                    const returnTo = `${back}#${anchor}`;
-
-                    return (
-                      <li key={request.id} id={anchor}>
-                        <div className="office-task-details">
-                          <Link
-                            href={officeHref(path, { back: returnTo })}
-                            aria-label={`${request.name}, заявка №${request.id}`}
-                          >
-                            {request.name}
-                          </Link>
-                          <small>
-                            {topic} №{request.id}
-                          </small>
-                          {overdue && request.nextContactAt && (
-                            <small>
-                              Срок {when.format(request.nextContactAt)}
-                            </small>
-                          )}
-                          {overdue && (
-                            <small>
-                              Ответственный —{' '}
-                              {assignee || assigneeEmail || 'не назначен'}
-                            </small>
-                          )}
-                        </div>
-                        {canTake ? (
-                          <OfficeForm
-                            action={assignRequest}
-                            submit="Взять себе"
-                            inline
-                            secondary
-                          >
-                            <HiddenFields
-                              fields={{
-                                requestId: request.id,
-                                revision: request.revision,
-                                operation: 'assign',
-                                assigneeId: actorId,
-                                takeNew: 'true',
-                              }}
-                            />
-                          </OfficeForm>
-                        ) : (
-                          <Link
-                            className="office-text-link"
-                            href={
-                              officeHref(path, {
-                                back: returnTo,
-                                focus: overdue ? 'contact' : 'assignment',
-                              }) +
-                              (overdue
-                                ? '#request-contact'
-                                : '#request-assignment')
-                            }
-                          >
-                            {overdue ? 'Записать контакт' : 'Назначить'}
-                          </Link>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            )
-          }
-        </AsyncRegion>
-      ))}
-    </div>
+    <ul className={styles.rows}>
+      {previews[view]?.map((row) => {
+        const anchor = `today-task-${view}-${row.id}`;
+        const path = `/admin/requests/${row.id}`;
+        const returnTo = `${back}#${anchor}`;
+        return (
+          <li key={row.id} id={anchor}>
+            <div>
+              {call && row.nextContactAt && (
+                <small className={view === 'overdue' ? styles.late : undefined}>
+                  Срок {when.format(row.nextContactAt)} МСК
+                  {view === 'overdue' &&
+                    ` · Просрочка: ${lateness(now, row.nextContactAt)}`}
+                </small>
+              )}
+              <Link
+                href={officeHref(path, { back: returnTo })}
+                aria-label={`${row.name}, заявка №${row.id}`}
+              >
+                {row.name}
+              </Link>
+              <small>
+                {row.topic} №{row.id}
+              </small>
+              {(row.locality || row.address) && (
+                <small>
+                  {[row.locality, row.address].filter(Boolean).join(', ')}
+                </small>
+              )}
+              {call && (
+                <small>
+                  Ответственный —{' '}
+                  {row.assignee || row.assigneeEmail || 'не назначен'}
+                </small>
+              )}
+            </div>
+            {!call && row.status === 'new' ? (
+              <OfficeForm
+                action={assignRequest}
+                submit="Взять себе"
+                inline
+                secondary
+              >
+                <HiddenFields
+                  fields={{
+                    requestId: row.id,
+                    revision: row.revision,
+                    operation: 'assign',
+                    assigneeId: actorId,
+                    takeNew: 'true',
+                  }}
+                />
+              </OfficeForm>
+            ) : (
+              <div className={styles.actions}>
+                {call && <a href={'tel:' + row.phone}>Позвонить</a>}
+                <Link
+                  href={
+                    officeHref(path, { back: returnTo, focus }) +
+                    `#request-${focus}`
+                  }
+                >
+                  {call ? 'Записать контакт' : 'Назначить'}
+                </Link>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

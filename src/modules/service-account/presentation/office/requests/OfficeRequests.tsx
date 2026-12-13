@@ -1,4 +1,5 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
+import styles from './queue.module.css';
 import {
   OfficeResults,
   officeResultsId,
@@ -28,9 +29,13 @@ import {
   isOpenRequestQueue,
   normalizeRequestQueueFilters,
   showsRequestClosure,
+  switchRequestQueue,
 } from '../../../domain/office-request';
 import { requestLabels, requestQueueLabels, sources } from '../labels';
-import { requestList } from '../../../infra/office/requests.queries';
+import {
+  manualRequestClient,
+  requestList,
+} from '../../../infra/office/requests.queries';
 import {
   requestTopics,
   staffDirectory,
@@ -44,6 +49,7 @@ import {
 import { OfficeForm } from '../OfficeForm';
 import { createManualRequest } from './request-actions';
 import { ManualRequestFields } from './ManualRequestFields';
+import manualStyles from './manual-request.module.css';
 import {
   DataTable,
   Empty,
@@ -71,6 +77,7 @@ const statusLabels = {
   ...requestLabels,
 };
 const contactToday = 'Контакт сегодня';
+const upcomingToday = 'Предстоящие сегодня';
 
 export function OfficeRequestList({
   search: input,
@@ -79,7 +86,11 @@ export function OfficeRequestList({
   search: Search;
   actorId: number;
 }) {
-  const search = normalizeRequestQueueFilters(input);
+  const clientBack = officeReturnHref(input.back, [
+    '/admin/clients',
+    officeClientPath,
+  ]);
+  const search = normalizeRequestQueueFilters({ ...input, back: clientBack });
   const listPromise = requestList(search, actorId);
   const resetKey = officeResultsKey(search);
   const staffPromise = staffDirectory();
@@ -88,10 +99,10 @@ export function OfficeRequestList({
   const openQueue = isOpenRequestQueue(view);
   const showClosure = showsRequestClosure(search);
   const tabs = [
-    ['', 'Все заявки'],
-    ['mine', 'Мои открытые'],
+    ['', 'Все'],
+    ['mine', 'Мои'],
     ['unassigned', requestQueueLabels.unassigned],
-    ['overdue', requestQueueLabels.overdue],
+    ['overdue', 'Просрочены'],
     ['uncontacted', 'Без попытки контакта'],
     ['contacted', 'С попыткой контакта'],
     ['confirmed-purchase', 'Подтверждённые покупки'],
@@ -105,15 +116,17 @@ export function OfficeRequestList({
   const overdueQueue = view === 'overdue';
   const arrivalSorting = [
     {
-      column: 'Поступила',
+      column: 'Заявка',
+      criterion: 'По дате поступления',
       value: overdueQueue ? 'newest' : '',
-      label: 'Сначала новые заявки',
+      label: 'Сначала новые',
       direction: 'descending',
     },
     {
-      column: 'Поступила',
+      column: 'Заявка',
+      criterion: 'По дате поступления',
       value: 'oldest',
-      label: 'Сначала старые заявки',
+      label: 'Сначала старые',
       direction: 'ascending',
     },
   ] as const;
@@ -153,30 +166,17 @@ export function OfficeRequestList({
   const table = {
     columns: [
       'Заявка',
-      'Клиент',
-      'Телефон',
-      'Адрес объекта',
-      'Статус',
+      'Клиент и объект',
       showClosure ? 'Закрыта' : 'Следующий контакт',
       'Ответственный',
-      'Источник',
-      'Поступила',
-      ...(showClosure ? ['Причина закрытия'] : []),
+      'Статус',
     ],
-    secondaryColumns: [
-      'Ответственный',
-      'Источник',
-      'Поступила',
-      'Причина закрытия',
-    ],
+    columnWidths: [20, 26, 21, 18, 15],
     sortColumns: sorting.columns,
   };
-  const clientBack = officeReturnHref(search.back, [
-    '/admin/clients',
-    officeClientPath,
-  ]);
   const hasFilters = Boolean(
     search.q ||
+    search.exactPhone ||
     search.status ||
     search.assignee ||
     search.topic ||
@@ -215,23 +215,20 @@ export function OfficeRequestList({
             : undefined
         }
         action={
-          <Link className="action-button" href="/admin/requests/new">
+          <Link
+            className="action-button"
+            href={officeHref('/admin/requests/new', { back: href })}
+          >
             <ClipboardPlus size={19} aria-hidden />
-            Новая заявка
+            <span className={styles.fullLabel}>Новая заявка</span>
+            <span className={styles.shortLabel}>Заявка</span>
           </Link>
         }
       />
       <OfficeViewNav
         label="Очереди заявок"
         items={tabs.map(([key, label]) => ({
-          href: officeHref(
-            path,
-            normalizeRequestQueueFilters({
-              ...search,
-              view: key,
-              page: undefined,
-            })
-          ),
+          href: officeHref(path, switchRequestQueue(search, key)),
           label,
           current: view === key,
         }))}
@@ -249,7 +246,7 @@ export function OfficeRequestList({
           />
         }
         sort={sorting.options}
-        sortInTable="wide"
+        sortInTable="requests"
         reset={{ view, back: clientBack }}
         context={{ view, back: clientBack }}
         filters={[
@@ -282,7 +279,10 @@ export function OfficeRequestList({
           {
             name: 'contactPeriod',
             label: 'Следующий контакт',
-            value: contactToday,
+            value:
+              search.contactPeriod === 'upcoming-today'
+                ? upcomingToday
+                : contactToday,
           },
           {
             name: 'from',
@@ -398,6 +398,9 @@ export function OfficeRequestList({
                   options={[
                     { value: '', label: 'Любой срок' },
                     { value: 'today', label: contactToday },
+                    ...(overdueQueue
+                      ? []
+                      : [{ value: 'upcoming-today', label: upcomingToday }]),
                   ]}
                 />
               )}
@@ -459,11 +462,15 @@ export function OfficeRequestList({
           </>
         }
       />
-      <Panel title="Заявки" id={officeResultsId} className="office-wide-list">
+      <section
+        aria-label="Список заявок"
+        id={officeResultsId}
+        className={`office-panel office-wide-list ${styles.queue}`}
+      >
         <AsyncRegion
           value={listPromise}
           resetKey={resetKey}
-          fallback={<TableSkeleton {...table} />}
+          fallback={<TableSkeleton {...table} leadingDetails={1} />}
         >
           {(list) => (
             <OfficeResults
@@ -477,41 +484,69 @@ export function OfficeRequestList({
                   rows={list.rows.map(
                     ({ request, topic, assignee, assigneeEmail }) => ({
                       key: request.id,
+                      id: `request-${request.id}`,
                       cells: [
-                        <Link
-                          key="request"
-                          className="office-record-link"
-                          href={officeHref('/admin/requests/' + request.id, {
-                            back: href,
-                          })}
-                        >
-                          {topic} №{request.id}
-                        </Link>,
-                        request.name.trim() || 'Не указан',
-                        request.phone ? (
-                          <a key="phone" href={'tel:' + request.phone}>
-                            {request.phone}
-                          </a>
-                        ) : (
-                          'Не указан'
-                        ),
-                        [request.locality?.trim(), request.address?.trim()]
-                          .filter(Boolean)
-                          .join(', ') || 'Не указан',
-                        <RequestBadge key="status" status={request.status} />,
-                        showClosure ? (
-                          request.closedAt ? (
-                            <time
-                              key="closed"
-                              dateTime={request.closedAt.toISOString()}
-                            >
-                              {when.format(request.closedAt)}
+                        <div className={styles.record} key="record">
+                          <Link
+                            className="office-record-link"
+                            href={officeHref('/admin/requests/' + request.id, {
+                              back: `${href}#request-${request.id}`,
+                            })}
+                          >
+                            №{request.id} {topic}
+                          </Link>
+                          <small className={styles.source}>
+                            {sourceLabel(request.source)} ·{' '}
+                            <time dateTime={request.createdAt.toISOString()}>
+                              {when.format(request.createdAt)}
                             </time>
+                          </small>
+                        </div>,
+                        <div key="client" className={styles.client}>
+                          <strong className={styles.name}>
+                            {request.name.trim() || 'Имя не указано'}
+                          </strong>
+                          {(request.locality || request.address) && (
+                            <span className={styles.address}>
+                              {[
+                                request.locality?.trim(),
+                                request.address?.trim(),
+                              ]
+                                .filter(Boolean)
+                                .join(', ')}
+                            </span>
+                          )}
+                          {request.phone ? (
+                            <a key="phone" href={'tel:' + request.phone}>
+                              {request.phone}
+                            </a>
                           ) : (
-                            '—'
-                          )
-                        ) : isClosedRequest(request.status) ? (
-                          '—'
+                            <span>Телефон не указан</span>
+                          )}
+                        </div>,
+                        isClosedRequest(request.status) ? (
+                          <div key="closure">
+                            {!showClosure && <small>Закрыта</small>}
+                            {request.closedAt ? (
+                              <time
+                                key="closed"
+                                dateTime={request.closedAt.toISOString()}
+                              >
+                                {when.format(request.closedAt)}
+                              </time>
+                            ) : (
+                              'Дата не указана'
+                            )}
+                            {showClosure && request.closeReason && (
+                              <small>
+                                {
+                                  closeReasons[
+                                    request.closeReason as keyof typeof closeReasons
+                                  ]
+                                }
+                              </small>
+                            )}
+                          </div>
                         ) : (
                           <ContactDeadline
                             key="contact"
@@ -521,51 +556,69 @@ export function OfficeRequestList({
                           />
                         ),
                         assignee ?? assigneeEmail ?? 'Не назначен',
-                        sourceLabel(request.source),
-                        <time
-                          key="created"
-                          dateTime={request.createdAt.toISOString()}
-                        >
-                          {when.format(request.createdAt)}
-                        </time>,
-                        ...(showClosure
-                          ? [
-                              closeReasons[
-                                request.closeReason as keyof typeof closeReasons
-                              ] ?? '—',
-                            ]
-                          : []),
+                        <RequestBadge key="status" status={request.status} />,
                       ],
                     })
                   )}
                 />
               ) : (
                 <Empty>
-                  {hasFilters
-                    ? 'По этим фильтрам ничего не найдено. Измените условия поиска.'
-                    : view
-                      ? 'В этой очереди пока нет заявок.'
-                      : 'Заявок пока нет. Добавьте обращение, полученное по телефону или в мессенджере.'}
+                  {hasFilters ? (
+                    <>
+                      По этим условиям ничего не найдено.{' '}
+                      <Link
+                        className="office-text-link"
+                        href={officeHref(path, { view, back: clientBack })}
+                      >
+                        Сбросить поиск и фильтры
+                      </Link>
+                    </>
+                  ) : view ? (
+                    'В этой очереди пока нет заявок.'
+                  ) : (
+                    'Заявок пока нет. Добавьте обращение, полученное по телефону или в мессенджере.'
+                  )}
                 </Empty>
               )}
             </OfficeResults>
           )}
         </AsyncRegion>
-      </Panel>
+      </section>
     </>
   );
 }
 
-export function OfficeNewRequest() {
-  const context = Promise.all([getCurrentConsentDocument(), requestTopics()]);
+export function OfficeNewRequest({
+  back,
+  clientId,
+  admin,
+}: {
+  back: string;
+  clientId?: number;
+  admin: boolean;
+}) {
+  const context = Promise.all([
+    getCurrentConsentDocument(),
+    requestTopics(),
+    clientId ? manualRequestClient(clientId) : null,
+  ]);
+  const origin = back.split(/[?#]/u, 1)[0];
   return (
     <>
       <Heading
         title="Новая заявка"
-        back={{ href: '/admin/requests', label: 'К заявкам' }}
+        back={{
+          href: back,
+          label:
+            origin === '/admin'
+              ? 'К сводке за сегодня'
+              : origin === '/admin/requests'
+                ? 'К заявкам'
+                : 'К клиенту',
+        }}
         description="Зарегистрируйте обращение, которое получили по телефону или в мессенджере."
       />
-      <Panel title="Обращение клиента" className="office-form-panel">
+      <Panel title="Клиент" className="office-form-panel">
         <AsyncRegion
           value={context}
           fallback={
@@ -589,14 +642,16 @@ export function OfficeNewRequest() {
             </div>
           }
         >
-          {([consent, topics]) => (
+          {([consent, topics, client]) => (
             <>
-              {!consent && (
+              {clientId && !client && (
                 <p role="alert" className="action-alert">
-                  Создание заявки станет доступно после публикации согласия.
+                  Клиент не найден. Проверьте профиль или введите данные
+                  вручную.
                 </p>
               )}
               <OfficeForm
+                key={clientId}
                 action={createManualRequest}
                 submit="Создать заявку"
                 pendingLabel="Создаём заявку…"
@@ -607,10 +662,12 @@ export function OfficeNewRequest() {
                   fields={{
                     operation: 'manualRequest',
                     key: randomUUID(),
+                    back,
                     consentVersionId: consent?.id,
                   }}
                 />
                 <ManualRequestFields
+                  client={client}
                   topicOptions={[
                     blank,
                     ...topics.map(({ id, name }) => ({
@@ -626,6 +683,17 @@ export function OfficeNewRequest() {
                   maxLength={255}
                   hint="До 255 символов."
                 />
+                <h2 className={manualStyles.section}>Подтверждение клиента</h2>
+                {consent && (
+                  <Link
+                    href="/consent"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="office-text-link"
+                  >
+                    Действующее согласие №{consent.id} (новая вкладка)
+                  </Link>
+                )}
                 <OfficeDateField
                   name="consentAt"
                   label="Когда клиент подтвердил согласие, МСК"
@@ -640,15 +708,25 @@ export function OfficeNewRequest() {
                   maxLength={500}
                   hint="Зафиксируйте ответ клиента в исходном канале. До 500 символов."
                 />
-                <Link
-                  href="/consent"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="office-text-link"
-                >
-                  Действующее согласие{' '}
-                  {consent ? `№${consent.id}` : 'недоступно'} (новая вкладка)
+                <Link href={back} className="office-text-link">
+                  Отменить
                 </Link>
+                {!consent && (
+                  <p role="alert" className="action-alert">
+                    Создать заявку нельзя: нет опубликованного согласия.{' '}
+                    {admin ? (
+                      <Link
+                        href="/admin/documents/consent"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Опубликуйте редакцию в документах (новая вкладка).
+                      </Link>
+                    ) : (
+                      'Попросите администратора опубликовать редакцию.'
+                    )}
+                  </p>
+                )}
               </OfficeForm>
             </>
           )}

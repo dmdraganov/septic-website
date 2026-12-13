@@ -10,6 +10,7 @@ export default async function RequestsPage({ searchParams }: OfficePageProps) {
   const search = parseOfficeSearch(query, [
     'view',
     'q',
+    'exactPhone',
     'status',
     'assignee',
     'topic',

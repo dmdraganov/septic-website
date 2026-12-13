@@ -1,17 +1,13 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import {
-  ArrowDown,
-  ArrowDownUp,
-  ArrowLeft,
-  ArrowUp,
-  ChevronRight,
-} from 'lucide-react';
+import { ArrowDown, ArrowDownUp, ArrowLeft, ArrowUp } from 'lucide-react';
 import { officeHref, type Search } from '@/shared/domain/office-search';
 import { dayStart } from '../../domain/office-date';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { NavigationTabs } from '@/shared/presentation/components/navigation/NavigationTabs';
 import { OfficeTableSortIcon } from './OfficeTableSortIcon';
+import { OfficeSummary } from './OfficeSummary';
+import { OfficeActionRegion } from './OfficeActionRegion';
 
 export { officeHref };
 
@@ -137,7 +133,7 @@ export function Panel({
         </PanelHeading>
         {action}
       </div>
-      {children}
+      <OfficeActionRegion>{children}</OfficeActionRegion>
     </section>
   );
 }
@@ -155,10 +151,7 @@ export function Disclosure({
 }) {
   return (
     <details id={id} className="office-disclosure" open={open}>
-      <summary>
-        {title}
-        <ChevronRight size={18} aria-hidden />
-      </summary>
+      <OfficeSummary>{title}</OfficeSummary>
       <div>{children}</div>
     </details>
   );
@@ -185,6 +178,7 @@ export function Empty({ children }: { children: ReactNode }) {
 type SortDirection = 'ascending' | 'descending';
 type TableSortOption = {
   column: string;
+  criterion?: string;
   value: string;
   label: string;
   direction: SortDirection;
@@ -212,7 +206,9 @@ export function officeTableSort(
         next === active
           ? undefined
           : officeHref(path, { ...search, sort: next.value, page: undefined }),
-      label: column + ', ' + next.label.toLocaleLowerCase('ru'),
+      label: [column, next.criterion, next.label.toLocaleLowerCase('ru')]
+        .filter(Boolean)
+        .join(', '),
     };
   }
 
@@ -277,6 +273,7 @@ export function DataTable({
                       className="office-table-sort"
                       href={sort.href}
                       aria-label={sort.label}
+                      title={sort.label}
                       prefetch={false}
                       scroll={false}
                     >
@@ -324,7 +321,7 @@ export function DataTable({
                 role="cell"
               >
                 <details>
-                  <summary>Подробнее</summary>
+                  <OfficeSummary>Подробнее</OfficeSummary>
                   <dl>
                     {columns.map((column, index) =>
                       secondary[index] ? (

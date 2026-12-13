@@ -1,6 +1,6 @@
 import { Breadcrumbs } from '@/shared/presentation/components/navigation/Breadcrumbs';
 import { ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
+import { SiteLink as Link } from '@/shared/presentation/components/navigation/SiteLink';
 import { catalogLabel } from '@/shared/presentation/data/navigation';
 import productDetailsStyles from '../styles/product-details.module.css';
 

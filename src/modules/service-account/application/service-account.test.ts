@@ -61,8 +61,12 @@ test(
     const { moscowDate } = await import('../domain/service-account');
     const { officeDashboard } =
       await import('../infra/office/dashboard.queries');
-    const { requestOverview, requestList, findOpenRequestsByPhone } =
-      await import('../infra/office/requests.queries');
+    const {
+      requestOverview,
+      requestList,
+      findOpenRequestsByPhone,
+      manualRequestClient,
+    } = await import('../infra/office/requests.queries');
     const { executeOfficeCommand } = await import('./office-commands');
     const { issueReviewInvite, manageReview } =
       await import('@/modules/reviews/application/review-publication');
@@ -99,6 +103,82 @@ test(
         (NULL,'Гость','+7 999 123 45 67',1,'Истра',1,'new'),
         (1,'Клиент','+7 999 123 45 67',2,'Истра',1,'cancelled');
   `);
+    await t.test(
+      'first publication binds an empty baseline, checks role and replays only the same snapshot',
+      async () => {
+        const {
+          getOfficeDocumentSource,
+          getOfficeDocumentRevision,
+          listOfficeDocumentSummaries,
+          publishOfficeDocument,
+        } =
+          await import('@/modules/legal-documents/application/office-documents');
+        const { LegalDocumentRepository } =
+          await import('@/modules/legal-documents/infra/repositories/legal-document.repo');
+        const documents = new LegalDocumentRepository(db, 'privacy');
+        const actor = { id: 4, authVersion: 0 };
+        const first = await documents.createDraft('Первая редакция');
+        const second = await documents.createDraft('Другой черновик');
+        const snapshot = await getOfficeDocumentRevision('privacy', first.id);
+        assert.equal(snapshot.currentId, null);
+        assert.deepEqual(await getOfficeDocumentSource('privacy'), {
+          id: null,
+          text: '',
+        });
+        const summaries = await listOfficeDocumentSummaries();
+        assert.equal(summaries.length, 3);
+        assert.deepEqual(
+          summaries.find((row) => row.kind === 'privacy'),
+          {
+            kind: 'privacy',
+            current: undefined,
+            drafts: [second.id, first.id],
+          }
+        );
+        const key = randomUUID();
+        const publish = (user = actor) =>
+          publishOfficeDocument(
+            user,
+            'privacy',
+            snapshot.id,
+            snapshot.text,
+            false,
+            key,
+            snapshot.currentId
+          );
+        await assert.rejects(publish({ id: 3, authVersion: 0 }), {
+          code: 'forbidden',
+        });
+        const [published, replay] = await Promise.all([publish(), publish()]);
+        assert.equal(published.id, first.id);
+        assert.deepEqual(published, replay);
+        await assert.rejects(
+          publishOfficeDocument(
+            actor,
+            'privacy',
+            second.id,
+            second.text,
+            false,
+            randomUUID(),
+            null
+          ),
+          { reload: true }
+        );
+        assert.equal((await documents.find(second.id)).publishedAt, null);
+        assert.deepEqual(await getOfficeDocumentSource('privacy'), {
+          id: first.id,
+          text: first.text,
+        });
+        const current = (await listOfficeDocumentSummaries()).find(
+          (row) => row.kind === 'privacy'
+        )?.current;
+        assert.deepEqual(current, {
+          id: first.id,
+          publishedAt: published.publishedAt,
+        });
+        await documents.deleteDraft(second.id, second.text);
+      }
+    );
     const { seedLegalDocuments } =
       await import('../../../../scripts/seed/tasks/seed-legal-documents');
     await db.transaction((tx) => seedLegalDocuments(tx));
@@ -123,6 +203,16 @@ test(
     const { requireRole } =
       await import('@/modules/auth/application/require-role');
     const adminActor = await requireRole(adminToken, ['admin']);
+
+    await t.test('manual intake loads only client name and phone', async () => {
+      assert.deepEqual(await manualRequestClient(1), {
+        name: 'Клиент',
+        phone: '+7 999 123 45 67',
+      });
+      assert.equal(await manualRequestClient(3), null);
+      assert.equal(await manualRequestClient(4), null);
+      assert.equal(await manualRequestClient(99999), null);
+    });
 
     await assert.rejects(
       executeOfficeCommand(customer, {
@@ -216,7 +306,47 @@ test(
       closedByLatest.rows.map(({ request }) => request.id),
       [1, 3]
     );
-    const { pagedClientList } = await import('../infra/office/clients.queries');
+    const {
+      pagedClientList,
+      clientList,
+      clientDetailResources,
+      openAssignmentCount,
+    } = await import('../infra/office/clients.queries');
+    assert.deepEqual(
+      (await pagedClientList({}, true)).rows.map(({ id }) => id),
+      [4, 3]
+    );
+    assert.equal((await pagedClientList({ accessRole: 'all' }, true)).total, 4);
+    assert.equal(
+      (await pagedClientList({ accessRole: 'user' }, true)).total,
+      2
+    );
+    assert.deepEqual(
+      (await clientList({ accessRole: 'all' }, 12)).map(({ id }) => id),
+      [2, 1]
+    );
+    await sql('UPDATE requests SET assignee_id = 3 WHERE id = 2');
+    assert.equal(await openAssignmentCount(3), 2);
+    assert.deepEqual(await (await clientDetailResources(3))?.requests, []);
+    await sql('UPDATE requests SET assignee_id = NULL WHERE id = 2');
+    const history = await (await clientDetailResources(1))?.requests;
+    assert.ok(history);
+    assert.deepEqual(
+      history
+        .filter(
+          ({ status }) => status === 'completed' || status === 'cancelled'
+        )
+        .map(({ id, locality, outcome, closedAt }) => [
+          id,
+          locality,
+          outcome,
+          Boolean(closedAt),
+        ]),
+      [
+        [1, 'Истра', purchase.outcome, true],
+        [3, 'Истра', null, false],
+      ]
+    );
     const clientsWithOpenRequests = await pagedClientList({
       withOpenRequests: 'yes',
       sort: 'open-requests-desc',
@@ -585,6 +715,8 @@ test(
           changeOfficeGallery,
           deleteOfficeProductDraft,
           officeProduct,
+          officeProducts,
+          setOfficeProductRecommendation,
           publishOfficeProduct,
           productDataSignature,
           productPreviewSignature,
@@ -754,7 +886,7 @@ test(
             preview.version,
             productPreviewSignature(preview)
           ),
-          /Загрузите актуальную версию/
+          /Версия изменилась/
         );
         const moved = await officeProduct(1);
         assert.ok(moved);
@@ -792,11 +924,60 @@ test(
         );
         const final = await officeProduct(1);
         assert.ok(final);
+        await mediaTest.test(
+          'publication checks price, gallery and current admin role',
+          async () => {
+            for (const stale of [
+              changed,
+              { ...final, images: [...final.images].reverse() },
+            ]) {
+              await assert.rejects(
+                publishOfficeProduct(
+                  adminActor,
+                  1,
+                  final.version,
+                  productPreviewSignature(stale)
+                ),
+                /Версия изменилась/
+              );
+            }
+            await sql(
+              "UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'manager') WHERE id = $1",
+              [adminActor.id]
+            );
+            try {
+              await assert.rejects(
+                publishOfficeProduct(
+                  adminActor,
+                  1,
+                  final.version,
+                  productPreviewSignature(final)
+                ),
+                { code: 'forbidden' }
+              );
+              assert.deepEqual(await officeProduct(1), final);
+            } finally {
+              await sql(
+                "UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'admin') WHERE id = $1",
+                [adminActor.id]
+              );
+            }
+          }
+        );
         await publishOfficeProduct(
           adminActor,
           1,
           final.version,
           productPreviewSignature(final)
+        );
+        await assert.rejects(
+          publishOfficeProduct(
+            adminActor,
+            1,
+            final.version,
+            productPreviewSignature(final)
+          ),
+          /Версия изменилась/
         );
         const gallery = (
           await productCatalogRepository.findBySlug('test-model')
@@ -818,6 +999,7 @@ test(
           saveOfficeProduct(adminActor, changed.data, 1, 0),
           /Черновик изменился/
         );
+        await setOfficeProductRecommendation(adminActor, 1, true);
         await archiveOfficeProduct(adminActor, 1, true);
         const archived = await officeProduct(1);
         assert.ok(archived);
@@ -835,6 +1017,62 @@ test(
           undefined
         );
         await archiveOfficeProduct(adminActor, 1, false);
+        assert.equal((await officeProduct(1))?.product.recommended, true);
+        await setOfficeProductRecommendation(adminActor, 1, false);
+
+        await mediaTest.test(
+          'catalog orders displayed draft names naturally before pagination',
+          async () => {
+            const names = [
+              'ТАНОС',
+              'ТАНОС 3',
+              'ТАНОС 5',
+              'ТАНОС 5',
+              'ТАНОС 5 ПР',
+              'ТАНОС 10',
+              'ТАНОС 12',
+              'Эко',
+            ];
+            const ids: number[] = [];
+            for (const [index, name] of names.entries()) {
+              const id = await saveOfficeProduct(adminActor, {
+                ...final.data,
+                slug: `order-${index}`,
+                name: `Проверка ${index === 5 ? '100' : name}`,
+                dischargeType: index === 2 ? 'forced' : 'gravity',
+              });
+              ids.push(id);
+            }
+            const renamed = await officeProduct(ids[5]);
+            assert.ok(renamed);
+            await saveOfficeProduct(
+              adminActor,
+              { ...renamed.data, name: 'Проверка ТАНОС 10' },
+              ids[5],
+              renamed.version
+            );
+            for (const sort of [undefined, 'name-desc']) {
+              const expected = sort ? [...ids].reverse() : ids;
+              const query = () => officeProducts({ q: 'Проверка ', sort });
+              const pages = [
+                ...(await query().limit(5)),
+                ...(await query().limit(5).offset(5)),
+              ];
+              assert.deepEqual(
+                pages.map((row) => row.product.id),
+                expected
+              );
+              assert.equal(
+                pages.find((row) => row.product.id === ids[5])?.displayName,
+                'Проверка ТАНОС 10'
+              );
+            }
+            await sql('DELETE FROM product_drafts WHERE product_id = ANY($1)', [
+              ids,
+            ]);
+            await sql('DELETE FROM products WHERE id = ANY($1)', [ids]);
+          }
+        );
 
         await mediaTest.test(
           'catalog upload aborts and removes its file when the role changes before writing',
@@ -1199,9 +1437,28 @@ test(
             id: restored.id,
             text: 'Test consent',
             publishedAt: restored.publishedAt,
+            publisher: 'Администратор',
             currentId: restored.id,
             restoredFromId: 1,
           }
+        );
+        const original = await getOfficeDocumentRevision('consent', 1);
+        assert.equal(original.text, 'Test consent');
+        assert.equal(original.publisher, null);
+        assert.ok(
+          original.publishedAt &&
+            restored.publishedAt &&
+            original.publishedAt < restored.publishedAt
+        );
+        assert.deepEqual(
+          await compareOfficeDocumentRevisions('consent', restored.id, 1),
+          []
+        );
+        assert.equal(
+          (
+            await compareOfficeDocumentRevisions('consent', published.id, 1)
+          )?.[0]?.added,
+          'Test consent'
         );
         const revisions = await listOfficeDocumentRevisions('consent', {});
         assert.equal(revisions.rows[0]?.document.id, restored.id);
@@ -1404,6 +1661,11 @@ test(
             .rows[0].consent_document_id,
           1
         );
+        const { getRequestConsentDocument } =
+          await import('@/modules/legal-documents/application/read-legal-documents');
+        const accepted = await getRequestConsentDocument(1);
+        assert.equal(accepted?.id, 1);
+        assert.equal(accepted?.text, 'Test consent');
       }
     );
     await t.test(
@@ -1425,6 +1687,17 @@ test(
         assert.ok(invite.path);
         const linked = await requestOverview(2);
         assert.ok(linked);
+        await assert.rejects(
+          executeOfficeCommand(adminToken, {
+            operation: 'relinkAccount',
+            requestId: 2,
+            revision: linked.request.revision,
+            userId: 1,
+            reason: 'Повторный выбор текущего кабинета',
+            key: randomUUID(),
+          }),
+          /другой кабинет/
+        );
         await executeOfficeCommand(adminToken, {
           operation: 'relinkAccount',
           requestId: 2,
@@ -1895,10 +2168,17 @@ test(
           consentVersionId: consent.id,
           consentAt: consent.consent_at,
         };
+        assert.deepEqual(await findOpenRequestsByPhone(command.phone), []);
         const [created, retry] = await Promise.all([
           executeOfficeCommand(actor, command),
           executeOfficeCommand(actor, command),
         ]);
+        const firstMatch = await findOpenRequestsByPhone(command.phone);
+        assert.equal(firstMatch[0].total, 1);
+        assert.equal(
+          (await requestOverview(Number(created.id)))?.request.userId,
+          null
+        );
         assert.equal(created.id, retry.id);
         assert.equal(
           Number(Boolean(created.replayed)) + Number(Boolean(retry.replayed)),
@@ -1964,6 +2244,26 @@ test(
             ({ id }) => id === created.id
           )
         );
+        for (const total of [5, 7]) {
+          await sql(
+            `insert into requests (name, phone, topic_id, locality, consent_document_id, next_contact_at)
+             select 'Клиент', $1, 2, 'Истра', $2, now() from generate_series(1, 2)`,
+            [command.phone, consent.id]
+          );
+          const preview = await findOpenRequestsByPhone(command.phone);
+          const queue = await requestList(
+            { exactPhone: command.phone, status: 'open' },
+            3
+          );
+          assert.equal(preview.length, 5);
+          assert.ok(preview[0].nextContactAt);
+          assert.equal(preview[0].total, total);
+          assert.equal(queue.total, total);
+          assert.deepEqual(
+            preview.map((row) => row.id),
+            queue.rows.slice(0, 5).map((row) => row.request.id)
+          );
+        }
       }
     );
 
@@ -2004,6 +2304,19 @@ test(
                ('Закрыто администратором', '+79991234561', 1, 'Истра', 1, 'cancelled', 4)
         RETURNING id
       `);
+        for (const [expectedRole, role] of [
+          ['manager', 'admin'],
+          ['admin', 'manager'],
+        ]) {
+          const promotion = await executeOfficeCommand(adminToken, {
+            operation: 'role',
+            userId: 3,
+            expectedRole,
+            role,
+          });
+          assert.equal(promotion.affectedAssignments, undefined);
+          assert.equal(await openAssignmentCount(3), 1);
+        }
         const change = {
           operation: 'role',
           userId: 3,
@@ -2056,6 +2369,96 @@ test(
         });
         assert.equal(direct.total, 1);
         assert.equal(direct.rows[0].entry.id, audit.rows[0].entry.id);
+      }
+    );
+
+    await t.test(
+      'access after closure exposes only the intended outcome, including after corrections',
+      async () => {
+        const {
+          rows: [guest],
+        } = await sql(`
+          insert into requests(name, phone, topic_id, locality, consent_document_id, status)
+          values ('Вера', '+79991234561', 2, 'Истра', 1, 'in_progress') returning id
+        `);
+        const requestId = guest.id;
+        const command = (fields: Record<string, unknown>) =>
+          executeOfficeCommand(adminToken, { requestId, ...fields });
+        await command({
+          operation: 'estimate',
+          equipment: '89000,00',
+          installation: '24000.00',
+          extras: '5500',
+        });
+        const visible = async () =>
+          (await getClientRequests(1)).find(({ id }) => id === requestId);
+        await command({ operation: 'contact', summary: 'Служебное: попытка' });
+        await command({ operation: 'note', summary: 'Служебное: заметка' });
+        await command({
+          operation: 'close',
+          closeReason: 'other',
+          summary: 'Служебное: закрытие',
+          clientClosureNote: 'Пояснение',
+        });
+        assert.equal(await visible(), undefined);
+        const closed = await requestOverview(requestId);
+        assert.ok(closed);
+        await command({
+          operation: 'linkAccount',
+          userId: 1,
+          revision: closed.request.revision,
+          key: randomUUID(),
+        });
+        assert.equal((await visible())?.outcome, 'Пояснение');
+        const correction = {
+          operation: 'correct',
+          summary: 'Служебное: уточнение',
+          reason: 'Служебное: причина',
+        };
+        await command({
+          ...correction,
+          clientClosureNote: 'Обновлённое пояснение',
+        });
+        assert.equal((await visible())?.outcome, 'Обновлённое пояснение');
+        await command({ ...correction, clientClosureNote: '' });
+        assert.equal((await visible())?.outcome, null);
+        assert.equal(
+          (await requestOverview(requestId))?.request.outcome,
+          correction.summary
+        );
+        await command({
+          operation: 'reopen',
+          reason: 'Служебное: возобновление',
+        });
+        await command({
+          operation: 'finish',
+          outcome: 'Работы выполнены',
+          productId: 1,
+          key: randomUUID(),
+        });
+        assert.equal((await visible())?.outcome, 'Работы выполнены');
+        await command({ ...correction, summary: 'Оборудование установлено' });
+        await command({
+          operation: 'contact',
+          summary: 'Служебное: после завершения',
+        });
+        const result = await visible();
+        assert.equal(result?.status, 'completed');
+        assert.equal(result?.outcome, 'Оборудование установлено');
+        assert.doesNotMatch(JSON.stringify(result), /Служебное/);
+        const saved = (await requestOverview(requestId))?.request;
+        assert.ok(saved);
+        assert.equal(saved.nextContactAt, null);
+        const { calculateEstimate } =
+          await import('../domain/request-estimate');
+        assert.equal(
+          calculateEstimate({
+            equipment: saved.estimateEquipment,
+            installation: saved.estimateInstallation,
+            extras: saved.estimateExtras,
+          }).total,
+          11850000
+        );
       }
     );
 

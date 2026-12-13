@@ -23,6 +23,7 @@ export async function LegalDocumentPage({
   return (
     <DocumentLayout title={legalDocuments[kind].title}>
       <LegalDocumentContent
+        preview={previewText !== undefined}
         markdown={previewText ?? document?.text}
         publishedAt={document?.publishedAt ?? undefined}
         relatedHref={related.href}

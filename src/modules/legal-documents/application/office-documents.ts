@@ -10,10 +10,29 @@ import {
   officeAudit,
   runOfficeCommandOnce,
 } from '@/shared/infra/db/office-operation';
-import type { LegalDocumentKind } from '../domain/legal-document-kind';
+import {
+  legalDocuments,
+  type LegalDocumentKind,
+} from '../domain/legal-document-kind';
 import { assertDocumentText } from '../domain/assert-document-text';
 import { compareMarkdown } from '../domain/compare-markdown';
 import { LegalDocumentRepository } from '../infra/repositories/legal-document.repo';
+
+export function listOfficeDocumentSummaries() {
+  return Promise.all(
+    (Object.keys(legalDocuments) as LegalDocumentKind[]).map(async (kind) => {
+      const rows = await new LegalDocumentRepository(
+        db,
+        kind
+      ).listRevisionOptions(true);
+      return {
+        kind,
+        current: rows.find((row) => row.publishedAt),
+        drafts: rows.filter((row) => !row.publishedAt).map((row) => row.id),
+      };
+    })
+  );
+}
 
 export function listOfficeDocumentRevisions(
   kind: LegalDocumentKind,
@@ -27,9 +46,9 @@ export function listOfficeDocumentRevisions(
         ({ publishedAt }) => publishedAt !== null
       );
       const currentId = published[0]?.id;
-      const draftId = options.find(
-        ({ publishedAt }) => publishedAt === null
-      )?.id;
+      const drafts = options
+        .filter(({ publishedAt }) => publishedAt === null)
+        .map(({ id }) => id);
       const list = await paginateOffice(
         search,
         (limit, offset) =>
@@ -39,15 +58,15 @@ export function listOfficeDocumentRevisions(
             .offset(offset),
         rowTotal
       );
-      return { ...list, published, currentId, draftId };
+      return { ...list, published, currentId, drafts };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
   );
 }
 
-export async function getCurrentOfficeDocumentText(kind: LegalDocumentKind) {
+export async function getOfficeDocumentSource(kind: LegalDocumentKind) {
   const document = await new LegalDocumentRepository(db, kind).findCurrent();
-  return document?.text ?? '';
+  return { id: document?.id ?? null, text: document?.text ?? '' };
 }
 
 export function getOfficeDocumentRevision(
@@ -190,6 +209,7 @@ export async function publishOfficeDocument(
         const selected = await documents.find(id, true);
         if (
           !selected ||
+          (restore && id === expectedCurrentId) ||
           selected.text !== expectedText ||
           Boolean(selected.publishedAt) !== restore
         ) {

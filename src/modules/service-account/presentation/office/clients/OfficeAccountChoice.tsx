@@ -40,16 +40,19 @@ function AccountIdentity({ account }: { account: OfficeAccount }) {
 
 export function OfficeAccountChoice({
   initialQuery,
-  initialSelection,
+  selected,
+  matches,
+  excludedId,
   contact,
   onSelect,
 }: {
   initialQuery: string;
-  initialSelection?: OfficeAccount;
+  selected?: OfficeAccount;
+  matches: OfficeAccount[];
+  excludedId?: number;
   contact: Contact;
   onSelect: (account: OfficeAccount) => void;
 }) {
-  const [selected, setSelected] = useState(initialSelection);
   const [dialog, setDialog] = useState<HTMLElement>();
   const [result, setResult] = useState<Result>();
   const [queryError, setQueryError] = useState<string>();
@@ -96,7 +99,6 @@ export function OfficeAccountChoice({
     if (account.id !== selected?.id) {
       // The parent form reads FormData when the input event reaches it.
       flushSync(() => {
-        setSelected(account);
         onSelect(account);
       });
       value.current?.dispatchEvent(new Event('input', { bubbles: true }));
@@ -112,13 +114,23 @@ export function OfficeAccountChoice({
         ref={value}
         value={selected?.id ?? ''}
       />
-      {selected && (
-        <div
-          className="office-account-selection office-account-identity"
-          role="status"
-        >
-          <AccountIdentity account={selected} />
-        </div>
+      {matches.length > 1 && (
+        <ul className="office-account-options">
+          {matches.map((account) => (
+            <li key={account.id}>
+              <button
+                type="button"
+                aria-pressed={account.id === selected?.id}
+                onClick={() => select(account)}
+              >
+                <span className="office-account-identity">
+                  <AccountIdentity account={account} />
+                </span>
+                {account.id === selected?.id && <Check size={20} aria-hidden />}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       <div className="office-account-actions">
         <button
@@ -229,11 +241,15 @@ export function OfficeAccountChoice({
                     <li key={account.id}>
                       <button
                         type="button"
+                        disabled={account.id === excludedId}
                         data-selected={selected?.id === account.id || undefined}
                         onClick={() => select(account)}
                       >
                         <span className="office-account-identity">
                           <AccountIdentity account={account} />
+                          {account.id === excludedId && (
+                            <span>Доступ уже открыт</span>
+                          )}
                         </span>
                         {selected?.id === account.id ? (
                           <>

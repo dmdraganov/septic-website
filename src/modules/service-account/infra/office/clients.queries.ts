@@ -69,11 +69,11 @@ function clientRows(search: Search, section: 'lookup' | 'clients' | 'access') {
     .where(
       and(
         section === 'access'
-          ? search.accessRole === 'staff'
-            ? inArray(rolesTable.name, ['manager', 'admin'])
-            : search.accessRole
-              ? eq(rolesTable.name, search.accessRole)
-              : undefined
+          ? search.accessRole === 'all'
+            ? undefined
+            : !search.accessRole || search.accessRole === 'staff'
+              ? inArray(rolesTable.name, ['manager', 'admin'])
+              : eq(rolesTable.name, search.accessRole)
           : eq(rolesTable.name, 'user'),
         section === 'clients' && search.withOpenRequests === 'yes'
           ? exists(
@@ -162,6 +162,18 @@ export async function hasAnotherAdmin(accountId: number) {
   return Boolean(other);
 }
 
+export function openAssignmentCount(id: number) {
+  return startResource(
+    db.$count(
+      requestsTable,
+      and(
+        eq(requestsTable.assigneeId, id),
+        notInArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES])
+      )
+    )
+  ).catch(() => null);
+}
+
 export async function clientDetailResources(id: number) {
   const [user] = await db
     .select({
@@ -184,6 +196,11 @@ export async function clientDetailResources(id: number) {
           id: requestsTable.id,
           status: requestsTable.status,
           topic: requestTopicsTable.name,
+          locality: requestsTable.locality,
+          address: requestsTable.address,
+          closedAt: requestsTable.closedAt,
+          closeReason: requestsTable.closeReason,
+          outcome: requestsTable.outcome,
           nextContactAt: requestsTable.nextContactAt,
           assignee: usersTable.name,
           assigneeEmail: usersTable.email,
@@ -196,6 +213,7 @@ export async function clientDetailResources(id: number) {
         )
         .where(eq(requestsTable.userId, id))
         .orderBy(
+          sql`${requestsTable.closedAt} desc nulls last`,
           sql`${requestsTable.nextContactAt} asc nulls last`,
           desc(requestsTable.id)
         )

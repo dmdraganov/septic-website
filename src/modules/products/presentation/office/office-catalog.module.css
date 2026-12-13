@@ -1,7 +1,17 @@
 .publicationTags {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   gap: 0.25rem;
-  vertical-align: middle;
-  white-space: nowrap;
+  margin-block-start: 0.25rem;
+}
+.price {
+  white-space: normal;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+td:has(.price) > :global(.office-table-label) {
+  display: none;
+}
+td:has(.price) > :global(.office-table-value) {
+  grid-column: 1 / -1;
 }

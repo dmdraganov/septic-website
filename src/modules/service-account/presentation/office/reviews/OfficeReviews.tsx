@@ -1,7 +1,10 @@
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { officeReturnHref, type Search } from '@/shared/domain/office-search';
-import { reviewRows } from '../../../infra/office/reviews.queries';
+import {
+  reviewCounts,
+  reviewRows,
+} from '../../../infra/office/reviews.queries';
 import { OfficeFilterBar, recentFirstSort } from '../OfficeFilterBar';
 import { OfficeResults, officeResultsKey } from '../OfficeResults';
 import { OfficeSearchField } from '../OfficeSearchField';
@@ -27,7 +30,6 @@ const publicationOptions = [
   { value: 'published', label: 'На сайте' },
   { value: 'unpublished', label: 'Не опубликован' },
 ];
-const readyOption = { value: 'ready', label: 'Готовы к публикации' };
 
 export function OfficeReviews({
   search,
@@ -36,56 +38,73 @@ export function OfficeReviews({
   search: Search;
   admin: boolean;
 }) {
-  const { view, ...rest } = search;
+  const { q, sort, pageSize, page } = search;
+  const base = { q, sort, pageSize };
+  const ready = admin && search.publication === 'ready';
+  const pending = !ready && search.moderation === 'new';
+  const queue = ready
+    ? { publication: 'ready' }
+    : pending
+      ? { moderation: 'new' }
+      : {};
   const filters: Search = {
-    ...rest,
-    moderation:
-      rest.publication === 'ready'
-        ? undefined
-        : (rest.moderation ?? (view === 'new' ? 'new' : undefined)),
-    publication:
-      !admin && rest.publication === 'ready' ? undefined : rest.publication,
+    ...base,
+    page,
+    moderation: ready ? undefined : search.moderation,
+    publication: ready
+      ? 'ready'
+      : publicationOptions.find((option) => option.value === search.publication)
+          ?.value,
   };
-  const availablePublication = admin
-    ? [...publicationOptions, readyOption]
-    : publicationOptions;
   const listPromise = reviewRows(filters);
   const resetKey = officeResultsKey(filters);
   return (
     <>
       <Heading title="Отзывы" />
-      {admin && (
-        <OfficeViewNav
-          label="Очереди отзывов"
-          items={[
-            {
-              href: officeHref(reviewPath, { pageSize: filters.pageSize }),
-              label: 'Все отзывы',
-              current: !filters.publication && !filters.moderation,
-            },
-            {
-              href: officeHref(reviewPath, {
-                moderation: 'new',
-                pageSize: filters.pageSize,
-              }),
-              label: 'На модерации',
-              current: filters.moderation === 'new',
-            },
-            {
-              href: officeHref(reviewPath, {
-                publication: 'ready',
-                pageSize: filters.pageSize,
-              }),
-              label: readyOption.label,
-              current: filters.publication === 'ready',
-            },
-          ]}
-        />
-      )}
+      <AsyncRegion
+        value={reviewCounts(filters, admin)}
+        resetKey={q}
+        fallback={<p>Считаем отзывы…</p>}
+      >
+        {(counts) => (
+          <OfficeViewNav
+            label="Очереди отзывов"
+            items={[
+              {
+                href: officeHref(reviewPath, base),
+                label: `Все (${counts.all})`,
+                current: !pending && !ready,
+              },
+              {
+                href: officeHref(reviewPath, {
+                  moderation: 'new',
+                  ...base,
+                }),
+                label: `На модерации (${counts.pending})`,
+                current: pending,
+              },
+              ...(admin
+                ? [
+                    {
+                      href: officeHref(reviewPath, {
+                        publication: 'ready',
+                        ...base,
+                      }),
+                      label: `Готовы к публикации (${counts.ready})`,
+                      current: ready,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
+      </AsyncRegion>
       <OfficeFilterBar
         action={reviewPath}
         label="Поиск и фильтры отзывов"
         search={filters}
+        context={queue}
+        reset={queue}
         searchField={
           <OfficeSearchField
             name="q"
@@ -96,7 +115,6 @@ export function OfficeReviews({
         }
         sort={recentFirstSort}
         filters={[
-          { name: 'q', label: 'Поиск' },
           {
             name: 'moderation',
             label: 'Модерация',
@@ -107,30 +125,38 @@ export function OfficeReviews({
           {
             name: 'publication',
             label: 'Публикация',
-            value: availablePublication.find(
+            value: publicationOptions.find(
               ({ value }) => value === filters.publication
             )?.label,
           },
         ]}
         advanced={
-          <>
-            <Field
-              name="moderation"
-              label="Модерация"
-              initial={filters.moderation}
-              options={moderationOptions}
-            />
-            <Field
-              name="publication"
-              label="Публикация"
-              initial={filters.publication}
-              options={availablePublication}
-            />
-          </>
+          !ready && (
+            <>
+              {!pending && (
+                <Field
+                  name="moderation"
+                  label="Модерация"
+                  initial={filters.moderation}
+                  options={moderationOptions}
+                />
+              )}
+              <Field
+                name="publication"
+                label="Публикация"
+                initial={filters.publication}
+                options={publicationOptions}
+              />
+            </>
+          )
         }
       />
-      <section className={styles.list} aria-labelledby="office-review-list">
-        <h2 className={styles.listTitle} id="office-review-list">
+      <section
+        id="office-results"
+        className={styles.list}
+        aria-labelledby="office-review-list"
+      >
+        <h2 className="sr-only" id="office-review-list">
           Список отзывов
         </h2>
         <OfficeReviewFeedback key={resetKey}>
@@ -200,39 +226,44 @@ export function OfficeReviewDetail({
   const listBack = officeReturnHref(search.back, [reviewPath]);
   return (
     <>
-      <Heading
-        title="Отзыв"
-        back={
-          requestBack
-            ? { href: requestBack, label: 'К заявке' }
-            : auditBack
-              ? { href: auditBack, label: 'К журналу' }
-              : { href: listBack ?? reviewPath, label: 'К списку отзывов' }
-        }
-      />
       <AsyncRegion
         value={reviewRows({}, id)}
         resetKey={id}
         fallback={<OfficeReviewCardSkeleton />}
       >
-        {({ rows: [review] }) =>
-          review ? (
-            <OfficeReviewFeedback>
-              <OfficeReviewCard
-                review={review}
-                admin={admin}
-                requestBack={requestBack}
-                returnHref={officeHref(reviewPath + '/' + review.id, {
-                  back: listBack ?? auditBack,
-                })}
-              />
-            </OfficeReviewFeedback>
-          ) : (
-            <Panel title="Отзыв недоступен">
-              <Empty>Вернитесь к списку отзывов или к заявке.</Empty>
-            </Panel>
-          )
-        }
+        {({ rows: [review] }) => (
+          <>
+            <Heading
+              title={review ? `Отзыв по заявке №${review.requestId}` : 'Отзыв'}
+              back={
+                requestBack
+                  ? { href: requestBack, label: 'К заявке' }
+                  : auditBack
+                    ? { href: auditBack, label: 'К журналу' }
+                    : {
+                        href: listBack ?? reviewPath,
+                        label: 'К списку отзывов',
+                      }
+              }
+            />
+            {review ? (
+              <OfficeReviewFeedback>
+                <OfficeReviewCard
+                  review={review}
+                  admin={admin}
+                  requestBack={requestBack}
+                  returnHref={officeHref(reviewPath + '/' + review.id, {
+                    back: listBack ?? auditBack,
+                  })}
+                />
+              </OfficeReviewFeedback>
+            ) : (
+              <Panel title="Отзыв недоступен">
+                <Empty>Вернитесь к списку отзывов или к заявке.</Empty>
+              </Panel>
+            )}
+          </>
+        )}
       </AsyncRegion>
     </>
   );

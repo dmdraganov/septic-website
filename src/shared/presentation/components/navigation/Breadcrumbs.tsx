@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import Link from 'next/link';
+import { SiteLink as Link } from './SiteLink';
 import { homeBreadcrumb } from '../../data/navigation';
 
 export function Breadcrumbs({

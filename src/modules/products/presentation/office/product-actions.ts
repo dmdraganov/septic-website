@@ -49,12 +49,8 @@ export async function productAction(data: FormData): Promise<FormActionResult> {
       revalidatePath('/admin/catalog');
       revalidatePath('/admin/catalog/' + id);
       revalidatePath('/admin/catalog/' + id + '/preview');
-      const search = new URLSearchParams(
-        typeof input.back === 'string' &&
-          input.back.startsWith('/admin/catalog?')
-          ? input.back.slice('/admin/catalog?'.length)
-          : ''
-      );
+      const back = officeReturnHref(input.back, ['/admin/catalog']);
+      const search = new URLSearchParams(back?.split('#')[0].split('?')[1]);
       search.set('draftDeleted', '1');
       return { href: '/admin/catalog?' + search.toString() };
     }

@@ -101,7 +101,13 @@ export function OfficeInitialImageFields() {
   );
 }
 
-export function OfficeImageUpload({ id }: { id: number }) {
+export function OfficeImageUpload({
+  id,
+  formId,
+}: {
+  id: number;
+  formId?: string;
+}) {
   const [fileName, setFileName] = useState('');
 
   async function upload(data: FormData): Promise<FormActionResult> {
@@ -122,6 +128,7 @@ export function OfficeImageUpload({ id }: { id: number }) {
 
   return (
     <ActionForm
+      id={formId}
       action={upload}
       validate={() => officeImageFormSchema}
       submit="Добавить фото"

@@ -1,7 +1,13 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
 let locks = 0;
 let originalOverflow = '';
@@ -14,6 +20,7 @@ export function Modal({
   title,
   showHeading = false,
   descriptionId,
+  returnFocusRef,
   children,
   className = '',
 }: {
@@ -23,6 +30,7 @@ export function Modal({
   title: string;
   showHeading?: boolean;
   descriptionId?: string;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
   className?: string;
 }) {
@@ -31,7 +39,7 @@ export function Modal({
   useEffect(() => {
     if (!open || !ref.current) return;
     const dialog = ref.current;
-    const trigger = document.activeElement as HTMLElement | null;
+    const trigger = returnFocusRef?.current ?? document.activeElement;
     if (locks++ === 0) {
       originalOverflow = document.body.style.overflow;
       originalPaddingRight = document.body.style.paddingRight;
@@ -46,16 +54,30 @@ export function Modal({
       document.body.style.overflow = 'hidden';
     }
     dialog.showModal();
-    dialog.querySelector<HTMLElement>('[data-initial-focus]')?.focus();
+    const initial = dialog.querySelector<HTMLElement>('[data-initial-focus]');
+    initial?.focus();
+    // Fragment navigation can blur the dialog after it opens on page load.
+    let frame: number | undefined;
+    function checkFocus() {
+      frame = requestAnimationFrame(() => {
+        if (document.activeElement === document.body) initial?.focus();
+      });
+    }
+    if (location.hash && document.readyState !== 'complete')
+      window.addEventListener('load', checkFocus);
+    else if (location.hash) checkFocus();
     return () => {
+      window.removeEventListener('load', checkFocus);
+      if (frame !== undefined) cancelAnimationFrame(frame);
       dialog.close();
       if (--locks === 0) {
         document.body.style.overflow = originalOverflow;
         document.body.style.paddingRight = originalPaddingRight;
       }
-      if (trigger?.isConnected) trigger.focus();
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus();
     };
-  }, [open]);
+  }, [open, returnFocusRef]);
   const closeButton = (
     <button
       type="button"
@@ -74,6 +96,7 @@ export function Modal({
       aria-labelledby={titleId}
       aria-describedby={open ? descriptionId : undefined}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.stopPropagation();
         event.preventDefault();
         onClose();

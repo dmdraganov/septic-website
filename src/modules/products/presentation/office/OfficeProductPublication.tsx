@@ -1,4 +1,4 @@
-import type { FormAction } from '@/shared/presentation/components/forms/form-action';
+import type { productPublication } from './product-publication';
 import { OfficePublicationBar } from '@/modules/service-account/presentation/office/OfficePublicationBar';
 import { Status } from '@/modules/service-account/presentation/office/office-ui';
 
@@ -10,21 +10,18 @@ const visibilityLabels = {
 };
 
 export function OfficeProductPublication({
-  action,
+  publish,
   visibility,
-  hasDraft,
   previewHref,
   saveFormId,
   notice,
 }: {
-  action: FormAction;
+  publish?: ReturnType<typeof productPublication>;
   visibility: keyof typeof visibilityLabels;
-  hasDraft: boolean;
   previewHref?: string;
   saveFormId?: string;
   notice?: string;
 }) {
-  const archived = visibility === 'archived';
   return (
     <OfficePublicationBar
       label="Публикация модели"
@@ -33,19 +30,12 @@ export function OfficeProductPublication({
           {visibilityLabels[visibility]}
         </Status>
       }
-      canPublish={hasDraft}
+      canPublish={Boolean(publish)}
       needsInitialSave={visibility === 'new'}
       saveFormId={saveFormId}
       previewHref={previewHref}
-      notice={notice ?? (hasDraft ? 'Есть черновик' : 'Нет новых изменений')}
-      publish={{
-        action,
-        submit: archived ? 'Сохранить в архиве' : 'Опубликовать',
-        pendingLabel: archived ? 'Сохраняем…' : 'Публикуем…',
-        confirmation: archived
-          ? 'Версия сохранится. Модель останется в архиве.'
-          : 'На сайте появится сохранённый черновик карточки и галереи.',
-      }}
+      notice={notice ?? (publish ? 'Есть черновик' : 'Нет новых изменений')}
+      publish={publish}
     />
   );
 }

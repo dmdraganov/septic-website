@@ -70,19 +70,30 @@ export function officeProducts({
 } = {}) {
   const term = q?.trim().slice(0, 100);
   const publishedPrice = sql`case when ${productsTable.publishedAt} is not null then ${productsTable.price} end`;
-  const nameOrder =
-    sort === 'name-desc' ? desc(productsTable.name) : asc(productsTable.name);
+  const name = sql<string>`coalesce(${productDraftsTable.data}->>'name', ${productsTable.name})`;
+  const discharge = sql`coalesce(${productDraftsTable.data}->>'dischargeType', ${productsTable.dischargeType}::text)`;
+  const direction = sort === 'name-desc' ? desc : asc;
+  const nameOrder = [
+    direction(sql`lower(trim(substring(${name} from '^[^0-9]*')))`),
+    direction(sql`coalesce(substring(${name} from '[0-9]+')::numeric, -1)`),
+    direction(sql`lower(trim(regexp_replace(${name}, '^[^0-9]*[0-9]+', '')))`),
+    direction(discharge),
+    direction(productsTable.id),
+  ];
   const order =
     sort === 'price-asc'
-      ? asc(publishedPrice)
+      ? [asc(publishedPrice), asc(productsTable.id)]
       : sort === 'price-desc'
-        ? sql`${desc(publishedPrice)} nulls last`
+        ? [sql`${desc(publishedPrice)} nulls last`, asc(productsTable.id)]
         : nameOrder;
   return db
     .select({
       product: productsTable,
       draft: productDraftsTable.productId,
-      draftName: sql<string | null>`${productDraftsTable.data}->>'name'`,
+      displayName: name,
+      displayDischarge: sql<
+        typeof productsTable.$inferSelect.dischargeType
+      >`${discharge}`,
       total: sql<number>`count(*) over ()::int`,
     })
     .from(productsTable)
@@ -93,7 +104,7 @@ export function officeProducts({
     .where(
       and(
         term
-          ? sql`position(lower(${term}) in lower(${productsTable.name})) > 0 or position(lower(${term}) in lower(${productDraftsTable.data}->>'name')) > 0`
+          ? sql`(position(lower(${term}) in lower(${productsTable.name})) > 0 or position(lower(${term}) in lower(${name})) > 0)`
           : undefined,
         publication === 'published'
           ? publicProduct(productsTable)
@@ -118,7 +129,7 @@ export function officeProducts({
           : undefined
       )
     )
-    .orderBy(order, asc(productsTable.id));
+    .orderBy(...order);
 }
 
 export async function setOfficeProductRecommendation(
@@ -341,7 +352,7 @@ export async function publishOfficeProduct(
       productPreviewSignature(current) !== fingerprint
     )
       throw new OfficeError(
-        'Черновик изменился. Загрузите актуальную версию перед публикацией.',
+        'Версия изменилась. Откройте актуальный предпросмотр и проверьте изменения.',
         true
       );
     const previous = await tx

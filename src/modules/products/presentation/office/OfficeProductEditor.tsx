@@ -4,8 +4,19 @@ import { OfficeCountSkeleton } from '@/modules/service-account/presentation/offi
 import { OfficeRegionLoading } from '@/modules/service-account/presentation/office/OfficeSkeletons';
 import { ProductPageContent } from '../ui/widgets/ProductPageContent';
 import { ProductCard } from '../ui/components/ProductCard';
-import { formatProductDischarge, formatSpec } from '../ui/lib/format';
-import Image from 'next/image';
+import { SitePreview } from '@/shared/presentation/components/navigation/SiteLink';
+import { OfficeForm } from '@/modules/service-account/presentation/office/OfficeForm';
+import { OfficeProductAddress } from './OfficeProductAddress';
+import {
+  OfficeProductChanges,
+  ProductPublicationGuard,
+  ProductReset,
+  ProductVisibilityGuard,
+} from './OfficeProductChanges';
+import { OfficeProductComparison, specGroups } from './OfficeProductComparison';
+import { productPublication } from './product-publication';
+import catalogStyles from '../ui/styles/catalog.module.css';
+import styles from './product-editor.module.css';
 import Link from 'next/link';
 import { randomUUID } from 'node:crypto';
 import { OfficePreviewLayout } from '@/modules/service-account/presentation/office/layouts/OfficePreviewLayout';
@@ -31,30 +42,18 @@ import { OfficeProductPublication } from './OfficeProductPublication';
 import { OfficeProductSaveForm } from './OfficeProductSaveForm';
 import { productAction, publishProductDraft } from './product-actions';
 import {
-  DataTable,
   Disclosure,
   Heading,
-  money,
   officeHref,
   OfficeViewNav,
   Panel,
+  Status,
 } from '@/modules/service-account/presentation/office/office-ui';
 import previewStyles from './product-preview.module.css';
 
 const saveFormId = 'office-publication-save-product';
 
-const numbers = [
-  ['heightMm', 'Высота, мм'],
-  ['widthMm', 'Ширина, мм'],
-  ['lengthMm', 'Длина, мм'],
-  ['usersMin', 'Мин. пользователей'],
-  ['usersMax', 'Макс. пользователей'],
-  ['weightKg', 'Масса, кг'],
-  ['performanceM3PerDay', 'Производительность, м³/сут'],
-  ['peakFlowL', 'Залповый сброс, л'],
-  ['energyConsumptionKwtPerDay', 'Энергопотребление, кВт·ч/сут'],
-  ['depthInflowCm', 'Глубина подвода, см'],
-] as const;
+const uploadFormId = 'office-product-photo';
 
 type ProductSnapshot = NonNullable<Awaited<ReturnType<typeof officeProduct>>>;
 
@@ -162,17 +161,38 @@ function productPublishAction(
   };
 }
 
+function publication(
+  current: ProductSnapshot | null | undefined,
+  links: EditorLinks,
+  card = false
+) {
+  if (!current?.draft) return undefined;
+  return productPublication(
+    productPublishAction(current, links),
+    productVisibility(current),
+    current.data.name,
+    current.version,
+    current.product.officeRevision,
+    card
+  );
+}
+
 function ProductPreview({
   current,
-  links: { path, back, previewHref },
+  links,
   preview,
 }: {
   current: ProductSnapshot | undefined;
   links: EditorLinks;
   preview: PreviewView;
 }) {
-  let status;
-  if (current?.draft) status = 'Сохранённый черновик';
+  const { path, back, previewHref } = links;
+  const publish = publication(current, links, preview.view === 'card');
+  let status = 'Загружаем…';
+  if (current?.draft)
+    status = current.product.deletedAt
+      ? 'Черновик в архиве'
+      : 'Сохранённый черновик';
   else if (current?.product.deletedAt)
     status = 'Последняя публикация. Модель скрыта с сайта.';
   else if (current?.product.publishedAt) status = 'Опубликованная версия';
@@ -188,8 +208,19 @@ function ProductPreview({
   return (
     <OfficePreviewLayout
       backHref={officeHref(path, { back })}
-      title="Предпросмотр модели"
-      status={status}
+      title={
+        current ? `Предпросмотр · ${current.data.name}` : 'Предпросмотр модели'
+      }
+      status={current ? `${status} №${current.version}` : status}
+      action={
+        publish && (
+          <OfficeForm
+            key={current?.version}
+            {...publish}
+            protectChanges={false}
+          />
+        )
+      }
       navigation={
         <OfficeViewNav
           label="Вид предпросмотра модели"
@@ -199,12 +230,12 @@ function ProductPreview({
                 back,
                 catalogPreview: 'card',
               }),
-              label: 'Карточка в каталоге',
+              label: 'Карточка',
               current: preview.view === 'card',
             },
             {
               href: previewHref,
-              label: 'Страница модели',
+              label: 'Страница',
               current: preview.view === 'page',
             },
           ]}
@@ -212,165 +243,38 @@ function ProductPreview({
       }
     >
       <div className={previewStyles.content}>
+        <p className={`caption container ${previewStyles.note}`}>
+          Предпросмотр. Отправка заявки и чат отключены.
+        </p>
         {!product ? (
           <div className="container">
             <OfficeRegionLoading>Загружаем предпросмотр…</OfficeRegionLoading>
           </div>
         ) : preview.view === 'page' ? (
-          <ProductPageContent
-            key={current.version}
-            product={product}
-            catalogHref={preview.catalogHref}
-            preview
-          />
+          <SitePreview>
+            <ProductPageContent
+              key={current.version}
+              product={product}
+              catalogHref={preview.catalogHref}
+              preview
+            />
+          </SitePreview>
         ) : (
-          <div className={`container ${previewStyles.card}`}>
+          <div
+            className={`container ${catalogStyles.productGrid} ${previewStyles.card}`}
+            data-single-product
+          >
             <h1 className="sr-only">Карточка в каталоге</h1>
             <ProductCard
               product={product}
               previewHref={previewHref}
               previewImageSrc={product.images[0]?.path}
             />
+            <OfficeProductComparison current={current} card />
           </div>
         )}
       </div>
     </OfficePreviewLayout>
-  );
-}
-
-function ComparisonCover({
-  image,
-}: {
-  image?: ProductSnapshot['images'][number];
-}) {
-  if (!image) return 'Нет фотографии';
-  if (!mediaFilename('products', image.path)) return 'Фото недоступно';
-  return (
-    <figure className="office-product-comparison-cover">
-      <Image
-        src={'/api/admin' + image.path}
-        alt={image.alt || 'Обложка модели'}
-        width={144}
-        height={108}
-        unoptimized
-      />
-      {image.alt?.trim() && <figcaption>{image.alt}</figcaption>}
-    </figure>
-  );
-}
-
-function ProductComparison({ current }: { current: ProductSnapshot }) {
-  const { product, data, publishedImages, images } = current;
-  const before = publishedImages[0];
-  const after = images[0];
-  const coverChanged =
-    before?.path !== after?.path || (before?.alt ?? '') !== (after?.alt ?? '');
-  const galleryChanged =
-    publishedImages.length !== images.length ||
-    publishedImages
-      .slice(1)
-      .some(
-        ({ path, alt }, index) =>
-          path !== images[index + 1]?.path ||
-          (alt ?? '') !== (images[index + 1]?.alt ?? '')
-      );
-  const rows = [
-    ...(Number(product.price) !== Number(data.price)
-      ? [
-          {
-            key: 'price',
-            cells: [
-              'Цена',
-              money.format(Number(product.price)),
-              money.format(Number(data.price)),
-            ],
-          },
-        ]
-      : []),
-    ...(coverChanged
-      ? [
-          {
-            key: 'cover',
-            cells: [
-              'Обложка',
-              <ComparisonCover key="published" image={before} />,
-              <ComparisonCover key="draft" image={after} />,
-            ],
-          },
-        ]
-      : []),
-    ...(galleryChanged
-      ? [
-          {
-            key: 'gallery',
-            cells: [
-              'Галерея',
-              `${publishedImages.length} фото`,
-              publishedImages.length === images.length
-                ? `${images.length} фото · изменены снимки, подписи или порядок`
-                : `${images.length} фото`,
-            ],
-          },
-        ]
-      : []),
-    ...numbers
-      .filter(([field]) => product[field] !== data[field])
-      .map(([field, label]) => ({
-        key: field,
-        cells: [label, formatSpec(product[field]), formatSpec(data[field])],
-      })),
-    ...(product.dischargeType !== data.dischargeType
-      ? [
-          {
-            key: 'discharge',
-            cells: [
-              'Отвод воды',
-              formatProductDischarge(product),
-              formatProductDischarge(data),
-            ],
-          },
-        ]
-      : []),
-    ...(product.name !== data.name
-      ? [{ key: 'name', cells: ['Название', product.name, data.name] }]
-      : []),
-    ...(
-      [
-        ['summary', 'Краткое описание'],
-        ['description', 'Описание'],
-      ] as const
-    )
-      .filter(([field]) => (product[field] ?? '') !== (data[field] ?? ''))
-      .map(([field, label]) => ({
-        key: field,
-        cells: [
-          label,
-          product[field] ? 'Есть текст' : 'Нет текста',
-          data[field] ? 'Текст обновлён' : 'Текст удалён',
-        ],
-      })),
-  ];
-
-  return (
-    <Panel id="product-comparison" title="Изменения в сохранённом черновике">
-      {!product.publishedAt ? (
-        <p>
-          Публикации пока не было. Сохранённый черновик станет первой версией на
-          сайте.
-        </p>
-      ) : rows.length ? (
-        <DataTable
-          columns={[
-            'Поле',
-            product.deletedAt ? 'В архиве' : 'На сайте',
-            'В черновике',
-          ]}
-          rows={rows}
-        />
-      ) : (
-        <p>Сохранённый черновик совпадает с последней публикацией.</p>
-      )}
-    </Panel>
   );
 }
 
@@ -389,7 +293,7 @@ function ProductEditor({
   const loading = current === undefined;
   const images = current ? editorImages(current) : [];
   return (
-    <>
+    <OfficeProductChanges>
       <Heading
         title={current?.data.name ?? (id ? 'Модель №' + id : 'Новая модель')}
         back={{
@@ -406,18 +310,26 @@ function ProductEditor({
                 back: officeHref(path, { back: auditBack ? undefined : back }),
               })}
             >
-              Изменения модели
+              История в журнале
             </Link>
           )
         }
       />
-      {current !== null && (
+      {!loading && (
         <nav
           aria-label="Разделы карточки модели"
           className="office-product-sections"
         >
+          {current?.draft && (
+            <a className="office-text-link" href="#product-comparison">
+              Сравнение
+            </a>
+          )}
           <a className="office-text-link" href="#product-details">
-            Карточка
+            Основные данные
+          </a>
+          <a className="office-text-link" href="#product-specs">
+            Характеристики
           </a>
           <a className="office-text-link" href="#product-gallery">
             Фотографии
@@ -428,19 +340,18 @@ function ProductEditor({
             </a>
           )}
           {current?.draft && (
-            <>
-              <a className="office-text-link" href="#product-comparison">
-                Сравнение
-              </a>
-              <a className="office-text-link" href="#product-draft">
-                Черновик
-              </a>
-            </>
+            <a className="office-text-link" href="#product-draft">
+              Черновик
+            </a>
           )}
         </nav>
       )}
-      {current?.draft && <ProductComparison current={current} />}
-      <Panel id="product-details" title="Карточка модели">
+      {current?.draft && (
+        <Panel id="product-comparison" title="Сводка изменений">
+          <OfficeProductComparison current={current} />
+        </Panel>
+      )}
+      <Panel id="product-details" title="Основные данные">
         {loading ? (
           <div className="office-grid office-grid-two">
             <FieldSkeleton label="Название модели" />
@@ -449,7 +360,9 @@ function ProductEditor({
             <FieldSkeleton label="Отвод воды" />
           </div>
         ) : (
-          <ProductFields current={current} back={back} />
+          <ProductReset formId={saveFormId}>
+            <ProductFields current={current} back={back} />
+          </ProductReset>
         )}
       </Panel>
       {current !== null && (
@@ -469,24 +382,25 @@ function ProductEditor({
         <ProductVisibilityAndDraft current={current} catalog={catalog} />
       )}
       {!loading && (
-        <OfficeProductPublication
-          action={productPublishAction(current, links)}
-          visibility={productVisibility(current)}
-          hasDraft={Boolean(current?.draft)}
-          previewHref={current ? previewHref : undefined}
-          saveFormId={saveFormId}
-          notice={
-            result === 'published'
-              ? 'Черновик опубликован на сайте.'
-              : result === 'archive-saved'
-                ? 'Версия сохранена. Модель остаётся в архиве.'
-                : result === 'draft-saved'
-                  ? 'Черновик сохранён.'
-                  : undefined
-          }
-        />
+        <ProductPublicationGuard>
+          <OfficeProductPublication
+            publish={publication(current, links)}
+            visibility={productVisibility(current)}
+            previewHref={current ? previewHref : undefined}
+            saveFormId={saveFormId}
+            notice={
+              result === 'published'
+                ? 'Черновик опубликован на сайте.'
+                : result === 'archive-saved'
+                  ? 'Версия сохранена. Модель остаётся в архиве.'
+                  : result === 'draft-saved'
+                    ? 'Черновик сохранён.'
+                    : undefined
+            }
+          />
+        </ProductPublicationGuard>
       )}
-    </>
+    </OfficeProductChanges>
   );
 }
 
@@ -522,29 +436,7 @@ function ProductFields({
         }}
       />
       <div className="office-grid office-grid-two">
-        <Field
-          name="name"
-          label="Название модели"
-          initial={data?.name}
-          maxLength={65}
-          hint="До 65 символов."
-          required
-        />
-        <Field
-          name="slug"
-          label="Адрес в каталоге"
-          initial={data?.slug}
-          maxLength={50}
-          placeholder="tanos-5…"
-          hint={
-            id
-              ? 'Адрес задан при создании модели.'
-              : 'Часть ссылки на модель, например tanos-5.'
-          }
-          spellCheck={false}
-          required
-          readOnly={Boolean(id)}
-        />
+        <OfficeProductAddress name={data?.name} slug={data?.slug} />
         <Field
           name="price"
           label="Цена, ₽"
@@ -580,38 +472,46 @@ function ProductFields({
           hint="На странице модели."
         />
       </div>
-      <div className="office-product-fields">
+      <div id="product-specs" className="office-product-fields">
         <h3>Технические характеристики</h3>
-        <div className="office-grid office-grid-three">
-          {numbers.map(([field, label]) => (
-            <Field
-              key={field}
-              name={field}
-              label={label}
-              initial={data?.[field]}
-              type="number"
-              min={
-                field === 'energyConsumptionKwtPerDay'
-                  ? '0'
-                  : field === 'performanceM3PerDay'
-                    ? '0.01'
-                    : '1'
-              }
-              step={
-                field === 'performanceM3PerDay' ||
-                field === 'energyConsumptionKwtPerDay'
-                  ? '0.01'
-                  : '1'
-              }
-              required
-            />
-          ))}
-        </div>
+        {specGroups.map(([title, fields]) => (
+          <section key={title}>
+            <h4>{title}</h4>
+            <div className={styles.specs}>
+              {fields.map(([field, label]) => (
+                <Field
+                  key={field}
+                  name={field}
+                  label={label}
+                  initial={data?.[field]}
+                  type="number"
+                  min={
+                    field === 'energyConsumptionKwtPerDay'
+                      ? '0'
+                      : field === 'performanceM3PerDay'
+                        ? '0.01'
+                        : '1'
+                  }
+                  step={
+                    field === 'performanceM3PerDay' ||
+                    field === 'energyConsumptionKwtPerDay'
+                      ? '0.01'
+                      : '1'
+                  }
+                  required
+                />
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
       {!id && (
-        <div className="office-product-fields">
+        <div id="product-gallery" className="office-product-fields">
           <h3>Первая фотография</h3>
-          <p>Фото станет обложкой модели после сохранения черновика.</p>
+          <p>
+            Фото станет обложкой модели. Остальные фотографии можно добавить
+            после первого сохранения черновика.
+          </p>
           <OfficeInitialImageFields />
         </div>
       )}
@@ -631,7 +531,9 @@ function ProductPhotos({
     <>
       {images.length < 24 ? (
         <Disclosure open={images.length === 0} title="Загрузить фотографию">
-          <OfficeImageUpload id={id} />
+          <ProductReset formId={uploadFormId}>
+            <OfficeImageUpload id={id} formId={uploadFormId} />
+          </ProductReset>
         </Disclosure>
       ) : (
         <p className="office-muted">
@@ -658,79 +560,112 @@ function ProductVisibilityAndDraft({
 }) {
   const { id, publishedAt, deletedAt, recommended } = current.product;
   const visibility = productVisibility(current);
+  const deletionEffect =
+    visibility === 'unpublished'
+      ? 'Карточка модели и её фотографии будут удалены из каталога админки.'
+      : visibility === 'archived'
+        ? 'Последняя опубликованная версия останется в архиве.'
+        : 'На сайте останется последняя опубликованная версия.';
   return (
     <>
       {publishedAt && (
-        <Panel id="product-visibility" title="Видимость модели">
-          {!deletedAt && (
+        <Panel
+          id="product-visibility"
+          title={
+            <span className={styles.visibilityTitle}>
+              Видимость модели
+              <Status tone={deletedAt ? 'neutral' : 'good'}>
+                {deletedAt ? 'В архиве' : 'На сайте'}
+              </Status>
+            </span>
+          }
+        >
+          <ProductVisibilityGuard>
+            {!deletedAt && (
+              <OfficeProductForm
+                action={productAction}
+                submit={
+                  recommended ? 'Убрать с главной' : 'Добавить на главную'
+                }
+                secondary
+                protectChanges={false}
+              >
+                <div className={styles.setting}>
+                  <strong>Подборка на главной</strong>
+                  <p className="office-muted">
+                    {recommended
+                      ? 'Модель в подборке.'
+                      : 'Модель не в подборке.'}{' '}
+                    Показ меняется сразу, без публикации черновика.
+                  </p>
+                </div>
+                <Hidden
+                  fields={{
+                    operation: recommended ? 'unrecommend' : 'recommend',
+                    id,
+                  }}
+                />
+              </OfficeProductForm>
+            )}
             <OfficeProductForm
               action={productAction}
-              submit={recommended ? 'Убрать с главной' : 'Добавить на главную'}
+              submit={
+                deletedAt ? 'Восстановить публикацию' : 'Архивировать модель'
+              }
               secondary
               protectChanges={false}
+              confirmation={
+                deletedAt
+                  ? 'На сайте появится последняя опубликованная версия.'
+                  : 'Модель исчезнет из каталога. Отметка показа на главной сохранится. По прежней ссылке посетитель сможет запросить подбор.'
+              }
             >
-              <p className="office-muted">
-                {recommended
-                  ? 'Модель показывается в подборке на главной.'
-                  : 'Модель не показывается в подборке на главной.'}
-              </p>
+              <div className={styles.setting}>
+                <strong>
+                  {deletedAt ? 'Возврат на сайт' : 'Архивирование'}
+                </strong>
+                <p className="office-muted">
+                  {deletedAt
+                    ? `Последняя опубликованная версия снова появится в каталоге${recommended ? ' и на главной' : ''}.`
+                    : `Модель исчезнет из каталога${recommended ? ' и с главной' : ''}. Её можно будет восстановить.`}
+                </p>
+              </div>
               <Hidden
                 fields={{
-                  operation: recommended ? 'unrecommend' : 'recommend',
+                  operation: deletedAt ? 'restore' : 'archive',
                   id,
                 }}
               />
             </OfficeProductForm>
-          )}
-          <OfficeProductForm
-            action={productAction}
-            submit={
-              deletedAt ? 'Восстановить публикацию' : 'Архивировать модель'
-            }
-            secondary
-            protectChanges={false}
-            confirmation={
-              deletedAt
-                ? 'На сайте появится последняя опубликованная версия.'
-                : 'Модель исчезнет из каталога. По прежней ссылке посетитель увидит, что модель недоступна, и сможет запросить подбор.'
-            }
-          >
-            <Hidden
-              fields={{
-                operation: deletedAt ? 'restore' : 'archive',
-                id,
-              }}
-            />
-          </OfficeProductForm>
+          </ProductVisibilityGuard>
         </Panel>
       )}
       {current.draft && (
         <Panel id="product-draft" title="Черновик модели">
-          <OfficeProductForm
-            action={productAction}
-            submit="Удалить черновик"
-            pendingLabel="Удаляем…"
-            destructive
-            protectChanges={false}
-            snapshotFields={[]}
-            confirmation={
-              (visibility === 'unpublished'
-                ? 'Карточка модели и её фотографии будут удалены из каталога админки.'
-                : visibility === 'archived'
-                  ? 'Последняя опубликованная версия останется в архиве.'
-                  : 'На сайте останется последняя опубликованная версия.') +
-              ' Правки в редакторе будут потеряны.'
-            }
-          >
-            <Hidden
-              fields={{
-                operation: 'deleteDraft',
-                id,
-                version: current.version,
-                back: catalog,
-              }}
-            />
-          </OfficeProductForm>
+          <ProductVisibilityGuard>
+            <OfficeProductForm
+              action={productAction}
+              submit="Удалить черновик"
+              pendingLabel="Удаляем…"
+              destructive
+              protectChanges={false}
+              snapshotFields={[]}
+              confirmation={deletionEffect}
+            >
+              <div className={styles.setting}>
+                <strong>Неопубликованные изменения</strong>
+                <p className="office-muted">{deletionEffect}</p>
+              </div>
+              <Hidden
+                fields={{
+                  operation: 'deleteDraft',
+                  id,
+                  version: current.version,
+                  back: catalog,
+                }}
+              />
+            </OfficeProductForm>
+          </ProductVisibilityGuard>
         </Panel>
       )}
     </>

@@ -28,9 +28,22 @@ import {
   requestSources,
 } from '../../domain/office-request';
 import { type Search, integer } from '@/shared/domain/office-search';
-import { phoneDigits, escapeSearch } from './search-sql';
+import { internationalPhonePrefix } from '@/shared/domain/phone';
+import { allPhoneDigits, phoneDigits, escapeSearch } from './search-sql';
 
 const open = notInArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES]);
+
+export function exactRequestPhone(normalizedPhone: string) {
+  const digits = allPhoneDigits(requestsTable.phone);
+  const local = normalizedPhone.slice(2);
+  return or(
+    eq(digits, normalizedPhone.slice(1)),
+    and(
+      sql`${requestsTable.phone} !~ ${internationalPhonePrefix.source}`,
+      inArray(digits, ['8' + local, local])
+    )
+  );
+}
 
 export const unassigned = and(open, isNull(requestsTable.assigneeId));
 
@@ -51,11 +64,13 @@ export function requestFilters(input: Search, actorId: number, now: Date) {
   const to = isoDay(search.to);
   const closedFrom = isoDay(search.closedFrom);
   const closedTo = isoDay(search.closedTo);
+  const upcoming = search.contactPeriod === 'upcoming-today';
   const contactDay =
-    search.contactPeriod === 'today' ? moscowDate(now) : undefined;
+    upcoming || search.contactPeriod === 'today' ? moscowDate(now) : undefined;
   const reason = search.reason;
   const contactRecorded = sql`exists (select 1 from ${requestEventsTable} where ${requestEventsTable.requestId} = ${requestsTable.id} and ${requestEventsTable.kind} = 'contact')`;
   const filters: (SQL | undefined)[] = [
+    search.exactPhone ? exactRequestPhone(search.exactPhone) : undefined,
     tab === 'confirmed-purchase'
       ? and(
           eq(requestsTable.status, 'completed'),
@@ -94,7 +109,10 @@ export function requestFilters(input: Search, actorId: number, now: Date) {
     contactDay
       ? and(
           open,
-          gte(requestsTable.nextContactAt, dayStart(contactDay)),
+          gte(
+            requestsTable.nextContactAt,
+            upcoming ? now : dayStart(contactDay)
+          ),
           lt(requestsTable.nextContactAt, dayStart(addDays(contactDay, 1)))
         )
       : undefined,

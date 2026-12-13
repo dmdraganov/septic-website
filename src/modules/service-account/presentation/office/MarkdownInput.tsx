@@ -12,6 +12,7 @@ import {
   ListsToggle,
   markdownShortcutPlugin,
   MDXEditor,
+  type MDXEditorMethods,
   toolbarPlugin,
   UndoRedo,
   CreateLink,
@@ -19,6 +20,7 @@ import {
   type Translation,
 } from '@mdxeditor/editor';
 import '@mdxeditor/editor/style.css';
+import styles from './markdown-input.module.css';
 import {
   useActionFieldError,
   useActionPending,
@@ -65,11 +67,56 @@ const translate: Translation = (key, fallback, values) =>
     String(values?.[name] ?? token)
   );
 
-export function MarkdownInput({ initial }: { initial: string }) {
+function FormatTools({ focusEditor }: { focusEditor: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  function close() {
+    setExpanded(false);
+    focusEditor();
+  }
+  return (
+    <div
+      className={styles.tools}
+      onKeyDown={(event) => {
+        if (expanded && event.key === 'Escape') {
+          event.preventDefault();
+          close();
+        }
+      }}
+    >
+      <BoldItalicUnderlineToggles options={['Bold', 'Italic']} />
+      <CreateLink />
+      <button
+        type="button"
+        className={styles.more}
+        aria-expanded={expanded}
+        aria-controls={id}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => (expanded ? close() : setExpanded(true))}
+      >
+        Ещё
+      </button>
+      <div className={styles.extra} id={id} data-expanded={expanded}>
+        <UndoRedo />
+        <BlockTypeSelect />
+        <ListsToggle />
+      </div>
+    </div>
+  );
+}
+
+export function MarkdownInput({
+  initial,
+  onEdit,
+}: {
+  initial: string;
+  onEdit: (baseline: string, value: string) => void;
+}) {
   const fieldError = useActionFieldError('markdown');
   const pending = useActionPending();
   const [value, setValue] = useState(initial);
-  const [baseline, setBaseline] = useState(initial);
+  const baseline = useRef(initial);
+  const methods = useRef<MDXEditorMethods>(null);
   const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLDivElement>(null);
@@ -107,17 +154,22 @@ export function MarkdownInput({ initial }: { initial: string }) {
   }, [id, message]);
 
   return (
-    <div className="action-field office-markdown-field" ref={editor}>
+    <div
+      className={`action-field office-markdown-field ${styles.field}`}
+      ref={editor}
+    >
       <span id={id + '-label'}>Текст документа *</span>
       <small id={id + '-hint'}>До 100 000 символов.</small>
       <MDXEditor
+        ref={methods}
         markdown={initial}
         readOnly={pending}
         onChange={(markdown, initialNormalization) => {
           setValue(markdown);
           setError('');
-          if (initialNormalization) setBaseline(markdown);
+          if (initialNormalization) baseline.current = markdown;
           if (!initialNormalization && input.current) {
+            onEdit(baseline.current, markdown);
             input.current.value = markdown;
             input.current.dispatchEvent(new Event('input', { bubbles: true }));
           }
@@ -125,7 +177,7 @@ export function MarkdownInput({ initial }: { initial: string }) {
         onError={() =>
           setError('Проверьте разметку в режиме исходного текста.')
         }
-        contentEditableClassName="office-document-editor"
+        contentEditableClassName={`office-document-editor ${styles.text}`}
         translation={translate}
         plugins={[
           headingsPlugin(),
@@ -133,15 +185,11 @@ export function MarkdownInput({ initial }: { initial: string }) {
           linkPlugin(),
           linkDialogPlugin(),
           markdownShortcutPlugin(),
-          diffSourcePlugin({ viewMode: 'rich-text', diffMarkdown: baseline }),
+          diffSourcePlugin({ viewMode: 'rich-text', diffMarkdown: initial }),
           toolbarPlugin({
             toolbarContents: () => (
-              <DiffSourceToggleWrapper>
-                <UndoRedo />
-                <BlockTypeSelect />
-                <BoldItalicUnderlineToggles options={['Bold', 'Italic']} />
-                <ListsToggle />
-                <CreateLink />
+              <DiffSourceToggleWrapper options={['rich-text', 'source']}>
+                <FormatTools focusEditor={() => methods.current?.focus()} />
               </DiffSourceToggleWrapper>
             ),
           }),

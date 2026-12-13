@@ -43,7 +43,12 @@ export async function processRequestAccessCommand(
         throw new OfficeError('К заявке не привязан аккаунт.');
       const newUserId =
         command.operation === 'relinkAccount' ? command.userId : null;
-      if (newUserId === request.userId) return result;
+      if (newUserId === request.userId)
+        throw new OfficeError(
+          'Выберите другой кабинет для переноса доступа.',
+          false,
+          'userId'
+        );
       if (newUserId !== null) await checkClientAccount(tx, newUserId);
       await changeRequestAccess(
         tx,

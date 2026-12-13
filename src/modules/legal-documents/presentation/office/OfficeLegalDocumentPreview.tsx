@@ -1,6 +1,12 @@
 import { notFound, redirect } from 'next/navigation';
 import { getOfficeDocumentRevision } from '@/modules/legal-documents/application/office-documents';
-import type { LegalDocumentKind } from '@/modules/legal-documents/domain/legal-document-kind';
+import {
+  legalDocuments,
+  type LegalDocumentKind,
+} from '@/modules/legal-documents/domain/legal-document-kind';
+import { OfficeForm } from '@/modules/service-account/presentation/office/OfficeForm';
+import { SitePreview } from '@/shared/presentation/components/navigation/SiteLink';
+import { documentPublication } from './document-publication';
 import { OfficePreviewLayout } from '@/modules/service-account/presentation/office/layouts/OfficePreviewLayout';
 import { officeHref, type Search } from '@/shared/domain/office-search';
 import { LegalDocumentPage } from '../widgets/LegalDocumentPage';
@@ -33,10 +39,18 @@ export async function OfficeLegalDocumentPreview({
   return (
     <OfficePreviewLayout
       backHref={officeHref(path, { back })}
-      title="Предпросмотр документа"
+      title={`Предпросмотр · ${legalDocuments[kind].title}`}
       status={`Сохранённый черновик №${id}`}
+      action={
+        <OfficeForm
+          {...documentPublication(kind, revision, back)}
+          protectChanges={false}
+        />
+      }
     >
-      <LegalDocumentPage kind={kind} previewText={revision.text} />
+      <SitePreview>
+        <LegalDocumentPage kind={kind} previewText={revision.text} />
+      </SitePreview>
     </OfficePreviewLayout>
   );
 }

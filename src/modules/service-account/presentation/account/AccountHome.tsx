@@ -8,9 +8,11 @@ import styles from './account-home.module.css';
 export function AccountHome({
   userId,
   roleChanged,
+  affectedAssignments,
 }: {
   userId: number;
   roleChanged: boolean;
+  affectedAssignments?: number;
 }) {
   return (
     <div className={styles.overview}>
@@ -18,6 +20,8 @@ export function AccountHome({
         <p className="action-message" role="status">
           Ваша роль изменена на «Клиент». Рабочая панель закрыта. Личный кабинет
           доступен.
+          {affectedAssignments !== undefined &&
+            ` Возвращено в общую очередь заявок: ${affectedAssignments}.`}
         </p>
       )}
       <section aria-label="Сводка по заявкам">

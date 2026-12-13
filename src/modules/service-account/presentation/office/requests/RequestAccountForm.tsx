@@ -5,7 +5,13 @@ import {
   ActionField,
   HiddenFields,
 } from '@/shared/presentation/components/forms/ActionForm';
-import { normalizePhone } from '@/shared/domain/phone';
+import {
+  accessConfirmation,
+  compareContact,
+  recipient,
+  revokeInvites,
+} from './request-account';
+import styles from './request-account.module.css';
 import { OfficeForm } from '../OfficeForm';
 import { linkRequestAccount, relinkRequestAccount } from './request-actions';
 import type { RequestSnapshot } from './office-request-detail-types';
@@ -34,9 +40,31 @@ export function RequestAccountRegion({
     wasLinked.current = linked;
   }, [linked]);
 
+  return <div ref={region}>{children}</div>;
+}
+
+export function AccountComparison({
+  contact,
+  account,
+}: {
+  contact: { name: string; phone: string };
+  account?: OfficeAccount;
+}) {
   return (
-    <div id="request-account" ref={region}>
-      {children}
+    <div className={styles.comparison}>
+      <div>
+        <small>В заявке</small>
+        <strong>{contact.name}</strong>
+        <span>{contact.phone}</span>
+      </div>
+      {account && (
+        <div>
+          <small>В кабинете №{account.id}</small>
+          <strong>{account.name?.trim() || 'Имя в кабинете не указано'}</strong>
+          <span>{account.phone || 'Телефон не указан'}</span>
+          <span>{account.email}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -46,43 +74,33 @@ export function RequestAccountForm({
   commandKey,
   requestContact,
   initialQuery,
-  suggestedAccount,
+  matches = [],
   replacement,
 }: {
   snapshot: RequestSnapshot;
   commandKey: string;
   requestContact: { name: string; phone: string };
   initialQuery: string;
-  suggestedAccount?: OfficeAccount;
-  replacement?: {
-    currentId: number;
-  };
+  matches?: OfficeAccount[];
+  replacement?: OfficeAccount;
 }) {
+  const suggestedAccount = matches.length === 1 ? matches[0] : undefined;
   const [selected, setSelected] = useState(suggestedAccount);
-  const phone = normalizePhone(requestContact.phone);
-  const matchingPhone = Boolean(
-    phone && normalizePhone(selected?.phone ?? '') === phone
-  );
-  const affected = replacement
-    ? 'У прежнего кабинета закроется доступ к заявке. Действующие приглашения на отзыв будут отозваны.'
-    : '';
 
   return (
     <OfficeForm
       action={replacement ? relinkRequestAccount : linkRequestAccount}
-      submit={replacement ? 'Перенести доступ' : 'Привязать аккаунт'}
-      submitDisabled={!selected || selected.id === replacement?.currentId}
+      submit={replacement ? 'Перенести доступ' : 'Открыть доступ к заявке'}
+      submitDisabled={!selected || selected.id === replacement?.id}
+      protectChanges={Boolean(replacement)}
       confirmation={
         selected
-          ? [
-              `Заявка №${snapshot.requestId} станет доступна в кабинете ${selected.email} (аккаунт №${selected.id}).`,
-              matchingPhone
-                ? 'Подтвердите, что сверили аккаунт с клиентом.'
-                : 'Телефон кабинета отличается от телефона заявки. Убедитесь, что это тот же клиент.',
-              affected,
-            ]
-              .filter(Boolean)
-              .join(' ')
+          ? accessConfirmation(
+              snapshot.requestId,
+              requestContact,
+              selected,
+              replacement
+            )
           : undefined
       }
     >
@@ -93,32 +111,35 @@ export function RequestAccountForm({
           key: commandKey,
         }}
       />
+      {replacement && (
+        <p className="office-pre-wrap">
+          Прежний получатель: {recipient(replacement)}. Его доступ будет закрыт.{' '}
+          {revokeInvites}
+        </p>
+      )}
+      <div role="status" className={styles.selection}>
+        {suggestedAccount && selected?.id === suggestedAccount.id && (
+          <strong>Предложен по телефону</strong>
+        )}
+        <AccountComparison account={selected} contact={requestContact} />
+        {selected && <p>{compareContact(requestContact, selected)}</p>}
+      </div>
       <OfficeAccountChoice
         initialQuery={initialQuery}
-        initialSelection={suggestedAccount}
+        selected={selected}
+        matches={matches}
+        excludedId={replacement?.id}
         onSelect={setSelected}
         contact={requestContact}
       />
-      {selected && selected.id !== replacement?.currentId && (
-        <p className="office-muted">
-          {matchingPhone
-            ? 'Телефон совпадает с контактом заявки.'
-            : 'Телефон отличается от контакта заявки. Сверьте данные клиента.'}
-        </p>
-      )}
-      {selected && selected.id === replacement?.currentId && (
-        <p className="office-muted">Выберите новый кабинет для переноса.</p>
-      )}
       {replacement && (
-        <>
-          <p className="office-muted">{affected}</p>
-          <ActionField
-            name="reason"
-            label="Причина исправления"
-            required
-            maxLength={500}
-          />
-        </>
+        <ActionField
+          name="reason"
+          label="Причина исправления"
+          hint="Только для сотрудников"
+          required
+          maxLength={500}
+        />
       )}
     </OfficeForm>
   );

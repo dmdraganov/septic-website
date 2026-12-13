@@ -161,14 +161,14 @@ export function OfficeChart({
       <XAxis
         dataKey="label"
         tickLine={false}
-        minTickGap={24}
-        tick={{ fontSize: 11, fill: 'var(--muted)' }}
+        minTickGap={line ? 48 : 24}
+        tick={{ fontSize: 13, fill: 'var(--muted)' }}
       />
       <YAxis
         width={36}
         allowDecimals={Boolean(unit)}
         tickLine={false}
-        tick={{ fontSize: 11, fill: 'var(--muted)' }}
+        tick={{ fontSize: 13, fill: 'var(--muted)' }}
       />
       <Tooltip
         trigger={touchTooltip ? 'click' : 'hover'}
@@ -185,9 +185,7 @@ export function OfficeChart({
     <>
       <p className="office-chart-hint">
         {line
-          ? series.length === 1
-            ? 'Наведите курсор, чтобы увидеть значения. Нажмите на дату с заявками, чтобы открыть список.'
-            : 'Наведите курсор, чтобы увидеть значения. Нажмите на дату, чтобы показать ссылки на заявки.'
+          ? 'Выберите дату, чтобы открыть заявки.'
           : 'Нажмите на столбец или выберите число в таблице, чтобы открыть заявки.'}
       </p>
       <div
@@ -254,7 +252,12 @@ export function OfficeChart({
       {selectedRow && (
         <div className="office-chart-selection" ref={selectionRef}>
           <strong role="status">{selectedRow.label}</strong>
-          <ul className="office-meta" aria-label="Заявки по источникам">
+          <ul
+            className="office-meta"
+            aria-label={
+              line ? 'Заявки по источникам' : 'Заявки по причине закрытия'
+            }
+          >
             {series.map((item) => (
               <li key={item.key}>
                 <ChartValue
@@ -304,6 +307,37 @@ export function OfficeChart({
           aria-labelledby={tabId(value)}
           hidden={view !== value}
           tabIndex={0}
+          onKeyDown={(event) => {
+            if (value !== 'chart' || event.target !== event.currentTarget)
+              return;
+            const index = rows.findIndex(
+              ({ label }) => label === selectedPeriod
+            );
+            let next;
+            switch (event.key) {
+              case 'Home':
+                next = 0;
+                break;
+              case 'End':
+                next = rows.length - 1;
+                break;
+              case 'ArrowLeft':
+                next = index < 0 ? rows.length - 1 : Math.max(0, index - 1);
+                break;
+              case 'ArrowRight':
+                next = Math.min(rows.length - 1, index + 1);
+                break;
+              case 'Enter':
+                if (index >= 0 && series.length === 1)
+                  follow(series[0].key, index);
+                else selectionRef.current?.querySelector('a')?.focus();
+                return;
+              default:
+                return;
+            }
+            event.preventDefault();
+            setSelectedPeriod(rows[next].label);
+          }}
         >
           {view === value &&
             (value === 'chart' ? (

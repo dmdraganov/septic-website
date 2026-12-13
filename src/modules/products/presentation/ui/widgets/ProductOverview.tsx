@@ -1,7 +1,7 @@
 'use client';
 
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
-import Link from 'next/link';
+import { SiteLink as Link } from '@/shared/presentation/components/navigation/SiteLink';
 import { useLayoutEffect, useRef } from 'react';
 import type { Product } from '@/modules/products/infra/models/product';
 import { RequestButton } from '@/modules/requests/presentation/ui/components/RequestButton';

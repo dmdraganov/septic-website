@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, notInArray, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import { CLOSED_REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
 import { normalizeRequestQueueFilters } from '../../domain/office-request';
@@ -8,23 +8,25 @@ import {
   requestsTable,
   requestStatusHistoryTable,
   requestTopicsTable,
+  rolesTable,
   reviewInvitesTable,
   reviewsTable,
   usersTable,
 } from '@/shared/infra/db/schema';
 import { type Search } from '@/shared/domain/office-search';
-import { internationalPhonePrefix } from '@/shared/domain/phone';
-import { requestFilters } from './request-filters';
+import { exactRequestPhone, requestFilters } from './request-filters';
 import {
   totalRows,
   paginateOffice,
   rowTotal,
 } from '@/shared/infra/db/office-pagination';
-import { allPhoneDigits } from './search-sql';
 
-export async function requestList(input: Search, actorId: number) {
+export async function requestList(
+  input: Search,
+  actorId: number,
+  now = new Date()
+) {
   const search = normalizeRequestQueueFilters(input);
-  const now = new Date();
   const where = requestFilters(search, actorId, now);
   const overdueQueue = search.view === 'overdue';
   const defaultSort = overdueQueue ? 'contact-asc' : 'newest';
@@ -97,9 +99,16 @@ export async function requestOverview(id: number) {
   return row ?? null;
 }
 
+export async function manualRequestClient(clientId: number) {
+  const [client] = await db
+    .select({ name: usersTable.name, phone: usersTable.phone })
+    .from(usersTable)
+    .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
+    .where(and(eq(usersTable.id, clientId), eq(rolesTable.name, 'user')));
+  return client ?? null;
+}
+
 export function findOpenRequestsByPhone(normalizedRussianPhone: string) {
-  const digits = allPhoneDigits(requestsTable.phone);
-  const localDigits = normalizedRussianPhone.slice(2);
   return db
     .select({
       id: requestsTable.id,
@@ -107,6 +116,8 @@ export function findOpenRequestsByPhone(normalizedRussianPhone: string) {
       status: requestsTable.status,
       locality: requestsTable.locality,
       address: requestsTable.address,
+      nextContactAt: requestsTable.nextContactAt,
+      total: totalRows,
     })
     .from(requestsTable)
     .innerJoin(
@@ -116,13 +127,7 @@ export function findOpenRequestsByPhone(normalizedRussianPhone: string) {
     .where(
       and(
         notInArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES]),
-        or(
-          eq(digits, normalizedRussianPhone.slice(1)),
-          and(
-            sql`${requestsTable.phone} !~ ${internationalPhonePrefix.source}`,
-            inArray(digits, ['8' + localDigits, localDigits])
-          )
-        )
+        exactRequestPhone(normalizedRussianPhone)
       )
     )
     .orderBy(desc(requestsTable.id))

@@ -1,11 +1,12 @@
 import z from 'zod';
 import { isoDay } from './office-date';
+import { estimateAmountPattern } from './request-estimate';
 import { russianPhoneSchema } from '@/shared/domain/phone';
 
 const id = z.coerce.number().int().positive().max(2147483647);
 const optionalId = z.preprocess((value) => value || undefined, id.optional());
-const line = (max: number) =>
-  z.string().trim().min(1, 'Заполните поле').max(max);
+const line = (max: number, message = 'Заполните поле') =>
+  z.string().trim().min(1, message).max(max);
 const date = z.iso.date({ error: 'Укажите дату.' });
 const time = z
   .string()
@@ -23,7 +24,7 @@ const optionalTime = z.preprocess(
 const amount = z
   .string()
   .trim()
-  .regex(/^\d{1,10}([.,]\d{1,2})?$|^$/, 'Укажите сумму в рублях');
+  .regex(estimateAmountPattern, 'Укажите сумму в рублях');
 const revision = z.coerce.number().int().nonnegative().max(2147483647);
 const key = z.uuid().optional();
 const base = { requestId: id, revision: revision.optional() };
@@ -33,14 +34,18 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     .object({
       operation: z.literal('manualRequest'),
       key: z.uuid(),
-      name: line(100),
+      name: line(100, 'Укажите имя клиента.'),
       phone: russianPhoneSchema,
-      topicId: id,
-      locality: line(50),
+      topicId: z.coerce
+        .number()
+        .int()
+        .positive('Выберите тему заявки')
+        .max(2147483647),
+      locality: line(50, 'Укажите населённый пункт.'),
       address: z.string().trim().max(255),
       text: z.string().trim().max(255),
       source: z.enum(['phone', 'messenger']),
-      evidence: line(500),
+      evidence: line(500, 'Укажите, как клиент подтвердил согласие.'),
       consentVersionId: id,
       consentAt: time,
       sourceContact: z.string().trim().max(150).optional(),

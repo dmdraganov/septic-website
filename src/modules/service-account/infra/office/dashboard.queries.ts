@@ -1,11 +1,13 @@
 import { logUnexpectedError } from '@/shared/infra/log-unexpected-error';
-import { and, count, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNotNull, sql } from 'drizzle-orm';
+import { rowTotal, totalRows } from '@/shared/infra/db/office-pagination';
 import { db } from '@/shared/infra/db/db';
 import {
   requestEventsTable,
   requestsTable,
   requestTopicsTable,
   reviewsTable,
+  usersTable,
 } from '@/shared/infra/db/schema';
 import { moscowDate } from '../../domain/service-account';
 import {
@@ -19,6 +21,78 @@ import { requestFilters, overdue, unassigned } from './request-filters';
 import { pendingReview } from './reviews.queries';
 
 export const defaultDashboardDays = 30;
+export const upcomingCalls = {
+  view: 'mine',
+  contactPeriod: 'upcoming-today',
+  sort: 'contact-asc',
+} as const;
+
+async function dashboardTasks(actorId: number, now: Date) {
+  const previewSize = 2;
+  const requests = (
+    where: ReturnType<typeof requestFilters>,
+    byArrival = false
+  ) =>
+    settle(async () =>
+      db
+        .select({
+          id: requestsTable.id,
+          name: requestsTable.name,
+          phone: requestsTable.phone,
+          locality: requestsTable.locality,
+          address: requestsTable.address,
+          status: requestsTable.status,
+          revision: requestsTable.revision,
+          nextContactAt: requestsTable.nextContactAt,
+          topic: requestTopicsTable.name,
+          assignee: usersTable.name,
+          assigneeEmail: usersTable.email,
+          total: totalRows,
+        })
+        .from(requestsTable)
+        .innerJoin(
+          requestTopicsTable,
+          eq(requestTopicsTable.id, requestsTable.topicId)
+        )
+        .leftJoin(usersTable, eq(usersTable.id, requestsTable.assigneeId))
+        .where(where)
+        .orderBy(
+          asc(
+            byArrival ? requestsTable.createdAt : requestsTable.nextContactAt
+          ),
+          asc(requestsTable.id)
+        )
+        .limit(previewSize)
+    );
+  const [late, upcoming, free, reviews] = await Promise.all([
+    requests(overdue(now)),
+    requests(requestFilters(upcomingCalls, actorId, now)),
+    requests(unassigned, true),
+    settle(async () =>
+      db
+        .select({
+          id: reviewsTable.id,
+          name: reviewsTable.name,
+          requestId: reviewsTable.requestId,
+          createdAt: reviewsTable.createdAt,
+          total: totalRows,
+        })
+        .from(reviewsTable)
+        .where(pendingReview)
+        .orderBy(asc(reviewsTable.createdAt), asc(reviewsTable.id))
+        .limit(previewSize)
+    ),
+  ]);
+  return {
+    overdue: late && rowTotal(late),
+    upcoming: upcoming && rowTotal(upcoming),
+    unassigned: free && rowTotal(free),
+    reviews: reviews && rowTotal(reviews),
+    previews: { overdue: late, upcoming, unassigned: free, reviews },
+    actorId,
+    now,
+  };
+}
 
 function dashboardPeriod(search: Search, now = new Date()) {
   const today = moscowDate(now);
@@ -66,16 +140,7 @@ export function officeDashboardResources(
     until,
     dateError,
     grouped,
-    counts: settle(async () =>
-      db.execute<{
-        overdue: number;
-        unassigned: number;
-        reviews: number;
-      }>(sql`select
-      (select count(*)::int from ${requestsTable} where ${overdue(now)}) as overdue,
-      (select count(*)::int from ${requestsTable} where ${unassigned}) as unassigned,
-      (select count(*)::int from ${reviewsTable} where ${pendingReview}) as reviews`)
-    ).then((value) => value?.rows[0] ?? null),
+    counts: dashboardTasks(actorId, now),
     arrivals: settle(async () =>
       db
         .select({ day: bucket, source: requestsTable.source, total: count() })
@@ -90,6 +155,7 @@ export function officeDashboardResources(
           median: sql<
             number | null
           >`percentile_cont(0.5) within group (order by extract(epoch from (first_contact.at - ${requestsTable.createdAt}))/60)`,
+          contacted: sql<number>`count(first_contact.at)::int`,
           uncontacted: sql<number>`count(*) filter (where first_contact.at is null)::int`,
         })
         .from(requestsTable)

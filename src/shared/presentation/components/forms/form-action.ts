@@ -4,6 +4,7 @@ export type FormActionResult = {
   fields?: Record<string, string>;
   message?: string;
   href?: string;
+  replace?: boolean;
   copy?: string;
 };
 

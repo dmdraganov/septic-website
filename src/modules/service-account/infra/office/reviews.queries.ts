@@ -22,11 +22,35 @@ import {
 
 export const pendingReview = eq(reviewsTable.status, 'new');
 
+function reviewSearch(search: Search) {
+  const query = search.q?.trim();
+  if (!query) return undefined;
+  const requestId = integer(query?.replace(/^[№#]\s*/, ''));
+  const needle = '%' + escapeSearch(query) + '%';
+  return or(
+    ilike(reviewsTable.name, needle),
+    ilike(reviewsTable.text, needle),
+    requestId ? eq(reviewsTable.requestId, requestId) : undefined
+  );
+}
+
+export async function reviewCounts(search: Search, admin: boolean) {
+  const [counts] = await db
+    .select({
+      all: sql<number>`count(*)::int`,
+      pending: sql<number>`count(*) filter (where ${pendingReview})::int`,
+      ready: admin
+        ? sql<number>`count(*) filter (where ${readyForPublication})::int`
+        : sql<null>`null`,
+    })
+    .from(reviewsTable)
+    .innerJoin(requestsTable, eq(requestsTable.id, reviewsTable.requestId))
+    .where(reviewSearch(search));
+  return counts;
+}
+
 export function reviewRows(search: Search, id?: string) {
   const moderation = search.moderation;
-  const query = search.q?.trim();
-  const requestId = integer(query?.replace(/^[№#]\s*/, ''));
-  const needle = query ? '%' + escapeSearch(query) + '%' : undefined;
   const direction = search.sort === 'oldest' ? asc : desc;
   const load = (limit: number, offset: number) =>
     db
@@ -73,15 +97,7 @@ export function reviewRows(search: Search, id?: string) {
                   : search.publication === 'ready'
                     ? readyForPublication
                     : undefined,
-              needle
-                ? or(
-                    ilike(reviewsTable.name, needle),
-                    ilike(reviewsTable.text, needle),
-                    requestId
-                      ? eq(reviewsTable.requestId, requestId)
-                      : undefined
-                  )
-                : undefined
+              reviewSearch(search)
             )
       )
       .orderBy(direction(reviewsTable.createdAt), direction(reviewsTable.id))

@@ -4,7 +4,7 @@ import { type Review } from '../../domain/review';
 import { ReviewAvatar } from './ReviewAvatar';
 import { ReviewDate } from './ReviewDate';
 import { Modal } from '@/shared/presentation/components/Modal';
-import Link from 'next/link';
+import { SiteLink as Link } from '@/shared/presentation/components/navigation/SiteLink';
 import { useLayoutEffect, useRef, useState } from 'react';
 import reviewsStyles from '../styles/reviews.module.css';
 

@@ -100,19 +100,28 @@ export function OfficeFilterBar({
   filters: OfficeAppliedFilter[];
   reset?: Search;
   sort?: { value: string; label: string }[];
-  sortInTable?: 'standard' | 'wide';
+  sortInTable?: 'standard' | 'wide' | 'requests';
   searchField?: ReactNode;
   advanced?: ReactNode;
   openAdvanced?: boolean;
   context?: Search;
 }) {
-  const applied = activeFilterGroups(search, filters);
-  const filterCount = applied.filter(({ name }) => name !== 'q').length;
+  const exactPhone =
+    action === '/admin/requests' ? search.exactPhone : undefined;
+  const applied = activeFilterGroups(
+    search,
+    exactPhone
+      ? [{ name: 'exactPhone', label: 'Точный телефон' }, ...filters]
+      : filters
+  ).filter(
+    ({ name }) =>
+      name !== 'q' && (!context?.[name] || context[name] !== search[name])
+  );
+  const filterCount = applied.length;
   const formKey = officeHref(action, search);
   const formContext: Search = { ...context, pageSize: search.pageSize };
   const appliedFields: Search = { ...formContext };
   for (const { name, related } of applied) {
-    if (name === 'q') continue;
     for (const field of [name, ...(related ?? [])])
       appliedFields[field] ??= search[field];
   }
@@ -143,7 +152,12 @@ export function OfficeFilterBar({
           formKey={formKey}
           hidden={
             <HiddenFields
-              fields={{ ...formContext, q: search.q, sort: searchOrder }}
+              fields={{
+                ...formContext,
+                exactPhone,
+                q: search.q,
+                sort: searchOrder,
+              }}
             />
           }
         >

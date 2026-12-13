@@ -79,3 +79,8 @@ html:has(.office-publication) {
     display: none;
   }
 }
+@container office-content (width < 18rem) {
+  .office-publication {
+    position: static;
+  }
+}

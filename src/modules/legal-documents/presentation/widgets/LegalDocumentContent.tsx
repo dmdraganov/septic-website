@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRight } from 'lucide-react';
-import Link from 'next/link';
+import { SiteLink } from '@/shared/presentation/components/navigation/SiteLink';
 import {
   defaultComponents,
   defaultRehypePlugins,
@@ -32,16 +32,53 @@ const components: Components = {
   p: ({ children }) => <p>{children}</p>,
 };
 
+const previewComponents: Components = {
+  ...components,
+  a: ({ href, children }) =>
+    href?.startsWith('#') ? (
+      <a href={href}>{children}</a>
+    ) : href ? (
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        {children} ↗ на сайт в новой вкладке
+      </a>
+    ) : (
+      <>{children}</>
+    ),
+};
+
+export function DocumentText({
+  markdown,
+  preview = false,
+}: {
+  markdown: string;
+  preview?: boolean;
+}) {
+  return (
+    <Streamdown
+      mode="static"
+      className={`${styles.body} space-y-0`}
+      components={preview ? previewComponents : components}
+      rehypePlugins={rehypePlugins}
+      controls={false}
+      skipHtml
+    >
+      {markdown}
+    </Streamdown>
+  );
+}
+
 export function LegalDocumentContent({
   markdown,
   publishedAt,
   relatedHref,
   relatedTitle,
+  preview,
 }: {
   markdown: string | undefined;
   publishedAt?: Date;
   relatedHref: string;
   relatedTitle: string;
+  preview?: boolean;
 }) {
   return (
     <>
@@ -57,24 +94,15 @@ export function LegalDocumentContent({
         </p>
       )}
       {markdown ? (
-        <Streamdown
-          mode="static"
-          className={`${styles.body} space-y-0`}
-          components={components}
-          rehypePlugins={rehypePlugins}
-          controls={false}
-          skipHtml
-        >
-          {markdown}
-        </Streamdown>
+        <DocumentText markdown={markdown} preview={preview} />
       ) : (
         <p>Документ временно недоступен.</p>
       )}
       <footer className={styles.related}>
-        <Link className="arrow-link" href={relatedHref}>
+        <SiteLink className="arrow-link" href={relatedHref}>
           {relatedTitle}
           <ArrowRight size={20} aria-hidden="true" />
-        </Link>
+        </SiteLink>
       </footer>
     </>
   );

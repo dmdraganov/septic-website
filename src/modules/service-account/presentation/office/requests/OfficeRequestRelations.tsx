@@ -12,7 +12,12 @@ import {
 } from '../reviews/review-actions';
 import { officeHref, Panel, Status, when } from '../office-ui';
 import { OfficeActionDialog } from '../OfficeActionDialog';
-import { RequestAccountForm, RequestAccountRegion } from './RequestAccountForm';
+import {
+  AccountComparison,
+  RequestAccountForm,
+  RequestAccountRegion,
+} from './RequestAccountForm';
+import { recipient, revokeInvites } from './request-account';
 import type { OfficeAccount } from '../clients/OfficeAccountChoice';
 
 import type {
@@ -57,7 +62,7 @@ export function RequestAccountPanel({
         title="Доступ клиента к заявке"
         action={
           account ? (
-            <Status tone="good">Привязана</Status>
+            <Status tone="good">Доступ открыт</Status>
           ) : (
             <Status>Без аккаунта</Status>
           )
@@ -66,23 +71,20 @@ export function RequestAccountPanel({
         <div className="office-request-account">
           {account ? (
             <>
-              <div className="office-account-identity">
-                <Link
-                  className="office-text-link"
-                  data-linked-account
-                  href={clientHref(account.id)}
-                >
-                  {account.name || account.email} (№{account.id})
-                </Link>
-                {account.name && <span>{account.email}</span>}
-                {account.phone && <span>{account.phone}</span>}
-              </div>
+              <AccountComparison
+                account={account}
+                contact={{ name: request.name, phone: request.phone }}
+              />
+              <Link
+                className="office-text-link"
+                data-linked-account
+                href={clientHref(account.id)}
+              >
+                Профиль клиента №{account.id}
+              </Link>
               {admin && (
                 <div className="action-row">
-                  <OfficeActionDialog
-                    title="Перенести доступ в другой кабинет"
-                    label="Перенести доступ"
-                  >
+                  <OfficeActionDialog title="Перенести доступ">
                     <RequestAccountForm
                       key={account.id}
                       snapshot={snapshot}
@@ -92,24 +94,29 @@ export function RequestAccountPanel({
                         phone: request.phone,
                       }}
                       initialQuery={accountQuery}
-                      replacement={{ currentId: account.id }}
+                      replacement={account}
                     />
                   </OfficeActionDialog>
                   <OfficeActionDialog
-                    title="Закрыть доступ из кабинета"
-                    label="Отозвать доступ"
+                    title="Закрыть доступ к заявке"
                     variant="danger"
                   >
                     <OfficeForm
                       action={unlinkRequestAccount}
-                      submit="Отвязать аккаунт"
+                      submit="Закрыть доступ к заявке"
                       destructive
-                      confirmation="Прежний аккаунт потеряет доступ к заявке. Действующие приглашения на отзыв будут отозваны."
+                      protectChanges
+                      confirmation={`Заявка №${request.id} — ${request.name}. Доступ потеряет ${recipient(account)}. ${revokeInvites}`}
                     >
+                      <p className="office-pre-wrap">
+                        Заявка №{request.id} — {request.name}. Доступ потеряет{' '}
+                        {recipient(account)}. {revokeInvites}
+                      </p>
                       <Hidden fields={{ ...snapshot, operation: 'unlink' }} />
                       <Field
                         name="reason"
-                        label="Причина отвязки"
+                        label="Причина закрытия доступа"
+                        hint="Только для сотрудников"
                         required
                         maxLength={500}
                       />
@@ -132,7 +139,7 @@ export function RequestAccountPanel({
                 commandKey={randomUUID()}
                 requestContact={{ name: request.name, phone: request.phone }}
                 initialQuery={accountQuery}
-                suggestedAccount={matches.length === 1 ? matches[0] : undefined}
+                matches={matches}
               />
             </>
           )}
@@ -157,7 +164,10 @@ export function ReviewInvitationPanel({
   return (
     <>
       {request.status === 'completed' && (
-        <Panel title="Приглашение оставить отзыв" id="review-invitation">
+        <Panel
+          title={data.review ? 'Отзыв клиента' : 'Приглашение оставить отзыв'}
+          id="review-invitation"
+        >
           {data.review ? (
             <Link
               className="office-text-link"

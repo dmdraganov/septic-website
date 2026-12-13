@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { ChevronRight, ClipboardPlus, Phone } from 'lucide-react';
 import { addDays, dayStart, firstDayOfWeek } from '../../domain/office-date';
 import {
+  upcomingCalls,
   defaultDashboardDays,
   officeDashboard,
   officeDashboardResources,
@@ -30,7 +31,9 @@ import { type Search } from '@/shared/domain/office-search';
 import { closeReasons } from '../../domain/office-request';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeDateField } from './OfficeDateField';
+import styles from './OfficeDashboard.module.css';
 import { OfficeDashboardTasks } from './OfficeDashboardTasks';
+import { OfficeListReturn } from './OfficeListReturn';
 import { OfficeChart, type ChartRow } from './OfficeChart';
 import {
   calendarDate,
@@ -53,12 +56,6 @@ export function OfficeDashboard({
     <DashboardContent
       search={search}
       resources={loadDashboardResources(search, actorId)}
-      tasks={
-        <OfficeDashboardTasks
-          actorId={actorId}
-          back={officeHref('/admin', search)}
-        />
-      }
     />
   );
 }
@@ -111,11 +108,9 @@ function periodLabel(start: string, end: string, includeYear = false) {
 export function DashboardContent({
   search,
   resources,
-  tasks,
 }: {
   search: Search;
   resources: ReturnType<typeof loadDashboardResources>;
-  tasks?: ReactNode;
 }) {
   const { today, from, until, dateError, grouped } = resources;
   const cohorts = {
@@ -123,6 +118,11 @@ export function DashboardContent({
     assignee: search.assignee,
     source: search.source,
   };
+  const back = officeHref('/admin', {
+    ...cohorts,
+    from: search.from,
+    to: search.to,
+  });
   const analyticsKey = officeHref('/admin', { ...cohorts, from, to: until });
   const empty: DashboardData = {
     today,
@@ -130,7 +130,6 @@ export function DashboardContent({
     until,
     dateError,
     grouped,
-    counts: null,
     arrivals: null,
     contacts: null,
     purchases: null,
@@ -173,47 +172,77 @@ export function DashboardContent({
         title="Сегодня"
         description={fullDay.format(dayStart(today)) + ' (МСК)'}
         action={
-          <Link className="action-button" href="/admin/requests/new">
+          <Link
+            className="action-button"
+            href={officeHref('/admin/requests/new', { back })}
+          >
             <ClipboardPlus size={19} aria-hidden />
             Новая заявка
           </Link>
         }
       />
-      <Panel title="Требуют внимания" className="office-attention">
-        <ul className="office-task-list" aria-label="Очереди задач">
+      <Panel
+        title="Требуют внимания"
+        action={
+          <Link
+            href={officeHref('/admin/requests', {
+              ...upcomingCalls,
+              contactPeriod: 'today',
+            })}
+          >
+            Все мои на сегодня
+          </Link>
+        }
+      >
+        <AsyncRegion
+          value={resources.counts}
+          fallback={null}
+          label={null}
+          errorFallback={null}
+        >
+          {() => <OfficeListReturn path="/admin" />}
+        </AsyncRegion>
+        <div className={styles.queues}>
           {workQueues.map(({ key, title, href }) => (
-            <li key={key}>
-              <Link href={href}>
-                <span>{title}</span>
-                <AsyncRegion
-                  value={resources.counts}
-                  fallback={
-                    <span className="office-task-count">
-                      <OfficeCountSkeleton />
-                    </span>
-                  }
-                  errorFallback={unavailableQueueCount}
-                  label={null}
-                >
-                  {(counts) =>
-                    counts ? (
-                      <span
-                        className="office-task-count"
-                        data-active={counts[key] > 0}
-                      >
-                        {counts[key]}
-                      </span>
-                    ) : (
-                      unavailableQueueCount
-                    )
-                  }
-                </AsyncRegion>
-                <ChevronRight size={16} aria-hidden />
-              </Link>
-            </li>
+            <section key={key} className={styles.queue}>
+              <h3>
+                <Link href={href} className={styles.queueLink}>
+                  <span>{title}</span>
+                  <AsyncRegion
+                    value={resources.counts}
+                    fallback={<OfficeCountSkeleton />}
+                    errorFallback={unavailableQueueCount}
+                    label={null}
+                  >
+                    {(counts) => {
+                      const count = counts[key];
+                      return count === null ? (
+                        unavailableQueueCount
+                      ) : (
+                        <span
+                          className="office-task-count"
+                          data-active={count > 0}
+                        >
+                          {count}
+                        </span>
+                      );
+                    }}
+                  </AsyncRegion>
+                  <ChevronRight size={16} aria-hidden />
+                </Link>
+              </h3>
+              <AsyncRegion
+                value={resources.counts}
+                fallback={null}
+                label={null}
+              >
+                {(tasks) => (
+                  <OfficeDashboardTasks tasks={tasks} view={key} back={back} />
+                )}
+              </AsyncRegion>
+            </section>
           ))}
-        </ul>
-        {tasks}
+        </div>
       </Panel>
       <section className="office-analytics" aria-labelledby="analytics-heading">
         <div className="office-analytics-heading">
@@ -366,15 +395,12 @@ export function DashboardContent({
     </>
   );
 }
-type DashboardData = Awaited<ReturnType<typeof officeDashboard>>;
+type DashboardData = Omit<
+  Awaited<ReturnType<typeof officeDashboard>>,
+  'counts'
+>;
 type ResourceKey =
-  | 'counts'
-  | 'arrivals'
-  | 'contacts'
-  | 'purchases'
-  | 'reasons'
-  | 'staff'
-  | 'topics';
+  'arrivals' | 'contacts' | 'purchases' | 'reasons' | 'staff' | 'topics';
 type ResolvedResources = Partial<DashboardData> & {
   staff?: Awaited<ReturnType<typeof staffDirectory>> | null;
   topics?: Awaited<ReturnType<typeof requestTopics>> | null;
@@ -537,11 +563,11 @@ function dashboardSlots({
           {data.contacts === null ? (
             <p role="alert">Не удалось загрузить данные.</p>
           ) : data.contacts.median == null ? (
-            <p>Нет зарегистрированных попыток</p>
+            <p>Медиана пока не рассчитана</p>
           ) : (
             <>
               <strong>{duration(data.contacts.median)}</strong>
-              <p>Медиана по заявкам с попыткой контакта</p>
+              <p>Медиана от поступления заявки до первой попытки связи</p>
             </>
           )}
         </div>
@@ -556,25 +582,25 @@ function dashboardSlots({
                   view: 'contacted',
                 })}
               >
-                С попыткой контакта
+                По {data.contacts.contacted}{' '}
+                {new Intl.PluralRules('ru').select(data.contacts.contacted) ===
+                'one'
+                  ? 'заявке'
+                  : 'заявкам'}{' '}
+                с попыткой связи
               </Link>
             )}
-            {data.contacts.uncontacted > 0 ? (
-              <Link
-                href={officeHref('/admin/requests', {
-                  ...cohorts,
-                  from,
-                  to: until,
-                  view: 'uncontacted',
-                })}
-              >
-                Без попытки контакта ({data.contacts.uncontacted})
-              </Link>
-            ) : (
-              data.contacts.median != null && (
-                <span>Без попытки контакта: 0</span>
-              )
-            )}
+            <Link
+              className={styles.uncontacted}
+              href={officeHref('/admin/requests', {
+                ...cohorts,
+                from,
+                to: until,
+                view: 'uncontacted',
+              })}
+            >
+              Без попытки: {data.contacts.uncontacted}
+            </Link>
           </div>
         )}
       </>
@@ -669,14 +695,19 @@ const workQueues = [
     href: '/admin/requests?view=overdue',
   },
   {
+    title: 'Мои предстоящие звонки сегодня',
+    key: 'upcoming',
+    href: officeHref('/admin/requests', upcomingCalls),
+  },
+  {
     title: requestQueueLabels.unassigned,
     key: 'unassigned',
-    href: '/admin/requests?view=unassigned',
+    href: '/admin/requests?view=unassigned&sort=oldest',
   },
   {
     title: 'Отзывы на модерации',
     key: 'reviews',
-    href: '/admin/reviews?moderation=new',
+    href: '/admin/reviews?moderation=new&sort=oldest',
   },
 ] as const;
 

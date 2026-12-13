@@ -1,14 +1,22 @@
 .header,
 .footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
 
-.header {
-  flex-wrap: wrap;
+.headerPager {
+  display: flex;
+  margin-inline-start: auto;
+  gap: 1rem;
+}
+.headerPager a {
+  align-content: center;
+  min-height: 2.75rem;
+  font-weight: 700;
 }
 
 .footer {
@@ -26,8 +34,6 @@
 
 @container office-content (width < 52rem) {
   .headerPager {
-    display: flex;
-    flex-basis: 100%;
-    justify-content: flex-end;
+    display: none;
   }
 }

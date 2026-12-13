@@ -293,6 +293,29 @@
     display: none;
   }
 }
+@container office-content (width >= 60rem) {
+  .office-filter-bar[data-sort-in-table='requests'] .office-filter-sort-form {
+    display: none;
+  }
+}
+@container office-content (width < 37.5rem) {
+  .office-filter-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .office-filter-sort-form {
+    flex: 1 1 9rem;
+  }
+  .office .office-filter-trigger {
+    padding-inline: 0.625rem;
+  }
+  .office-filter-sort svg:first-of-type {
+    display: none;
+  }
+  .office-filter-sort select {
+    padding-inline-start: 0.5rem;
+  }
+}
 
 @container office-content (width < 30rem) {
   .office-filter-bar .office-filters .action-field {

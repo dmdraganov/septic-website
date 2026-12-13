@@ -6,7 +6,6 @@ import {
   useOptimistic,
   useRef,
   useState,
-  useTransition,
   type PointerEvent,
 } from 'react';
 import Image from 'next/image';
@@ -19,6 +18,7 @@ import {
   HiddenFields,
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeProductForm } from './OfficeProductForm';
+import { useGalleryTransition } from './OfficeProductChanges';
 import type {
   FormAction,
   FormActionResult,
@@ -63,7 +63,7 @@ export function OfficeProductGallery({
     version: number;
   } | null>(null);
   const [editingPath, setEditingPath] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useGalleryTransition();
   const [ordered, setOrdered] = useOptimistic(images);
   const [result, setResult] = useState<
     FormActionResult & { photoPath?: string }
@@ -139,10 +139,12 @@ export function OfficeProductGallery({
       if (to !== undefined) data.set('to', String(to));
       try {
         const response = await action(data);
+        if (response.error) router.refresh();
         if (!response.error && to === undefined)
           focusAfterRemoval.current = { path: images[index].path, index };
         setResult(response);
       } catch {
+        router.refresh();
         setResult({
           error: 'Связь прервалась. Повторите попытку.',
           reload: true,
@@ -236,7 +238,7 @@ export function OfficeProductGallery({
                   <span>Фото недоступно</span>
                 )}
                 {index === 0 && (
-                  <span className="office-gallery-cover">Обложка</span>
+                  <span className="office-gallery-cover">1 — обложка</span>
                 )}
                 {multiple && (
                   <span
@@ -330,16 +332,16 @@ export function OfficeProductGallery({
           {result.error}
         </p>
       )}
-      {result.reload && (
+      {result.error && (
         <button
           type="button"
           className="action-button action-secondary office-gallery-reload"
           onClick={() => {
             setResult({});
-            router.refresh();
+            start(() => router.refresh());
           }}
         >
-          Обновить галерею
+          Повторить загрузку галереи
         </button>
       )}
       <Modal

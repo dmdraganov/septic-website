@@ -1,13 +1,22 @@
-.content {
-  padding-block-end: var(--product-purchase-space, 0px);
+.note {
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--border);
 }
 
-.card {
-  padding-block: 1.5rem 3rem;
+.content .card {
+  align-items: start;
+  padding-block-end: 3rem;
+  margin-block-start: 1.5rem;
 }
 
-.card > article {
-  max-width: 24rem;
+.card > article + div {
+  grid-column: 2 / -1;
+}
+
+@media (width < 43rem) {
+  .card > article + div {
+    grid-column: 1 / -1;
+  }
 }
 
 .content :is(:global(.button), :global(.text-button))[aria-disabled='true'] {

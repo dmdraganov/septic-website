@@ -21,6 +21,7 @@ const dayText = z.string().max(32);
 const searchFields = z
   .object({
     q: z.string().max(100),
+    exactPhone: z.string().regex(/^\+7\d{10}$/),
     sort: z.enum([
       '',
       'newest',
@@ -47,7 +48,7 @@ const searchFields = z
     to: dayText,
     closedFrom: dayText,
     closedTo: dayText,
-    contactPeriod: z.enum(['', 'today']),
+    contactPeriod: z.enum(['', 'today', 'upcoming-today']),
     back: z.string().max(4096),
     operation: z.string().max(60),
     auditEntity: z.enum(['', ...Object.keys(auditEntities)]),
@@ -81,7 +82,7 @@ const searchFields = z
     catalogResult: z.enum(['published', 'archive-saved', 'draft-saved']),
     documentResult: z.enum(['saved', 'published', 'restored', 'deleted']),
     roleChanged: z.literal('1'),
-    accessRole: z.enum(['', 'staff', 'admin', 'manager', 'user']),
+    accessRole: z.enum(['', 'staff', 'all', 'admin', 'manager', 'user']),
     withOpenRequests: z.enum(['', 'yes']),
   })
   .partial();

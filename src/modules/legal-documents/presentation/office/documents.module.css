@@ -1,0 +1,115 @@
+.overview,
+.history,
+.diff {
+  min-width: 0;
+  container-type: inline-size;
+}
+.overview,
+.reading.reading {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 1.5rem;
+  padding: 1.25rem;
+  align-items: center;
+}
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+.row h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.actions {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.actions summary,
+.comparison summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 2.75rem;
+}
+.choices {
+  display: grid;
+  max-height: 16rem;
+  overflow: auto;
+}
+.history :global(.office-heading-row) {
+  align-items: flex-start;
+}
+.history h1 {
+  overflow-wrap: normal;
+}
+@container (width < 64rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .history :global(.office-heading-row) {
+    flex-direction: column;
+  }
+}
+.reading.reading {
+  margin: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+.reading > div {
+  max-width: 74ch;
+  margin-inline: auto;
+}
+.comparison {
+  min-width: 0;
+  scroll-margin-top: 6rem;
+}
+.comparison summary {
+  padding-block: 0.625rem;
+  color: var(--primary);
+}
+.diff {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.diff > ol,
+.diff > ol > li,
+.pair,
+.pair > section {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.diff > ol > li {
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.pair > section {
+  background: var(--surface-muted);
+  padding: 0.875rem;
+  border-radius: var(--radius-control);
+}
+.pair > section:first-child[data-changed='true'] {
+  background: var(--danger-bg);
+}
+.pair > section:last-child[data-changed='true'] {
+  background: var(--success-bg);
+}
+.pair pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.destination {
+  font-family: monospace;
+}
+@container (width >= 40rem) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

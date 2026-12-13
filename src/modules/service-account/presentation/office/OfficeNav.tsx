@@ -110,7 +110,9 @@ export function OfficeNav({
   const [menuPage, setMenuPage] = useState<string | null>(null);
   const menu = menuPage === pathname;
   const [width, setWidth] = useState(defaultWidth);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, updateCollapsed] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [hideHeader, setHideHeader] = useState(false);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -128,6 +130,54 @@ export function OfficeNav({
   const sidebarAction = sidebarCollapsed
     ? 'Развернуть боковую панель'
     : 'Свернуть боковую панель';
+
+  function setCollapsed(value: boolean) {
+    updateCollapsed(value);
+    try {
+      localStorage.setItem(
+        compact ? 'office:compact' : 'office:wide',
+        String(value)
+      );
+    } catch {
+      // Storage can be disabled; keep the choice for this visit.
+    }
+  }
+
+  useEffect(() => {
+    const tablet = matchMedia('(48rem <= width <= 64rem)');
+    function syncLayout() {
+      setCompact(tablet.matches);
+      let saved = null;
+      try {
+        saved = localStorage.getItem(
+          tablet.matches ? 'office:compact' : 'office:wide'
+        );
+      } catch {
+        // Use the layout default.
+      }
+      updateCollapsed(saved === null ? tablet.matches : saved === 'true');
+    }
+    const frame = requestAnimationFrame(syncLayout);
+    tablet.addEventListener('change', syncLayout);
+    return () => {
+      cancelAnimationFrame(frame);
+      tablet.removeEventListener('change', syncLayout);
+    };
+  }, []);
+
+  useEffect(() => {
+    let last = window.scrollY;
+    const mobile = matchMedia('(width < 48rem)');
+    function scroll() {
+      const current = window.scrollY;
+      if (mobile.matches && (Math.abs(current - last) > 4 || current < 60)) {
+        setHideHeader(current > 60 && current > last);
+        last = current;
+      }
+    }
+    window.addEventListener('scroll', scroll, { passive: true });
+    return () => window.removeEventListener('scroll', scroll);
+  }, []);
 
   useEffect(() => {
     if (focusDestination.current === pathname) {
@@ -248,6 +298,15 @@ export function OfficeNav({
         id="office-sidebar"
         className="office-sidebar"
         data-collapsed={sidebarCollapsed}
+        data-hidden={hideHeader}
+        onKeyDown={(event) => {
+          if (compact && !collapsed && event.key === 'Escape') {
+            setCollapsed(true);
+            event.currentTarget
+              .querySelector<HTMLButtonElement>('.office-sidebar-toggle')
+              ?.focus();
+          }
+        }}
       >
         <div className="office-sidebar-frame">
           <div className="office-brand">
@@ -329,6 +388,7 @@ export function OfficeNav({
       <Modal
         id="office-mobile-menu"
         open={menu}
+        returnFocusRef={menuToggle}
         onClose={() => setMenuPage(null)}
         title="Меню рабочей панели"
         className="office-menu-dialog"

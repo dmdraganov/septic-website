@@ -24,6 +24,7 @@ import {
   Status,
 } from '@/modules/service-account/presentation/office/office-ui';
 import styles from './office-catalog.module.css';
+import { formatProductDischarge } from '../ui/lib/format';
 
 export function OfficeCatalog({
   search: { draftDeleted, ...input },
@@ -34,12 +35,7 @@ export function OfficeCatalog({
     input.publication === 'draft'
       ? { ...input, publication: undefined, draft: input.draft || 'yes' }
       : input;
-  const catalogColumns = [
-    'Модель',
-    'Последняя опубликованная цена',
-    'Публикация',
-    'Черновик',
-  ];
+  const catalogColumns = ['Модель', 'Цена', 'Публикация'];
 
   const path = '/admin/catalog';
   const sorting = officeTableSort(path, search, [
@@ -56,13 +52,13 @@ export function OfficeCatalog({
       direction: 'descending',
     },
     {
-      column: 'Последняя опубликованная цена',
+      column: 'Цена',
       value: 'price-asc',
       label: 'Сначала дешевле',
       direction: 'ascending',
     },
     {
-      column: 'Последняя опубликованная цена',
+      column: 'Цена',
       value: 'price-desc',
       label: 'Сначала дороже',
       direction: 'descending',
@@ -70,7 +66,7 @@ export function OfficeCatalog({
   ]);
   const table = {
     columns: catalogColumns,
-    columnWidths: [27, 23, 30, 20],
+    columnWidths: [46, 26, 28],
     sortColumns: sorting.columns,
     numericColumns: [1],
   };
@@ -126,7 +122,7 @@ export function OfficeCatalog({
             name="q"
             label="Поиск модели"
             initial={search.q}
-            placeholder="ТАНОС 5"
+            placeholder="Найти модель…"
           />
         }
         sort={sorting.options}
@@ -189,44 +185,76 @@ export function OfficeCatalog({
                 {list.rows.length ? (
                   <DataTable
                     {...table}
-                    rows={list.rows.map(({ product, draft, draftName }) => {
-                      const published =
-                        product.publishedAt && !product.deletedAt;
-                      return {
-                        key: product.id,
-                        cells: [
-                          <div key="name">
-                            <Link
-                              className="office-record-link"
-                              href={officeHref(path + '/' + product.id, {
-                                back: officeHref(path, search),
-                              })}
+                    rows={list.rows.map(
+                      ({ product, draft, displayName, displayDischarge }) => {
+                        const published =
+                          product.publishedAt && !product.deletedAt;
+                        return {
+                          key: product.id,
+                          id: `product-${product.id}`,
+                          cells: [
+                            <div key="name">
+                              <Link
+                                className="office-record-link"
+                                href={officeHref(path + '/' + product.id, {
+                                  back:
+                                    officeHref(path, search) +
+                                    `#product-${product.id}`,
+                                })}
+                              >
+                                {displayName}
+                              </Link>
+                              <small>
+                                {formatProductDischarge({
+                                  dischargeType: displayDischarge,
+                                })}{' '}
+                                отвод
+                              </small>
+                              {product.publishedAt &&
+                                displayName !== product.name && (
+                                  <small>
+                                    {published ? 'На сайте' : 'В архиве'}:{' '}
+                                    {product.name}
+                                  </small>
+                                )}
+                              {(draft ||
+                                (published && product.recommended)) && (
+                                <div className={styles.publicationTags}>
+                                  {draft && <Status>Есть черновик</Status>}
+                                  {published && product.recommended && (
+                                    <Status>На главной</Status>
+                                  )}
+                                </div>
+                              )}
+                            </div>,
+                            <div key="price" className={styles.price}>
+                              {product.publishedAt ? (
+                                <>
+                                  <small>
+                                    {published
+                                      ? 'Цена на сайте'
+                                      : 'Последняя цена'}
+                                  </small>
+                                  {money.format(Number(product.price))}
+                                </>
+                              ) : (
+                                'Не публиковалась'
+                              )}
+                            </div>,
+                            <Status
+                              key="status"
+                              tone={published ? 'good' : 'neutral'}
                             >
-                              {product.name}
-                            </Link>
-                            {draftName && draftName !== product.name && (
-                              <small>Черновик: {draftName}</small>
-                            )}
-                          </div>,
-                          product.publishedAt
-                            ? money.format(Number(product.price))
-                            : 'Пока нет',
-                          <div key="status" className={styles.publicationTags}>
-                            <Status tone={published ? 'good' : 'neutral'}>
                               {product.deletedAt
                                 ? 'Архив'
                                 : published
                                   ? 'Опубликована'
                                   : 'Не опубликована'}
-                            </Status>
-                            {published && product.recommended && (
-                              <Status>На главной</Status>
-                            )}
-                          </div>,
-                          draft ? 'Есть изменения' : 'Нет',
-                        ],
-                      };
-                    })}
+                            </Status>,
+                          ],
+                        };
+                      }
+                    )}
                   />
                 ) : (
                   <Empty>

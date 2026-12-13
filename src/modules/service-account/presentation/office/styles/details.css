@@ -6,9 +6,9 @@
 .office-content:has(.office-request-overview, #client-requests)
   .office-panel-heading
   > h2 {
-  font-size: 1.5rem;
-  line-height: 2rem;
-  font-weight: 600;
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 @media (width < 64rem) {
@@ -19,12 +19,6 @@
 @media (width < 48rem) {
   .office-content:has(.office-request-overview, #client-requests) {
     --office-content-gutter: 1rem;
-  }
-  .office-content:has(.office-request-overview, #client-requests)
-    .office-panel-heading
-    > h2 {
-    font-size: 1.375rem;
-    line-height: 1.875rem;
   }
 }
 .office-record-title {
@@ -251,25 +245,12 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-.office-disclosure summary {
-  display: flex;
-  align-items: center;
+.office-disclosure > summary {
   justify-content: space-between;
   gap: 0.75rem;
-  cursor: pointer;
-  min-height: 2.75rem;
   color: var(--primary);
   font-weight: 750;
   scroll-margin-block: 1rem;
-}
-.office-disclosure summary::-webkit-details-marker {
-  display: none;
-}
-.office-disclosure summary > svg {
-  flex: none;
-}
-.office-disclosure[open] summary > svg {
-  rotate: 90deg;
 }
 .office-disclosure > div {
   display: grid;

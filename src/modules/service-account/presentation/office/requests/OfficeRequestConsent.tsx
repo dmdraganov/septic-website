@@ -1,4 +1,6 @@
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import styles from './request-consent.module.css';
 import { getRequestConsentDocument } from '@/modules/legal-documents/application/read-legal-documents';
 import { LegalDocumentContent } from '@/modules/legal-documents/presentation/widgets/LegalDocumentContent';
 import documentStyles from '@/modules/legal-documents/presentation/styles/document.module.css';
@@ -13,6 +15,9 @@ export function OfficeRequestConsent({
   id: number;
   back?: string;
 }) {
+  const href =
+    officeHref('/admin/requests/' + id, { back }) + '#request-message';
+  const label = `К заявке №${id}`;
   const document = getRequestConsentDocument(id).then((result) => {
     if (!result) notFound();
     return result;
@@ -28,16 +33,13 @@ export function OfficeRequestConsent({
             fallback={null}
             errorFallback={null}
           >
-            {({ id }) => 'Редакция №' + id}
+            {({ id: version }) => `Заявка №${id} · Редакция №${version}`}
           </AsyncRegion>
         }
-        back={{
-          href: officeHref('/admin/requests/' + id, { back }),
-          label: 'К заявке',
-        }}
+        back={{ href, label }}
       />
       <article
-        className={`office-document-preview ${documentStyles.page}`}
+        className={`office-document-preview ${documentStyles.page} ${styles.document}`}
         data-legal-document
       >
         <AsyncRegion value={document} fallback={<LinesSkeleton lines={6} />}>
@@ -50,6 +52,9 @@ export function OfficeRequestConsent({
           )}
         </AsyncRegion>
       </article>
+      <Link href={href} className="office-back">
+        {label}
+      </Link>
     </>
   );
 }

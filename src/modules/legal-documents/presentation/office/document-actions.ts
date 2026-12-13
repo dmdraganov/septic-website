@@ -35,6 +35,7 @@ export async function saveDocumentEdit(
     });
     const listPath = documentListPath(kind);
     const editorPath = listPath + '/' + saved.id;
+    revalidatePath('/admin/documents');
     revalidatePath(listPath);
     revalidatePath(editorPath);
     revalidatePath(editorPath + '/preview');
@@ -67,9 +68,12 @@ export async function deleteDocumentDraft(
     await deleteOfficeDocumentDraft(actor, kind, id, text);
     const listPath = documentListPath(kind);
     const editorPath = listPath + '/' + id;
+    revalidatePath('/admin/documents');
     revalidatePath(listPath);
     revalidatePath(editorPath);
     revalidatePath(editorPath + '/preview');
+    if (back === '/admin/documents')
+      return { href: '/admin/documents?documentResult=deleted' };
     const returnHref = officeReturnHref(back, [listPath]) ?? listPath;
     const query = returnHref.split('#')[0].split('?')[1];
     const params = new URLSearchParams(query);
@@ -101,6 +105,10 @@ export async function publishDocument(
       currentId
     );
     revalidatePath(legalDocuments[kind].href);
+    revalidatePath('/admin/documents');
+    revalidatePath(documentListPath(kind));
+    revalidatePath(documentListPath(kind) + '/' + id);
+    revalidatePath(documentListPath(kind) + '/' + id + '/preview');
     return {
       href: officeHref(documentListPath(kind) + '/' + document.id, {
         documentResult: restore ? 'restored' : 'published',
@@ -109,6 +117,13 @@ export async function publishDocument(
       }),
     };
   } catch (error) {
-    return officeActionFailure(error);
+    const result = officeActionFailure(error);
+    return result.reload && !restore
+      ? {
+          ...result,
+          error:
+            'Версия изменилась. Откройте актуальный предпросмотр и проверьте изменения.',
+        }
+      : result;
   }
 }

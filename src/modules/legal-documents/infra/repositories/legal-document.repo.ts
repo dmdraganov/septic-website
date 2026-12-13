@@ -7,6 +7,7 @@ import {
   isNotNull,
   isNull,
   ne,
+  or,
   sql,
 } from 'drizzle-orm';
 import type { DbClient } from '@/shared/infra/db/db';
@@ -64,11 +65,26 @@ export class LegalDocumentRepository {
     return [desc(this.table.publishedAt), desc(this.table.id)];
   }
 
-  listRevisionOptions() {
+  private currentIdQuery() {
+    const table = this.table;
+    return this.client
+      .select({ id: table.id })
+      .from(table)
+      .where(isNotNull(table.publishedAt))
+      .orderBy(...this.latestPublicationOrder())
+      .limit(1);
+  }
+
+  listRevisionOptions(summaryOnly = false) {
     const table = this.table;
     return this.client
       .select({ id: table.id, publishedAt: table.publishedAt })
       .from(table)
+      .where(
+        summaryOnly
+          ? or(isNull(table.publishedAt), eq(table.id, this.currentIdQuery()))
+          : undefined
+      )
       .orderBy(...this.latestPublicationOrder());
   }
 
@@ -117,12 +133,7 @@ export class LegalDocumentRepository {
 
   async findOfficeRevision(id: number, restoredFromId?: number) {
     const table = this.table;
-    const current = this.client
-      .select({ id: table.id })
-      .from(table)
-      .where(isNotNull(table.publishedAt))
-      .orderBy(...this.latestPublicationOrder())
-      .limit(1);
+    const current = this.currentIdQuery();
     const restoredFrom =
       restoredFromId && restoredFromId !== id
         ? this.client
@@ -136,11 +147,13 @@ export class LegalDocumentRepository {
       .select({
         id: table.id,
         text: table.text,
+        publisher: usersTable.name,
         publishedAt: table.publishedAt,
         currentId: sql<number | null>`${current}`,
         restoredFromId: sql<number | null>`${restoredFrom}`,
       })
       .from(table)
+      .leftJoin(usersTable, eq(table.publisherId, usersTable.id))
       .where(eq(table.id, id));
     return revision;
   }

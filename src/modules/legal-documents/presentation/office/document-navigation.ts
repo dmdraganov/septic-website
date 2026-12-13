@@ -6,5 +6,9 @@ export function documentListPath(kind: LegalDocumentKind) {
 }
 
 export function officeDocumentBack(kind: LegalDocumentKind, back?: string) {
-  return officeReturnHref(back, ['/admin/audit', documentListPath(kind)]);
+  return officeReturnHref(back, [
+    '/admin/audit',
+    '/admin/documents',
+    documentListPath(kind),
+  ]);
 }

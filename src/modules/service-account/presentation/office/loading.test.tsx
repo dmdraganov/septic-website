@@ -29,6 +29,8 @@ after(() => {
 });
 
 type NodeProps = {
+  action?: ReactNode;
+  href?: string;
   children?: ReactNode;
   title?: string;
   fallback?: ReactNode;
@@ -114,7 +116,13 @@ test('dashboard exposes real headings and queue labels before any data resolves'
     staff: never,
     topics: never,
   };
-  const elements = descendants(DashboardContent({ search: {}, resources }));
+  const search = {
+    from: resources.from,
+    to: resources.until,
+    source: 'phone',
+    back: '/admin/requests',
+  };
+  const elements = descendants(DashboardContent({ search, resources }));
   const titles = elements.map((node) => node.props.title).filter(Boolean);
   for (const title of [
     'Сегодня',
@@ -127,9 +135,76 @@ test('dashboard exposes real headings and queue labels before any data resolves'
   const labels = elements
     .filter((node) => node.type === 'span')
     .map((node) => node.props.children);
-  assert.ok(labels.includes('Просрочен контакт'));
-  assert.ok(labels.includes('Без ответственного'));
+  assert.deepEqual(labels, [
+    'Просрочен контакт',
+    'Мои предстоящие звонки сегодня',
+    'Без ответственного',
+    'Отзывы на модерации',
+  ]);
+  const actions = elements.flatMap((node) => descendants(node.props.action));
+  const hrefs = [...actions, ...elements].map((node) => node.props.href);
+  for (const period of ['today', 'upcoming-today']) {
+    assert.ok(
+      hrefs.includes(
+        `/admin/requests?view=mine&contactPeriod=${period}&sort=contact-asc`
+      )
+    );
+  }
+  const create = hrefs.find((href) => href?.startsWith('/admin/requests/new?'));
+  assert.ok(create);
+  const { manualRequestContext } = await import('./requests/manual-request');
+  const { back } = manualRequestContext(
+    Object.fromEntries(new URL(create, 'https://office.test').searchParams)
+  );
+  assert.equal(back, '/admin?source=phone&from=2026-10-21&to=2026-11-19');
   assert.ok(elements.some((node) => node.type === 'h3'));
+});
+
+test('dashboard call shows a Moscow deadline, lateness and anchored return', async () => {
+  const { OfficeDashboardTasks } = await import('./OfficeDashboardTasks');
+  const html = renderToStaticMarkup(
+    <OfficeDashboardTasks
+      back="/admin?source=phone"
+      view="overdue"
+      tasks={{
+        actorId: 1,
+        now: new Date('2026-12-31T07:00:00Z'),
+        overdue: 1,
+        upcoming: 0,
+        unassigned: 0,
+        reviews: 0,
+        previews: {
+          overdue: [
+            {
+              id: 8,
+              name: 'Анна',
+              phone: '+79991234567',
+              locality: 'Истра',
+              address: 'Луговая, 1',
+              topic: 'Покупка',
+              status: 'in_progress',
+              nextContactAt: new Date('2026-12-31T06:59:00Z'),
+              revision: 1,
+              assignee: 'Мария',
+              assigneeEmail: 'manager@example.test',
+              total: 1,
+            },
+          ],
+          upcoming: [],
+          unassigned: [],
+          reviews: [],
+        },
+      }}
+    />
+  );
+  assert.match(html, /09:59 МСК · Просрочка: 1 мин/);
+  assert.match(html, /Ответственный — Мария/);
+  assert.match(html, /Истра, Луговая, 1/);
+  assert.match(html, /href="tel:\+79991234567">Позвонить/);
+  assert.match(
+    html,
+    /%23today-task-overdue-8&amp;focus=contact#request-contact/
+  );
 });
 
 test('the arrival chart resolves while the reasons chart is still pending', async () => {
@@ -224,9 +299,9 @@ test(
     for (const label of [
       '<small>Следующий контакт, МСК</small>',
       '<h2>Доступ клиента к заявке</h2>',
-      '<dt>Электронная почта</dt>',
-      '<h2>Открытые заявки</h2>',
-      '<h2>Карточка модели</h2>',
+      'Аккаунт №123',
+      '<h2>Заявки</h2>',
+      '<h2>Основные данные</h2>',
     ]) {
       assert.ok(html.includes(label), `${label} (HTML length: ${html.length})`);
     }

@@ -1,0 +1,85 @@
+.overview:global(.office-request-overview) {
+  gap: 0.75rem 1rem;
+  align-items: start;
+}
+.overview > a,
+.overview button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.overview a[href^='tel:'] {
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.detail > div {
+  align-content: start;
+  min-width: 0;
+}
+.detail [id]:target {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: var(--radius-card);
+}
+.detail :global(#request-estimate),
+.detail :global(#review-invitation) {
+  scroll-margin-block-start: 4.75rem;
+}
+.lastContact {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  border-inline-start: 0.25rem solid var(--primary);
+  background: var(--surface-muted);
+  min-width: 0;
+}
+.lastContact small {
+  color: var(--muted);
+}
+.main :global(#request-outcome):has(.recorded) {
+  order: -1;
+}
+.detail:has(:global(#request-message):target) nav a[href='#request-message'],
+.detail:has(:global(#request-outcome):target) nav a[href='#request-outcome'],
+.detail:has(:global(#request-history):target) nav a[href='#request-history'],
+.detail:has(:global(#request-estimate):target) nav a[href='#request-estimate'],
+.detail:has(:global(#request-account):target) nav a[href='#request-account'],
+.detail:has(:global(#review-invitation):target)
+  nav
+  a[href='#review-invitation'] {
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration-thickness: 0.16em;
+}
+@container office-content (width >= 56rem) {
+  .overview:global(.office-request-overview) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 13rem);
+  }
+  .main > :global(#request-message) {
+    order: -2;
+  }
+  .main > :global(#request-outcome):has(.recorded) {
+    order: -3;
+  }
+  .main :global(.office-note) fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container office-content (width < 56rem) {
+  .main > nav {
+    order: -2;
+  }
+  .lastContact {
+    order: -3;
+  }
+  .overview:global(.office-request-overview) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container office-content (width < 29rem) {
+  .overview:global(.office-request-overview) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.875rem;
+  }
+}

@@ -1,6 +1,6 @@
 import { closeReasons } from '../../../domain/office-request';
 import { requestLabels, sources } from '../labels';
-import { Status, when } from '../office-ui';
+import { datetimeField, Status, when } from '../office-ui';
 
 const requestTones = {
   new: 'attention',
@@ -68,8 +68,13 @@ export function ContactDeadline({
   if (!date) return 'Не запланирован';
   const minutes = (now.getTime() - date.getTime()) / 60_000;
   const unit = overdueUnits.find((unit) => minutes >= unit.minutes);
+  const local = datetimeField(date);
+  const today = local.slice(0, 10) === datetimeField(now).slice(0, 10);
   return (
     <div className="office-deadline">
+      <time dateTime={date.toISOString()} title={when.format(date) + ' МСК'}>
+        {today ? `Сегодня, ${local.slice(11)}` : when.format(date)}
+      </time>
       {active && minutes > 0 && (
         <Status tone="attention">
           {unit
@@ -78,7 +83,6 @@ export function ContactDeadline({
             : 'Просрочено менее минуты назад'}
         </Status>
       )}
-      <time dateTime={date.toISOString()}>{when.format(date)}</time>
     </div>
   );
 }

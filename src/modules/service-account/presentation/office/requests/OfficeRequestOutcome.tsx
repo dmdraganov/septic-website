@@ -6,7 +6,7 @@ import {
 } from '@/shared/presentation/components/forms/ActionForm';
 import { OfficeDateField } from '../OfficeDateField';
 import { OfficeForm } from '../OfficeForm';
-import { money, Panel } from '../office-ui';
+import { Panel } from '../office-ui';
 import { OfficeActionDialog } from '../OfficeActionDialog';
 import { blank, reasonOptions } from './office-request-ui';
 import {
@@ -14,7 +14,6 @@ import {
   correctRequestOutcome,
   finishRequest,
   reopenRequest,
-  saveRequestEstimate,
 } from './request-actions';
 import type {
   Products,
@@ -26,6 +25,48 @@ type RequestProps = {
   request: RequestDetailData['request'];
   snapshot: RequestSnapshot;
 };
+
+const clientOutcome = {
+  label: 'Итог для клиента',
+  hint: 'Этот текст будет виден в личном кабинете клиента, когда у него есть доступ к заявке',
+};
+const internalOutcome = {
+  label: 'Внутренний итог',
+  hint: 'Виден только сотрудникам',
+};
+
+export function RecordedOutcome({
+  request,
+  productName,
+}: Pick<RequestDetailData, 'request' | 'productName'>) {
+  const completed = request.status === 'completed';
+  const audience = completed ? clientOutcome : internalOutcome;
+  return (
+    <div className="office-stack">
+      {request.outcome && (
+        <div>
+          <strong>{audience.label}</strong>
+          <p className="office-pre-wrap">{request.outcome}</p>
+          <small className="office-muted">{audience.hint}</small>
+        </div>
+      )}
+      {!completed && request.clientClosureNote && (
+        <div>
+          <strong>Пояснение для клиента</strong>
+          <p className="office-pre-wrap">{request.clientClosureNote}</p>
+        </div>
+      )}
+      {productName && <p>Модель: {productName}</p>}
+      {request.closeReason && (
+        <p>
+          Причина закрытия:{' '}
+          {reasonOptions.find(({ value }) => value === request.closeReason)
+            ?.label ?? request.closeReason}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function RequestOutcomePanelFrame({
   children,
@@ -71,19 +112,7 @@ export function RequestOutcomePanelBody({
 
   return (
     <>
-      {request.outcome && <p>{request.outcome}</p>}
-      {request.clientClosureNote && (
-        <p>Пояснение для клиента: {request.clientClosureNote}</p>
-      )}
-      {productName && <p className="office-muted">Модель: {productName}</p>}
-      {request.closeReason && (
-        <p>
-          {
-            reasonOptions.find(({ value }) => value === request.closeReason)
-              ?.label
-          }
-        </p>
-      )}
+      {active && productName && <p>Модель: {productName}</p>}
       {active ? (
         <div className="action-row">
           <OfficeActionDialog
@@ -111,7 +140,7 @@ export function RequestOutcomePanelBody({
               )}
               <Field
                 name="outcome"
-                label="Итог обращения"
+                {...clientOutcome}
                 type="textarea"
                 required
                 maxLength={2000}
@@ -139,7 +168,7 @@ export function RequestOutcomePanelBody({
               />
               <Field
                 name="summary"
-                label="Внутренний комментарий"
+                {...internalOutcome}
                 type="textarea"
                 required
                 maxLength={2000}
@@ -177,7 +206,7 @@ export function RequestOutcomePanelBody({
                     initial={request.clientClosureNote}
                     type="textarea"
                     maxLength={500}
-                    hint="Очистите поле, чтобы убрать пояснение из личного кабинета."
+                    hint="Очистите поле, чтобы убрать пояснение из кабинета"
                   />
                 </>
               ) : (
@@ -198,7 +227,9 @@ export function RequestOutcomePanelBody({
               )}
               <Field
                 name="summary"
-                label="Исправленный итог"
+                {...(request.status === 'completed'
+                  ? clientOutcome
+                  : internalOutcome)}
                 initial={request.outcome}
                 type="textarea"
                 required
@@ -207,6 +238,7 @@ export function RequestOutcomePanelBody({
               <Field
                 name="reason"
                 label="Причина исправления"
+                hint="Только для сотрудников"
                 required
                 maxLength={500}
               />
@@ -235,63 +267,11 @@ export function ReopenRequestPanel({
         <Field
           name="reason"
           label="Причина исправления"
+          hint="Только для сотрудников"
           required
           maxLength={500}
         />
       </OfficeForm>
-    </Panel>
-  );
-}
-
-export function RequestEstimatePanel({ request, snapshot }: RequestProps) {
-  const amounts = [
-    {
-      name: 'equipment',
-      label: 'Оборудование',
-      value: request.estimateEquipment,
-    },
-    {
-      name: 'installation',
-      label: 'Монтаж',
-      value: request.estimateInstallation,
-    },
-    { name: 'extras', label: 'Допработы', value: request.estimateExtras },
-  ];
-  const empty = amounts.every(({ value }) => value == null);
-  return (
-    <Panel title="Смета">
-      {empty ? (
-        <p className="office-muted">Суммы пока не согласованы.</p>
-      ) : (
-        <dl className="office-definition">
-          {amounts.map(({ name, label, value }) => (
-            <div key={name}>
-              <dt>{label}</dt>
-              <dd>
-                {value == null ? 'Не согласовано' : money.format(Number(value))}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      <OfficeActionDialog title={empty ? 'Добавить суммы' : 'Изменить смету'}>
-        <OfficeForm
-          action={saveRequestEstimate}
-          submit="Сохранить смету"
-          protectChanges
-        >
-          <Hidden fields={{ ...snapshot, operation: 'estimate' }} />
-          {amounts.map(({ name, label, value }) => (
-            <Field
-              key={name}
-              name={name}
-              label={`${label}, ₽`}
-              inputMode="decimal"
-              initial={value}
-            />
-          ))}
-        </OfficeForm>
-      </OfficeActionDialog>
     </Panel>
   );
 }

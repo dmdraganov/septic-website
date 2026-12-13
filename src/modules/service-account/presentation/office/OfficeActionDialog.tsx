@@ -1,13 +1,21 @@
 'use client';
 
 import { Pencil } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import {
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Modal } from '@/shared/presentation/components/Modal';
 import {
   LeaveFormDialog,
   useHasUnsavedActionChanges,
 } from '@/shared/presentation/components/forms/ActionForm';
 import type { FormActionResult } from '@/shared/presentation/components/forms/form-action';
+import { ActionFeedback, panelFeedback } from './OfficeActionRegion';
 import { dialogForm } from './OfficeForm';
 import styles from './styles/action-dialog.module.css';
 
@@ -34,23 +42,61 @@ export function OfficeActionDialog({
   children: ReactNode;
 }) {
   const formId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const fromLink = useRef(initiallyOpen);
+  const saved = useRef(false);
   const [open, setOpen] = useState(initiallyOpen);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<string>();
+  const report = useContext(panelFeedback) ?? setMessage;
   const dirty = useHasUnsavedActionChanges(formId);
+
+  useEffect(() => {
+    const button = trigger.current;
+    const section = button?.closest('section');
+    return () => {
+      if (!saved.current || button?.isConnected || !section?.isConnected)
+        return;
+      if (document.activeElement !== document.body) return;
+      const heading =
+        section.querySelector<HTMLElement>('h2, h3') ??
+        document.querySelector<HTMLElement>('main h1');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    };
+  }, []);
+
+  function finish() {
+    setConfirming(false);
+    setOpen(false);
+    if (!fromLink.current) return;
+    fromLink.current = false;
+    const url = new URL(window.location.href);
+    const focus = url.searchParams.get('focus');
+    const anchor = id ?? trigger.current?.closest('section')?.id;
+    if (!focus || anchor !== `request-${focus}`) return;
+    url.searchParams.delete('focus', focus);
+    window.history.replaceState(null, '', url);
+  }
+
   function close() {
     if (document.getElementById(formId)?.getAttribute('aria-busy') === 'true')
       return;
     if (dirty) setConfirming(true);
-    else setOpen(false);
+    else finish();
   }
   function onSuccess(result: FormActionResult) {
-    setOpen(false);
-    setMessage(result.message);
+    finish();
+    if (result.href) return;
+    saved.current = true;
+    report(result.message ?? 'Изменения сохранены.');
   }
   return (
     <>
       <button
+        ref={trigger}
         id={id}
         type="button"
         aria-haspopup="dialog"
@@ -58,13 +104,15 @@ export function OfficeActionDialog({
         title={title}
         aria-label={variant === 'edit' ? title : undefined}
         onClick={() => {
-          setMessage(undefined);
+          saved.current = false;
+          report();
           setOpen(true);
         }}
       >
         {variant === 'edit' ? <Pencil size={18} aria-hidden /> : label}
       </button>
       <Modal
+        returnFocusRef={trigger}
         open={open}
         onClose={close}
         title={title}
@@ -81,18 +129,11 @@ export function OfficeActionDialog({
           navigation={{
             isConfirming: true,
             cancelNavigation: () => setConfirming(false),
-            confirmNavigation: () => {
-              setConfirming(false);
-              setOpen(false);
-            },
+            confirmNavigation: finish,
           }}
         />
       )}
-      {message && (
-        <span className={styles.feedback} role="status">
-          {message}
-        </span>
-      )}
+      <ActionFeedback message={message} />
     </>
   );
 }

@@ -100,6 +100,22 @@ type RequestActionProps = {
   initiallyOpen: boolean;
 };
 
+function RequestContext({ request }: Pick<RequestActionProps, 'request'>) {
+  return (
+    <p className="office-pre-wrap">
+      <strong>
+        Заявка №{request.id} · {request.name}
+      </strong>{' '}
+      · {request.phone}
+      <br />
+      Текущий срок:{' '}
+      {request.nextContactAt
+        ? `${when.format(request.nextContactAt)}, МСК`
+        : 'не назначен'}
+    </p>
+  );
+}
+
 export function RequestAssignment({
   request,
   snapshot,
@@ -112,9 +128,19 @@ export function RequestAssignment({
       id="request-assignment"
       initiallyOpen={initiallyOpen}
       title="Ответственный и срок контакта"
-      label={request.assigneeId === null ? 'Назначить' : 'Изменить'}
+      variant={
+        request.assigneeId === null && request.status !== 'new'
+          ? 'primary'
+          : 'secondary'
+      }
+      label={
+        request.assigneeId === null
+          ? 'Назначить'
+          : 'Изменить ответственного и срок'
+      }
     >
       <OfficeForm action={assignRequest} submit="Сохранить">
+        <RequestContext request={request} />
         <Hidden fields={{ ...snapshot, operation: 'assign' }} />
         <Field
           name="assigneeId"
@@ -158,6 +184,7 @@ export function RequestContactAction({
       initiallyOpen={initiallyOpen}
       variant={primary ? 'primary' : 'secondary'}
     >
+      <RequestContext request={request} />
       <RequestContactForm
         snapshot={snapshot}
         commandKey={randomUUID()}

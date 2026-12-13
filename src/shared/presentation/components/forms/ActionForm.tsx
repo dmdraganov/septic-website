@@ -111,17 +111,17 @@ export function LeaveFormDialog({
         <button
           type="button"
           data-initial-focus
-          className="action-button action-secondary"
+          className="action-button"
           onClick={navigation.cancelNavigation}
         >
-          Остаться
+          Продолжить редактирование
         </button>
         <button
           type="button"
-          className="action-button"
+          className="action-button action-danger-outline"
           onClick={navigation.confirmNavigation}
         >
-          {action}
+          Отбросить изменения
         </button>
       </div>
     </Modal>
@@ -252,7 +252,10 @@ export function ActionForm({
         markDirty(false);
         if (resetOnSuccess) formRef.current?.reset();
         onSuccess?.(response);
-        if (response.href) router.push(response.href);
+        if (response.href) {
+          if (response.replace) router.replace(response.href);
+          else router.push(response.href);
+        }
         router.refresh();
       } catch {
         setResult({ error: 'Связь прервалась. Повторите попытку.' });

@@ -11,6 +11,7 @@ import {
 import { officeReturnHref } from '@/shared/domain/office-search';
 import {
   normalizeRequestQueueFilters,
+  switchRequestQueue,
   officeClientPath,
 } from '../../domain/office-request';
 import { requestAccountSearchSchema } from './office-form-schemas';
@@ -148,6 +149,27 @@ test('reverse table sorting survives both URL parsing and filter form validation
     assert.deepEqual(parseOfficeSearch(params), params);
     assert.deepEqual(officeFilterSchema(path).parse(params), params);
   }
+});
+
+test('switching queues keeps ordering and search but drops incompatible time and page', () => {
+  const search = {
+    view: 'mine',
+    q: 'Истра',
+    topic: '2',
+    pageSize: '15',
+    page: '2',
+    contactPeriod: 'upcoming-today',
+    sort: 'contact-asc',
+  };
+  const late = switchRequestQueue(search, 'overdue');
+  assert.equal(late.contactPeriod, undefined);
+  assert.equal(late.page, undefined);
+  assert.equal(late.sort, undefined);
+  const all = switchRequestQueue(late, '');
+  assert.equal(all.sort, 'contact-asc');
+  assert.equal(all.pageSize, search.pageSize);
+  assert.equal(all.q, search.q);
+  assert.equal(all.topic, search.topic);
 });
 
 test('contact filters and sorting apply only when the contact column is shown', () => {

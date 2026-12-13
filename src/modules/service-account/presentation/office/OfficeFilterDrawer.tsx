@@ -1,7 +1,7 @@
 'use client';
 
 import { ListFilter } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Modal } from '@/shared/presentation/components/Modal';
 import { OfficeFilterForm, OfficeFilterSubmit } from './OfficeFilterForm';
 
@@ -21,12 +21,14 @@ export function OfficeFilterDrawer({
   children: ReactNode;
 }) {
   const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(initialOpen ?? false);
   const close = () => setOpen(false);
 
   return (
     <>
       <button
+        ref={trigger}
         type="button"
         className="action-button action-secondary office-filter-trigger"
         aria-haspopup="dialog"
@@ -37,6 +39,7 @@ export function OfficeFilterDrawer({
         {count ? `Фильтры (${count})` : 'Фильтры'}
       </button>
       <Modal
+        returnFocusRef={trigger}
         id={id}
         open={open}
         onClose={close}

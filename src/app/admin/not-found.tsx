@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getSessionUser } from '@/modules/auth/presentation/http-session';
+import { OfficeMissingLink } from '@/modules/service-account/presentation/office/OfficeMissingLink';
 
 export default async function OfficeNotFound() {
   const user = await getSessionUser();
@@ -12,9 +13,13 @@ export default async function OfficeNotFound() {
         права.
       </p>
       <div className="action-row">
-        <Link className="action-button" href={staff ? '/admin' : '/account'}>
-          {staff ? 'К разделу «Сегодня»' : 'В личный кабинет'}
-        </Link>
+        {staff ? (
+          <OfficeMissingLink admin={user.role.name === 'admin'} />
+        ) : (
+          <Link className="action-button" href="/account">
+            В личный кабинет
+          </Link>
+        )}
       </div>
     </section>
   );

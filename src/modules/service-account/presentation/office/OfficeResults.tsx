@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { OfficeListReturn } from './OfficeListReturn';
 import { Pagination } from '@/shared/presentation/components/navigation/Pagination';
 import { PageSizeSelect } from '@/shared/presentation/components/navigation/PageSizeSelect';
 import { officePageSizes, type Search } from '@/shared/domain/office-search';
@@ -55,27 +57,29 @@ export function OfficeResults({
         <p className={styles.range} role="status">
           {range}
         </p>
-        <PageSizeSelect size={String(pageSize)} options={sizeOptions} />
         {hasPages && (
-          <div className={styles.headerPager}>
+          <nav
+            className={styles.headerPager}
+            aria-label={label + ' — начало списка'}
+          >
+            {page > 1 && <Link href={href(page - 1)}>Назад</Link>}
+            {page < last && <Link href={href(page + 1)}>Далее</Link>}
+          </nav>
+        )}
+        <OfficeListReturn path={path} page={page} requested={search.page} />
+      </div>
+      {children}
+      {total > Number(officePageSizes[0]) && (
+        <div className={styles.footer}>
+          <PageSizeSelect size={String(pageSize)} options={sizeOptions} />
+          {hasPages && (
             <Pagination
               page={page}
               last={last}
               href={href}
-              label={label + ' — начало списка'}
+              label={label + ' — конец списка'}
             />
-          </div>
-        )}
-      </div>
-      {children}
-      {hasPages && (
-        <div className={styles.footer}>
-          <Pagination
-            page={page}
-            last={last}
-            href={href}
-            label={label + ' — конец списка'}
-          />
+          )}
         </div>
       )}
     </>

@@ -16,6 +16,17 @@ export function isOpenRequestQueue(view: Search['view']) {
   return view === 'mine' || view === 'unassigned' || view === 'overdue';
 }
 
+export function switchRequestQueue(search: Search, view: string) {
+  const sort =
+    search.sort || (search.view === 'overdue' ? 'contact-asc' : 'newest');
+  return normalizeRequestQueueFilters({
+    ...search,
+    view,
+    sort,
+    page: undefined,
+  });
+}
+
 export function showsRequestClosure(search: Search) {
   return (
     search.status === 'closed' ||
@@ -26,6 +37,9 @@ export function showsRequestClosure(search: Search) {
 }
 
 export function normalizeRequestQueueFilters(search: Search): Search {
+  if (search.view === 'overdue' && search.contactPeriod === 'upcoming-today') {
+    search = { ...search, contactPeriod: undefined };
+  }
   if (isOpenRequestQueue(search.view)) {
     search = {
       ...search,

@@ -1,0 +1,5 @@
+.document[data-legal-document] {
+  max-width: 75ch;
+  padding-bottom: 0;
+  font-size: 1rem;
+}

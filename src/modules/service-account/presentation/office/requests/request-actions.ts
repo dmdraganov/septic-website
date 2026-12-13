@@ -5,27 +5,26 @@ import { staffRoles } from '@/shared/domain/office-operation';
 import { invalidatePublicReviews } from '@/modules/reviews/presentation/public-reviews-cache';
 import { normalizePhone, russianPhoneSchema } from '@/shared/domain/phone';
 import { findOpenRequestsByPhone } from '../../../infra/office/requests.queries';
-import { failure, token } from '../office-action-support';
+import { token } from '../office-action-support';
+import { manualRequestBack } from './manual-request';
 import { officeHref, when } from '../office-ui';
 import { runOfficeForm } from '../run-office-form';
 
 export async function findManualRequestMatches(input: string) {
-  try {
-    await requireRole(await token(), staffRoles);
-    const parsed = russianPhoneSchema.safeParse(input);
-    if (!parsed.success) return { matches: [] };
-    const phone = normalizePhone(parsed.data);
-    if (!phone) return { matches: [] };
-    return { matches: await findOpenRequestsByPhone(phone) };
-  } catch (error) {
-    const result = failure(error);
-    return { matches: [], error: result.error };
-  }
+  await requireRole(await token(), staffRoles);
+  const parsed = russianPhoneSchema.safeParse(input);
+  const phone = parsed.success && normalizePhone(parsed.data);
+  if (!phone) return null;
+  const matches = await findOpenRequestsByPhone(phone);
+  return { matches, phone, total: matches[0]?.total ?? 0, now: new Date() };
 }
 
 export async function createManualRequest(data: FormData) {
-  return runOfficeForm(data, 'manualRequest', ({ id }) => ({
-    href: '/admin/requests/' + id,
+  return runOfficeForm(data, 'manualRequest', ({ id }, { back }) => ({
+    href: officeHref('/admin/requests/' + id, {
+      back: manualRequestBack(back),
+    }),
+    replace: true,
   }));
 }
 

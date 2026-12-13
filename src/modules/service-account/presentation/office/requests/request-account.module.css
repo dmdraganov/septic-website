@@ -1,0 +1,23 @@
+.selection,
+.comparison {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.comparison {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  background: var(--surface-muted);
+  padding: 0.75rem;
+  border-radius: var(--radius-control);
+  line-height: 1.4;
+}
+.comparison > div {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 0.125rem;
+}
+.comparison small {
+  color: var(--muted);
+}

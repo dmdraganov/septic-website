@@ -5,26 +5,15 @@ import { staffRoles } from '@/shared/domain/office-operation';
 import { clientList } from '../../../infra/office/clients.queries';
 import { token } from '../office-action-support';
 import { requestAccountSearchSchema } from '../office-form-schemas';
-import { officeRoleLabels } from '../labels';
+import { roleChangeResult } from './client-profile';
 import { runOfficeForm } from '../run-office-form';
 
 export async function changeOfficeRole(data: FormData) {
   return runOfficeForm(
     data,
     'role',
-    ({ ownRoleChanged, affectedAssignments }, { role }) => {
-      if (ownRoleChanged)
-        return {
-          href:
-            role === 'manager'
-              ? '/admin?roleChanged=1'
-              : '/account?roleChanged=1',
-        };
-      const change = `Назначена роль «${officeRoleLabels[String(role)]}».`;
-      if (!affectedAssignments) return { message: change };
-      const assignments = `Открытые заявки возвращены в общую очередь (${affectedAssignments}).`;
-      return { message: change + ' ' + assignments };
-    }
+    ({ ownRoleChanged, affectedAssignments }, { role }) =>
+      roleChangeResult(String(role), ownRoleChanged, affectedAssignments)
   );
 }
 

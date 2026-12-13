@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react';
 import { closeReasons } from '../../../domain/office-request';
 import { officeRoleLabels, requestLabels, sources } from '../labels';
 import { money, OfficeDate, when } from '../office-ui';
+import styles from './audit.module.css';
+import { OfficeSummary } from '../OfficeSummary';
 
 const labels: Record<string, string> = {
   assigneeId: 'Ответственный',
@@ -102,8 +105,7 @@ function labelValue(key: string, value: unknown, operation: string) {
     return <time dateTime={value}>{when.format(new Date(value))}</time>;
   if (typeof value === 'number' && key.endsWith('Id')) return '№' + value;
   if (typeof value === 'object') return 'См. служебные данные';
-  const text = String(value);
-  return text.length > 500 ? text.slice(0, 500) + '…' : text;
+  return String(value);
 }
 
 function galleryImages(value: unknown) {
@@ -129,58 +131,31 @@ function galleryLabel(
   );
 }
 
-function DocumentAuditSummary({
-  operation,
-  values,
-}: {
-  operation: string;
-  values: Record<string, unknown>;
-}) {
-  const count = new Intl.NumberFormat('ru-RU');
-  return (
-    <details className="office-audit-details">
-      <summary>Посмотреть изменения</summary>
-      {operation === 'documentDraft' ? (
-        <dl className="office-audit-changes">
-          <div>
-            <dt>Объём текста в символах</dt>
-            <dd>
-              <span>Было</span>{' '}
-              {typeof values.fromLength === 'number'
-                ? count.format(values.fromLength)
-                : 'Черновика не было'}
-            </dd>
-            <dd>
-              <span>Стало</span>{' '}
-              {typeof values.toLength === 'number'
-                ? count.format(values.toLength)
-                : 'Не указано'}
-            </dd>
-          </div>
-        </dl>
-      ) : (
-        <p>
-          {operation === 'restoreDocument'
-            ? `Из редакции №${values.from} создана новая публикация №${values.to}.`
-            : `Черновик №${values.from} стал опубликованной редакцией.`}
-        </p>
-      )}
-    </details>
-  );
-}
+const count = new Intl.NumberFormat('ru-RU');
 
 export function OfficeAuditDetails({
   change,
   operation,
+  names,
 }: {
   change: unknown;
   operation: string;
+  names: ReadonlyMap<number, string | null>;
 }) {
   const values = record(change) ?? {};
-  if (
-    ['documentDraft', 'publishDocument', 'restoreDocument'].includes(operation)
-  )
-    return <DocumentAuditSummary operation={operation} values={values} />;
+  function display(key: string, value: unknown) {
+    if (key !== 'assigneeId' && key !== 'assign')
+      return labelValue(key, value, operation);
+    if (value == null) return 'Не назначен';
+    const name = names.get(Number(value))?.trim();
+    return name ? (
+      <>
+        {name} (№{String(value)}) <small>Текущее имя</small>
+      </>
+    ) : (
+      `№${String(value)}`
+    );
+  }
   const old = record(values.from);
   const next = record(values.to);
   const before = record(old?.data) ?? old;
@@ -213,51 +188,74 @@ export function OfficeAuditDetails({
       oldImage?.path !== newImage?.path || oldImage?.alt !== newImage?.alt
   );
   const reason = typeof values.reason === 'string' ? values.reason : undefined;
+  const changes: [string, ReactNode, ReactNode][] = [];
+  if (operation === 'documentDraft') {
+    changes.push([
+      'Объём текста, символов',
+      typeof values.fromLength === 'number'
+        ? count.format(values.fromLength)
+        : 'Черновика не было',
+      typeof values.toLength === 'number'
+        ? count.format(values.toLength)
+        : 'Не указано',
+    ]);
+  } else if (
+    operation === 'restoreDocument' ||
+    operation === 'publishDocument'
+  ) {
+    changes.push([
+      'Редакция',
+      `${operation === 'restoreDocument' ? 'Источник' : 'Черновик'} №${values.from}`,
+      `Публикация №${values.to}`,
+    ]);
+  } else if (scalar) {
+    changes.push([
+      scalarLabels[operation] ?? 'Значение',
+      display(operation, values.from),
+      display(operation, values.to),
+    ]);
+  }
+  for (const key of fields)
+    changes.push([
+      labels[key],
+      display(key, before?.[key]),
+      display(key, after?.[key]),
+    ]);
+  for (const { index, oldImage, newImage } of gallery)
+    changes.push([
+      `Фото ${index + 1}`,
+      galleryLabel(oldImage),
+      galleryLabel(newImage),
+    ]);
   return (
-    <details className="office-audit-details">
-      <summary>Посмотреть изменения</summary>
-      {!!fields.length && (
-        <dl className="office-audit-changes">
-          {fields.map((key) => (
-            <div key={key}>
-              <dt>{labels[key]}</dt>
-              <dd>
-                <span>Было</span> {labelValue(key, before?.[key], operation)}
-              </dd>
-              <dd>
-                <span>Стало</span> {labelValue(key, after?.[key], operation)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {!!gallery.length && (
-        <dl className="office-audit-changes">
-          {gallery.map(({ index, oldImage, newImage }) => (
-            <div key={index}>
-              <dt>Фото {index + 1}</dt>
-              <dd>
-                <span>Было</span> {galleryLabel(oldImage)}
-              </dd>
-              <dd>
-                <span>Стало</span> {galleryLabel(newImage)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {scalar && (
-        <dl className="office-audit-changes">
-          <div>
-            <dt>{scalarLabels[operation] ?? 'Значение'}</dt>
-            <dd>
-              <span>Было</span> {labelValue(operation, values.from, operation)}
-            </dd>
-            <dd>
-              <span>Стало</span> {labelValue(operation, values.to, operation)}
-            </dd>
+    <div className={styles.details}>
+      {changes.length > 0 && (
+        <dl className={styles.changes}>
+          <div aria-hidden="true" className={styles.columns}>
+            <dt>Поле</dt>
+            <dd>Было</dd>
+            <dd>Стало</dd>
           </div>
+          {changes.map(([field, from, to]) => (
+            <div key={field}>
+              <dt>{field}</dt>
+              <dd>
+                <span>Было</span>
+                {from}
+              </dd>
+              <dd>
+                <span>Стало</span>
+                {to}
+              </dd>
+            </div>
+          ))}
         </dl>
+      )}
+      {operation === 'documentDraft' && (
+        <p>
+          Здесь показан объём текста на момент сохранения. Сравнение текстов
+          черновика недоступно.
+        </p>
       )}
       {reason && (
         <p className="office-pre-wrap">
@@ -268,12 +266,12 @@ export function OfficeAuditDetails({
         typeof values.affectedAssignments === 'number' && (
           <p>Открытых заявок затронуто — {values.affectedAssignments}.</p>
         )}
-      <details className="office-audit-raw">
-        <summary>Служебные данные</summary>
+      <details>
+        <OfficeSummary>Служебные данные</OfficeSummary>
         <pre className="office-audit-data">
           {JSON.stringify(change, null, 2)}
         </pre>
       </details>
-    </details>
+    </div>
   );
 }

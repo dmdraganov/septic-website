@@ -4,9 +4,17 @@ import {
   officeResultsId,
   officeResultsKey,
 } from '../OfficeResults';
-import { Mail, Phone, ShieldCheck } from 'lucide-react';
+import { Mail, Phone, Plus, ShieldCheck } from 'lucide-react';
 import { ContactDeadline, RequestBadge } from '../requests/office-request-ui';
 import styles from './profile.module.css';
+import listStyles from './clients.module.css';
+import { accessFilters, closureSummary } from './client-profile';
+import { AccessSearch, GrantAccessLink } from './AccessSearch';
+import {
+  OfficeFilterForm,
+  OfficeFilterSort,
+  OfficeFilterSubmit,
+} from '../OfficeFilterForm';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { OfficeListSkeleton, OfficeRegionLoading } from '../OfficeSkeletons';
 import { TableSkeleton } from '../office-ui';
@@ -17,6 +25,7 @@ import { notFound } from 'next/navigation';
 import {
   clientDetailResources,
   hasAnotherAdmin,
+  openAssignmentCount,
   pagedClientList,
 } from '../../../infra/office/clients.queries';
 import { officeRoleLabels as roleLabels } from '../labels';
@@ -25,6 +34,7 @@ import { ActionField as Field } from '@/shared/presentation/components/forms/Act
 import { OfficeRoleForm } from './OfficeRoleForm';
 import {
   DataTable,
+  calendarDate,
   OfficeViewNav,
   Empty,
   Heading,
@@ -67,13 +77,13 @@ export function OfficeClients({
       direction: 'ascending',
     },
     {
-      column: 'Имя',
+      column: 'Имя и № аккаунта',
       value: 'name',
       label: 'По имени А–Я',
       direction: 'ascending',
     },
     {
-      column: 'Имя',
+      column: 'Имя и № аккаунта',
       value: 'name-desc',
       label: 'По имени Я–А',
       direction: 'descending',
@@ -97,22 +107,15 @@ export function OfficeClients({
   ]);
   const table = {
     columns: [
-      'Имя',
-      ...(access ? ['Роль'] : []),
-      '№ аккаунта',
-      'Электронная почта',
-      'Телефон',
-      ...(access ? [] : ['Открытые заявки']),
+      'Имя и № аккаунта',
+      'Контакты',
+      access ? 'Роль' : 'Открытые заявки',
     ],
-    columnWidths: access ? [23, 16, 13, 30, 18] : [22, 13, 29, 19, 17],
-    sortColumns: sorting.columns,
-    numericColumns: access ? [2] : [1, 4],
+    columnWidths: [35, 40, 25],
+    numericColumns: access ? [] : [2],
   };
-  const roleOptions = [
-    { value: '', label: 'Все аккаунты' },
-    { value: 'staff', label: 'Все сотрудники' },
-    ...Object.entries(roleLabels).map(([value, label]) => ({ value, label })),
-  ];
+  const { role, scope, tabs, reset } = accessFilters(search);
+  const placeholder = 'Имя, телефон, почта или №…';
   return (
     <>
       <Heading
@@ -123,49 +126,84 @@ export function OfficeClients({
             : 'Найдите аккаунт клиента и его заявки. Гостевые обращения ищите в «Заявках» по телефону.'
         }
       />
-      <OfficeFilterBar
-        action={path}
-        label={access ? 'Поиск и фильтры доступа' : 'Поиск клиентов'}
-        search={search}
-        searchField={
-          <OfficeSearchField
-            name="q"
-            label="Поиск аккаунта"
-            initial={search.q}
-            placeholder="№123, имя, фамилия, телефон или почта"
-          />
-        }
-        sort={sorting.options}
-        sortInTable="standard"
-        filters={[
-          { name: 'q', label: 'Поиск' },
-          ...(access
-            ? [
-                {
-                  name: 'accessRole',
-                  label: 'Роль',
-                  value: roleOptions.find(
-                    ({ value }) => value === search.accessRole
-                  )?.label,
-                },
-              ]
-            : [
-                {
-                  name: 'withOpenRequests',
-                  label: 'Открытые заявки',
-                  value: 'Есть',
-                },
-              ]),
-        ]}
-        advanced={
-          access ? (
+      {access ? (
+        <>
+          <div className={listStyles.row}>
+            <OfficeViewNav label="Область поиска" items={tabs} />
+            <GrantAccessLink />
+          </div>
+          <OfficeFilterForm
+            key={officeHref(path, search)}
+            action={path}
+            className={listStyles.row}
+            aria-label="Поиск и фильтры доступа"
+            preserveScroll
+          >
+            {search.pageSize && (
+              <input type="hidden" name="pageSize" value={search.pageSize} />
+            )}
+            <div className={`action-field ${listStyles.search}`}>
+              <AccessSearch initial={search.q} placeholder={placeholder} />
+            </div>
             <Field
               name="accessRole"
               label="Роль"
-              initial={search.accessRole}
-              options={roleOptions}
+              initial={role}
+              options={[
+                {
+                  value: scope,
+                  label: scope === 'staff' ? 'Все сотрудники' : 'Все аккаунты',
+                },
+                ...(scope === 'staff'
+                  ? ['admin', 'manager']
+                  : ['user', 'admin', 'manager']
+                ).map((value) => ({ value, label: roleLabels[value] })),
+              ]}
             />
-          ) : (
+            <OfficeFilterSubmit search>Найти</OfficeFilterSubmit>
+            <OfficeFilterSort initial={search.sort} options={sorting.options} />
+            {role !== scope && (
+              <Link className="office-text-link" href={reset}>
+                Сбросить фильтры
+              </Link>
+            )}
+            {search.q && (
+              <Link
+                className="office-text-link"
+                href={officeHref(path, {
+                  ...search,
+                  q: undefined,
+                  page: undefined,
+                })}
+              >
+                Очистить поиск
+              </Link>
+            )}
+          </OfficeFilterForm>
+        </>
+      ) : (
+        <OfficeFilterBar
+          action={path}
+          label="Поиск клиентов"
+          search={search}
+          searchField={
+            <OfficeSearchField
+              name="q"
+              label="Поиск аккаунта"
+              initial={search.q}
+              placeholder={placeholder}
+            />
+          }
+          sort={sorting.options}
+          filters={[
+            { name: 'q', label: 'Поиск' },
+            {
+              name: 'withOpenRequests',
+              label: 'Открытые заявки',
+              value: 'Есть',
+            },
+          ]}
+          advanced={
             <Field
               name="withOpenRequests"
               label="Открытые заявки"
@@ -175,9 +213,9 @@ export function OfficeClients({
                 { value: 'yes', label: 'Есть открытые заявки' },
               ]}
             />
-          )
-        }
-      />
+          }
+        />
+      )}
       <Panel
         title={access ? 'Аккаунты и роли' : 'Аккаунты клиентов'}
         id={officeResultsId}
@@ -210,46 +248,48 @@ export function OfficeClients({
                     {...table}
                     rows={clients.map((client) => {
                       const name = fullName(client) || 'Без имени';
+                      const rowId = `${access ? 'account' : 'client'}-${client.id}`;
                       const details = officeHref(path + '/' + client.id, {
-                        back: officeHref(path, search),
+                        back: officeHref(path, search) + '#' + rowId,
                       });
                       return {
                         key: client.id,
+                        id: rowId,
                         cells: [
                           <Link
                             key="name"
                             className="office-record-link"
                             href={details}
                           >
-                            {name}
+                            <span>
+                              {name} <small>№{client.id}</small>
+                            </span>
                           </Link>,
-                          ...(access
-                            ? [roleLabels[client.role] ?? client.role]
-                            : []),
-                          client.id,
-                          client.email,
-                          client.phone ? (
-                            <a key="phone" href={'tel:' + client.phone}>
-                              {client.phone}
+                          <div key="contacts" className={listStyles.contacts}>
+                            {client.phone ? (
+                              <a href={'tel:' + client.phone}>{client.phone}</a>
+                            ) : (
+                              'Телефон не указан'
+                            )}
+                            <a href={'mailto:' + client.email}>
+                              {client.email}
                             </a>
+                          </div>,
+                          access ? (
+                            (roleLabels[client.role] ?? client.role)
+                          ) : client.openRequests > 0 ? (
+                            <Link
+                              key="requests"
+                              className={listStyles.open}
+                              href={details + '#client-requests'}
+                              aria-label={`${name}, аккаунт №${client.id}: открытых заявок — ${client.openRequests}`}
+                            >
+                              <span>Открытые заявки: </span>
+                              {client.openRequests}
+                            </Link>
                           ) : (
-                            'Не указан'
+                            0
                           ),
-                          ...(!access
-                            ? [
-                                client.openRequests > 0 ? (
-                                  <Link
-                                    key="requests"
-                                    href={details + '#client-requests'}
-                                    aria-label={`${name}, аккаунт №${client.id}: открытых заявок — ${client.openRequests}`}
-                                  >
-                                    {client.openRequests}
-                                  </Link>
-                                ) : (
-                                  0
-                                ),
-                              ]
-                            : []),
                         ],
                       };
                     })}
@@ -312,20 +352,45 @@ export function OfficeClient({
   const roleForm =
     access && admin
       ? resources.then(async ({ user }) => {
-          const lastAdmin =
-            user.role === 'admin' && !(await hasAnotherAdmin(id));
+          const [assignments, anotherAdmin] = await Promise.all([
+            user.role === 'user' ? null : openAssignmentCount(id),
+            user.role === 'admin' ? hasAnotherAdmin(id) : true,
+          ]);
           return (
-            <OfficeRoleForm
-              key={id}
-              user={{
-                id,
-                name: fullName(user),
-                email: user.email,
-                role: user.role,
-              }}
-              ownAccount={actorId === id}
-              lastAdmin={lastAdmin}
-            />
+            <>
+              {user.role !== 'user' && (
+                <Panel
+                  title="Назначенные сотруднику"
+                  count={assignments ?? undefined}
+                >
+                  {assignments === null && (
+                    <p>Количество открытых заявок сейчас недоступно.</p>
+                  )}
+                  <Link
+                    className="office-text-link"
+                    href={officeHref('/admin/requests', {
+                      status: 'open',
+                      assignee: String(id),
+                      back: detailHref(closed),
+                    })}
+                  >
+                    Открыть назначения в очереди
+                  </Link>
+                </Panel>
+              )}
+              <OfficeRoleForm
+                key={id}
+                user={{
+                  id,
+                  name: fullName(user),
+                  email: user.email,
+                  role: user.role,
+                }}
+                ownAccount={actorId === id}
+                lastAdmin={!anotherAdmin}
+                assignments={assignments}
+              />
+            </>
           );
         })
       : undefined;
@@ -385,16 +450,28 @@ export function OfficeClient({
           </AsyncRegion>
         }
         action={
-          !access &&
-          admin && (
-            <Link
-              className="action-button action-secondary"
-              href={officeHref(`/admin/access/${id}`, {
-                back: detailHref(closed),
-              })}
-            >
-              <ShieldCheck size={18} aria-hidden /> Управление доступом
-            </Link>
+          !access && (
+            <div className={listStyles.row}>
+              <Link
+                className="action-button"
+                href={officeHref('/admin/requests/new', {
+                  clientId: String(id),
+                  back: detailHref(closed),
+                })}
+              >
+                <Plus size={18} aria-hidden /> Новая заявка
+              </Link>
+              {admin && (
+                <Link
+                  className="office-text-link"
+                  href={officeHref(`/admin/access/${id}`, {
+                    back: detailHref(closed),
+                  })}
+                >
+                  <ShieldCheck size={18} aria-hidden /> Управление доступом
+                </Link>
+              )}
+            </div>
           )
         }
         back={{
@@ -411,7 +488,7 @@ export function OfficeClient({
         }}
       />
       {roleForm && (
-        <div id="access-role">
+        <div id="access-role" className={styles.profile}>
           <AsyncRegion
             value={roleForm}
             resetKey={String(id)}
@@ -429,17 +506,15 @@ export function OfficeClient({
         <AsyncRegion
           value={resources.then((data) => data.requests)}
           resetKey={resetKey}
-          fallback={<OfficeListSkeleton />}
+          fallback={
+            <Panel title={access ? 'Обращения как клиента' : 'Заявки'}>
+              <OfficeListSkeleton />
+            </Panel>
+          }
         >
           {(requests) => {
-            if (!requests.length)
-              return (
-                <Empty>
-                  {access
-                    ? 'Обращений как клиента пока нет.'
-                    : 'У клиента пока нет заявок.'}
-                </Empty>
-              );
+            if (!requests.length && !access)
+              return <Empty>У клиента пока нет заявок.</Empty>;
             const items = requests.filter(
               (item) => isClosedRequest(item.status) === closed
             );
@@ -452,55 +527,91 @@ export function OfficeClient({
                 title={access ? 'Обращения как клиента' : 'Заявки'}
                 count={requests.length}
               >
-                <OfficeViewNav
-                  label="Статус заявок"
-                  items={[
-                    {
-                      href: detailHref(false) + '#client-requests',
-                      label: `Открытые (${requests.length - closedCount})`,
-                      current: !closed,
-                    },
-                    {
-                      href: detailHref(true) + '#client-requests',
-                      label: `Закрытые (${closedCount})`,
-                      current: closed,
-                    },
-                  ]}
-                />
-                {items.length ? (
-                  <ul className={styles.requests}>
-                    {items.map((item) => (
-                      <li key={item.id}>
-                        <Link
-                          className="office-text-link"
-                          href={officeHref('/admin/requests/' + item.id, {
-                            back: requestBack,
-                          })}
-                        >
-                          {item.topic} №{item.id}
-                        </Link>
-                        <RequestBadge status={item.status} />
-                        <div>
-                          <small>Ответственный</small>
-                          {item.assignee ?? item.assigneeEmail ?? 'Не назначен'}
-                        </div>
-                        {!closed && (
-                          <div>
-                            <small>Следующий контакт, МСК</small>
-                            <ContactDeadline
-                              date={item.nextContactAt}
-                              now={now}
-                              active
-                            />
-                          </div>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                {!requests.length ? (
+                  <Empty>Обращений как клиента пока нет.</Empty>
                 ) : (
-                  <Empty>
-                    {closed ? 'Закрытых заявок нет.' : 'Открытых заявок нет.'}
-                  </Empty>
+                  <>
+                    <OfficeViewNav
+                      label="Статус заявок"
+                      items={[
+                        {
+                          href: detailHref(false) + '#client-requests',
+                          label: `Открытые (${requests.length - closedCount})`,
+                          current: !closed,
+                        },
+                        {
+                          href: detailHref(true) + '#client-requests',
+                          label: `Закрытые (${closedCount})`,
+                          current: closed,
+                        },
+                      ]}
+                    />
+                    {items.length ? (
+                      <ul className={styles.requests}>
+                        {items.map((item) => (
+                          <li key={item.id}>
+                            <div>
+                              <Link
+                                className="office-text-link"
+                                href={officeHref('/admin/requests/' + item.id, {
+                                  back: requestBack,
+                                })}
+                              >
+                                {item.topic} №{item.id}
+                              </Link>
+                              <small>
+                                {[item.locality, item.address]
+                                  .filter(Boolean)
+                                  .join(', ') || 'Объект не указан'}
+                              </small>
+                            </div>
+                            <RequestBadge status={item.status} />
+                            {closed ? (
+                              <>
+                                <div>
+                                  <small>Дата закрытия</small>
+                                  {item.closedAt
+                                    ? calendarDate.format(item.closedAt)
+                                    : 'Не указана'}
+                                </div>
+                                <div>
+                                  <small>
+                                    {item.status === 'cancelled'
+                                      ? 'Причина закрытия'
+                                      : 'Итог'}
+                                  </small>
+                                  {closureSummary(item)}
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <div>
+                                  <small>Ответственный</small>
+                                  {item.assignee ??
+                                    item.assigneeEmail ??
+                                    'Не назначен'}
+                                </div>
+                                <div>
+                                  <small>Следующий контакт, МСК</small>
+                                  <ContactDeadline
+                                    date={item.nextContactAt}
+                                    now={now}
+                                    active
+                                  />
+                                </div>
+                              </>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <Empty>
+                        {closed
+                          ? 'Закрытых заявок нет.'
+                          : 'Открытых заявок нет.'}
+                      </Empty>
+                    )}
+                  </>
                 )}
               </Panel>
             );

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { integer } from '@/shared/domain/office-search';
 import { AccountHome } from '@/modules/service-account/presentation/account/AccountHome';
 import { accountHome } from '@/shared/presentation/data/account-sections';
 import { AccountSection } from './AccountSection';
@@ -9,7 +10,10 @@ export const metadata: Metadata = { title: accountHome.label };
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ roleChanged?: string }>;
+  searchParams: Promise<{
+    roleChanged?: string;
+    affectedAssignments?: string | string[];
+  }>;
 }) {
   const [user, search] = await Promise.all([
     requireAccountUser(accountHome.href),
@@ -21,6 +25,11 @@ export default async function AccountPage({
       <AccountHome
         userId={user.id}
         roleChanged={user.role.name === 'user' && search.roleChanged === '1'}
+        affectedAssignments={
+          typeof search.affectedAssignments === 'string'
+            ? integer(search.affectedAssignments)
+            : undefined
+        }
       />
     </AccountSection>
   );

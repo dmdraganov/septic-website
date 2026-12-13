@@ -51,14 +51,15 @@ export function RequestContactForm({
         />
         <Field
           name="summary"
-          label="Результат звонка или сообщения"
+          label="Результат попытки связи"
+          hint="Только для сотрудников"
           type="textarea"
           required
           maxLength={2000}
         />
         <OfficeDateField
           name="contactAt"
-          label="Когда связались, МСК"
+          label="Когда звонили или писали, МСК"
           withTime
           hint="Пустое поле означает текущее время."
         />
