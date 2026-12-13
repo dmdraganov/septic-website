@@ -1,5 +1,17 @@
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  sql,
+} from 'drizzle-orm';
 import type { DbClient } from '@/shared/infra/db/db';
+import type { Search } from '@/shared/domain/office-search';
+import { totalRows } from '@/shared/infra/db/office-pagination';
 import {
   consentDocumentsTable,
   privacyDocumentsTable,
@@ -43,21 +55,64 @@ export class LegalDocumentRepository {
       .select()
       .from(table)
       .where(isNotNull(table.publishedAt))
-      .orderBy(desc(table.publishedAt), desc(table.id))
+      .orderBy(...this.latestPublicationOrder())
       .limit(1);
     return documents.at(0);
   }
 
-  listRevisions() {
+  private latestPublicationOrder() {
+    return [desc(this.table.publishedAt), desc(this.table.id)];
+  }
+
+  listRevisionOptions() {
     const table = this.table;
     return this.client
+      .select({ id: table.id, publishedAt: table.publishedAt })
+      .from(table)
+      .orderBy(...this.latestPublicationOrder());
+  }
+
+  listRevisions({ sort, revisionStatus }: Search, currentId?: number) {
+    const table = this.table;
+    const lastChange =
+      sql`coalesce(${table.publishedAt}, ${table.updatedAt}, ${table.createdAt})`.mapWith(
+        table.createdAt
+      );
+    const order =
+      sort === 'oldest'
+        ? [asc(table.publishedAt), asc(table.id)]
+        : sort === 'changed-desc'
+          ? [desc(lastChange), desc(table.id)]
+          : sort === 'changed-asc'
+            ? [asc(lastChange), asc(table.id)]
+            : this.latestPublicationOrder();
+    const statusFilter =
+      revisionStatus === 'current'
+        ? currentId === undefined
+          ? sql`false`
+          : eq(table.id, currentId)
+        : revisionStatus === 'archived'
+          ? and(
+              isNotNull(table.publishedAt),
+              currentId === undefined ? undefined : ne(table.id, currentId)
+            )
+          : revisionStatus === 'draft'
+            ? isNull(table.publishedAt)
+            : undefined;
+    return this.client
       .select({
-        document: { id: table.id, publishedAt: table.publishedAt },
+        document: {
+          id: table.id,
+          publishedAt: table.publishedAt,
+        },
+        lastChange,
         publisher: usersTable.name,
+        total: totalRows,
       })
       .from(table)
       .leftJoin(usersTable, eq(table.publisherId, usersTable.id))
-      .orderBy(desc(table.publishedAt), desc(table.id));
+      .where(statusFilter)
+      .orderBy(...order);
   }
 
   async findOfficeRevision(id: number, restoredFromId?: number) {
@@ -66,7 +121,7 @@ export class LegalDocumentRepository {
       .select({ id: table.id })
       .from(table)
       .where(isNotNull(table.publishedAt))
-      .orderBy(desc(table.publishedAt), desc(table.id))
+      .orderBy(...this.latestPublicationOrder())
       .limit(1);
     const restoredFrom =
       restoredFromId && restoredFromId !== id

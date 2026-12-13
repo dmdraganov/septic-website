@@ -5,11 +5,14 @@ import { officeProductFormSchema } from '@/modules/products/domain/office-produc
 import { officeImageFormSchema } from '@/modules/products/domain/office-image-form';
 import {
   officeFilterSchema,
-  parseOfficeDocumentComparisonSearch,
+  parseOfficeDocumentSearch,
   parseOfficeSearch,
 } from './search-params';
 import { officeReturnHref } from '@/shared/domain/office-search';
-import { officeClientPath } from '../../domain/office-request';
+import {
+  normalizeRequestQueueFilters,
+  officeClientPath,
+} from '../../domain/office-request';
 import { requestAccountSearchSchema } from './office-form-schemas';
 
 test('request account lookup accepts short names and exact account numbers', () => {
@@ -117,8 +120,14 @@ test('a manual request accepts only the +7 dialing format', () => {
   assert.equal(invalid.error?.issues[0].path[0], 'phone');
 });
 
-test('office catalog search retains sorting and the recommendation filter', () => {
-  const params = { q: 'ТАНОС', sort: 'name-desc', recommendation: 'yes' };
+test('office catalog search combines publication, draft and recommendation filters', () => {
+  const params = {
+    q: 'ТАНОС',
+    sort: 'name-desc',
+    publication: 'published',
+    draft: 'yes',
+    recommendation: 'yes',
+  };
   assert.deepEqual(parseOfficeSearch(params), params);
   assert.deepEqual(officeFilterSchema('/admin/catalog').parse(params), params);
   assert.deepEqual(parseOfficeSearch({ recommendation: 'no' }), {
@@ -132,11 +141,48 @@ test('reverse table sorting survives both URL parsing and filter form validation
     ['/admin/catalog', 'price-desc'],
     ['/admin/requests', 'oldest'],
     ['/admin/requests', 'contact-desc'],
+    ['/admin/requests', 'closed-asc'],
+    ['/admin/clients', 'open-requests-asc'],
   ]) {
     const params = { sort, pageSize: '15' };
     assert.deepEqual(parseOfficeSearch(params), params);
     assert.deepEqual(officeFilterSchema(path).parse(params), params);
   }
+});
+
+test('contact filters and sorting apply only when the contact column is shown', () => {
+  const filters = { contactPeriod: 'today', sort: 'contact-desc' };
+  assert.deepEqual(
+    parseOfficeSearch(filters, ['contactPeriod', 'sort']),
+    filters
+  );
+  assert.deepEqual(
+    officeFilterSchema('/admin/requests').parse(filters),
+    filters
+  );
+  assert.deepEqual(normalizeRequestQueueFilters(filters), filters);
+
+  const closed = normalizeRequestQueueFilters({ ...filters, status: 'closed' });
+  assert.equal(closed.contactPeriod, undefined);
+  assert.equal(closed.sort, undefined);
+  assert.equal(
+    normalizeRequestQueueFilters({ sort: 'closed-desc', view: 'mine' }).sort,
+    undefined
+  );
+});
+
+test('the closed request filter survives navigation and clears in open queues', () => {
+  const filters = { status: 'closed', reason: 'duplicate' };
+  assert.deepEqual(parseOfficeSearch(filters, ['status', 'reason']), filters);
+  assert.deepEqual(
+    officeFilterSchema('/admin/requests').parse(filters),
+    filters
+  );
+  assert.deepEqual(normalizeRequestQueueFilters(filters), filters);
+
+  const overdue = normalizeRequestQueueFilters({ ...filters, view: 'overdue' });
+  assert.equal(overdue.status, undefined);
+  assert.equal(overdue.reason, undefined);
 });
 
 test('date-range filters report errors near the end and revisions use numeric IDs', () => {
@@ -157,7 +203,7 @@ test('date-range filters report errors near the end and revisions use numeric ID
     { from: '31.02.2026' }
   );
   assert.deepEqual(
-    parseOfficeDocumentComparisonSearch({
+    parseOfficeDocumentSearch({
       from: '2026-11-18',
       to: '2',
       q: 'a',
@@ -167,6 +213,22 @@ test('date-range filters report errors near the end and revisions use numeric ID
   assert.deepEqual(
     parseOfficeSearch({ page: '2', account: '№2' }, ['account']),
     { account: '№2' }
+  );
+});
+
+test('document list controls work without a revision comparison', () => {
+  const params = {
+    revisionStatus: 'archived',
+    sort: 'changed-asc',
+    page: '2',
+    pageSize: '15',
+  };
+  const schema = officeFilterSchema('/admin/documents/privacy');
+  assert.deepEqual(parseOfficeDocumentSearch(params), params);
+  assert.deepEqual(schema.parse(params), params);
+  assert.equal(
+    schema.safeParse({ ...params, from: '2', to: '2' }).success,
+    false
   );
 });
 

@@ -20,7 +20,7 @@ export function HomeHero({ catalogHref }: { catalogHref: string }) {
             Производство, монтаж и обслуживание в Москве и Московской области
           </p>
           <div className={heroStyles.heroActions}>
-            <RequestButton id="home-request-action" arrow={false} />
+            <RequestButton id="page-request-action" arrow={false} />
             <Link className={heroStyles.heroCatalogLink} href={catalogHref}>
               Смотреть модели
             </Link>

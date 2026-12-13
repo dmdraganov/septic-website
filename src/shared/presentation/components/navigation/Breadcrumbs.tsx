@@ -4,22 +4,24 @@ import { homeBreadcrumb } from '../../data/navigation';
 
 export function Breadcrumbs({
   title,
-  parent,
+  ancestors = [],
 }: {
   title: string;
-  parent?: { href: string; label: string };
+  ancestors?: readonly { href: string; label: string }[];
 }) {
   return (
     <nav className="breadcrumbs" aria-label="Хлебные крошки">
       <Link href={homeBreadcrumb.href}>{homeBreadcrumb.label}</Link>
-      <ChevronRight size={20} aria-hidden="true" />
-      {parent ? (
-        <>
-          <Link href={parent.href}>{parent.label}</Link>
+      {ancestors.map(({ href, label }) => (
+        <span className="breadcrumb-segment" key={href}>
           <ChevronRight size={20} aria-hidden="true" />
-        </>
-      ) : null}
-      <span aria-current="page">{title}</span>
+          <Link href={href}>{label}</Link>
+        </span>
+      ))}
+      <span className="breadcrumb-segment">
+        <ChevronRight size={20} aria-hidden="true" />
+        <span aria-current="page">{title}</span>
+      </span>
     </nav>
   );
 }

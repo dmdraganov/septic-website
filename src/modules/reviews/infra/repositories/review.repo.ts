@@ -5,6 +5,7 @@ import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { db, type DbClient } from '@/shared/infra/db/db';
 import {
   requestsTable,
+  requestTopicsTable,
   reviewInvitesTable,
   reviewsTable,
 } from '@/shared/infra/db/schema';
@@ -35,9 +36,14 @@ function requestForReview(client: DbClient, id: number) {
     .select({
       userId: requestsTable.userId,
       status: requestsTable.status,
+      topic: requestTopicsTable.name,
       reviewId: reviewsTable.id,
     })
     .from(requestsTable)
+    .innerJoin(
+      requestTopicsTable,
+      eq(requestTopicsTable.id, requestsTable.topicId)
+    )
     .leftJoin(reviewsTable, eq(reviewsTable.requestId, requestsTable.id))
     .where(eq(requestsTable.id, id));
 }
@@ -148,13 +154,19 @@ class ReviewRepository {
   }
 
   async canReview(requestId: number, userId: number) {
-    const [request] = await requestForReview(db, requestId);
-    return Boolean(
-      request &&
-      request.userId === userId &&
-      !request.reviewId &&
-      isReviewable(request.status)
+    return (
+      (await this.getAccountReviewRequest(requestId, userId))?.available ??
+      false
     );
+  }
+
+  async getAccountReviewRequest(requestId: number, userId: number) {
+    const [request] = await requestForReview(db, requestId);
+    if (!request || request.userId !== userId) return null;
+    return {
+      topic: request.topic,
+      available: !request.reviewId && isReviewable(request.status),
+    };
   }
 
   async createFromAccount(

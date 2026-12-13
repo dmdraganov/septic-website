@@ -17,10 +17,16 @@
   text-decoration: underline;
   color: var(--primary);
 }
-.breadcrumbs > span {
-  color: var(--text);
+.breadcrumb-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.breadcrumbs [aria-current='page'] {
+  color: var(--text);
 }
 @media (max-width: 767px) {
   .breadcrumbs {

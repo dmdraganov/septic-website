@@ -18,10 +18,13 @@ import { type Search } from '@/shared/domain/office-search';
 import { requestFilters, overdue, unassigned } from './request-filters';
 import { pendingReview } from './reviews.queries';
 
+export const defaultDashboardDays = 30;
+
 function dashboardPeriod(search: Search, now = new Date()) {
   const today = moscowDate(now);
   const until = parseOfficeDate(search.to) ?? today;
-  const from = parseOfficeDate(search.from) ?? addDays(until, -29);
+  const from =
+    parseOfficeDate(search.from) ?? addDays(until, 1 - defaultDashboardDays);
   const dateError = officeDateRangeError(
     search.from,
     search.to,

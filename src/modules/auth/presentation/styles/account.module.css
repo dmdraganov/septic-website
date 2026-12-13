@@ -1,16 +1,18 @@
 .overview {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 288px;
-  grid-template-areas:
-    'personal avatar'
-    'security avatar'
-    'support avatar';
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'personal' 'security' 'support';
   align-items: start;
-  gap: 32px;
+  gap: 24px;
+}
+
+.identity,
+.personal {
+  grid-area: personal;
 }
 
 .personal {
-  grid-area: personal;
+  container: profile-personal / inline-size;
 }
 
 .securityPanel {
@@ -19,7 +21,7 @@
 
 .profile {
   min-width: 0;
-  padding: 32px;
+  padding: 24px var(--account-panel-padding);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -52,6 +54,7 @@
 
 .profileHeading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -89,7 +92,7 @@
 }
 
 .profileDetails + .success {
-  margin-block: 20px 0;
+  margin-block: 16px 0;
 }
 
 .nameEditor {
@@ -98,13 +101,9 @@
 
 .nameGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   align-items: start;
-}
-
-.nameGrid > :first-child {
-  grid-column: 1 / -1;
 }
 
 .formActions {
@@ -132,7 +131,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-block: 20px;
+  padding-block: 16px;
 }
 
 .securityValue {
@@ -157,7 +156,8 @@
 .changeForm {
   margin-bottom: 24px;
   padding: 24px;
-  background: var(--background);
+  border-inline-start: 1px solid var(--control-border);
+  background: var(--surface-muted);
   border-radius: var(--radius-control);
 }
 
@@ -195,7 +195,7 @@
   grid-area: avatar;
   display: grid;
   justify-items: center;
-  gap: 16px;
+  gap: 8px;
   text-align: center;
 }
 
@@ -203,8 +203,19 @@
   margin: 0;
 }
 
-.avatarPanel button {
-  padding-inline: 16px;
+.avatarHeading {
+  display: none;
+}
+
+.avatarPanel > button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+}
+
+.avatarPanel > button svg {
+  flex-shrink: 0;
 }
 
 .avatar {
@@ -218,33 +229,69 @@
   color: var(--muted);
 }
 
+.avatar svg {
+  width: 50%;
+  height: 50%;
+}
+
 .avatar img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-@media (max-width: 1023px) {
+@container account-content (width < 42rem) {
+  .identity > .profile {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .identity > .personal {
+    margin-block-start: 16px;
+    padding-block-start: 16px;
+    border-block-start: 1px solid var(--border);
+  }
+}
+
+@container account-content (width >= 42rem) {
   .overview {
-    grid-template-columns: minmax(0, 1fr) 240px;
-    gap: 24px;
+    grid-template-columns: minmax(0, 1fr) clamp(15rem, 30cqi, 18rem);
+    grid-template-areas:
+      'personal avatar'
+      'security avatar'
+      'support avatar';
   }
-  .profile {
-    padding: 24px;
+
+  .identity {
+    display: contents;
   }
+
+  .avatarPanel {
+    gap: 12px;
+  }
+
+  .avatarHeading {
+    display: block;
+  }
+}
+
+@container profile-personal (width >= 30rem) {
   .nameGrid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nameGrid > :first-child {
+    grid-column: 1 / -1;
   }
 }
 
 @media (max-width: 767px) {
-  .overview {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'personal' 'security' 'avatar' 'support';
-  }
   .profile {
-    padding: 24px 16px;
+    padding-block: 16px;
   }
+
   .overview h2 {
     font-size: 1.375rem;
     line-height: 1.364;

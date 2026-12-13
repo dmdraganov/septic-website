@@ -27,8 +27,9 @@ import {
   closeReasons,
   isOpenRequestQueue,
   normalizeRequestQueueFilters,
+  showsRequestClosure,
 } from '../../../domain/office-request';
-import { requestLabels, sources } from '../labels';
+import { requestLabels, requestQueueLabels, sources } from '../labels';
 import { requestList } from '../../../infra/office/requests.queries';
 import {
   requestTopics,
@@ -60,6 +61,12 @@ const allSources = Object.entries(sources).map(([value, label]) => ({
   value,
   label,
 }));
+const statusLabels = {
+  open: 'Открытые',
+  closed: 'Закрытые',
+  ...requestLabels,
+};
+const contactToday = 'Контакт сегодня';
 
 export function OfficeRequestList({
   search: input,
@@ -68,14 +75,6 @@ export function OfficeRequestList({
   search: Search;
   actorId: number;
 }) {
-  const requestColumns = [
-    'Заявка',
-    'Поступила',
-    'Статус',
-    'Ответственный',
-    'Следующий контакт',
-  ];
-
   const search = normalizeRequestQueueFilters(input);
   const listPromise = requestList(search, actorId);
   const resetKey = officeResultsKey(search);
@@ -83,11 +82,12 @@ export function OfficeRequestList({
   const topicsPromise = requestTopics();
   const view = search.view ?? '';
   const openQueue = isOpenRequestQueue(view);
+  const showClosure = showsRequestClosure(search);
   const tabs = [
     ['', 'Все заявки'],
     ['mine', 'Мои открытые'],
-    ['unassigned', 'Без ответственного'],
-    ['overdue', 'Просрочен контакт'],
+    ['unassigned', requestQueueLabels.unassigned],
+    ['overdue', requestQueueLabels.overdue],
     ['uncontacted', 'Без попытки контакта'],
     ['contacted', 'С попыткой контакта'],
     ['confirmed-purchase', 'Подтверждённые покупки'],
@@ -99,54 +99,72 @@ export function OfficeRequestList({
   const path = '/admin/requests';
   const href = officeHref(path, search);
   const overdueQueue = view === 'overdue';
-  const sorting = officeTableSort(
-    path,
-    search,
-    overdueQueue
-      ? [
-          {
-            column: 'Следующий контакт',
-            value: '',
-            label: 'По ближайшему сроку',
-            direction: 'ascending',
-          },
-          {
-            column: 'Следующий контакт',
-            value: 'contact-desc',
-            label: 'По самому позднему сроку',
-            direction: 'descending',
-          },
-          {
-            column: 'Поступила',
-            value: 'newest',
-            label: 'Сначала новые',
-            direction: 'descending',
-          },
-          {
-            column: 'Поступила',
-            value: 'oldest',
-            label: 'Сначала старые',
-            direction: 'ascending',
-          },
-        ]
-      : [
-          {
-            column: 'Поступила',
-            value: '',
-            label: 'Сначала новые',
-            direction: 'descending',
-          },
-          {
-            column: 'Поступила',
-            value: 'oldest',
-            label: 'Сначала старые',
-            direction: 'ascending',
-          },
-        ]
-  );
+  const arrivalSorting = [
+    {
+      column: 'Поступила',
+      value: overdueQueue ? 'newest' : '',
+      label: 'Сначала новые заявки',
+      direction: 'descending',
+    },
+    {
+      column: 'Поступила',
+      value: 'oldest',
+      label: 'Сначала старые заявки',
+      direction: 'ascending',
+    },
+  ] as const;
+  const deadlineSorting = showClosure
+    ? ([
+        {
+          column: 'Закрыта',
+          value: 'closed-desc',
+          label: 'Сначала недавно закрытые',
+          direction: 'descending',
+        },
+        {
+          column: 'Закрыта',
+          value: 'closed-asc',
+          label: 'Сначала давно закрытые',
+          direction: 'ascending',
+        },
+      ] as const)
+    : ([
+        {
+          column: 'Следующий контакт',
+          value: overdueQueue ? '' : 'contact-asc',
+          label: 'По ближайшему сроку',
+          direction: 'ascending',
+        },
+        {
+          column: 'Следующий контакт',
+          value: 'contact-desc',
+          label: 'По самому позднему сроку',
+          direction: 'descending',
+        },
+      ] as const);
+  const sorting = officeTableSort(path, search, [
+    ...(overdueQueue ? deadlineSorting : arrivalSorting),
+    ...(overdueQueue ? arrivalSorting : deadlineSorting),
+  ]);
   const table = {
-    columns: requestColumns,
-    columnWidths: [28, 16, 16, 18, 22],
+    columns: [
+      'Заявка',
+      'Клиент',
+      'Телефон',
+      'Адрес объекта',
+      'Статус',
+      showClosure ? 'Закрыта' : 'Следующий контакт',
+      'Ответственный',
+      'Источник',
+      'Поступила',
+      ...(showClosure ? ['Причина закрытия'] : []),
+    ],
+    secondaryColumns: [
+      'Ответственный',
+      'Источник',
+      'Поступила',
+      'Причина закрытия',
+    ],
     sortColumns: sorting.columns,
   };
   const clientBack = officeReturnHref(search.back, [
@@ -159,6 +177,7 @@ export function OfficeRequestList({
     search.assignee ||
     search.topic ||
     search.source ||
+    search.contactPeriod ||
     search.from ||
     search.to ||
     search.closedFrom ||
@@ -221,12 +240,12 @@ export function OfficeRequestList({
           <OfficeSearchField
             name="q"
             label="Поиск заявки"
-            placeholder="Номер, телефон или адрес"
+            placeholder="Номер, имя, телефон или адрес"
             initial={search.q}
           />
         }
         sort={sorting.options}
-        sortInTable
+        sortInTable="wide"
         reset={{ view, back: clientBack }}
         context={{ view, back: clientBack }}
         filters={[
@@ -234,10 +253,7 @@ export function OfficeRequestList({
           {
             name: 'status',
             label: 'Статус',
-            value:
-              search.status === 'open'
-                ? 'Открытые'
-                : requestLabels[search.status as keyof typeof requestLabels],
+            value: statusLabels[search.status as keyof typeof statusLabels],
           },
           {
             name: 'assignee',
@@ -258,6 +274,11 @@ export function OfficeRequestList({
             label: 'Источник',
             value: allSources.find(({ value }) => value === search.source)
               ?.label,
+          },
+          {
+            name: 'contactPeriod',
+            label: 'Следующий контакт',
+            value: contactToday,
           },
           {
             name: 'from',
@@ -290,7 +311,12 @@ export function OfficeRequestList({
                     value: '',
                     label: openQueue ? 'Все открытые статусы' : 'Все статусы',
                   },
-                  ...(openQueue ? [] : [{ value: 'open', label: 'Открытые' }]),
+                  ...(openQueue
+                    ? []
+                    : [
+                        { value: 'open', label: statusLabels.open },
+                        { value: 'closed', label: statusLabels.closed },
+                      ]),
                   ...Object.entries(requestLabels)
                     .filter(([key]) => !openQueue || !isClosedRequest(key))
                     .map(([value, label]) => ({ value, label })),
@@ -360,6 +386,17 @@ export function OfficeRequestList({
                 initial={search.source}
                 options={[{ value: '', label: 'Все источники' }, ...allSources]}
               />
+              {!showClosure && (
+                <Field
+                  name="contactPeriod"
+                  label="Следующий контакт"
+                  initial={search.contactPeriod}
+                  options={[
+                    { value: '', label: 'Любой срок' },
+                    { value: 'today', label: contactToday },
+                  ]}
+                />
+              )}
             </OfficeFilterGroup>
             <OfficeFilterGroup title="Поступление">
               <OfficeDateField
@@ -418,11 +455,11 @@ export function OfficeRequestList({
           </>
         }
       />
-      <Panel title="Заявки" id={officeResultsId}>
+      <Panel title="Заявки" id={officeResultsId} className="office-wide-list">
         <AsyncRegion
           value={listPromise}
           resetKey={resetKey}
-          fallback={<TableSkeleton {...table} leadingDetails={2} />}
+          fallback={<TableSkeleton {...table} />}
         >
           {(list) => (
             <OfficeResults
@@ -437,26 +474,26 @@ export function OfficeRequestList({
                     ({ request, topic, assignee, assigneeEmail }) => ({
                       key: request.id,
                       cells: [
-                        <>
-                          <Link
-                            className="office-record-link"
-                            href={officeHref('/admin/requests/' + request.id, {
-                              back: href,
-                            })}
-                          >
-                            {topic} №{request.id}
-                          </Link>
-                          <small>{request.name}</small>
-                          {request.locality && (
-                            <small>{request.locality}</small>
-                          )}
-                        </>,
-                        <>
-                          <time dateTime={request.createdAt.toISOString()}>
-                            {when.format(request.createdAt)}
-                          </time>
-                          <small>{sourceLabel(request.source)}</small>
-                        </>,
+                        <Link
+                          key="request"
+                          className="office-record-link"
+                          href={officeHref('/admin/requests/' + request.id, {
+                            back: href,
+                          })}
+                        >
+                          {topic} №{request.id}
+                        </Link>,
+                        request.name.trim() || 'Не указан',
+                        request.phone ? (
+                          <a key="phone" href={'tel:' + request.phone}>
+                            {request.phone}
+                          </a>
+                        ) : (
+                          'Не указан'
+                        ),
+                        [request.locality?.trim(), request.address?.trim()]
+                          .filter(Boolean)
+                          .join(', ') || 'Не указан',
                         <Status
                           key="status"
                           tone={
@@ -469,16 +506,42 @@ export function OfficeRequestList({
                         >
                           {requestLabels[request.status]}
                         </Status>,
+                        showClosure ? (
+                          request.closedAt ? (
+                            <time
+                              key="closed"
+                              dateTime={request.closedAt.toISOString()}
+                            >
+                              {when.format(request.closedAt)}
+                            </time>
+                          ) : (
+                            '—'
+                          )
+                        ) : isClosedRequest(request.status) ? (
+                          '—'
+                        ) : (
+                          <ContactDeadline
+                            key="contact"
+                            date={request.nextContactAt}
+                            now={list.now}
+                            active
+                          />
+                        ),
                         assignee ?? assigneeEmail ?? 'Не назначен',
-                        <ContactDeadline
-                          key="contact"
-                          date={request.nextContactAt}
-                          now={list.now}
-                          active={
-                            request.status !== 'completed' &&
-                            request.status !== 'cancelled'
-                          }
-                        />,
+                        sourceLabel(request.source),
+                        <time
+                          key="created"
+                          dateTime={request.createdAt.toISOString()}
+                        >
+                          {when.format(request.createdAt)}
+                        </time>,
+                        ...(showClosure
+                          ? [
+                              closeReasons[
+                                request.closeReason as keyof typeof closeReasons
+                              ] ?? '—',
+                            ]
+                          : []),
                       ],
                     })
                   )}

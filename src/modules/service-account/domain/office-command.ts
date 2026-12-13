@@ -27,6 +27,7 @@ const amount = z
 const revision = z.coerce.number().int().nonnegative().max(2147483647);
 const key = z.uuid().optional();
 const base = { requestId: id, revision: revision.optional() };
+const clientClosureNote = z.string().trim().max(500).optional();
 export const officeCommandSchema = z.discriminatedUnion('operation', [
   z
     .object({
@@ -103,12 +104,14 @@ export const officeCommandSchema = z.discriminatedUnion('operation', [
     ...base,
     closeReason: z.enum(['declined', 'duplicate', 'unreachable', 'other']),
     summary: line(2000),
+    clientClosureNote,
   }),
   z.object({
     operation: z.literal('correct'),
     ...base,
     summary: line(2000),
     reason: line(500),
+    clientClosureNote,
     closeReason: z.preprocess(
       (v) => v || undefined,
       z.enum(['declined', 'duplicate', 'unreachable', 'other']).optional()

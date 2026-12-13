@@ -1,8 +1,8 @@
 import { AccountReviews } from '@/modules/service-account/presentation/account/AccountReviews';
 import { accountSections } from '@/shared/presentation/data/account-sections';
 import type { Metadata } from 'next';
-import { AccountSection } from '../AccountSection';
-import { requireAccountUser } from '../account-session';
+import { AccountSection } from '../../AccountSection';
+import { requireAccountUser } from '../../account-session';
 
 const { href, title } = accountSections.reviews;
 

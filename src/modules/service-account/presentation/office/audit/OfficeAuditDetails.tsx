@@ -14,6 +14,7 @@ const labels: Record<string, string> = {
   outcome: 'Итог обращения',
   performedOn: 'Дата работ',
   closeReason: 'Причина закрытия',
+  clientClosureNote: 'Пояснение для клиента',
   closedAt: 'Дата закрытия',
   name: 'Название',
   active: 'Доступность',

@@ -19,3 +19,8 @@ export const requestLabels = {
   completed: 'Выполнена',
   cancelled: 'Закрыта без результата',
 } as const satisfies Record<RequestStatus, string>;
+
+export const requestQueueLabels = {
+  overdue: 'Просрочен контакт',
+  unassigned: 'Без ответственного',
+} as const;

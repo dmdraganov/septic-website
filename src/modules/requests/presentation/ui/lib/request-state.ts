@@ -11,6 +11,7 @@ import {
   type DraftField,
   type RequestStatus,
 } from '../model/request';
+import type { RequestReceipt } from './submit-request';
 
 export interface RequestState {
   draft: RequestDraft;
@@ -22,6 +23,7 @@ export interface RequestState {
   editedFields: Partial<Record<DraftField, true>>;
   assistantHandoff: AssistantHandoff | null;
   submissionError: string | null;
+  receipt: RequestReceipt | null;
   defaultTopicId: number;
   pendingTopic?: RequestTopicCode;
 }
@@ -36,6 +38,7 @@ const initialRequestState: RequestState = {
   editedFields: {},
   assistantHandoff: null,
   submissionError: null,
+  receipt: null,
   defaultTopicId: 0,
 };
 
@@ -82,6 +85,7 @@ const requestSlice = createSlice({
       state.hasChanges = true;
       state.status = 'idle';
       state.submissionError = null;
+      state.receipt = null;
     },
     opened(
       state,
@@ -100,6 +104,7 @@ const requestSlice = createSlice({
       state.pendingTopic = pendingTopic;
       state.status = 'idle';
       state.submissionError = null;
+      state.receipt = null;
     },
     topicsLoaded(state, { payload }: PayloadAction<RequestTopic[]>) {
       const fallback =
@@ -116,7 +121,10 @@ const requestSlice = createSlice({
     },
     closed(state) {
       state.isOpen = false;
-      if (state.status === 'success') state.status = 'idle';
+      if (state.status === 'success') {
+        state.status = 'idle';
+        state.receipt = null;
+      }
     },
     completed: resetDraft,
     extraDirtyChanged(state, { payload }: PayloadAction<boolean>) {
@@ -127,9 +135,14 @@ const requestSlice = createSlice({
       state.status = 'submitting';
       state.submissionError = null;
     },
-    submissionSucceeded(state) {
+    submissionSucceeded(state, { payload }: PayloadAction<RequestReceipt>) {
       if (state.status !== 'submitting') return;
-      return { ...resetDraft(state), isOpen: state.isOpen, status: 'success' };
+      return {
+        ...resetDraft(state),
+        isOpen: state.isOpen,
+        status: 'success',
+        receipt: payload,
+      };
     },
     submissionFailed(state, { payload }: PayloadAction<string>) {
       if (state.status !== 'submitting') return;

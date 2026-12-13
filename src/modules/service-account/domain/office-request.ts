@@ -16,20 +16,45 @@ export function isOpenRequestQueue(view: Search['view']) {
   return view === 'mine' || view === 'unassigned' || view === 'overdue';
 }
 
+export function showsRequestClosure(search: Search) {
+  return (
+    search.status === 'closed' ||
+    isClosedRequest(search.status) ||
+    search.view === 'confirmed-purchase' ||
+    Boolean(search.closedFrom || search.closedTo || search.reason)
+  );
+}
+
 export function normalizeRequestQueueFilters(search: Search): Search {
-  if (search.sort === 'contact-desc' && search.view !== 'overdue') {
-    search = { ...search, sort: undefined };
+  if (isOpenRequestQueue(search.view)) {
+    search = {
+      ...search,
+      ...(search.view !== 'overdue' ? { assignee: undefined } : {}),
+      status:
+        search.status === 'open' ||
+        search.status === 'closed' ||
+        isClosedRequest(search.status)
+          ? undefined
+          : search.status,
+      closedFrom: undefined,
+      closedTo: undefined,
+      reason: undefined,
+    };
   }
-  if (!isOpenRequestQueue(search.view)) return search;
-  return {
-    ...search,
-    ...(search.view !== 'overdue' ? { assignee: undefined } : {}),
-    status:
-      search.status === 'open' || isClosedRequest(search.status)
-        ? undefined
-        : search.status,
-    closedFrom: undefined,
-    closedTo: undefined,
-    reason: undefined,
-  };
+  const { sort } = search;
+  if (showsRequestClosure(search)) {
+    if (search.contactPeriod) search = { ...search, contactPeriod: undefined };
+    if (sort === 'contact-asc' || sort === 'contact-desc') {
+      return { ...search, sort: undefined };
+    }
+  } else if (sort === 'closed-asc' || sort === 'closed-desc') {
+    return { ...search, sort: undefined };
+  }
+  if (
+    (sort === 'contact-asc' && search.view === 'overdue') ||
+    (sort === 'newest' && search.view !== 'overdue')
+  ) {
+    return { ...search, sort: undefined };
+  }
+  return search;
 }

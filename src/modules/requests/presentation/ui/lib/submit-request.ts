@@ -9,14 +9,17 @@ export class ConsentVersionConflict extends Error {
   }
 }
 
+export type RequestReceipt = { id: number; inAccount: boolean };
+
 export async function submitRequest(
   input: RequestSubmissionInput,
   signal: AbortSignal,
   fetcher: typeof fetch = fetch
-) {
+): Promise<RequestReceipt> {
   let response: Response;
   let result: {
     id?: number;
+    inAccount?: boolean;
     error?: string;
     currentConsentVersionId?: number;
   } | null;
@@ -52,9 +55,10 @@ export async function submitRequest(
   }
   if (
     typeof result?.id !== 'number' ||
-    !Number.isInteger(result.id) ||
+    !Number.isSafeInteger(result.id) ||
     result.id <= 0
   ) {
     throw new Error('Не удалось подтвердить сохранение заявки.');
   }
+  return { id: result.id, inAccount: result.inAccount === true };
 }

@@ -3,7 +3,10 @@
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import z from 'zod';
-import { accountSections } from '@/shared/presentation/data/account-sections';
+import {
+  accountHome,
+  accountSections,
+} from '@/shared/presentation/data/account-sections';
 import {
   updateProfile,
   requestAccountChange,
@@ -55,7 +58,7 @@ function failure(operation: string, error: unknown) {
 export async function updateProfileAction(input: unknown) {
   try {
     await updateProfile(await token(), input);
-    revalidatePath(accountSections.profile.href);
+    revalidatePath(accountHome.href, 'layout');
     return { ok: true } as const;
   } catch (error) {
     if (error instanceof z.ZodError) {

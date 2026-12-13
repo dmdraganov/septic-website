@@ -88,7 +88,7 @@ export function OfficeFilterBar({
   filters,
   reset,
   sort,
-  sortInTable = false,
+  sortInTable,
   searchField,
   advanced,
   openAdvanced,
@@ -100,7 +100,7 @@ export function OfficeFilterBar({
   filters: OfficeAppliedFilter[];
   reset?: Search;
   sort?: { value: string; label: string }[];
-  sortInTable?: boolean;
+  sortInTable?: 'standard' | 'wide';
   searchField?: ReactNode;
   advanced?: ReactNode;
   openAdvanced?: boolean;
@@ -118,10 +118,7 @@ export function OfficeFilterBar({
   }
   const searchOrder = sort ? search.sort : undefined;
   return (
-    <div
-      className="office-filter-bar"
-      data-sort-in-table={sortInTable || undefined}
-    >
+    <div className="office-filter-bar" data-sort-in-table={sortInTable}>
       {searchField && (
         <OfficeFilterForm
           key={formKey}

@@ -59,10 +59,6 @@ export function Pagination({
           )
         )}
       </div>
-      <span className="pagination-position" aria-current="page">
-        <span className="sr-only">Страница </span>
-        {number.format(page)} из {number.format(last)}
-      </span>
       {page < last ? (
         <PaginationLink
           className="pagination-control"

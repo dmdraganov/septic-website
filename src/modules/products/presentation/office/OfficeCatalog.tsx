@@ -26,10 +26,14 @@ import {
 import styles from './office-catalog.module.css';
 
 export function OfficeCatalog({
-  search: { draftDeleted, ...search },
+  search: { draftDeleted, ...input },
 }: {
   search: Search;
 }) {
+  const search =
+    input.publication === 'draft'
+      ? { ...input, publication: undefined, draft: input.draft || 'yes' }
+      : input;
   const catalogColumns = [
     'Модель',
     'Последняя опубликованная цена',
@@ -75,13 +79,18 @@ export function OfficeCatalog({
     (limit, offset) => officeProducts(search).limit(limit).offset(offset),
     rowTotal
   );
-  const filtered = search.q || search.publication || search.recommendation;
+  const filtered =
+    search.q || search.publication || search.draft || search.recommendation;
   const publicationOptions = [
     { value: '', label: 'Все модели' },
     { value: 'published', label: 'Опубликованы' },
-    { value: 'draft', label: 'Есть черновик' },
     { value: 'unpublished', label: 'Не опубликованы' },
     { value: 'archived', label: 'В архиве' },
+  ];
+  const draftOptions = [
+    { value: '', label: 'Все модели' },
+    { value: 'yes', label: 'Есть черновик' },
+    { value: 'no', label: 'Без черновика' },
   ];
   const recommendationOptions = [
     { value: '', label: 'Все модели' },
@@ -121,7 +130,7 @@ export function OfficeCatalog({
           />
         }
         sort={sorting.options}
-        sortInTable
+        sortInTable="standard"
         filters={[
           { name: 'q', label: 'Поиск' },
           {
@@ -130,6 +139,12 @@ export function OfficeCatalog({
             value: publicationOptions.find(
               ({ value }) => value === search.publication
             )?.label,
+          },
+          {
+            name: 'draft',
+            label: 'Черновик',
+            value: draftOptions.find(({ value }) => value === search.draft)
+              ?.label,
           },
           {
             name: 'recommendation',
@@ -146,6 +161,12 @@ export function OfficeCatalog({
               label="Публикация"
               initial={search.publication}
               options={publicationOptions}
+            />
+            <Field
+              name="draft"
+              label="Черновик"
+              initial={search.draft}
+              options={draftOptions}
             />
             <Field
               name="recommendation"

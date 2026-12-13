@@ -283,7 +283,13 @@
 }
 
 @container office-content (width >= 46rem) {
-  .office-filter-bar[data-sort-in-table] .office-filter-sort-form {
+  .office-filter-bar[data-sort-in-table='standard'] .office-filter-sort-form {
+    display: none;
+  }
+}
+
+@container office-content (width >= 66rem) {
+  .office-filter-bar[data-sort-in-table='wide'] .office-filter-sort-form {
     display: none;
   }
 }

@@ -2,6 +2,7 @@
 
 import { phone } from '@/shared/presentation/data/contacts';
 import {
+  accountHome,
   accountSections,
   getAccountNavigationLinks,
 } from '@/shared/presentation/data/account-sections';
@@ -38,7 +39,7 @@ export function Header({
   const [openMenu, setOpenMenu] = useState<'account' | 'navigation' | null>(
     null
   );
-  const [homeActionVisible, setHomeActionVisible] = useState(true);
+  const [pageActionVisible, setPageActionVisible] = useState(true);
   const header = useRef<HTMLElement>(null);
   const account = useRef<HTMLDivElement>(null);
   const accountLink = useRef<HTMLAnchorElement>(null);
@@ -48,19 +49,40 @@ export function Header({
   const accountOpen = sessionReady && openMenu === 'account';
   const accountLinks = getAccountNavigationLinks(pathname, showOfficeLink);
   const navigationOpen = openMenu === 'navigation';
+  const hasPageRequestAction =
+    pathname === '/' ||
+    pathname === accountHome.href ||
+    pathname === accountSections.requests.href;
 
   useEffect(() => {
-    if (pathname !== '/') return;
-    const homeAction = document.getElementById('home-request-action');
-    if (!homeAction || !header.current) return;
+    if (!hasPageRequestAction || !header.current) return;
+    const main = document.getElementById('main-content');
+    if (!main) return;
 
     const observer = new IntersectionObserver(
-      ([entry]) => setHomeActionVisible(entry.intersectionRatio > 0),
+      ([entry]) => setPageActionVisible(entry.intersectionRatio > 0),
       { rootMargin: `-${header.current.offsetHeight}px 0px 0px` }
     );
-    observer.observe(homeAction);
-    return () => observer.disconnect();
-  }, [pathname]);
+    const action = document.getElementById('page-request-action');
+    if (action) {
+      observer.observe(action);
+      return () => observer.disconnect();
+    }
+
+    // The account page can stream in after the site header has mounted.
+    const pending = new MutationObserver(() => {
+      const action = document.getElementById('page-request-action');
+      if (!action) return;
+      observer.observe(action);
+      pending.disconnect();
+    });
+    pending.observe(main, { childList: true, subtree: true });
+
+    return () => {
+      pending.disconnect();
+      observer.disconnect();
+    };
+  }, [hasPageRequestAction, pathname]);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -151,7 +173,7 @@ export function Header({
             {sessionStatus === 'loading' ? (
               <Link
                 className={`icon-button ${headerStyles.accountAvatar}`}
-                href={accountSections.profile.href}
+                href={accountHome.href}
                 aria-label="Личный кабинет"
                 prefetch={false}
               >
@@ -177,10 +199,10 @@ export function Header({
               <Link
                 ref={accountLink}
                 className={`icon-button ${headerStyles.accountAvatar}`}
-                href={accountSections.profile.href}
+                href={accountHome.href}
                 aria-label="Личный кабинет"
                 aria-current={
-                  pathname === accountSections.profile.href ? 'page' : undefined
+                  pathname === accountHome.href ? 'page' : undefined
                 }
                 data-open={accountOpen}
                 onFocus={(event) => {
@@ -252,7 +274,7 @@ export function Header({
           <button
             type="button"
             className={
-              pathname === '/' && homeActionVisible
+              hasPageRequestAction && pageActionVisible
                 ? `button ${headerStyles.headerCta} secondary`
                 : `button ${headerStyles.headerCta}`
             }

@@ -1,4 +1,5 @@
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import tabsStyles from '@/shared/presentation/components/navigation/navigation-tabs.module.css';
 import type { ReactNode } from 'react';
 
 export function OfficeCountSkeleton() {
@@ -43,7 +44,7 @@ export function OfficeChartSkeleton() {
   return (
     <>
       <div
-        className="office-tabs office-chart-placeholder-tabs"
+        className={`office-tabs office-chart-placeholder-tabs ${tabsStyles.tabs}`}
         aria-hidden="true"
       >
         <Skeleton className="h-4 w-14" />

@@ -13,6 +13,7 @@ import { requireOfficeAdmin } from '@/modules/auth/presentation/require-office-a
 import { officeActionFailure } from '@/modules/office/presentation/office-action-failure';
 import { officeHref, officeReturnHref } from '@/shared/domain/office-search';
 import { documentFormSchema } from './document-form-schema';
+import { documentListPath, officeDocumentBack } from './document-navigation';
 
 export async function saveDocumentEdit(
   kind: LegalDocumentKind,
@@ -32,7 +33,7 @@ export async function saveDocumentEdit(
       previousText,
       key,
     });
-    const listPath = '/admin/documents/' + kind;
+    const listPath = documentListPath(kind);
     const editorPath = listPath + '/' + saved.id;
     revalidatePath(listPath);
     revalidatePath(editorPath);
@@ -40,7 +41,7 @@ export async function saveDocumentEdit(
     return {
       href: officeHref(editorPath, {
         documentResult: 'saved',
-        back: officeReturnHref(back, ['/admin/audit']),
+        back: officeDocumentBack(kind, back),
       }),
     };
   } catch (error) {
@@ -58,17 +59,22 @@ export async function saveDocumentEdit(
 export async function deleteDocumentDraft(
   kind: LegalDocumentKind,
   id: number,
-  text: string
+  text: string,
+  back?: string
 ): Promise<FormActionResult> {
   try {
     const actor = await requireOfficeAdmin();
     await deleteOfficeDocumentDraft(actor, kind, id, text);
-    const listPath = '/admin/documents/' + kind;
+    const listPath = documentListPath(kind);
     const editorPath = listPath + '/' + id;
     revalidatePath(listPath);
     revalidatePath(editorPath);
     revalidatePath(editorPath + '/preview');
-    return { href: officeHref(listPath, { documentResult: 'deleted' }) };
+    const returnHref = officeReturnHref(back, [listPath]) ?? listPath;
+    const query = returnHref.split('#')[0].split('?')[1];
+    const params = new URLSearchParams(query);
+    params.set('documentResult', 'deleted');
+    return { href: listPath + '?' + params };
   } catch (error) {
     return officeActionFailure(error);
   }
@@ -96,10 +102,10 @@ export async function publishDocument(
     );
     revalidatePath(legalDocuments[kind].href);
     return {
-      href: officeHref('/admin/documents/' + kind + '/' + document.id, {
+      href: officeHref(documentListPath(kind) + '/' + document.id, {
         documentResult: restore ? 'restored' : 'published',
         from: restore ? String(id) : undefined,
-        back: officeReturnHref(back, ['/admin/audit']),
+        back: officeDocumentBack(kind, back),
       }),
     };
   } catch (error) {

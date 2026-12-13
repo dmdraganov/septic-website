@@ -1,6 +1,9 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
-import { OfficeCountSkeleton } from './OfficeSkeletons';
-import { OfficeChartSkeleton, OfficeRegionLoading } from './OfficeSkeletons';
+import {
+  OfficeChartSkeleton,
+  OfficeCountSkeleton,
+  OfficeRegionLoading,
+} from './OfficeSkeletons';
 import type { ReactNode } from 'react';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
@@ -14,6 +17,7 @@ import Link from 'next/link';
 import { ChevronRight, ClipboardPlus, Phone } from 'lucide-react';
 import { addDays, dayStart, firstDayOfWeek } from '../../domain/office-date';
 import {
+  defaultDashboardDays,
   officeDashboard,
   officeDashboardResources,
 } from '../../infra/office/dashboard.queries';
@@ -21,7 +25,7 @@ import {
   requestTopics,
   staffDirectory,
 } from '../../infra/office/lookups.queries';
-import { sources } from './labels';
+import { requestQueueLabels, sources } from './labels';
 import { type Search } from '@/shared/domain/office-search';
 import { closeReasons } from '../../domain/office-request';
 import { ActionField as Field } from '@/shared/presentation/components/forms/ActionForm';
@@ -119,6 +123,7 @@ export function DashboardContent({
     assignee: search.assignee,
     source: search.source,
   };
+  const analyticsKey = officeHref('/admin', { ...cohorts, from, to: until });
   const empty: DashboardData = {
     today,
     from,
@@ -142,13 +147,13 @@ export function DashboardContent({
     return (
       <AsyncRegion
         value={promise}
-        resetKey={JSON.stringify(
+        resetKey={
           keys.some((key) =>
             ['arrivals', 'contacts', 'purchases', 'reasons'].includes(key)
           )
-            ? search
-            : {}
-        )}
+            ? analyticsKey
+            : undefined
+        }
         fallback={fallback}
       >
         {(values) =>
@@ -175,7 +180,6 @@ export function DashboardContent({
         }
       />
       <Panel title="Требуют внимания" className="office-attention">
-        {tasks}
         <ul className="office-task-list" aria-label="Очереди задач">
           {workQueues.map(({ key, title, href }) => (
             <li key={key}>
@@ -188,14 +192,7 @@ export function DashboardContent({
                       <OfficeCountSkeleton />
                     </span>
                   }
-                  errorFallback={
-                    <span
-                      className="office-task-count"
-                      aria-label="Данные недоступны"
-                    >
-                      —
-                    </span>
-                  }
+                  errorFallback={unavailableQueueCount}
                   label={null}
                 >
                   {(counts) =>
@@ -207,12 +204,7 @@ export function DashboardContent({
                         {counts[key]}
                       </span>
                     ) : (
-                      <span
-                        className="office-task-count"
-                        aria-label="Счётчик недоступен"
-                      >
-                        —
-                      </span>
+                      unavailableQueueCount
                     )
                   }
                 </AsyncRegion>
@@ -221,11 +213,16 @@ export function DashboardContent({
             </li>
           ))}
         </ul>
+        {tasks}
       </Panel>
       <section className="office-analytics" aria-labelledby="analytics-heading">
         <div className="office-analytics-heading">
           <h2 id="analytics-heading">Поток заявок</h2>
-          <p>Поступление и обработка за выбранный период</p>
+          <p>
+            {dateError
+              ? 'Укажите корректный период для аналитики.'
+              : `Период: ${periodLabel(from, until, true)} (МСК)`}
+          </p>
         </div>
         <OfficeFilterBar
           action="/admin"
@@ -271,11 +268,12 @@ export function DashboardContent({
           openAdvanced={Boolean(dateError)}
           advanced={
             <>
-              <OfficeFilterGroup title="Период">
+              <OfficeFilterGroup title="Период (МСК)">
                 <OfficeDateField
                   name="from"
                   label="Начало периода"
-                  initial={search.from || from}
+                  initial={search.from}
+                  hint={`По умолчанию — ${defaultDashboardDays} дней по дату окончания включительно.`}
                   error={
                     dateError?.field === 'from' ? dateError.message : undefined
                   }
@@ -283,7 +281,8 @@ export function DashboardContent({
                 <OfficeDateField
                   name="to"
                   label="Конец периода"
-                  initial={search.to || until}
+                  initial={search.to}
+                  hint="По умолчанию — сегодня."
                   error={
                     dateError?.field === 'to' ? dateError.message : undefined
                   }
@@ -323,14 +322,11 @@ export function DashboardContent({
         />
         {!dateError && (
           <>
-            <Panel title="Поступление заявок" heading="h3">
-              {slot('arrivals', ['arrivals'], <OfficeChartSkeleton />)}
-            </Panel>
             <div className="office-indicators">
               <div>
                 <h3>
                   <Phone size={20} aria-hidden />
-                  До первой попытки контакта
+                  Время до первой попытки контакта
                 </h3>
                 {slot(
                   'contacts',
@@ -354,7 +350,14 @@ export function DashboardContent({
                 )}
               </div>
             </div>
+            <Panel title="Поступление заявок" heading="h3">
+              {slot('arrivals', ['arrivals'], <OfficeChartSkeleton />)}
+            </Panel>
             <Panel title="Причины закрытия" heading="h3">
+              <p className="office-chart-hint">
+                Заявки, закрытые без результата. Период считается по дате
+                закрытия.
+              </p>
               {slot('reasons', ['reasons'], <OfficeChartSkeleton />)}
             </Panel>
           </>
@@ -392,7 +395,7 @@ function dashboardSlots({
   const days: string[] = [];
   for (
     let day = grouped ? firstDayOfWeek(from) : from;
-    !dateError && day <= until;
+    data.arrivals?.length && !dateError && day <= until;
     day = addDays(day, grouped ? 7 : 1)
   )
     days.push(day);
@@ -412,6 +415,9 @@ function dashboardSlots({
     value: id,
     label: name ?? email,
   }));
+  const totalsByDayAndSource = new Map(
+    data.arrivals?.map(({ day, source, total }) => [`${day}:${source}`, total])
+  );
   const arrivals: ChartRow[] = days.map((day) => {
     const start = day < from ? from : day;
     const end =
@@ -420,29 +426,26 @@ function dashboardSlots({
         : grouped
           ? until
           : day;
+    const points: ChartRow['points'] = {};
+    const links: ChartRow['links'] = {};
+    for (const { value: source } of chartSources) {
+      const total = totalsByDayAndSource.get(`${day}:${source}`) ?? 0;
+      points[source] = total;
+      if (total > 0) {
+        links[source] = officeHref('/admin/requests', {
+          ...cohorts,
+          from: start,
+          to: end,
+          source,
+        });
+      }
+    }
     return {
       label: grouped
         ? periodLabel(start, end, from.slice(0, 4) !== until.slice(0, 4))
         : compactDay.format(dayStart(day)),
-      points: Object.fromEntries(
-        chartSources.map(({ value: source }) => [
-          source,
-          data.arrivals?.find(
-            (point) => point.day === day && point.source === source
-          )?.total ?? 0,
-        ])
-      ),
-      links: Object.fromEntries(
-        chartSources.map(({ value: source }) => [
-          source,
-          officeHref('/admin/requests', {
-            ...cohorts,
-            from: start,
-            to: end,
-            source,
-          }),
-        ])
-      ),
+      points,
+      links,
     };
   });
   const reasons: ChartRow[] = (data.reasons ?? []).flatMap(
@@ -489,8 +492,9 @@ function dashboardSlots({
           <p className="action-alert" role="alert">
             Не удалось загрузить поступление заявок.
           </p>
-        ) : (
+        ) : data.arrivals.length ? (
           <OfficeChart
+            id="arrivals"
             title="Поступление заявок"
             rows={arrivals}
             series={chartSources.map(({ value, label }) => ({
@@ -499,6 +503,10 @@ function dashboardSlots({
             }))}
             line
           />
+        ) : (
+          <Empty>
+            За выбранный период заявок нет. Измените период или фильтры.
+          </Empty>
         )}
       </>
     ),
@@ -510,6 +518,7 @@ function dashboardSlots({
           </p>
         ) : reasons.length ? (
           <OfficeChart
+            id="reasons"
             title="Причины закрытия"
             rows={reasons}
             series={[{ key: 'total', label: 'Заявки' }]}
@@ -550,16 +559,22 @@ function dashboardSlots({
                 С попыткой контакта
               </Link>
             )}
-            <Link
-              href={officeHref('/admin/requests', {
-                ...cohorts,
-                from,
-                to: until,
-                view: 'uncontacted',
-              })}
-            >
-              Без попытки контакта ({data.contacts.uncontacted})
-            </Link>
+            {data.contacts.uncontacted > 0 ? (
+              <Link
+                href={officeHref('/admin/requests', {
+                  ...cohorts,
+                  from,
+                  to: until,
+                  view: 'uncontacted',
+                })}
+              >
+                Без попытки контакта ({data.contacts.uncontacted})
+              </Link>
+            ) : (
+              data.contacts.median != null && (
+                <span>Без попытки контакта: 0</span>
+              )
+            )}
           </div>
         )}
       </>
@@ -649,12 +664,12 @@ function dashboardSlots({
 
 const workQueues = [
   {
-    title: 'Просрочен контакт',
+    title: requestQueueLabels.overdue,
     key: 'overdue',
     href: '/admin/requests?view=overdue',
   },
   {
-    title: 'Без ответственного',
+    title: requestQueueLabels.unassigned,
     key: 'unassigned',
     href: '/admin/requests?view=unassigned',
   },
@@ -664,3 +679,10 @@ const workQueues = [
     href: '/admin/reviews?moderation=new',
   },
 ] as const;
+
+const unavailableQueueCount = (
+  <span className="office-task-count">
+    <span className="sr-only">Счётчик недоступен</span>
+    <span aria-hidden>—</span>
+  </span>
+);

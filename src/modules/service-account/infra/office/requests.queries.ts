@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import { CLOSED_REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
+import { normalizeRequestQueueFilters } from '../../domain/office-request';
 import {
   productsTable,
   requestEventsTable,
@@ -21,16 +22,34 @@ import {
 } from '@/shared/infra/db/office-pagination';
 import { allPhoneDigits } from './search-sql';
 
-export async function requestList(search: Search, actorId: number) {
+export async function requestList(input: Search, actorId: number) {
+  const search = normalizeRequestQueueFilters(input);
   const now = new Date();
   const where = requestFilters(search, actorId, now);
-  const contactOrder = search.sort === 'contact-desc' ? desc : asc;
-  const sort =
-    search.sort === 'oldest'
-      ? [asc(requestsTable.createdAt), asc(requestsTable.id)]
-      : search.view === 'overdue' && search.sort !== 'newest'
-        ? [contactOrder(requestsTable.nextContactAt), asc(requestsTable.id)]
-        : [desc(requestsTable.createdAt), desc(requestsTable.id)];
+  const overdueQueue = search.view === 'overdue';
+  const defaultSort = overdueQueue ? 'contact-asc' : 'newest';
+  const sort = search.sort || defaultSort;
+  const contactDate = overdueQueue
+    ? requestsTable.nextContactAt
+    : sql`case when ${notInArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES])}
+        then ${requestsTable.nextContactAt} end`;
+  const order = {
+    newest: [desc(requestsTable.createdAt), desc(requestsTable.id)],
+    oldest: [asc(requestsTable.createdAt), asc(requestsTable.id)],
+    'contact-asc': [asc(contactDate), asc(requestsTable.id)],
+    'contact-desc': [
+      sql`${desc(contactDate)} nulls last`,
+      asc(requestsTable.id),
+    ],
+    'closed-desc': [
+      sql`${desc(requestsTable.closedAt)} nulls last`,
+      desc(requestsTable.id),
+    ],
+    'closed-asc': [asc(requestsTable.closedAt), asc(requestsTable.id)],
+  };
+  const sorting = Object.hasOwn(order, sort)
+    ? order[sort as keyof typeof order]
+    : order[defaultSort];
   const fetchPage = (limit: number, offset: number) =>
     db
       .select({
@@ -47,7 +66,7 @@ export async function requestList(search: Search, actorId: number) {
       )
       .leftJoin(usersTable, eq(usersTable.id, requestsTable.assigneeId))
       .where(where)
-      .orderBy(...sort)
+      .orderBy(...sorting)
       .limit(limit)
       .offset(offset);
   return { ...(await paginateOffice(search, fetchPage, rowTotal)), now };

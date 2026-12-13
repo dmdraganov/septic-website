@@ -52,8 +52,12 @@ test(
       await import('@/modules/reviews/infra/repositories/review.repo');
     const { getReviewInviteState } =
       await import('@/modules/reviews/application/get-review-invite-state');
-    const { getClientRequests, getClientRequestHistory, getClientReviews } =
-      await import('../infra/client-account.queries');
+    const {
+      getClientRequests,
+      getClientRequestHistory,
+      getClientRequestSummary,
+      getClientReviews,
+    } = await import('../infra/client-account.queries');
     const { moscowDate } = await import('../domain/service-account');
     const { officeDashboard } =
       await import('../infra/office/dashboard.queries');
@@ -198,6 +202,31 @@ test(
     assert.deepEqual(
       latestContactFirst.rows.map(({ request }) => request.id),
       [requestId, 2]
+    );
+    const allByLatestContact = await requestList({ sort: 'contact-desc' }, 3);
+    assert.deepEqual(
+      allByLatestContact.rows.slice(0, 2).map(({ request }) => request.id),
+      [requestId, 2]
+    );
+    const closedByLatest = await requestList(
+      { status: 'closed', sort: 'closed-desc' },
+      3
+    );
+    assert.deepEqual(
+      closedByLatest.rows.map(({ request }) => request.id),
+      [1, 3]
+    );
+    const { pagedClientList } = await import('../infra/office/clients.queries');
+    const clientsWithOpenRequests = await pagedClientList({
+      withOpenRequests: 'yes',
+      sort: 'open-requests-desc',
+    });
+    assert.deepEqual(
+      clientsWithOpenRequests.rows.map(({ id, openRequests }) => [
+        id,
+        openRequests,
+      ]),
+      [[1, 1]]
     );
 
     await executeOfficeCommand(actor, {
@@ -440,6 +469,8 @@ test(
         (item) =>
           item.id === purchaseReview.id &&
           item.status === 'accepted' &&
+          item.requestId === 1 &&
+          item.requestTopic === 'Покупка' &&
           !item.published
       )
     );
@@ -1172,9 +1203,9 @@ test(
             restoredFromId: 1,
           }
         );
-        const revisions = await listOfficeDocumentRevisions('consent');
-        assert.equal(revisions[0]?.document.id, restored.id);
-        assert.equal('text' in revisions[0].document, false);
+        const revisions = await listOfficeDocumentRevisions('consent', {});
+        assert.equal(revisions.rows[0]?.document.id, restored.id);
+        assert.equal('text' in revisions.rows[0].document, false);
         assert.equal(
           (
             await compareOfficeDocumentRevisions('consent', 1, published.id)
@@ -1311,6 +1342,48 @@ test(
             { code: '23514' }
           );
         }
+        await mediaTest.test(
+          'document status and pagination preserve the current revision and comparison options',
+          async () => {
+            const before = await listOfficeDocumentRevisions('privacy', {});
+            await sql(`
+              insert into privacy_documents (text, published_at)
+              select 'Revision ' || n, '2000-01-01T00:00:00Z'::timestamptz + n * interval '1 day'
+              from generate_series(1, 17) as n
+            `);
+            const draft = await new LegalDocumentRepository(
+              db,
+              'privacy'
+            ).createDraft('Draft for sorting');
+            const lastChange = '2099-01-01T00:00:00.000Z';
+            await sql(
+              'update privacy_documents set updated_at = $1 where id = $2',
+              [lastChange, draft.id]
+            );
+            const archive = await listOfficeDocumentRevisions('privacy', {
+              revisionStatus: 'archived',
+              sort: 'oldest',
+              page: '2',
+              pageSize: '15',
+            });
+            assert.equal(archive.page, 2);
+            assert.equal(archive.total, before.total + 16);
+            assert.equal(archive.currentId, before.currentId);
+            assert.equal(
+              archive.published.length,
+              before.published.length + 17
+            );
+            assert.equal(
+              archive.rows[0]?.document.publishedAt?.toISOString(),
+              '2000-01-17T00:00:00.000Z'
+            );
+            const latest = await listOfficeDocumentRevisions('privacy', {
+              sort: 'changed-desc',
+            });
+            assert.equal(latest.rows[0]?.document.id, draft.id);
+            assert.equal(latest.rows[0]?.lastChange.toISOString(), lastChange);
+          }
+        );
         const currentPublication = await getCurrentReviewPublicationDocument();
         assert.equal(currentPublication?.text, 'Исправленный черновик');
         await db.transaction((tx) => seedLegalDocuments(tx));
@@ -1987,6 +2060,74 @@ test(
     );
 
     await t.test(
+      'the client sees recent active requests and only explicitly shared closure text',
+      async () => {
+        const {
+          rows: [client],
+        } = await sql(`
+          insert into users(name, email, phone, password_hash, role_id)
+          select 'Клиент', 'account-summary@example.test', '+79991234563', 'test', id
+          from roles where name = 'user' returning id
+        `);
+        const {
+          rows: [latest, earliest, middle, second, legacy],
+        } = await sql(
+          `insert into requests
+            (user_id, name, phone, topic_id, locality, consent_document_id, product_id, status, created_at, outcome)
+           values
+            ($1,'Клиент','+79991234563',1,'Истра',1,1,'in_progress','2026-04-04',null),
+            ($1,'Клиент','+79991234563',1,'Истра',1,null,'new','2026-04-01',null),
+            ($1,'Клиент','+79991234563',1,'Истра',1,null,'new','2026-04-02',null),
+            ($1,'Клиент','+79991234563',1,'Истра',1,null,'new','2026-04-03',null),
+            ($1,'Клиент','+79991234563',1,'Истра',1,null,'cancelled','2026-04-05','Внутренний комментарий')
+           returning id`,
+          [client.id]
+        );
+        const summary = await getClientRequestSummary(client.id);
+        assert.deepEqual(
+          summary.map(({ id }) => id),
+          [latest.id, second.id, middle.id]
+        );
+        assert.equal(summary[0].groupCount, 4);
+        const active = await getClientRequests(client.id, 'active');
+        assert.deepEqual(
+          active.map(({ id }) => id),
+          [latest.id, second.id, middle.id, earliest.id]
+        );
+        assert.equal(active[0].model, 'ТАНОС 5');
+
+        await executeOfficeCommand(adminToken, {
+          operation: 'close',
+          requestId: latest.id,
+          closeReason: 'unreachable',
+          summary: 'Внутренняя запись звонка',
+          clientClosureNote: 'Не удалось дозвониться по указанному телефону.',
+        });
+        const closed = await getClientRequests(client.id, 'closed');
+        assert.deepEqual(
+          closed.map(({ id, outcome }) => [id, outcome]),
+          [
+            [latest.id, 'Не удалось дозвониться по указанному телефону.'],
+            [legacy.id, null],
+          ]
+        );
+        assert.ok(
+          !(await getClientRequests(1)).some(({ id }) => id === latest.id)
+        );
+
+        await executeOfficeCommand(adminToken, {
+          operation: 'reopen',
+          requestId: latest.id,
+          reason: 'Клиент снова обратился',
+        });
+        assert.equal(
+          (await requestOverview(latest.id))?.request.clientClosureNote,
+          null
+        );
+      }
+    );
+
+    await t.test(
       'knowledge sync supports renames and identical files at different paths',
       async (t) => {
         const { embeddingService } =
@@ -2063,6 +2204,30 @@ test(
           parallel.reduce((sum, stats) => sum + stats.skipped, 0),
           5
         );
+      }
+    );
+
+    await t.test(
+      'reassigning a request hides its link from the review author',
+      async () => {
+        const request = await requestOverview(1);
+        assert.ok(request);
+        await executeOfficeCommand(adminToken, {
+          operation: 'relinkAccount',
+          requestId: request.request.id,
+          revision: request.request.revision,
+          userId: 2,
+          reason: 'Исправление привязки',
+          key: randomUUID(),
+        });
+
+        const existingReview = (await getClientReviews(1)).find(
+          ({ id }) => id === purchaseReview.id
+        );
+        assert.ok(existingReview);
+        assert.equal(existingReview.requestId, null);
+        assert.equal(existingReview.requestTopic, null);
+        assert.deepEqual(await getClientReviews(2), []);
       }
     );
   }

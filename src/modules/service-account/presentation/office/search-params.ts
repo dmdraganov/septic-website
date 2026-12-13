@@ -29,7 +29,12 @@ const searchFields = z
       'name-desc',
       'price-asc',
       'price-desc',
+      'contact-asc',
       'contact-desc',
+      'closed-desc',
+      'closed-asc',
+      'open-requests-desc',
+      'open-requests-asc',
     ]),
     moderation: z.enum(['', 'new', 'accepted', 'rejected']),
     account: z.string().max(100),
@@ -42,6 +47,7 @@ const searchFields = z
     to: dayText,
     closedFrom: dayText,
     closedTo: dayText,
+    contactPeriod: z.enum(['', 'today']),
     back: z.string().max(4096),
     operation: z.string().max(60),
     auditEntity: z.enum(['', ...Object.keys(auditEntities)]),
@@ -49,7 +55,7 @@ const searchFields = z
     eventId: id,
     reason: z.enum(['', 'declined', 'duplicate', 'unreachable', 'other']),
     source: z.enum(['', 'site', 'phone', 'messenger']),
-    status: z.enum(['', 'open', ...requestStatusSchema.options]),
+    status: z.enum(['', 'open', 'closed', ...requestStatusSchema.options]),
     publication: z.enum([
       '',
       'published',
@@ -59,6 +65,7 @@ const searchFields = z
       'ready',
     ]),
     recommendation: z.enum(['', 'yes', 'no']),
+    draft: z.enum(['', 'yes', 'no']),
     view: z.enum([
       '',
       'mine',
@@ -75,18 +82,24 @@ const searchFields = z
     documentResult: z.enum(['saved', 'published', 'restored', 'deleted']),
     roleChanged: z.literal('1'),
     accessRole: z.enum(['', 'staff', 'admin', 'manager', 'user']),
+    withOpenRequests: z.enum(['', 'yes']),
   })
   .partial();
-const documentComparisonFields = { from: id, to: id };
+const documentSearchFields = searchFields
+  .pick({ page: true, pageSize: true, documentResult: true })
+  .extend({
+    sort: z.enum(['', 'oldest', 'changed-desc', 'changed-asc']).optional(),
+    revisionStatus: z.enum(['', 'current', 'archived', 'draft']).optional(),
+    from: id.optional(),
+    to: id.optional(),
+  });
 
 export function officeFilterSchema(action: string) {
   if (action.startsWith('/admin/documents/')) {
-    return searchFields
-      .extend(documentComparisonFields)
-      .refine(({ from, to }) => from !== to, {
-        path: ['to'],
-        message: 'Выберите две разные редакции.',
-      });
+    return documentSearchFields.refine(({ from, to }) => !from || from !== to, {
+      path: ['to'],
+      message: 'Выберите две разные редакции.',
+    });
   }
   return searchFields.superRefine(
     ({ from, to, closedFrom, closedTo }, context) => {
@@ -145,9 +158,6 @@ export function parseOfficeSearch(
   return parseSearchFields(params, fields);
 }
 
-export function parseOfficeDocumentComparisonSearch(params: SearchParams) {
-  return parseSearchFields(params, [
-    ...Object.entries(documentComparisonFields),
-    ['documentResult', searchFields.shape.documentResult],
-  ]);
+export function parseOfficeDocumentSearch(params: SearchParams) {
+  return parseSearchFields(params, Object.entries(documentSearchFields.shape));
 }

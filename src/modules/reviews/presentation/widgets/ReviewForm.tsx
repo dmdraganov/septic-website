@@ -41,6 +41,7 @@ export function ReviewForm({
     ? [surname, name, patronymic].filter(Boolean).join(' ')
     : '';
   const {
+    form,
     register,
     nameInput,
     avatar,
@@ -108,6 +109,7 @@ export function ReviewForm({
         </p>
       )}
       <form
+        ref={form}
         className="request-form"
         noValidate
         aria-busy={isSubmitting}
@@ -163,6 +165,7 @@ export function ReviewForm({
               id="review-publication-email"
               type="email"
               autoComplete="email"
+              spellCheck={false}
               required
               maxLength={254}
               aria-invalid={Boolean(errors.publication?.email)}

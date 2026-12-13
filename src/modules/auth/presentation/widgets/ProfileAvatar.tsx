@@ -81,10 +81,9 @@ export function ProfileAvatar({ avatarPath }: { avatarPath: string | null }) {
             unoptimized
           />
         ) : (
-          <UserRound size={40} aria-hidden="true" />
+          <UserRound aria-hidden="true" />
         )}
       </div>
-      <h2 id="avatar-title">Фото профиля</h2>
       <input
         ref={input}
         type="file"
@@ -93,11 +92,13 @@ export function ProfileAvatar({ avatarPath }: { avatarPath: string | null }) {
         disabled={uploading}
         hidden
       />
+      <h2 className={styles.avatarHeading} id="avatar-title">
+        Фото профиля
+      </h2>
       <button
         className="button secondary"
         type="button"
         disabled={uploading}
-        aria-describedby="avatar-note"
         onClick={() => input.current?.click()}
       >
         <Camera size={20} aria-hidden="true" />
@@ -107,10 +108,6 @@ export function ProfileAvatar({ avatarPath }: { avatarPath: string | null }) {
             ? 'Заменить фото'
             : 'Загрузить фото'}
       </button>
-      <p className="caption" id="avatar-note">
-        Фото доступно всем по ссылке и используется при отправке отзыва. JPG,
-        PNG или WebP, до 2 МБ.
-      </p>
       {error && (
         <p className="field-error" role="alert">
           {error}

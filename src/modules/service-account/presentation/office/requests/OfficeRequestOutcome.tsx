@@ -71,6 +71,9 @@ export function RequestOutcomePanelBody({
   return (
     <>
       {request.outcome && <p>{request.outcome}</p>}
+      {request.clientClosureNote && (
+        <p>Пояснение для клиента: {request.clientClosureNote}</p>
+      )}
       {productName && <p className="office-muted">Модель: {productName}</p>}
       {request.closeReason && (
         <p>
@@ -130,10 +133,17 @@ export function RequestOutcomePanelBody({
               />
               <Field
                 name="summary"
-                label="Комментарий"
+                label="Внутренний комментарий"
                 type="textarea"
                 required
                 maxLength={2000}
+              />
+              <Field
+                name="clientClosureNote"
+                label="Пояснение для клиента"
+                type="textarea"
+                maxLength={500}
+                hint="Если заполнить, клиент увидит этот текст в личном кабинете."
               />
             </OfficeForm>
           </Disclosure>
@@ -148,12 +158,22 @@ export function RequestOutcomePanelBody({
             >
               <Hidden fields={{ ...snapshot, operation: 'correct' }} />
               {request.status === 'cancelled' ? (
-                <Field
-                  name="closeReason"
-                  label="Причина закрытия"
-                  initial={request.closeReason}
-                  options={[blank, ...reasonOptions]}
-                />
+                <>
+                  <Field
+                    name="closeReason"
+                    label="Причина закрытия"
+                    initial={request.closeReason}
+                    options={[blank, ...reasonOptions]}
+                  />
+                  <Field
+                    name="clientClosureNote"
+                    label="Пояснение для клиента"
+                    initial={request.clientClosureNote}
+                    type="textarea"
+                    maxLength={500}
+                    hint="Очистите поле, чтобы убрать пояснение из личного кабинета."
+                  />
+                </>
               ) : (
                 <>
                   <OfficeDateField

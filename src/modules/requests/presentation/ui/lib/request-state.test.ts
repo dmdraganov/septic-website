@@ -9,6 +9,7 @@ import {
 } from './request-state';
 
 const initialRequestState = createInitialRequestState(0);
+const receipt = { id: 42, inAccount: true };
 
 const filledDraft = {
   ...emptyDraft,
@@ -56,7 +57,7 @@ test('resetting a request restores the database ID of the default topic', () => 
   const submitted = requestReducer(opened, requestActions.submissionStarted());
   const success = requestReducer(
     submitted,
-    requestActions.submissionSucceeded()
+    requestActions.submissionSucceeded(receipt)
   );
   assert.deepEqual(success.draft, completed.draft);
 });
@@ -166,19 +167,22 @@ test('success resets the draft and form state while keeping the dialog open', ()
   const submitting = requestReducer(edited, requestActions.submissionStarted());
   const success = requestReducer(
     submitting,
-    requestActions.submissionSucceeded()
+    requestActions.submissionSucceeded(receipt)
   );
 
   assert.deepEqual(success.draft, emptyDraft);
   assert.equal(success.hasChanges, false);
   assert.equal(success.status, 'success');
+  assert.deepEqual(success.receipt, receipt);
   assert.equal(success.isOpen, true);
   assert.equal(success.resetVersion, submitting.resetVersion + 1);
   assert.strictEqual(
-    requestReducer(success, requestActions.submissionSucceeded()),
+    requestReducer(success, requestActions.submissionSucceeded(receipt)),
     success
   );
-  assert.equal(requestReducer(success, requestActions.closed()).status, 'idle');
+  const closed = requestReducer(success, requestActions.closed());
+  assert.equal(closed.status, 'idle');
+  assert.equal(closed.receipt, null);
 });
 
 test('discarding a pending request prevents a late success from restoring its result', () => {
@@ -195,7 +199,7 @@ test('discarding a pending request prevents a late success from restoring its re
   assert.equal(discarded.status, 'idle');
   assert.equal(discarded.resetVersion, submitting.resetVersion + 1);
   assert.strictEqual(
-    requestReducer(discarded, requestActions.submissionSucceeded()),
+    requestReducer(discarded, requestActions.submissionSucceeded(receipt)),
     discarded
   );
 });
@@ -312,7 +316,10 @@ test('assistant prefill cannot change a request during submission and metadata r
     })
   );
   assert.deepEqual(result.draft, submitting.draft);
-  const success = requestReducer(result, requestActions.submissionSucceeded());
+  const success = requestReducer(
+    result,
+    requestActions.submissionSucceeded(receipt)
+  );
   assert.equal(success.assistantHandoff, null);
   assert.deepEqual(success.editedFields, {});
   const completed = requestReducer(first, requestActions.completed());

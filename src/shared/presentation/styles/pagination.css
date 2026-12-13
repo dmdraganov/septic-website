@@ -1,13 +1,18 @@
 .pagination,
 .pagination-pages {
   display: flex;
-  flex: none;
+  min-inline-size: 0;
   align-items: center;
   gap: 0.125rem;
 }
 
 .pagination-pages {
-  display: var(--pager-pages, flex);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.pagination > .pagination-control {
+  flex: none;
 }
 
 .pagination .pagination-control {
@@ -51,21 +56,6 @@
   text-align: center;
 }
 
-.pagination-position {
-  display: var(--pager-position, none);
-  align-items: center;
-  justify-content: center;
-  min-inline-size: 5.5rem;
-  min-block-size: 2.75rem;
-  padding-inline: 0.5rem;
-  border-radius: var(--radius-control);
-  background: var(--primary-subtle);
-  color: var(--primary);
-  font-size: 0.875rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 .pagination-size {
   display: inline-flex;
   align-items: center;
@@ -103,11 +93,4 @@
   inset-inline-end: 0.625rem;
   translate: 0 -50%;
   pointer-events: none;
-}
-
-@container (width < 52rem) {
-  .pagination {
-    --pager-pages: none;
-    --pager-position: inline-flex;
-  }
 }

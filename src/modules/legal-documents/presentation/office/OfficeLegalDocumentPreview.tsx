@@ -2,12 +2,9 @@ import { notFound, redirect } from 'next/navigation';
 import { getOfficeDocumentRevision } from '@/modules/legal-documents/application/office-documents';
 import type { LegalDocumentKind } from '@/modules/legal-documents/domain/legal-document-kind';
 import { OfficePreviewLayout } from '@/modules/service-account/presentation/office/layouts/OfficePreviewLayout';
-import {
-  officeHref,
-  officeReturnHref,
-  type Search,
-} from '@/shared/domain/office-search';
+import { officeHref, type Search } from '@/shared/domain/office-search';
 import { LegalDocumentPage } from '../widgets/LegalDocumentPage';
+import { documentListPath, officeDocumentBack } from './document-navigation';
 
 export async function OfficeLegalDocumentPreview({
   kind,
@@ -21,8 +18,8 @@ export async function OfficeLegalDocumentPreview({
   const revision = await getOfficeDocumentRevision(kind, id);
   if (!revision) notFound();
 
-  const path = `/admin/documents/${kind}/${id}`;
-  const back = officeReturnHref(search.back, ['/admin/audit']);
+  const path = documentListPath(kind) + '/' + id;
+  const back = officeDocumentBack(kind, search.back);
   if (revision.publishedAt) {
     redirect(
       officeHref(path, {

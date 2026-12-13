@@ -3,6 +3,7 @@ import {
   eq,
   gte,
   ilike,
+  inArray,
   isNull,
   lt,
   notInArray,
@@ -21,6 +22,7 @@ import {
   requestStatusSchema,
 } from '@/modules/requests/domain/request-status';
 import { isoDay, dayStart, addDays } from '../../domain/office-date';
+import { moscowDate } from '../../domain/service-account';
 import {
   normalizeRequestQueueFilters,
   requestSources,
@@ -49,6 +51,8 @@ export function requestFilters(input: Search, actorId: number, now: Date) {
   const to = isoDay(search.to);
   const closedFrom = isoDay(search.closedFrom);
   const closedTo = isoDay(search.closedTo);
+  const contactDay =
+    search.contactPeriod === 'today' ? moscowDate(now) : undefined;
   const reason = search.reason;
   const contactRecorded = sql`exists (select 1 from ${requestEventsTable} where ${requestEventsTable.requestId} = ${requestsTable.id} and ${requestEventsTable.kind} = 'contact')`;
   const filters: (SQL | undefined)[] = [
@@ -72,9 +76,11 @@ export function requestFilters(input: Search, actorId: number, now: Date) {
           : undefined,
     search.status === 'open'
       ? open
-      : status
-        ? eq(requestsTable.status, status)
-        : undefined,
+      : search.status === 'closed'
+        ? inArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES])
+        : status
+          ? eq(requestsTable.status, status)
+          : undefined,
     source ? eq(requestsTable.source, source) : undefined,
     assignee ? eq(requestsTable.assigneeId, assignee) : undefined,
     topic ? eq(requestsTable.topicId, topic) : undefined,
@@ -85,19 +91,28 @@ export function requestFilters(input: Search, actorId: number, now: Date) {
       ? lt(requestsTable.closedAt, dayStart(addDays(closedTo, 1)))
       : undefined,
     reason ? eq(requestsTable.closeReason, reason) : undefined,
+    contactDay
+      ? and(
+          open,
+          gte(requestsTable.nextContactAt, dayStart(contactDay)),
+          lt(requestsTable.nextContactAt, dayStart(addDays(contactDay, 1)))
+        )
+      : undefined,
   ];
   if (query) {
     const requestId = integer(query.replace(/^№\s*/, ''));
     const digits = query.replace(/\D/g, '');
+    const needle = `%${escapeSearch(query)}%`;
     filters.push(
       or(
         requestId ? eq(requestsTable.id, requestId) : undefined,
         /^[+\d\s().-]+$/.test(query) && digits.length >= 3
           ? ilike(phoneDigits(requestsTable.phone), `%${digits.slice(-10)}%`)
           : undefined,
+        ilike(requestsTable.name, needle),
         ilike(
           sql`concat_ws(' ', ${requestsTable.locality}, ${requestsTable.address})`,
-          `%${escapeSearch(query)}%`
+          needle
         )
       )
     );

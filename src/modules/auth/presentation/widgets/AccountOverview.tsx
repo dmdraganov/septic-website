@@ -33,21 +33,25 @@ export function AccountOverview({
     () => {
       setProfileDirty(false);
       setSecurityDirty(false);
-    }
+    },
+    true
   );
   return (
     <div className={styles.overview}>
-      <section
-        className={`${styles.profile} ${styles.personal}`}
-        aria-labelledby="profile-title"
-      >
-        <ProfileForm
-          name={name}
-          surname={surname}
-          patronymic={patronymic}
-          onDirtyChange={setProfileDirty}
-        />
-      </section>
+      <div className={`${styles.profile} ${styles.identity}`}>
+        <ProfileAvatar avatarPath={avatarPath} />
+        <section
+          className={`${styles.profile} ${styles.personal}`}
+          aria-labelledby="profile-title"
+        >
+          <ProfileForm
+            name={name}
+            surname={surname}
+            patronymic={patronymic}
+            onDirtyChange={setProfileDirty}
+          />
+        </section>
+      </div>
       <section
         className={`${styles.profile} ${styles.securityPanel}`}
         aria-labelledby="security-title"
@@ -62,7 +66,6 @@ export function AccountOverview({
           onDirtyChange={setSecurityDirty}
         />
       </section>
-      <ProfileAvatar avatarPath={avatarPath} />
       <aside className={styles.support} aria-label="Помощь и выход">
         <Link className="text-button" href="/contacts">
           <LifeBuoy size={20} aria-hidden="true" />

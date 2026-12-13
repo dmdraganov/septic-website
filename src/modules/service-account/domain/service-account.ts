@@ -6,10 +6,12 @@ export const serviceId = z.number().int().positive().max(2_147_483_647);
 
 export const requestStatusLabels: Record<RequestStatus, string> = {
   new: 'Получена',
-  in_progress: 'Согласовываем детали',
+  in_progress: 'В работе',
   completed: 'Выполнена',
-  cancelled: 'Отменена',
+  cancelled: 'Закрыта без выполнения',
 };
+
+export type ClientRequestFilter = 'all' | 'active' | 'closed';
 
 export function isReviewable(status: RequestStatus) {
   return status === REQUEST_STATUSES.completed;

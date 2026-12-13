@@ -374,6 +374,16 @@
   padding: 2rem var(--office-content-gutter) 4rem;
 }
 
+@media (width >= 48rem) {
+  .office-content:has(> .office-wide-list) {
+    --office-content-gutter: clamp(1.25rem, 2.2vw, 2.5rem);
+    max-width: 94rem;
+  }
+  .office-wide-list {
+    padding-inline: 1.25rem;
+  }
+}
+
 .office-heading {
   min-width: 0;
 }

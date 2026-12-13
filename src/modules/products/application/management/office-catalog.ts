@@ -58,11 +58,13 @@ export async function officeProduct(id: number, client: DbClient = db) {
 export function officeProducts({
   q,
   publication,
+  draft,
   recommendation,
   sort,
 }: {
   q?: string;
   publication?: string;
+  draft?: string;
   recommendation?: string;
   sort?: string;
 } = {}) {
@@ -102,9 +104,12 @@ export function officeProducts({
                   isNull(productsTable.publishedAt),
                   isNull(productsTable.deletedAt)
                 )
-              : publication === 'draft'
-                ? isNotNull(productDraftsTable.productId)
-                : undefined,
+              : undefined,
+        draft === 'yes'
+          ? isNotNull(productDraftsTable.productId)
+          : draft === 'no'
+            ? isNull(productDraftsTable.productId)
+            : undefined,
         recommendation === 'yes' || recommendation === 'no'
           ? and(
               publicProduct(productsTable),

@@ -1,7 +1,12 @@
 import { OfficeMarkdownSkeleton } from '@/modules/service-account/presentation/office/OfficeMarkdownSkeleton';
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { OfficeRegionLoading } from '@/modules/service-account/presentation/office/OfficeSkeletons';
-import { TableSkeleton } from '@/modules/service-account/presentation/office/office-ui';
+import { OfficeFilterBar } from '@/modules/service-account/presentation/office/OfficeFilterBar';
+import {
+  OfficeResults,
+  officeResultsId,
+  officeResultsKey,
+} from '@/modules/service-account/presentation/office/OfficeResults';
 import {
   OfficeFilterForm,
   OfficeFilterSubmit,
@@ -22,11 +27,7 @@ import {
   legalDocuments,
   type LegalDocumentKind,
 } from '@/modules/legal-documents/domain/legal-document-kind';
-import {
-  integer,
-  officeReturnHref,
-  type Search,
-} from '@/shared/domain/office-search';
+import { integer, type Search } from '@/shared/domain/office-search';
 import {
   ActionField as Field,
   HiddenFields as Hidden,
@@ -40,14 +41,17 @@ import {
   publishDocument,
   saveDocumentEdit,
 } from './document-actions';
+import { documentListPath, officeDocumentBack } from './document-navigation';
 import {
   DataTable,
   Disclosure,
   Empty,
   Heading,
   officeHref,
+  officeTableSort,
   Panel,
   Status,
+  TableSkeleton,
   when,
 } from '@/modules/service-account/presentation/office/office-ui';
 
@@ -57,11 +61,24 @@ const revisionColumns = [
   'Статус',
   'Автор публикации',
   'Дата публикации',
+  'Последнее изменение',
 ];
 const revisionTable = {
   columns: revisionColumns,
-  columnWidths: [27, 21, 26, 26],
+  columnWidths: [21, 15, 21, 21, 22],
 };
+const revisionStatusLabels = {
+  current: 'Действует',
+  archived: 'В архиве',
+  draft: 'Черновик',
+};
+const revisionStatusOptions = [
+  { value: '', label: 'Все статусы' },
+  ...Object.entries(revisionStatusLabels).map(([value, label]) => ({
+    value,
+    label,
+  })),
+];
 const titles: Record<LegalDocumentKind, string> = {
   consent: legalDocuments.consent.title,
   privacy: 'Политика конфиденциальности',
@@ -73,6 +90,13 @@ type DocumentProps = {
   version?: string;
   search: Search;
 };
+
+function documentBackLink(path: string, back?: string) {
+  return {
+    href: back ?? path,
+    label: back?.startsWith('/admin/audit') ? 'К журналу' : 'К редакциям',
+  };
+}
 
 function DocumentOverview() {
   return (
@@ -102,18 +126,18 @@ function DocumentDetails({
   kind: LegalDocumentKind;
   revision: NonNullable<Awaited<ReturnType<typeof getOfficeDocumentRevision>>>;
 }) {
-  const path = '/admin/documents/' + kind;
-  const auditBack = officeReturnHref(search.back, ['/admin/audit']);
+  const path = documentListPath(kind);
+  const back = officeDocumentBack(kind, search.back);
 
   const { id, text, publishedAt, currentId, restoredFromId } = revision;
-  const listHref = auditBack ?? path;
-  const listLabel = auditBack ? 'К журналу' : 'К редакциям';
+  const backLink = documentBackLink(path, back);
   const restore = Boolean(publishedAt);
   const active = currentId === id;
+  const statusKey = active ? 'current' : restore ? 'archived' : 'draft';
   const commandKey = randomUUID();
   const status = (
     <Status tone={active ? 'good' : restore ? 'neutral' : 'attention'}>
-      {active ? 'Действует' : restore ? 'В архиве' : 'Черновик'}
+      {revisionStatusLabels[statusKey]}
     </Status>
   );
 
@@ -126,7 +150,7 @@ function DocumentDetails({
       restore,
       commandKey,
       currentId,
-      auditBack
+      back
     );
   }
 
@@ -147,9 +171,9 @@ function DocumentDetails({
     return (
       <>
         <div className="office-meta">
-          <Link className="office-back" href={listHref}>
+          <Link className="office-back" href={backLink.href}>
             <ArrowLeft size={18} aria-hidden />
-            {listLabel}
+            {backLink.label}
           </Link>
           {active && status}
           <span>Редакция №{id}</span>
@@ -184,7 +208,7 @@ function DocumentDetails({
 
   async function deleteDraft() {
     'use server';
-    return deleteDocumentDraft(kind, id, text);
+    return deleteDocumentDraft(kind, id, text, back);
   }
 
   const editorKey =
@@ -194,13 +218,13 @@ function DocumentDetails({
       <Heading
         title={'Черновик №' + id}
         description={titles[kind]}
-        back={{ href: listHref, label: listLabel }}
+        back={backLink}
       />
       <Panel title="Редактор">
         <OfficeDocumentForm
           id={saveFormId}
           key={editorKey}
-          action={saveDocumentEdit.bind(null, kind, id, text, auditBack)}
+          action={saveDocumentEdit.bind(null, kind, id, text, back)}
           submit="Сохранить черновик"
           externalSubmit
         >
@@ -248,9 +272,7 @@ function DocumentDetails({
         status={status}
         canPublish
         saveFormId={saveFormId}
-        previewHref={officeHref(path + '/' + id + '/preview', {
-          back: auditBack,
-        })}
+        previewHref={officeHref(path + '/' + id + '/preview', { back })}
         publish={publication}
         notice={
           search.documentResult === 'saved' ? 'Черновик сохранён.' : undefined
@@ -263,18 +285,16 @@ function DocumentDetails({
 export function OfficeLegalDocuments(props: DocumentProps) {
   const { kind, version, search } = props;
   if (!kind) return <DocumentOverview />;
+  const path = documentListPath(kind);
+  const back = officeDocumentBack(kind, search.back);
+  const backLink = documentBackLink(path, back);
   if (version === 'new') {
-    const path = '/admin/documents/' + kind;
-    const auditBack = officeReturnHref(search.back, ['/admin/audit']);
     return (
       <>
         <Heading
           title="Новый черновик"
           description={titles[kind]}
-          back={{
-            href: auditBack ?? path,
-            label: auditBack ? 'К журналу' : 'К редакциям',
-          }}
+          back={backLink}
         />
         <AsyncRegion
           value={getCurrentOfficeDocumentText(kind)}
@@ -296,7 +316,7 @@ export function OfficeLegalDocuments(props: DocumentProps) {
                     kind,
                     undefined,
                     undefined,
-                    auditBack
+                    back
                   )}
                   submit="Сохранить черновик"
                   externalSubmit
@@ -318,11 +338,9 @@ export function OfficeLegalDocuments(props: DocumentProps) {
       </>
     );
   }
-  const path = '/admin/documents/' + kind;
   if (version) {
     const id = integer(version);
     if (!id) notFound();
-    const auditBack = officeReturnHref(search.back, ['/admin/audit']);
     const restoredFromId =
       search.documentResult === 'restored'
         ? integer(search.from) || undefined
@@ -335,10 +353,7 @@ export function OfficeLegalDocuments(props: DocumentProps) {
             <Heading
               title={titles[kind]}
               description={'Редакция №' + id}
-              back={{
-                href: auditBack ?? path,
-                label: auditBack ? 'К журналу' : 'К редакциям',
-              }}
+              back={backLink}
             />
             <OfficeRegionLoading>Загружаем редакцию…</OfficeRegionLoading>
           </>
@@ -353,33 +368,20 @@ export function OfficeLegalDocuments(props: DocumentProps) {
       </AsyncRegion>
     );
   }
-  return (
-    <AsyncRegion
-      value={listOfficeDocumentRevisions(kind)}
-      resetKey={JSON.stringify([kind, search])}
-      fallback={
-        <>
-          <DocumentRevisionsHeading kind={kind} />
-          <Panel title="Редакции">
-            <TableSkeleton {...revisionTable} />
-          </Panel>
-        </>
-      }
-    >
-      {(rows) => <DocumentRevisions kind={kind} search={search} rows={rows} />}
-    </AsyncRegion>
-  );
+  return <DocumentRevisions kind={kind} search={search} />;
 }
-type RevisionRows = Awaited<ReturnType<typeof listOfficeDocumentRevisions>>;
+type RevisionList = Awaited<ReturnType<typeof listOfficeDocumentRevisions>>;
 
 function DocumentRevisionsHeading({
   kind,
   draftId,
+  listHref,
 }: {
   kind: LegalDocumentKind;
   draftId?: number;
+  listHref: string;
 }) {
-  const path = '/admin/documents/' + kind;
+  const path = documentListPath(kind);
   return (
     <Heading
       title={titles[kind]}
@@ -387,7 +389,10 @@ function DocumentRevisionsHeading({
       action={
         <div className="office-revision-actions">
           {draftId !== undefined && (
-            <Link className="action-button" href={path + '/' + draftId}>
+            <Link
+              className="action-button"
+              href={officeHref(path + '/' + draftId, { back: listHref })}
+            >
               Продолжить черновик №{draftId}
             </Link>
           )}
@@ -397,7 +402,7 @@ function DocumentRevisionsHeading({
                 ? 'action-button'
                 : 'action-button action-secondary'
             }
-            href={path + '/new'}
+            href={officeHref(path + '/new', { back: listHref })}
           >
             <FilePlus2 size={19} aria-hidden />
             Новый черновик
@@ -410,88 +415,196 @@ function DocumentRevisionsHeading({
 
 function DocumentRevisions({
   kind,
-  search,
-  rows,
+  search: { documentResult, ...search },
 }: {
   kind: LegalDocumentKind;
   search: Search;
-  rows: RevisionRows;
 }) {
-  const path = '/admin/documents/' + kind;
-  const published = rows.filter(({ document }) => document.publishedAt);
-  const currentId = published[0]?.document.id;
-  const draft = rows.find(({ document }) => !document.publishedAt)?.document;
+  const path = documentListPath(kind);
+  const { from, to, ...listSearch } = search;
+  const listPromise = listOfficeDocumentRevisions(kind, listSearch);
+  const listHref = officeHref(path, search);
+  const context = from === to ? {} : { from, to };
+  const sorting = officeTableSort(path, search, [
+    {
+      column: 'Дата публикации',
+      value: '',
+      label: 'По публикации: сначала новые',
+      direction: 'descending',
+    },
+    {
+      column: 'Дата публикации',
+      value: 'oldest',
+      label: 'По публикации: сначала старые',
+      direction: 'ascending',
+    },
+    {
+      column: 'Последнее изменение',
+      value: 'changed-desc',
+      label: 'По изменению: сначала новые',
+      direction: 'descending',
+    },
+    {
+      column: 'Последнее изменение',
+      value: 'changed-asc',
+      label: 'По изменению: сначала старые',
+      direction: 'ascending',
+    },
+  ]);
+  const table = { ...revisionTable, sortColumns: sorting.columns };
 
   return (
     <>
-      <DocumentRevisionsHeading kind={kind} draftId={draft?.id} />
-      {search.documentResult === 'deleted' && (
+      <AsyncRegion
+        value={listPromise}
+        label={null}
+        errorFallback={null}
+        fallback={<DocumentRevisionsHeading kind={kind} listHref={listHref} />}
+      >
+        {({ draftId }) => (
+          <DocumentRevisionsHeading
+            kind={kind}
+            draftId={draftId}
+            listHref={listHref}
+          />
+        )}
+      </AsyncRegion>
+      {documentResult === 'deleted' && (
         <p className="action-message" role="status">
           Черновик удалён.
         </p>
       )}
-      <Panel title="Редакции">
-        {rows.length ? (
-          <DataTable
-            {...revisionTable}
-            rows={rows.map(({ document, publisher }) => ({
-              key: document.id,
-              cells: [
-                <Link
-                  key="name"
-                  className="office-record-link"
-                  href={path + '/' + document.id}
-                >
-                  Редакция №{document.id}
-                </Link>,
-                <Status
-                  key="status"
-                  tone={currentId === document.id ? 'good' : 'neutral'}
-                >
-                  {currentId === document.id
-                    ? 'Действует'
-                    : document.publishedAt
-                      ? 'В архиве'
-                      : 'Черновик'}
-                </Status>,
-                publisher ?? 'Не указан',
-                document.publishedAt
-                  ? when.format(document.publishedAt)
-                  : 'Ожидает публикации',
-              ],
-            }))}
+      <OfficeFilterBar
+        action={path}
+        label="Фильтры редакций"
+        search={search}
+        context={context}
+        reset={context}
+        sort={sorting.options}
+        sortInTable="standard"
+        filters={[
+          {
+            name: 'revisionStatus',
+            label: 'Статус',
+            value: revisionStatusOptions.find(
+              ({ value }) => value === search.revisionStatus
+            )?.label,
+          },
+        ]}
+        advanced={
+          <Field
+            name="revisionStatus"
+            label="Статус"
+            initial={search.revisionStatus}
+            options={revisionStatusOptions}
           />
-        ) : (
-          <Empty>Создайте черновик, чтобы начать работу над документом.</Empty>
-        )}
+        }
+      />
+      <Panel title="Редакции" id={officeResultsId}>
+        <AsyncRegion
+          value={listPromise}
+          resetKey={kind + ':' + officeResultsKey(listSearch)}
+          fallback={<TableSkeleton {...table} />}
+        >
+          {(list) => (
+            <OfficeResults path={path} search={search} pagination={list}>
+              {list.rows.length ? (
+                <DataTable
+                  {...table}
+                  rows={list.rows.map(({ document, lastChange, publisher }) => {
+                    const { id, publishedAt } = document;
+                    const status =
+                      list.currentId === id
+                        ? 'current'
+                        : publishedAt
+                          ? 'archived'
+                          : 'draft';
+                    return {
+                      key: id,
+                      cells: [
+                        <Link
+                          key="name"
+                          className="office-record-link"
+                          href={officeHref(path + '/' + id, { back: listHref })}
+                        >
+                          Редакция №{id}
+                        </Link>,
+                        <Status
+                          key="status"
+                          tone={status === 'current' ? 'good' : 'neutral'}
+                        >
+                          {revisionStatusLabels[status]}
+                        </Status>,
+                        publishedAt ? (publisher ?? 'Не указан') : '—',
+                        publishedAt ? (
+                          <time
+                            key="published"
+                            dateTime={publishedAt.toISOString()}
+                          >
+                            {when.format(publishedAt)}
+                          </time>
+                        ) : (
+                          '—'
+                        ),
+                        <time
+                          key="last-change"
+                          dateTime={lastChange.toISOString()}
+                        >
+                          {when.format(lastChange)}
+                        </time>,
+                      ],
+                    };
+                  })}
+                />
+              ) : (
+                <Empty>
+                  {search.revisionStatus
+                    ? 'Редакции с таким статусом не найдены.'
+                    : 'Создайте черновик, чтобы начать работу над документом.'}
+                </Empty>
+              )}
+            </OfficeResults>
+          )}
+        </AsyncRegion>
       </Panel>
-      {published.length > 1 && (
-        <DocumentComparison kind={kind} search={search} published={published} />
-      )}
+      <AsyncRegion
+        value={listPromise}
+        label={null}
+        fallback={null}
+        errorFallback={null}
+      >
+        {({ published }) =>
+          published.length > 1 && (
+            <DocumentComparison
+              kind={kind}
+              search={search}
+              published={published}
+            />
+          )
+        }
+      </AsyncRegion>
     </>
   );
 }
 
 function DocumentComparison({
   kind,
-  search,
+  search: { from: rawFrom, to: rawTo, ...listSearch },
   published,
 }: {
   kind: LegalDocumentKind;
   search: Search;
-  published: RevisionRows;
+  published: RevisionList['published'];
 }) {
-  const requestedFrom = integer(search.from);
-  const requestedTo = integer(search.to);
-  const from = published.find(({ document }) => document.id === requestedFrom)
-    ?.document.id;
-  const to = published.find(({ document }) => document.id === requestedTo)
-    ?.document.id;
-  const options = published.map(({ document }, index) => ({
-    value: document.id,
+  const requestedFrom = integer(rawFrom);
+  const requestedTo = integer(rawTo);
+  const from = published.find(({ id }) => id === requestedFrom)?.id;
+  const to = published.find(({ id }) => id === requestedTo)?.id;
+  const options = published.map(({ id, publishedAt }, index) => ({
+    value: id,
     label: [
-      'Редакция №' + document.id,
-      document.publishedAt && when.format(document.publishedAt),
+      'Редакция №' + id,
+      publishedAt && when.format(publishedAt),
       index === 0 && 'действует',
     ]
       .filter(Boolean)
@@ -501,21 +614,22 @@ function DocumentComparison({
   return (
     <Panel title="Сравнить редакции">
       <OfficeFilterForm
-        key={JSON.stringify(search)}
-        action={'/admin/documents/' + kind}
+        key={JSON.stringify([rawFrom, rawTo, listSearch])}
+        action={documentListPath(kind)}
         className="office-filters"
       >
+        <Hidden fields={listSearch} />
         <Field
           name="from"
           label="Было"
-          initial={from ?? published[1]?.document.id}
+          initial={from ?? published[1]?.id}
           options={options}
           required
         />
         <Field
           name="to"
           label="Стало"
-          initial={to ?? published[0]?.document.id}
+          initial={to ?? published[0]?.id}
           options={options}
           required
         />

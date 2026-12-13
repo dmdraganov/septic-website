@@ -14,6 +14,7 @@ export default async function RequestsPage({ searchParams }: OfficePageProps) {
     'assignee',
     'topic',
     'source',
+    'contactPeriod',
     'from',
     'to',
     'closedFrom',

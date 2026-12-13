@@ -5,9 +5,3 @@
   vertical-align: middle;
   white-space: nowrap;
 }
-
-@container (width < 20rem) {
-  :global(.office-table-label):has(+ .publicationTags) {
-    display: none;
-  }
-}

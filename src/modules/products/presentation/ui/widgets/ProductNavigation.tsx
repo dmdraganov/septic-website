@@ -17,7 +17,7 @@ export function ProductNavigation({
     <>
       <Breadcrumbs
         title={name}
-        parent={{ href: catalogHref, label: catalogLabel }}
+        ancestors={[{ href: catalogHref, label: catalogLabel }]}
       />
       <nav
         className={productDetailsStyles.productCatalogNavigation}

@@ -1,7 +1,9 @@
 'use client';
 
 import { useId } from 'react';
+import { usePathname } from 'next/navigation';
 import { Modal } from '@/shared/presentation/components/Modal';
+import { isAccountPath } from '@/shared/presentation/data/account-sections';
 import {
   useRequestDispatch,
   useRequestSelector,
@@ -17,16 +19,18 @@ import requestStyles from '../styles/request.module.css';
 function getRequestTitle(
   topicId: RequestDraft['topicId'],
   productId: RequestDraft['productId'],
-  topics: RequestTopic[]
+  topics: RequestTopic[],
+  defaultTitle: string
 ): string {
   const topicCode = topics.find(({ id }) => id === topicId)?.code;
   if (topicCode === REQUEST_TOPICS.installation) return 'Заказать монтаж';
   if (topicCode === REQUEST_TOPICS.maintenance) return 'Заказать обслуживание';
-  return productId !== null ? 'Оставить заявку' : 'Подобрать септик';
+  return productId !== null ? 'Оставить заявку' : defaultTitle;
 }
 
 export function RequestDialog() {
   const dispatch = useRequestDispatch();
+  const inAccount = isAccountPath(usePathname());
   const topics = useRequestTopics();
   const open = useRequestSelector((state) => state.isOpen);
   const status = useRequestSelector((state) => state.status);
@@ -34,7 +38,12 @@ export function RequestDialog() {
   const productId = useRequestSelector((state) => state.draft.productId);
   const descriptionId = useId();
   const isSuccess = status === 'success';
-  const title = getRequestTitle(topicId, productId, topics);
+  const title = getRequestTitle(
+    topicId,
+    productId,
+    topics,
+    inAccount ? 'Новая заявка' : 'Подобрать септик'
+  );
 
   return (
     <Modal
@@ -57,7 +66,9 @@ export function RequestDialog() {
             className={`muted ${requestStyles.requestModalDescription}`}
             id={descriptionId}
           >
-            Расскажите немного о задаче — это поможет подобрать решение.
+            {inAccount
+              ? 'Выберите тему и расскажите, чем вам помочь.'
+              : 'Расскажите немного о задаче — это поможет подобрать решение.'}
           </p>
           <RequestForm inDialog />
         </div>

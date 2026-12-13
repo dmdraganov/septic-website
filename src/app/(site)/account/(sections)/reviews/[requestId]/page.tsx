@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { serviceId } from '@/modules/service-account/domain/service-account';
 import { accountSections } from '@/shared/presentation/data/account-sections';
-import { requireAccountUser } from '../../account-session';
+import { requireAccountUser } from '../../../account-session';
 
 export const metadata: Metadata = {
   title: 'Оставить отзыв',

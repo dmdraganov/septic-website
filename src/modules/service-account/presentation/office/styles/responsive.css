@@ -105,6 +105,48 @@
   .office-table th[scope='row'] {
     display: block;
   }
+  .office-table td:where(:has(> .office-table-label + .office-table-value)),
+  .office-table-details dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+  }
+  .office-table[data-secondary-columns] tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.375rem 0.75rem;
+  }
+  .office-table[data-secondary-columns] td {
+    display: block;
+    padding-block: 0;
+  }
+  .office-table[data-secondary-columns]
+    td:is(:first-child, .office-table-details, :has(+ td[data-secondary])) {
+    grid-column: 1 / -1;
+  }
+  .office-table[data-secondary-columns] .office-table-label {
+    display: block;
+  }
+  .office-table td[data-secondary] {
+    display: none;
+  }
+  .office-table .office-table-details {
+    display: block;
+  }
+  .office-table-details summary {
+    min-height: 2.75rem;
+    align-content: center;
+    color: var(--primary);
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .office-table-details dl {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0 0 0.375rem;
+  }
+  .office-table-details dl > div {
+    gap: 0.5rem;
+  }
   .office-table th[scope='row'] {
     padding: 0.25rem 0;
     border: 0;
@@ -113,16 +155,17 @@
   }
   .office-table-label {
     display: inline;
-    color: var(--muted);
-    font-weight: 700;
+  }
+}
+
+@container office-content (width < 22rem) {
+  .office-table a[href^='tel:'] {
+    white-space: normal;
   }
 }
 
 @media (max-width: 27.9375rem) {
   .office-request-overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .office-indicators {
     grid-template-columns: minmax(0, 1fr);
   }
   .office-filters:not(.office-filter-bar *) .action-field {

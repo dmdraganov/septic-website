@@ -5,7 +5,7 @@ export function AccountListSkeleton() {
     <ul className={styles.list}>
       {[0, 1].map((index) => (
         <li key={index}>
-          <div className={styles.row}>
+          <div className={styles.recordHeader}>
             <Skeleton className="h-5 w-[min(55%,12rem)]" />
             <Skeleton className="h-5 w-[min(30%,5rem)]" />
           </div>

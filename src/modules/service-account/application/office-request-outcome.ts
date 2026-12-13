@@ -66,6 +66,15 @@ export async function processRequestOutcomeCommand(
           'Причина нужна для заявки, закрытой без результата.'
         );
       if (
+        command.clientClosureNote !== undefined &&
+        request.status !== 'cancelled'
+      )
+        throw new OfficeError(
+          'Пояснение доступно для заявки, закрытой без результата.',
+          false,
+          'clientClosureNote'
+        );
+      if (
         (command.performedOn || command.productId) &&
         request.status !== 'completed'
       )
@@ -76,6 +85,10 @@ export async function processRequestOutcomeCommand(
         outcome: command.summary,
         performedOn: command.performedOn ?? request.performedOn,
         closeReason: command.closeReason ?? request.closeReason,
+        clientClosureNote:
+          command.clientClosureNote === undefined
+            ? request.clientClosureNote
+            : command.clientClosureNote || null,
         productId: command.productId ?? request.productId,
       };
       await updateRequest(tx, request, actorId, values);
@@ -88,6 +101,7 @@ export async function processRequestOutcomeCommand(
           outcome: request.outcome,
           performedOn: request.performedOn,
           closeReason: request.closeReason,
+          clientClosureNote: request.clientClosureNote,
           productId: request.productId,
         },
         to: values,
@@ -108,6 +122,7 @@ export async function processRequestOutcomeCommand(
         status: 'in_progress' as const,
         assigneeId,
         closeReason: null,
+        clientClosureNote: null,
         closedAt: null,
         outcome: null,
       };
@@ -118,6 +133,7 @@ export async function processRequestOutcomeCommand(
           status: request.status,
           assigneeId: request.assigneeId,
           closeReason: request.closeReason,
+          clientClosureNote: request.clientClosureNote,
           outcome: request.outcome,
           closedAt: request.closedAt,
         },
@@ -126,10 +142,12 @@ export async function processRequestOutcomeCommand(
       });
       return result;
     }
-    case 'close':
+    case 'close': {
+      const clientClosureNote = command.clientClosureNote || null;
       await updateRequest(tx, request, actorId, {
         status: 'cancelled',
         closeReason: command.closeReason,
+        clientClosureNote,
         closedAt: now,
         outcome: command.summary,
         nextContactAt: null,
@@ -142,8 +160,10 @@ export async function processRequestOutcomeCommand(
         to: 'cancelled',
         reason: command.closeReason,
         summary: command.summary,
+        clientClosureNote,
       });
       return result;
+    }
     case 'finish': {
       const productId = command.productId ?? request.productId;
       if (topic === REQUEST_TOPICS.purchase && productId === null)

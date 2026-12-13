@@ -1,4 +1,6 @@
 import { db } from '@/shared/infra/db/db';
+import type { Search } from '@/shared/domain/office-search';
+import { paginateOffice, rowTotal } from '@/shared/infra/db/office-pagination';
 import {
   checkActorRole,
   type RoleActor,
@@ -13,8 +15,34 @@ import { assertDocumentText } from '../domain/assert-document-text';
 import { compareMarkdown } from '../domain/compare-markdown';
 import { LegalDocumentRepository } from '../infra/repositories/legal-document.repo';
 
-export function listOfficeDocumentRevisions(kind: LegalDocumentKind) {
-  return new LegalDocumentRepository(db, kind).listRevisions();
+export function listOfficeDocumentRevisions(
+  kind: LegalDocumentKind,
+  search: Search
+) {
+  return db.transaction(
+    async (tx) => {
+      const documents = new LegalDocumentRepository(tx, kind);
+      const options = await documents.listRevisionOptions();
+      const published = options.filter(
+        ({ publishedAt }) => publishedAt !== null
+      );
+      const currentId = published[0]?.id;
+      const draftId = options.find(
+        ({ publishedAt }) => publishedAt === null
+      )?.id;
+      const list = await paginateOffice(
+        search,
+        (limit, offset) =>
+          documents
+            .listRevisions(search, currentId)
+            .limit(limit)
+            .offset(offset),
+        rowTotal
+      );
+      return { ...list, published, currentId, draftId };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' }
+  );
 }
 
 export async function getCurrentOfficeDocumentText(kind: LegalDocumentKind) {

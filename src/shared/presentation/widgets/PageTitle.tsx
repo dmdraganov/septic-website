@@ -11,7 +11,7 @@ export function PageTitle({
 }) {
   return (
     <div className="page-title container">
-      <Breadcrumbs title={title} parent={parent} />
+      <Breadcrumbs title={title} ancestors={parent ? [parent] : []} />
       <h1>{title}</h1>
       {intro ? <p className="intro">{intro}</p> : null}
     </div>

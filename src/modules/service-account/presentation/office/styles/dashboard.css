@@ -1,39 +1,60 @@
-.office-task-preview {
-  padding-block: 0.5rem;
-  border-bottom: 1px solid var(--border);
+.office-task-previews {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.75rem;
 }
-.office-task-preview h3 {
+.office-task-previews:not(:has(> :not(template))) {
+  display: none;
+}
+.office-task-preview {
+  container: office-task-preview / inline-size;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.office-attention .office-task-preview h3 {
   font-size: 1rem;
 }
-.office-task-preview .office-text-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-}
 .office-task-preview .office-detail-list li {
-  padding-block: 0.375rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.25rem;
+}
+.office-task-details > a {
+  min-height: 1.75rem;
+  font-weight: 700;
+}
+@container office-task-preview (width < 19.5rem) {
+  .office-task-preview .office-detail-list li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
 }
 .office-task-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  column-gap: 1rem;
-}
-.office-task-list li {
-  border-top: 1px solid var(--border);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+  gap: 0.5rem;
 }
 .office-task-list a {
   display: grid;
   min-height: 3rem;
+  height: 100%;
   grid-template-columns: minmax(0, 1fr) auto 1rem;
   align-items: center;
   gap: 0.75rem;
-  padding-block: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
   color: var(--text);
   text-decoration: none;
   font-size: 0.875rem;
   font-weight: 700;
 }
 .office-task-list a:hover {
+  border-color: var(--primary);
   color: var(--primary);
   text-decoration: underline;
 }
@@ -47,7 +68,7 @@
   padding-inline: 0.375rem;
   min-height: 1.9rem;
   border-radius: var(--radius-control);
-  background: var(--surface-muted);
+  background: var(--surface);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -70,9 +91,18 @@
 .office-analytics-heading p {
   color: var(--muted);
 }
+.office-chart-hint {
+  max-width: 65ch;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
 .office-chart {
   height: 15rem;
   min-width: 0;
+  overflow-x: clip;
+}
+.office-chart[data-line] .recharts-surface {
+  cursor: pointer;
 }
 .office-chart-view:not([hidden]) {
   display: grid;
@@ -83,9 +113,59 @@
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
+.office-chart-selection {
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  font-size: 0.875rem;
+}
+.office-chart-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.office-chart-table :is(th, td) {
+  padding: 0.25rem;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.office-chart-table thead {
+  background: var(--surface-muted);
+}
+.office-chart-table thead th {
+  color: var(--muted);
+  overflow-wrap: normal;
+}
+.office-chart-table th:first-child {
+  text-align: left;
+}
+.office-chart-table :is(th:not(:first-child), td) {
+  text-align: center;
+}
+.office-chart-table :is(a, td > span) {
+  display: inline-grid;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  place-items: center;
+}
+.office-chart-table tr:focus-within {
+  background: var(--primary-subtle);
+}
+@container office-content (width < 24rem) {
+  .office-chart-table {
+    font-size: 0.8125rem;
+  }
+  .office-chart-table :is(th, td) {
+    padding-inline: 0.1875rem;
+  }
+  .office-chart-table thead th {
+    font-size: 0.75rem;
+  }
+}
 .office-indicators {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   gap: 1rem;
 }
 .office-indicators > div {
@@ -126,7 +206,7 @@
   gap: 0 0.75rem;
   border-top: 1px solid var(--border);
 }
-.office-indicator-links a {
+.office-indicator-links > * {
   display: flex;
   align-items: center;
   min-height: 2.75rem;

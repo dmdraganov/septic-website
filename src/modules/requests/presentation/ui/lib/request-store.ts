@@ -71,13 +71,13 @@ export function submitRequest(
     dispatch(requestActions.submissionStarted());
 
     try {
-      await submission.save(
+      const receipt = await submission.save(
         { ...input, submissionId: submission.retry.id },
         controller.signal
       );
       if (submission.current !== controller) return;
       submission.retry = undefined;
-      dispatch(requestActions.submissionSucceeded());
+      dispatch(requestActions.submissionSucceeded(receipt));
     } catch (error) {
       if (submission.current !== controller) return;
       dispatch(

@@ -1,5 +1,5 @@
 import { OfficeLegalDocuments } from '@/modules/legal-documents/presentation/office/OfficeLegalDocuments';
-import { parseOfficeDocumentComparisonSearch } from '@/modules/service-account/presentation/office/search-params';
+import { parseOfficeDocumentSearch } from '@/modules/service-account/presentation/office/search-params';
 import { requireOfficePage, type OfficeItemPageProps } from '../../office-page';
 import { requireDocumentKind } from '../document-kind';
 
@@ -16,7 +16,7 @@ export default async function DocumentVersionsPage({
   return (
     <OfficeLegalDocuments
       kind={requireDocumentKind(kind)}
-      search={parseOfficeDocumentComparisonSearch(query)}
+      search={parseOfficeDocumentSearch(query)}
     />
   );
 }

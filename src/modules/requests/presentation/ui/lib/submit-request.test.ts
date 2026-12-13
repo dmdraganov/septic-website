@@ -16,15 +16,20 @@ const input = {
 
 test('submission posts validated form data and waits for a saved request ID', async () => {
   const controller = new AbortController();
-  await submitRequest(input, controller.signal, async (url, init) => {
-    assert.equal(url, '/api/requests');
-    assert.equal(init?.method, 'POST');
-    assert.equal(init?.signal?.aborted, false);
-    controller.abort();
-    assert.equal(init?.signal?.aborted, true);
-    assert.deepEqual(JSON.parse(String(init?.body)), input);
-    return Response.json({ id: 42 }, { status: 201 });
-  });
+  const receipt = await submitRequest(
+    input,
+    controller.signal,
+    async (url, init) => {
+      assert.equal(url, '/api/requests');
+      assert.equal(init?.method, 'POST');
+      assert.equal(init?.signal?.aborted, false);
+      controller.abort();
+      assert.equal(init?.signal?.aborted, true);
+      assert.deepEqual(JSON.parse(String(init?.body)), input);
+      return Response.json({ id: 42 }, { status: 201 });
+    }
+  );
+  assert.deepEqual(receipt, { id: 42, inAccount: false });
 });
 
 test('server failures, invalid confirmations and network errors never report success', async () => {

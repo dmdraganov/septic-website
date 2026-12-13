@@ -1,0 +1,1 @@
+ALTER TABLE "requests" ADD COLUMN "client_closure_note" varchar(500);

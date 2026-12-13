@@ -67,7 +67,10 @@ export async function POST(request: NextRequest) {
     const user = await getRequestUser(request);
     const result = await createPublicRequest(input.data, user?.id ?? null);
     if (result.kind === 'saved')
-      return Response.json({ id: result.id }, { status: 201 });
+      return Response.json(
+        { id: result.id, ...(user && { inAccount: true }) },
+        { status: 201 }
+      );
     return Response.json(
       {
         error:

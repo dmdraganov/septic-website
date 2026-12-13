@@ -106,7 +106,7 @@ export function OfficeAudit({ search }: { search: Search }) {
           />
         }
         sort={sorting.options}
-        sortInTable
+        sortInTable="standard"
         reset={{ back }}
         context={{ back, eventId: search.eventId }}
         filters={[
@@ -192,7 +192,11 @@ export function OfficeAudit({ search }: { search: Search }) {
         }
       />
       {!dateError && (
-        <Panel title="Изменения" id={officeResultsId}>
+        <Panel
+          title="Изменения"
+          id={officeResultsId}
+          className="office-wide-list"
+        >
           <AsyncRegion
             value={listPromise}
             resetKey={officeResultsKey(search)}
@@ -217,8 +221,20 @@ export function OfficeAudit({ search }: { search: Search }) {
                         key: entry.id,
                         id: 'audit-' + entry.id,
                         cells: [
-                          auditOperations[entry.operation]?.label ??
-                            'Другое изменение',
+                          <div key="operation">
+                            {auditOperations[entry.operation]?.label ??
+                              'Другое изменение'}
+                            <small>
+                              <Link
+                                className="office-text-link"
+                                href={officeHref(path, {
+                                  eventId: String(entry.id),
+                                })}
+                              >
+                                Событие №{entry.id}
+                              </Link>
+                            </small>
+                          </div>,
                           actor ? (
                             <div key="actor">
                               {actor.name ?? actor.email}
@@ -242,22 +258,11 @@ export function OfficeAudit({ search }: { search: Search }) {
                             {when.format(entry.createdAt)}
                           </time>,
                           auditTarget(entry, listHref + '#audit-' + entry.id),
-                          <div key="details">
-                            <OfficeAuditDetails
-                              change={entry.change}
-                              operation={entry.operation}
-                            />
-                            {!search.eventId && (
-                              <Link
-                                className="office-text-link"
-                                href={officeHref('/admin/audit', {
-                                  eventId: String(entry.id),
-                                })}
-                              >
-                                Событие №{entry.id}
-                              </Link>
-                            )}
-                          </div>,
+                          <OfficeAuditDetails
+                            key="details"
+                            change={entry.change}
+                            operation={entry.operation}
+                          />,
                         ],
                       }))}
                     />

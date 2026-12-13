@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { reviewRepository } from '../../infra/repositories/review.repo';
 import { ReviewForm } from './ReviewForm';
 import { ReviewFormFrame } from './ReviewFormFrame';
@@ -7,8 +7,11 @@ import { getCurrentReviewPublicationDocument } from '@/modules/legal-documents/a
 import { AsyncRegion } from '@/shared/presentation/components/AsyncRegion';
 import { FieldSkeleton } from '@/shared/presentation/components/DataSkeleton';
 import { profileAvatarPath } from '@/shared/domain/media/image';
-import { accountSections } from '@/shared/presentation/data/account-sections';
-import styles from '@/shared/presentation/styles/account-subpage.module.css';
+import {
+  accountRequestHref,
+  accountSections,
+} from '@/shared/presentation/data/account-sections';
+import styles from '../styles/account-request-review.module.css';
 
 export function AccountRequestReview({
   requestId,
@@ -25,19 +28,20 @@ export function AccountRequestReview({
   };
 }) {
   const review = Promise.all([
-    reviewRepository.canReview(requestId, user.id),
+    reviewRepository.getAccountReviewRequest(requestId, user.id),
     getCurrentReviewPublicationDocument(),
   ]);
   return (
-    <div className={styles.subpage}>
+    <div className={styles.requestReview}>
       <Link
-        className={`text-button ${styles.back}`}
-        href={accountSections.requests.href}
+        className={`text-button ${styles.backLink}`}
+        href={accountSections.reviews.href}
       >
-        <ArrowLeft size={20} aria-hidden="true" />К обращениям
+        <ChevronLeft size={18} aria-hidden="true" />
+        <span>К отзывам</span>
       </Link>
-      <div className={styles.formPanel}>
-        <ReviewFormFrame accountReview>
+      <ReviewFormFrame accountReview>
+        <div className={styles.formPanel}>
           <AsyncRegion
             value={review}
             resetKey={String(requestId)}
@@ -52,31 +56,49 @@ export function AccountRequestReview({
               </>
             }
           >
-            {([available, document]) =>
-              available ? (
-                <ReviewForm
-                  showHeading={false}
-                  source={{ requestId }}
-                  publicationDocumentId={document?.id ?? null}
-                  name={user.name}
-                  surname={user.surname}
-                  patronymic={user.patronymic}
-                  email={user.email}
-                  avatarPath={profileAvatarPath(user.avatarPath)}
-                />
-              ) : (
-                <>
-                  <h2>Отзыв недоступен</h2>
-                  <p className="muted">
-                    Оставить отзыв можно после выполнения своей заявки, если по
-                    ней ещё нет отзыва.
-                  </p>
-                </>
-              )
-            }
+            {([request, document]) => (
+              <>
+                {request && (
+                  <div className={styles.reviewRequest}>
+                    <div>
+                      <p className="caption">Заявка № {requestId}</p>
+                      <strong>{request.topic}</strong>
+                    </div>
+                    <Link
+                      className="text-button"
+                      href={accountRequestHref(requestId)}
+                    >
+                      К заявке
+                    </Link>
+                  </div>
+                )}
+                {request?.available ? (
+                  <ReviewForm
+                    showHeading={false}
+                    source={{ requestId }}
+                    publicationDocumentId={document?.id ?? null}
+                    name={user.name}
+                    surname={user.surname}
+                    patronymic={user.patronymic}
+                    email={user.email}
+                    avatarPath={profileAvatarPath(user.avatarPath)}
+                  />
+                ) : (
+                  <>
+                    <h2 className={styles.unavailableTitle}>
+                      Отзыв недоступен
+                    </h2>
+                    <p className="muted">
+                      Оставить отзыв можно после выполнения своей заявки, если
+                      по ней ещё нет отзыва.
+                    </p>
+                  </>
+                )}
+              </>
+            )}
           </AsyncRegion>
-        </ReviewFormFrame>
-      </div>
+        </div>
+      </ReviewFormFrame>
     </div>
   );
 }

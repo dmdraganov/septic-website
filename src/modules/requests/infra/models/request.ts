@@ -12,6 +12,7 @@ export const createRequestSchema = createInsertSchema(
   requestSchemaRefine
 ).omit({
   status: true,
+  clientClosureNote: true,
   publicSubmissionId: true,
   publicSubmissionHash: true,
   updatedAt: true,

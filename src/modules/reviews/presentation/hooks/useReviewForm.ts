@@ -50,7 +50,7 @@ export function useReviewForm(
     trigger,
     clearErrors,
     reset,
-    formState: { errors, isDirty, isSubmitting },
+    formState: { errors, isDirty, isSubmitting, submitCount },
   } = useForm({
     resolver: zodResolver(createReviewFormSchema(profileAvatar !== null)),
     defaultValues: {
@@ -62,6 +62,7 @@ export function useReviewForm(
       publication: { fullName, email },
     },
     mode: 'onTouched',
+    shouldFocusError: false,
   });
   const nameInput = register('name');
   const { field: photoField } = useController({ control, name: 'avatar' });
@@ -73,6 +74,16 @@ export function useReviewForm(
   );
   const pending = useRef(false);
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (!submitCount || isSubmitting) return;
+    const invalid = form.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]:enabled'
+    );
+    invalid?.focus({ preventScroll: true });
+    invalid?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [submitCount, isSubmitting]);
 
   useEffect(() => {
     if (submitted) resultHeading.current?.focus();
@@ -208,6 +219,7 @@ export function useReviewForm(
   }
 
   return {
+    form,
     register,
     nameInput,
     avatar,

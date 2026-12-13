@@ -10,6 +10,7 @@ import {
 import { officeHref, type Search } from '@/shared/domain/office-search';
 import { dayStart } from '../../domain/office-date';
 import { Skeleton } from '@/shared/presentation/components/Skeleton';
+import { NavigationTabs } from '@/shared/presentation/components/navigation/NavigationTabs';
 import { OfficeTableSortIcon } from './OfficeTableSortIcon';
 
 export { officeHref };
@@ -57,29 +58,19 @@ export const datetimeField = (date?: Date | null) =>
 export function OfficeViewNav({
   label,
   items,
-  switcher = false,
 }: {
   label: string;
   items: readonly { href: string; label: ReactNode; current?: boolean }[];
-  switcher?: boolean;
 }) {
   return (
-    <nav
-      className={
-        switcher ? 'office-view-switcher' : 'office-tabs office-view-nav'
-      }
-      aria-label={label}
-    >
-      {items.map(({ href, label, current }) => (
-        <Link
-          key={href}
-          href={href}
-          aria-current={current ? 'page' : undefined}
-        >
-          {label}
-        </Link>
-      ))}
-    </nav>
+    <NavigationTabs
+      className="office-view-nav"
+      label={label}
+      items={items.map(({ current, ...item }) => ({
+        ...item,
+        current: current ? 'page' : undefined,
+      }))}
+    />
   );
 }
 
@@ -232,6 +223,7 @@ export function DataTable({
   columns,
   rows,
   columnWidths,
+  secondaryColumns = [],
   numericColumns = [],
   sortColumns,
   loading = false,
@@ -239,16 +231,19 @@ export function DataTable({
   columns: string[];
   rows: { key: string | number; id?: string; cells: ReactNode[] }[];
   columnWidths?: readonly number[];
+  secondaryColumns?: readonly string[];
   numericColumns?: readonly number[];
   sortColumns?: TableSortColumns;
   loading?: boolean;
 }) {
+  const secondary = columns.map((column) => secondaryColumns.includes(column));
+  const hasSecondary = secondary.some(Boolean);
   return (
     <table
       className="office-table"
       role="table"
       aria-busy={loading || undefined}
-      data-fixed-columns={columnWidths ? true : undefined}
+      data-secondary-columns={hasSecondary || undefined}
     >
       {columnWidths && (
         <colgroup>
@@ -312,15 +307,37 @@ export function DataTable({
                 key={columns[index]}
                 role="cell"
                 data-numeric={numericColumns.includes(index) || undefined}
+                data-secondary={secondary[index] || undefined}
               >
                 {index > 0 && (
                   <span className="office-table-label" aria-hidden>
                     {columns[index]}
                   </span>
                 )}
-                {cell}
+                <div className="office-table-value">{cell}</div>
               </td>
             ))}
+            {hasSecondary && !loading && (
+              <td
+                className="office-table-details"
+                colSpan={columns.length}
+                role="cell"
+              >
+                <details>
+                  <summary>Подробнее</summary>
+                  <dl>
+                    {columns.map((column, index) =>
+                      secondary[index] ? (
+                        <div key={column}>
+                          <dt>{column}</dt>
+                          <dd>{cells[index]}</dd>
+                        </div>
+                      ) : null
+                    )}
+                  </dl>
+                </details>
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
@@ -334,7 +351,11 @@ export function TableSkeleton({
   ...layout
 }: Pick<
   Parameters<typeof DataTable>[0],
-  'columns' | 'columnWidths' | 'numericColumns' | 'sortColumns'
+  | 'columns'
+  | 'columnWidths'
+  | 'secondaryColumns'
+  | 'numericColumns'
+  | 'sortColumns'
 > & { leadingDetails?: number }) {
   return (
     <DataTable

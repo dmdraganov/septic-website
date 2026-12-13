@@ -40,9 +40,6 @@ export function OfficeClients({
   search: Search;
   access?: boolean;
 }) {
-  const clientColumns = ['Имя', '№ аккаунта', 'Электронная почта', 'Телефон'];
-  if (access) clientColumns.push('Роль');
-
   const listPromise = pagedClientList(search, access);
   const phoneQuery = search.q?.trim();
   const searchesPhone =
@@ -76,12 +73,35 @@ export function OfficeClients({
       label: 'По имени Я–А',
       direction: 'descending',
     },
+    ...(access
+      ? []
+      : ([
+          {
+            column: 'Открытые заявки',
+            value: 'open-requests-desc',
+            label: 'Сначала больше открытых заявок',
+            direction: 'descending',
+          },
+          {
+            column: 'Открытые заявки',
+            value: 'open-requests-asc',
+            label: 'Сначала меньше открытых заявок',
+            direction: 'ascending',
+          },
+        ] as const)),
   ]);
   const table = {
-    columns: clientColumns,
-    columnWidths: access ? [22, 16, 26, 22, 14] : [24, 17, 34, 25],
+    columns: [
+      'Имя',
+      ...(access ? ['Роль'] : []),
+      '№ аккаунта',
+      'Электронная почта',
+      'Телефон',
+      ...(access ? [] : ['Открытые заявки']),
+    ],
+    columnWidths: access ? [23, 16, 13, 30, 18] : [22, 13, 29, 19, 17],
     sortColumns: sorting.columns,
-    numericColumns: [1],
+    numericColumns: access ? [2] : [1, 4],
   };
   const roleOptions = [
     { value: '', label: 'Все аккаунты' },
@@ -107,11 +127,11 @@ export function OfficeClients({
             name="q"
             label="Поиск аккаунта"
             initial={search.q}
-            placeholder="№123, имя, телефон или почта"
+            placeholder="№123, имя, фамилия, телефон или почта"
           />
         }
         sort={sorting.options}
-        sortInTable
+        sortInTable="standard"
         filters={[
           { name: 'q', label: 'Поиск' },
           ...(access
@@ -124,15 +144,31 @@ export function OfficeClients({
                   )?.label,
                 },
               ]
-            : []),
+            : [
+                {
+                  name: 'withOpenRequests',
+                  label: 'Открытые заявки',
+                  value: 'Есть',
+                },
+              ]),
         ]}
         advanced={
-          access && (
+          access ? (
             <Field
               name="accessRole"
               label="Роль"
               initial={search.accessRole}
               options={roleOptions}
+            />
+          ) : (
+            <Field
+              name="withOpenRequests"
+              label="Открытые заявки"
+              initial={search.withOpenRequests}
+              options={[
+                { value: '', label: 'Все клиенты' },
+                { value: 'yes', label: 'Есть открытые заявки' },
+              ]}
             />
           )
         }
@@ -167,34 +203,59 @@ export function OfficeClients({
                 {clients.length ? (
                   <DataTable
                     {...table}
-                    rows={clients.map((client) => ({
-                      key: client.id,
-                      cells: [
-                        <Link
-                          key="name"
-                          className="office-record-link"
-                          href={officeHref(path + '/' + client.id, {
-                            back: officeHref(path, search),
-                          })}
-                        >
-                          {client.name?.trim() || 'Без имени'}
-                        </Link>,
-                        client.id,
-                        client.email,
-                        client.phone ? (
-                          <a href={'tel:' + client.phone}>{client.phone}</a>
-                        ) : (
-                          'Не указан'
-                        ),
-                        ...(access
-                          ? [roleLabels[client.role] ?? client.role]
-                          : []),
-                      ],
-                    }))}
+                    rows={clients.map((client) => {
+                      const name =
+                        [client.name?.trim(), client.surname?.trim()]
+                          .filter(Boolean)
+                          .join(' ') || 'Без имени';
+                      const details = officeHref(path + '/' + client.id, {
+                        back: officeHref(path, search),
+                      });
+                      return {
+                        key: client.id,
+                        cells: [
+                          <Link
+                            key="name"
+                            className="office-record-link"
+                            href={details}
+                          >
+                            {name}
+                          </Link>,
+                          ...(access
+                            ? [roleLabels[client.role] ?? client.role]
+                            : []),
+                          client.id,
+                          client.email,
+                          client.phone ? (
+                            <a key="phone" href={'tel:' + client.phone}>
+                              {client.phone}
+                            </a>
+                          ) : (
+                            'Не указан'
+                          ),
+                          ...(!access
+                            ? [
+                                client.openRequests > 0 ? (
+                                  <Link
+                                    key="requests"
+                                    href={details + '#client-requests'}
+                                    aria-label={`${name}, аккаунт №${client.id}: открытых заявок — ${client.openRequests}`}
+                                  >
+                                    {client.openRequests}
+                                  </Link>
+                                ) : (
+                                  0
+                                ),
+                              ]
+                            : []),
+                        ],
+                      };
+                    })}
                   />
                 ) : (
                   <Empty>
-                    {search.q || (access && search.accessRole)
+                    {search.q ||
+                    (access ? search.accessRole : search.withOpenRequests)
                       ? 'Аккаунты не найдены. Измените или сбросьте фильтры.'
                       : access
                         ? 'Аккаунтов пока нет.'

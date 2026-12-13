@@ -1,7 +1,15 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useId, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import {
   Bar,
   BarChart,
@@ -15,12 +23,17 @@ import {
   YAxis,
 } from 'recharts';
 import Link from 'next/link';
+import tabsStyles from '@/shared/presentation/components/navigation/navigation-tabs.module.css';
+import {
+  readSessionValue,
+  writeSessionValue,
+} from '@/shared/presentation/lib/session-storage';
 
 type Series = { key: string; label: string };
 export type ChartRow = {
   label: string;
   points: Record<string, number>;
-  links: Record<string, string>;
+  links: Partial<Record<string, string>>;
 };
 const colors = [
   'var(--primary)',
@@ -36,8 +49,10 @@ const chartViews = [
   { value: 'table', label: 'Таблица' },
 ] as const;
 type ChartView = (typeof chartViews)[number]['value'];
+const subscribe = () => () => {};
 
 export function OfficeChart({
+  id,
   title,
   rows,
   series,
@@ -45,6 +60,7 @@ export function OfficeChart({
   unit,
   rowHeading = 'Период',
 }: {
+  id: 'arrivals' | 'reasons';
   title: string;
   rows: ChartRow[];
   series: Series[];
@@ -54,10 +70,58 @@ export function OfficeChart({
 }) {
   const router = useRouter();
   const viewId = useId();
-  const [view, setView] = useState<ChartView>('chart');
+  const storageKey = `office:dashboard:${id}:view`;
+  const savedView = useSyncExternalStore(
+    subscribe,
+    () => readSessionValue(storageKey),
+    () => null
+  );
+  const [currentView, setCurrentView] = useState<ChartView>();
+  const view = currentView ?? (savedView === 'table' ? 'table' : 'chart');
   const [selectedPeriod, setSelectedPeriod] = useState<string | null>(null);
+  const [touchTooltip, setTouchTooltip] = useState(false);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const selectionRef = useRef<HTMLDivElement>(null);
+  const hasSelection = selectedPeriod !== null;
   const tabId = (value: ChartView) => viewId + '-' + value + '-tab';
   const panelId = (value: ChartView) => viewId + '-' + value + '-panel';
+
+  useEffect(() => {
+    if (!hasSelection) return;
+
+    function dismissOutside({ target }: globalThis.PointerEvent) {
+      if (
+        target instanceof Node &&
+        !chartRef.current?.contains(target) &&
+        !selectionRef.current?.contains(target)
+      ) {
+        setSelectedPeriod(null);
+      }
+    }
+
+    function dismissOnEscape(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        setSelectedPeriod(null);
+      }
+    }
+
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('keydown', dismissOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside, true);
+      document.removeEventListener('keydown', dismissOnEscape);
+    };
+  }, [hasSelection]);
+
+  function selectView(next: ChartView) {
+    writeSessionValue(storageKey, next === 'table' ? next : null);
+    setCurrentView(next);
+    if (next === 'table') setSelectedPeriod(null);
+  }
+
+  function trackPointer({ pointerType }: PointerEvent<HTMLDivElement>) {
+    setTouchTooltip(pointerType === 'touch');
+  }
 
   function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const count = chartViews.length;
@@ -81,7 +145,7 @@ export function OfficeChart({
 
     event.preventDefault();
     const next = chartViews[nextIndex].value;
-    setView(next);
+    selectView(next);
     document.getElementById(tabId(next))?.focus();
   }
 
@@ -106,8 +170,11 @@ export function OfficeChart({
         tickLine={false}
         tick={{ fontSize: 11, fill: 'var(--muted)' }}
       />
-      <Tooltip />
-      {series.length > 1 && <Legend />}
+      <Tooltip
+        trigger={touchTooltip ? 'click' : 'hover'}
+        active={touchTooltip && !hasSelection ? false : undefined}
+      />
+      {series.length > 1 && <Legend itemSorter={null} />}
     </>
   );
   const follow = (key: string, index: number) => {
@@ -116,10 +183,40 @@ export function OfficeChart({
   };
   const chart = (
     <>
-      <div className="office-chart" aria-hidden="true">
+      <p className="office-chart-hint">
+        {line
+          ? series.length === 1
+            ? 'Наведите курсор, чтобы увидеть значения. Нажмите на дату с заявками, чтобы открыть список.'
+            : 'Наведите курсор, чтобы увидеть значения. Нажмите на дату, чтобы показать ссылки на заявки.'
+          : 'Нажмите на столбец или выберите число в таблице, чтобы открыть заявки.'}
+      </p>
+      <div
+        ref={chartRef}
+        className="office-chart"
+        data-line={line || undefined}
+        aria-hidden="true"
+        onPointerEnter={line ? trackPointer : undefined}
+        onPointerDown={line ? trackPointer : undefined}
+      >
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           {line ? (
-            <LineChart data={data} accessibilityLayer={false}>
+            <LineChart
+              data={data}
+              accessibilityLayer={false}
+              onClick={({
+                activeLabel,
+                activeTooltipIndex,
+                isTooltipActive,
+              }) => {
+                if (!isTooltipActive || typeof activeLabel !== 'string') return;
+                const href =
+                  series.length === 1
+                    ? rows[Number(activeTooltipIndex)]?.links[series[0].key]
+                    : undefined;
+                if (href) router.push(href);
+                else setSelectedPeriod(activeLabel);
+              }}
+            >
               {parts}
               {series.map((item, index) => (
                 <Line
@@ -130,25 +227,7 @@ export function OfficeChart({
                   strokeWidth={2}
                   strokeDasharray={linePatterns[index % linePatterns.length]}
                   dot={rows.length === 1 ? { r: 4 } : false}
-                  activeDot={({ cx, cy, index, fill }) => (
-                    <g
-                      cursor="pointer"
-                      onClick={() => {
-                        if (series.length === 1) follow(item.key, index);
-                        else setSelectedPeriod(rows[index]?.label ?? null);
-                      }}
-                    >
-                      <circle cx={cx} cy={cy} r={22} fill="transparent" />
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={5}
-                        fill={fill}
-                        stroke="white"
-                        pointerEvents="none"
-                      />
-                    </g>
-                  )}
+                  activeDot={{ r: 5 }}
                   isAnimationActive={false}
                 />
               ))}
@@ -173,19 +252,20 @@ export function OfficeChart({
         </ResponsiveContainer>
       </div>
       {selectedRow && (
-        <div className="office-meta">
+        <div className="office-chart-selection" ref={selectionRef}>
           <strong role="status">{selectedRow.label}</strong>
-          {series.map(({ key, label }) =>
-            selectedRow.links[key] ? (
-              <Link href={selectedRow.links[key]} key={key}>
-                {label}: {selectedRow.points[key] ?? 0}
-              </Link>
-            ) : (
-              <span key={key}>
-                {label}: {selectedRow.points[key] ?? 0}
-              </span>
-            )
-          )}
+          <ul className="office-meta" aria-label="Заявки по источникам">
+            {series.map((item) => (
+              <li key={item.key}>
+                <ChartValue
+                  row={selectedRow}
+                  item={item}
+                  unit={unit}
+                  showLabel
+                />
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </>
@@ -194,20 +274,21 @@ export function OfficeChart({
   return (
     <>
       <div
-        className="office-tabs"
+        className={`office-tabs ${tabsStyles.tabs}`}
         role="tablist"
         aria-label={`Представление данных «${title}»`}
       >
         {chartViews.map(({ value, label }, index) => (
           <button
             key={value}
+            className={tabsStyles.tab}
             type="button"
             role="tab"
             id={tabId(value)}
             aria-selected={view === value}
             aria-controls={panelId(value)}
             tabIndex={view === value ? 0 : -1}
-            onClick={() => setView(value)}
+            onClick={() => selectView(value)}
             onKeyDown={(event) => moveTab(event, index)}
           >
             {label}
@@ -242,6 +323,34 @@ export function OfficeChart({
   );
 }
 
+function ChartValue({
+  row,
+  item,
+  unit,
+  showLabel,
+}: {
+  row: ChartRow;
+  item: Series;
+  unit?: string;
+  showLabel?: boolean;
+}) {
+  const number = row.points[item.key] ?? 0;
+  const count = unit ? `${number} ${unit}` : String(number);
+  const href = row.links[item.key];
+  const content = showLabel ? `${item.label}: ${count}` : count;
+  return href && number > 0 ? (
+    <Link
+      href={href}
+      prefetch={false}
+      aria-label={`Открыть заявки: ${row.label}, ${item.label} — ${count}`}
+    >
+      {content}
+    </Link>
+  ) : (
+    <span>{content}</span>
+  );
+}
+
 function ChartTable({
   title,
   rows,
@@ -256,44 +365,24 @@ function ChartTable({
   rowHeading: string;
 }) {
   return (
-    <table className="office-table" role="table" aria-label={title}>
-      <thead role="rowgroup">
-        <tr role="row">
-          <th scope="col" role="columnheader">
-            {rowHeading}
-          </th>
+    <table className="office-chart-table" aria-label={title}>
+      <thead>
+        <tr>
+          <th scope="col">{rowHeading}</th>
           {series.map(({ key, label }) => (
-            <th scope="col" role="columnheader" data-numeric key={key}>
+            <th scope="col" key={key}>
               {label}
             </th>
           ))}
         </tr>
       </thead>
-      <tbody role="rowgroup">
-        {rows.map((row, index) => (
-          <tr role="row" key={index}>
-            <th scope="row" role="rowheader">
-              {row.label}
-            </th>
-            {series.map(({ key, label }) => (
-              <td key={key} role="cell" data-numeric>
-                <span className="office-table-label" aria-hidden>
-                  {label}
-                </span>
-                {row.links[key] ? (
-                  <Link
-                    href={row.links[key]}
-                    aria-label={`${row.label}, ${label}: ${row.points[key] ?? 0}${unit ? ' ' + unit : ''}`}
-                  >
-                    {row.points[key] ?? 0}
-                    {unit ? ' ' + unit : ''}
-                  </Link>
-                ) : (
-                  <span>
-                    {row.points[key] ?? 0}
-                    {unit ? ' ' + unit : ''}
-                  </span>
-                )}
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.label}>
+            <th scope="row">{row.label}</th>
+            {series.map((item) => (
+              <td key={item.key}>
+                <ChartValue row={row} item={item} unit={unit} />
               </td>
             ))}
           </tr>

@@ -169,6 +169,7 @@ test('a request is linked to the account from the session cookie', async (t) => 
 
   const response = await POST(request({ ...input, userId: 999 }, token));
   assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), { id: 42, inAccount: true });
   assert.deepEqual(session.mock.calls[0].arguments, [token]);
   assert.equal(create.mock.calls[0].arguments[0]?.userId, 7);
 });

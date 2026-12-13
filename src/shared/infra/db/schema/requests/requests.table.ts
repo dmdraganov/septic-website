@@ -30,6 +30,7 @@ export const requestsTable = snakeCase.table(
     nextContactAt: t.timestamp({ withTimezone: true }),
     closedAt: t.timestamp({ withTimezone: true }),
     closeReason: t.varchar({ length: 30 }),
+    clientClosureNote: t.varchar({ length: 500 }),
     outcome: t.text(),
     estimateEquipment: t.numeric({ precision: 12, scale: 2 }),
     estimateInstallation: t.numeric({ precision: 12, scale: 2 }),

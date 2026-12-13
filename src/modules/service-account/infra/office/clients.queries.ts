@@ -1,5 +1,16 @@
 import { startResource } from '@/shared/infra/start-resource';
-import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { db } from '@/shared/infra/db/db';
 import {
   requestsTable,
@@ -15,8 +26,9 @@ import {
   rowTotal,
 } from '@/shared/infra/db/office-pagination';
 import { normalizePhone } from '@/shared/domain/phone';
+import { CLOSED_REQUEST_STATUSES } from '@/modules/requests/domain/request-status';
 
-function clientRows(search: Search, includeStaff = true) {
+function clientRows(search: Search, section: 'lookup' | 'clients' | 'access') {
   const query = search.q?.trim().slice(0, 100);
   const needle = query ? `%${escapeSearch(query)}%` : undefined;
   const accountId = integer(query?.replace(/^[№#]\s*/, ''));
@@ -30,36 +42,53 @@ function clientRows(search: Search, includeStaff = true) {
     search.sort === 'name-desc'
       ? sql`${desc(usersTable.name)} nulls last`
       : asc(usersTable.name);
-  const sort =
-    search.sort === 'name' || search.sort === 'name-desc'
-      ? [nameOrder, asc(usersTable.id)]
-      : [search.sort === 'oldest' ? asc(usersTable.id) : desc(usersTable.id)];
+  const openRequestsForAccount = and(
+    eq(requestsTable.userId, usersTable.id),
+    notInArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES])
+  );
+  const nameSearch =
+    section === 'lookup'
+      ? usersTable.name
+      : sql`concat_ws(' ', btrim(${usersTable.name}), nullif(btrim(${usersTable.surname}), ''))`;
   return db
     .select({
       id: usersTable.id,
       name: usersTable.name,
+      surname: usersTable.surname,
       email: usersTable.email,
       phone: usersTable.phone,
       role: rolesTable.name,
+      openRequests:
+        section === 'clients'
+          ? db.$count(requestsTable, openRequestsForAccount).as('open_requests')
+          : sql<number>`0`,
       total: totalRows,
     })
     .from(usersTable)
     .innerJoin(rolesTable, eq(rolesTable.id, usersTable.roleId))
     .where(
       and(
-        includeStaff
+        section === 'access'
           ? search.accessRole === 'staff'
             ? inArray(rolesTable.name, ['manager', 'admin'])
             : search.accessRole
               ? eq(rolesTable.name, search.accessRole)
               : undefined
           : eq(rolesTable.name, 'user'),
+        section === 'clients' && search.withOpenRequests === 'yes'
+          ? exists(
+              db
+                .select({ id: requestsTable.id })
+                .from(requestsTable)
+                .where(openRequestsForAccount)
+            )
+          : undefined,
         explicitAccountId
           ? eq(usersTable.id, accountId ?? 0)
           : needle
             ? or(
                 ilike(usersTable.email, needle),
-                ilike(usersTable.name, needle),
+                ilike(nameSearch, needle),
                 ilike(usersTable.phone, needle),
                 accountId ? eq(usersTable.id, accountId) : undefined,
                 phone
@@ -67,11 +96,24 @@ function clientRows(search: Search, includeStaff = true) {
             : undefined
       )
     )
-    .orderBy(...sort);
+    .orderBy(({ openRequests }) => {
+      if (section === 'clients' && search.sort === 'open-requests-desc') {
+        return [desc(openRequests), desc(usersTable.id)];
+      }
+      if (section === 'clients' && search.sort === 'open-requests-asc') {
+        return [asc(openRequests), desc(usersTable.id)];
+      }
+      if (search.sort === 'name' || search.sort === 'name-desc') {
+        return [nameOrder, asc(usersTable.id)];
+      }
+      return search.sort === 'oldest'
+        ? asc(usersTable.id)
+        : desc(usersTable.id);
+    });
 }
 
 export function clientList(search: Search, limit: number) {
-  return clientRows(search, false).limit(limit);
+  return clientRows(search, 'lookup').limit(limit);
 }
 
 export async function clientAccountsByPhone(phone: string) {
@@ -101,7 +143,9 @@ export function pagedClientList(search: Search, includeStaff = false) {
   return paginateOffice(
     search,
     (limit, offset) =>
-      clientRows(search, includeStaff).limit(limit).offset(offset),
+      clientRows(search, includeStaff ? 'access' : 'clients')
+        .limit(limit)
+        .offset(offset),
     rowTotal
   );
 }

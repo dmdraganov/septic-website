@@ -1,7 +1,12 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { getSessionUser } from '@/modules/auth/presentation/http-session';
-import { canShowOfficeLink } from '@/shared/presentation/data/account-sections';
+import {
+  accountOfficeLink,
+  canShowOfficeLink,
+} from '@/shared/presentation/data/account-sections';
 import { AccountNavigation } from './AccountNavigation';
 import styles from './account-shell.module.css';
 
@@ -14,12 +19,25 @@ export default async function AccountLayout({
 }: {
   children: ReactNode;
 }) {
-  const role = (await getSessionUser())?.role.name;
+  const user = await getSessionUser();
+  const profile = user
+    ? {
+        name: user.name,
+        surname: user.surname,
+        avatarPath: user.avatarPath,
+      }
+    : null;
 
   return (
-    <div className={`container ${styles.layout}`}>
-      <AccountNavigation showOfficeLink={canShowOfficeLink(role)} />
+    <div className={`container ${styles.shell}`}>
+      <AccountNavigation profile={profile} />
       <div className={styles.content}>{children}</div>
+      {canShowOfficeLink(user?.role.name) && (
+        <Link href={accountOfficeLink.href} className={styles.officeLink}>
+          {accountOfficeLink.label}
+          <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
+      )}
     </div>
   );
 }
