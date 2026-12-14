@@ -1905,13 +1905,23 @@ test(
             productLocked.promise,
             posting.then(() => assert.fail('Product lock was not held')),
           ]);
+          const lockUnavailable = (error: unknown) =>
+            error instanceof Error &&
+            (error.cause as { code?: string } | undefined)?.code === '55P03';
           await assert.rejects(
             db.execute(
               dbSql`select id from products where id = 1 for update nowait`
             ),
-            (error) =>
-              error instanceof Error &&
-              (error.cause as { code?: string } | undefined)?.code === '55P03'
+            lockUnavailable
+          );
+          // A seed must not acquire consent and then wait on this product.
+          await assert.rejects(
+            db.transaction((tx) =>
+              tx.execute(
+                dbSql`lock table consent_documents in share row exclusive mode nowait`
+              )
+            ),
+            lockUnavailable
           );
           archiving = archiveOfficeProduct(adminActor, 1, true);
           commitRequest.resolve();
@@ -2631,6 +2641,81 @@ test(
         assert.equal(existingReview.requestId, null);
         assert.equal(existingReview.requestTopic, null);
         assert.deepEqual(await getClientReviews(2), []);
+      }
+    );
+
+    await t.test(
+      'an invite waiting for a review to commit is not issued',
+      async () => {
+        const {
+          rows: [{ id }],
+        } = await sql(`
+          insert into requests(name, phone, topic_id, locality, consent_document_id, status)
+          values ('Клиент', '+79991234567', 1, 'Истра', 1, 'completed') returning id
+        `);
+        const writer = await db.$client.connect();
+        try {
+          await writer.query('begin');
+          await writer.query(
+            'select id from requests where id = $1 for update',
+            [id]
+          );
+          await writer.query(
+            'insert into reviews(request_id, avatar_path) values ($1, $2)',
+            [id, randomUUID()]
+          );
+          // Commit only after the invite query has taken its statement snapshot.
+          async function commitWhenBlocked() {
+            const deadline = Date.now() + 5000;
+            while (Date.now() < deadline) {
+              const blocked = await writer.query(`
+                select 1 from pg_locks
+                where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))
+              `);
+              if (blocked.rowCount) return writer.query('commit');
+            }
+            assert.fail('Invite did not wait for the review');
+          }
+          const [invite] = await Promise.all([
+            db.transaction((tx) =>
+              reviewRepository.createForCompletedRequest(tx, id, 0)
+            ),
+            commitWhenBlocked(),
+          ]);
+          assert.equal(invite, null);
+          const issued = await sql(
+            'select id from review_invites where request_id = $1',
+            [id]
+          );
+          assert.equal(issued.rowCount, 0);
+        } finally {
+          writer.release(true);
+        }
+      }
+    );
+
+    await t.test(
+      'reloading products preserves recommendations selected by an admin',
+      async () => {
+        const { seedProducts } =
+          await import('../../../../scripts/seed/tasks/seed-products');
+        const load = () =>
+          db.transaction((tx) => seedProducts(tx, async () => randomUUID()));
+        const selection = async () => {
+          const result = await sql(
+            'select slug from products where recommended order by slug'
+          );
+          return result.rows.map(({ slug }) => slug);
+        };
+        await load();
+        assert.ok((await selection()).includes('tanos-3'));
+        await sql(`
+          update products set recommended = (slug = 'test-model')
+          where slug in ('test-model', 'tanos-3')
+        `);
+        const chosen = await selection();
+        await load();
+        assert.deepEqual(await selection(), chosen);
       }
     );
   }

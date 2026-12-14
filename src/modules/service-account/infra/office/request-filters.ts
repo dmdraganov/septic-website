@@ -29,7 +29,8 @@ import {
 } from '../../domain/office-request';
 import { type Search, integer } from '@/shared/domain/office-search';
 import { internationalPhonePrefix } from '@/shared/domain/phone';
-import { allPhoneDigits, phoneDigits, escapeSearch } from './search-sql';
+import { allPhoneDigits, phoneDigits } from '@/shared/infra/db/phone';
+import { escapeSearch } from './search-sql';
 
 const open = notInArray(requestsTable.status, [...CLOSED_REQUEST_STATUSES]);
 

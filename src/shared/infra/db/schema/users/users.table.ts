@@ -6,6 +6,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { ids, nonNullableInt, timestamps } from '../../columns';
+import { phoneDigits } from '../../phone';
 import { consentDocumentsTable } from '../legal-documents/consent-documents';
 import { rolesTable } from './roles.table';
 
@@ -33,6 +34,7 @@ export const usersTable = snakeCase.table(
   }),
   (t) => [
     index('users_role_id_idx').on(t.roleId),
+    index('users_phone_digits_idx').on(phoneDigits(t.phone)),
     index('users_consent_document_id_idx').on(t.consentDocumentId),
     uniqueIndex(usersEmailLowerIndexName).on(sql`lower(${t.email})`),
   ]

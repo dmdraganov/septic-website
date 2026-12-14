@@ -62,6 +62,11 @@ export function createPublicRequest(
       !(await requestTopicRepository.findForSubmission(tx, input.topicId))
     )
       return { kind: 'topic-unavailable' } as const;
+
+    // Match the seed transaction's lock order: topic, consent, product.
+    await new ConsentDocumentRepository(tx).assertCurrentRevision(
+      input.consentVersionId
+    );
     if (
       input.productId !== null &&
       (input.productId > maxReferenceId ||
@@ -72,9 +77,6 @@ export function createPublicRequest(
     )
       return { kind: 'product-unavailable' } as const;
 
-    await new ConsentDocumentRepository(tx).assertCurrentRevision(
-      input.consentVersionId
-    );
     const saved =
       (await requests.insertWithHistory(createRequestSchema.parse(dto), {
         publicSubmission: submission,

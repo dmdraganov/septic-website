@@ -1,0 +1,2 @@
+CREATE INDEX "users_phone_digits_idx" ON "users" (right(regexp_replace("phone", '[^0-9]', '', 'g'), 10));--> statement-breakpoint
+CREATE INDEX "requests_phone_digits_idx" ON "requests" (regexp_replace("phone", '[^0-9]', '', 'g'));

@@ -95,11 +95,20 @@ class ReviewRepository {
     requestId: number,
     expectedActiveInviteId: number
   ) {
-    const [request] = await requestForReview(client, requestId).for('update', {
-      of: requestsTable,
-    });
-    if (!request || !isReviewable(request.status) || request.reviewId)
-      return null;
+    const [request] = await client
+      .select({ status: requestsTable.status })
+      .from(requestsTable)
+      .where(eq(requestsTable.id, requestId))
+      .for('update');
+    if (!request || !isReviewable(request.status)) return null;
+
+    // A review may have committed while the request lock was pending.
+    const [review] = await client
+      .select({ id: reviewsTable.id })
+      .from(reviewsTable)
+      .where(eq(reviewsTable.requestId, requestId));
+    if (review) return null;
+
     const now = new Date();
     const active = and(
       eq(reviewInvitesTable.requestId, requestId),

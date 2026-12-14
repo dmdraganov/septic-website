@@ -19,7 +19,8 @@ import {
   usersTable,
 } from '@/shared/infra/db/schema';
 import { type Search, integer } from '@/shared/domain/office-search';
-import { escapeSearch, phoneDigits } from './search-sql';
+import { phoneDigits } from '@/shared/infra/db/phone';
+import { escapeSearch } from './search-sql';
 import {
   totalRows,
   paginateOffice,
@@ -36,7 +37,7 @@ function clientRows(search: Search, section: 'lookup' | 'clients' | 'access') {
   const digits = query?.replace(/\D/g, '') ?? '';
   const phone =
     query && /^[+\d\s().-]+$/.test(query) && digits.length >= 3
-      ? ilike(phoneDigits(sql`${usersTable.phone}`), `%${digits.slice(-10)}%`)
+      ? ilike(phoneDigits(usersTable.phone), `%${digits.slice(-10)}%`)
       : undefined;
   const nameOrder =
     search.sort === 'name-desc'
@@ -131,7 +132,7 @@ export async function clientAccountsByPhone(phone: string) {
     .where(
       and(
         eq(rolesTable.name, 'user'),
-        eq(phoneDigits(sql`${usersTable.phone}`), normalized.slice(-10))
+        eq(phoneDigits(usersTable.phone), normalized.slice(-10))
       )
     );
   return accounts.filter(
