@@ -1,0 +1,101 @@
+.assistantChatFooter {
+  flex-shrink: 0;
+  padding: 12px 24px 4px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.assistantChatActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  column-gap: 6px;
+}
+.assistantChatActions :global(.text-button) {
+  min-width: 44px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.assistantChatHandoff {
+  text-align: start;
+}
+.assistantChatHandoff svg {
+  flex-shrink: 0;
+}
+.assistantChatActions .assistantChatPrivacy:global(.text-button) {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.assistantChatActions .assistantChatPrivacy:global(.text-button):hover {
+  color: var(--text);
+}
+.assistantChatFooter form {
+  margin: 0;
+}
+.assistantChatFooter label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.assistantChatComposer {
+  position: relative;
+}
+.assistantChatComposer textarea {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  max-height: calc(4.5em + 28px);
+  padding: 13px 56px 13px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  background: var(--surface);
+  font-size: 1rem;
+  line-height: 1.5;
+  field-sizing: content;
+  resize: none;
+}
+@supports not (field-sizing: content) {
+  .assistantChatComposer textarea {
+    resize: vertical;
+  }
+}
+.assistantChatComposer textarea::placeholder {
+  color: var(--muted);
+}
+.assistantChatComposer button {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--primary);
+  color: var(--inverse);
+}
+.assistantChatComposer button:hover {
+  background: var(--primary-hover);
+}
+.assistantChatComposer button:disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  cursor: default;
+}
+@media (max-width: 767px) {
+  .assistantChatFooter {
+    padding: 10px calc(16px + env(safe-area-inset-right))
+      calc(4px + env(safe-area-inset-bottom))
+      calc(16px + env(safe-area-inset-left));
+  }
+}
+@container (max-height: 360px) {
+  .assistantChatFooter {
+    padding-top: 8px;
+  }
+  .assistantChatComposer textarea {
+    max-height: calc(3em + 28px);
+  }
+}

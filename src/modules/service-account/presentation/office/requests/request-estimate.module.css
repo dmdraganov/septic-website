@@ -1,0 +1,21 @@
+.rows,
+.total {
+  display: grid;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.rows > div,
+.total strong {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.125rem 0.75rem;
+}
+.total {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+.total small,
+.rows dt {
+  color: var(--muted);
+}

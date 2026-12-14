@@ -1,0 +1,39 @@
+.header,
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.headerPager {
+  display: flex;
+  margin-inline-start: auto;
+  gap: 1rem;
+}
+.headerPager a {
+  align-content: center;
+  min-height: 2.75rem;
+  font-weight: 700;
+}
+
+.footer {
+  justify-content: flex-end;
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 0.625rem;
+}
+
+.range {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+@container office-content (width < 52rem) {
+  .headerPager {
+    display: none;
+  }
+}

@@ -1,0 +1,26 @@
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+  cursor: pointer;
+  min-height: 2.75rem;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary > svg {
+  flex: none;
+}
+
+details[open] > .summary > svg {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .summary > svg {
+    transition: rotate 150ms ease-out;
+  }
+}

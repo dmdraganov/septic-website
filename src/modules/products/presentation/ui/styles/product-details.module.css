@@ -1,0 +1,332 @@
+.productPage {
+  padding-block: 48px 64px;
+}
+.productCatalogNavigation {
+  display: none;
+}
+.productCatalogNavigation[data-return-to-results] {
+  display: block;
+  margin-bottom: 24px;
+}
+.productPage > :global(.breadcrumbs):has(+ [data-return-to-results]) {
+  margin-bottom: 8px;
+}
+.productDetailGrid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-areas:
+    'gallery gallery gallery gallery gallery gallery gallery primary primary primary primary primary'
+    'gallery-details gallery-details gallery-details gallery-details gallery-details gallery-details gallery-details primary primary primary primary primary';
+  gap: 16px 24px;
+}
+.productPrimary {
+  grid-area: primary;
+  align-self: start;
+}
+.productGallery {
+  grid-area: gallery;
+  align-self: start;
+}
+.productGalleryDetails {
+  grid-area: gallery-details;
+}
+.productOverview {
+  display: flex;
+  flex-direction: column;
+}
+.productGallery,
+.productGalleryDetails,
+.productOverview,
+.productDescription > * {
+  min-width: 0;
+}
+.productOverview :global(.section-label) {
+  margin-bottom: 8px;
+}
+.productOverview :global(.intro) {
+  margin: 16px 0 24px;
+}
+.productHighlights {
+  display: grid;
+  gap: 16px;
+  padding-block: 24px;
+  border-block: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.571;
+}
+.productHighlights > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.productHighlights dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.productHighlights dt svg {
+  width: 20px;
+  height: 20px;
+  color: var(--primary);
+}
+.productHighlights dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: right;
+}
+.productPrice {
+  font-size: 2rem;
+  margin-top: 0;
+}
+.productPurchase {
+  margin-top: auto;
+  padding-top: 24px;
+}
+.productPriceNote {
+  margin-bottom: 0;
+}
+.productPurchaseAction > :global(.button) {
+  margin-top: 24px;
+}
+.installationLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: underline;
+}
+.productAssistantTrigger {
+  margin-top: 16px;
+  max-width: 100%;
+  line-height: 1.5;
+  text-align: left;
+}
+.productAssistantTrigger svg {
+  flex-shrink: 0;
+}
+.productDescription {
+  padding-top: 64px;
+  display: grid;
+  gap: 32px;
+}
+.productDescriptionContent {
+  display: grid;
+  gap: 24px;
+  max-width: 56rem;
+  color: var(--text);
+}
+.productDescriptionContent p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.625;
+  white-space: pre-line;
+}
+.characteristics {
+  padding-top: 64px;
+}
+.specTable {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 64px;
+  margin-top: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.specTable > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+  line-height: 1.571;
+}
+.specTable dt {
+  color: var(--muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.specTable dd {
+  font-weight: 600;
+  text-align: right;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.specNotes {
+  margin-top: 24px;
+  max-width: 850px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.specNotes p {
+  margin-bottom: 8px;
+  line-height: 1.571;
+}
+.specNotes p:last-child {
+  margin-bottom: 0;
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .productOverview :global(.intro) {
+    margin: 8px 0 16px;
+  }
+  .productHighlights {
+    gap: 12px;
+    padding-block: 16px;
+  }
+  .productPurchase {
+    padding-top: 16px;
+  }
+  .productPurchaseAction > :global(.button) {
+    margin-top: 16px;
+  }
+}
+@media (max-width: 1023px) {
+  .productDetailGrid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'gallery'
+      'gallery-details'
+      'primary';
+  }
+  html:has(.productPurchaseBar) {
+    --product-purchase-space: var(
+      --product-purchase-height,
+      calc(96px + env(safe-area-inset-bottom))
+    );
+    scroll-behavior: auto;
+    scroll-padding-block-end: calc(var(--product-purchase-space) + 12px);
+  }
+  .productPurchaseBar {
+    position: fixed;
+    z-index: 10;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(46%, 10rem);
+    grid-template-areas:
+      'price apply'
+      'note apply';
+    align-items: center;
+    gap: 4px 12px;
+    padding: 8px max(16px, env(safe-area-inset-right), calc((100% - 720px) / 2))
+      calc(8px + env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left), calc((100% - 720px) / 2));
+    border-block-start: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .productPurchaseBar .productPrice {
+    grid-area: price;
+    margin: 0;
+  }
+  .productPurchaseBar .productPriceNote {
+    grid-area: note;
+  }
+  .productOverview .productPurchaseBar > :global(.button) {
+    grid-area: apply;
+    max-width: none;
+    margin: 0;
+    padding: 8px 12px;
+    text-wrap: balance;
+  }
+  .productPurchaseBar :global(.button) svg {
+    display: none;
+  }
+  .productPurchase:has(> .productPurchaseBar) {
+    padding-top: 0;
+  }
+  .installationLink {
+    margin-top: 0;
+  }
+  .productPrimary,
+  .productOverview,
+  .productGallery,
+  .productGalleryDetails {
+    max-width: 720px;
+  }
+  .productGallery {
+    margin-top: 8px;
+  }
+  .productOverview :global(.button) {
+    max-width: 420px;
+  }
+  .productHighlights {
+    max-width: 600px;
+  }
+  .specTable {
+    gap: 0 32px;
+  }
+}
+@media (max-width: 767px) {
+  .productPage {
+    padding-top: 24px;
+    padding-bottom: 48px;
+  }
+  .productPage > :global(.breadcrumbs) {
+    display: none;
+  }
+  .productCatalogNavigation {
+    display: block;
+    margin-bottom: 24px;
+  }
+  .productCatalogNavigation :global(.arrow-link) {
+    gap: 8px;
+    font-size: 1rem;
+    line-height: 1.5;
+    font-weight: 500;
+  }
+  .productOverview :global(.section-label) {
+    margin-bottom: 8px;
+  }
+  .productOverview h1 {
+    font-size: 2rem;
+  }
+  .productOverview :global(.intro) {
+    margin: 8px 0 16px;
+  }
+  .productHighlights {
+    gap: 12px;
+    padding-block: 16px;
+  }
+  .productPurchase {
+    padding-top: 16px;
+  }
+  .productPurchaseAction > :global(.button) {
+    margin-top: 16px;
+  }
+  .productHighlights > div {
+    gap: 12px;
+  }
+  .productPrice {
+    font-size: 1.75rem;
+  }
+  .productDescription {
+    gap: 24px;
+    padding-top: 48px;
+  }
+  .productDescriptionContent {
+    gap: 16px;
+  }
+  .characteristics {
+    padding-top: 48px;
+  }
+  .specTable {
+    grid-template-columns: 1fr;
+    margin-top: 24px;
+  }
+  .specTable > div {
+    gap: 16px;
+  }
+  .specTable dd {
+    white-space: normal;
+    flex-shrink: 1;
+    min-width: 75px;
+  }
+}

@@ -1,0 +1,16 @@
+.layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.main {
+  flex-grow: 1;
+}
+
+@media (min-width: 768px) {
+  .main:has(> [data-site-error]) {
+    display: grid;
+    align-items: center;
+  }
+}

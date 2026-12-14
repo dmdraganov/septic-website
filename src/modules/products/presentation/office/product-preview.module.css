@@ -1,0 +1,24 @@
+.note {
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.content .card {
+  align-items: start;
+  padding-block-end: 3rem;
+  margin-block-start: 1.5rem;
+}
+
+.card > article + div {
+  grid-column: 2 / -1;
+}
+
+@media (width < 43rem) {
+  .card > article + div {
+    grid-column: 1 / -1;
+  }
+}
+
+.content :is(:global(.button), :global(.text-button))[aria-disabled='true'] {
+  pointer-events: none;
+}

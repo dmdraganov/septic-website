@@ -1,0 +1,489 @@
+.office-content:has(.office-request-overview, #client-requests) {
+  --office-content-gutter: 2rem;
+  max-width: calc(75rem + 2 * var(--office-content-gutter));
+  line-height: 1.625;
+}
+.office-content:has(.office-request-overview, #client-requests)
+  .office-panel-heading
+  > h2 {
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+@media (width < 64rem) {
+  .office-content:has(.office-request-overview, #client-requests) {
+    --office-content-gutter: 1.5rem;
+  }
+}
+@media (width < 48rem) {
+  .office-content:has(.office-request-overview, #client-requests) {
+    --office-content-gutter: 1rem;
+  }
+}
+.office-record-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.office-record-title .office-status {
+  align-self: center;
+  letter-spacing: normal;
+}
+.office-request-message {
+  padding: 1rem;
+  background: var(--surface-muted);
+  border-radius: var(--radius-control);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.office-request-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem 1.5rem;
+  padding: var(--office-content-gap);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.office-request-overview:has(.action-row) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 13rem);
+}
+.office-request-overview > .action-row {
+  align-self: center;
+  justify-content: flex-end;
+}
+.office-request-sections {
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+.office-request-sections a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.office-detail-grid,
+.office-detail-grid .office-stack {
+  gap: var(--office-content-gap);
+}
+.office-detail-grid .office-panel-heading,
+#request-history .office-panel-heading {
+  flex-wrap: wrap;
+}
+.office-request-overview-item a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.office
+  :is(#request-contact, #request-outcome, #request-history, #request-message) {
+  scroll-margin-block-start: 4.75rem;
+}
+.office-request-overview-item,
+.office-deadline {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.office-deadline time {
+  font-variant-numeric: tabular-nums;
+}
+.office-definition dd a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+}
+:where(.office) #request-account {
+  scroll-margin-block-start: 4.75rem;
+}
+.office-request-account {
+  display: grid;
+  gap: 0.875rem;
+  min-width: 0;
+}
+.office-account-identity {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.office-account-choice,
+.office-account-contact,
+.office-account-results {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.office-account-selection,
+.office-account-contact {
+  min-width: 0;
+  padding: 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--primary-subtle);
+  overflow-wrap: anywhere;
+}
+.office-account-contact {
+  background: var(--surface-muted);
+  gap: 0.125rem;
+}
+.office-account-contact > :first-child,
+.office-account-number {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.office-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.office-account-actions > .office-text-link {
+  border: 0;
+  background: none;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.office-account-dialog[open] {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+.office-account-dialog h2 {
+  margin-bottom: 0;
+}
+.office-account-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+}
+.office-account-search > button {
+  margin-top: 1.6875rem;
+}
+.office-account-options {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.office-account-options button {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+.office-account-options button:is(:hover, [data-selected]) {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+}
+.office-account-options button > svg {
+  flex: none;
+  color: var(--primary);
+}
+.office-account-options .office-account-identity,
+.office-account-selection {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.office-account-identity > :not(:first-child, .office-account-number) {
+  grid-column: 1 / -1;
+}
+.office-account-options .office-account-identity {
+  flex: 1;
+}
+.office-account-results > p:empty {
+  margin: 0;
+}
+@media (width < 26rem) {
+  .office-account-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-account-search > button {
+    margin-top: 0;
+    justify-self: start;
+  }
+}
+.office-disclosure {
+  border-top: 1px solid var(--border);
+}
+.office-object-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.office-note .action-field textarea {
+  min-height: 3rem;
+}
+.office-note fieldset {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.office-detail-grid .office-panel > .action-button {
+  justify-self: start;
+}
+.office-disclosure > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.office-disclosure > summary {
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--primary);
+  font-weight: 750;
+  scroll-margin-block: 1rem;
+}
+.office-disclosure > div {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.5rem 0 0.75rem;
+}
+.office-detail-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.625rem;
+}
+.office-detail-list li + li {
+  border-top: 1px solid var(--border);
+}
+.office .office-history {
+  display: grid;
+  padding-left: 0.5rem;
+}
+.office-history li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0 0 1.5rem 1.5rem;
+  border-left: 1px solid var(--border);
+}
+.office-history li::before {
+  content: '';
+  position: absolute;
+  top: 0.5rem;
+  left: -0.375rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--control-border);
+}
+#request-history > .office-history li:first-child::before {
+  background: var(--primary);
+}
+.office-history li:last-child {
+  padding-bottom: 0;
+  border-color: transparent;
+}
+.office-history li p {
+  grid-column: 1 / -1;
+  max-width: 72ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.office-audit-data {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 26rem;
+  font: inherit;
+}
+.office-audit-details summary {
+  min-height: 2.75rem;
+  align-content: center;
+  color: var(--primary);
+  cursor: pointer;
+}
+.office-audit-changes {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0 0.75rem;
+}
+.office-audit-changes > div {
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: 0.5rem;
+}
+.office-audit-changes dt {
+  font-weight: 700;
+}
+.office-audit-changes dd {
+  margin-inline-start: 0;
+}
+.office-audit-changes dd > span {
+  color: var(--muted);
+}
+.office-audit-raw summary {
+  color: var(--muted);
+}
+.office-panel[id],
+.office-disclosure[id] {
+  scroll-margin-block-start: 1rem;
+}
+.office-image-picker {
+  position: relative;
+}
+.office-image-picker > input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.office-image-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-height: 3rem;
+  padding: 0.25rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.office-image-choice > span:first-child {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--primary);
+  font-weight: 600;
+}
+.office-image-choice > span:last-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 0.25rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.office-image-picker
+  > input:hover:not(:disabled)
+  + .office-image-choice
+  > span:first-child {
+  background: var(--primary-subtle);
+}
+.office-image-picker > input:focus-visible + .office-image-choice {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.office-image-picker > input[aria-invalid='true'] + .office-image-choice {
+  border-color: var(--danger);
+}
+.office-image-picker > input:disabled {
+  cursor: not-allowed;
+}
+.office-image-picker > input:disabled + .office-image-choice,
+.office-image-picker > input:disabled + .office-image-choice > span {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+}
+.office-pre-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.office-revision-actions {
+  display: grid;
+  flex: 0 0 min(29rem, 50%);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  min-width: 0;
+  width: min(29rem, 100%);
+}
+.office .office-revision-actions .action-button {
+  min-height: 3.5rem;
+  padding-inline: 0.625rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.office-revision-actions a:last-child {
+  grid-column: 2;
+}
+@media (width < 48rem) {
+  .office-revision-actions {
+    flex-basis: auto;
+  }
+}
+.office-document-editor {
+  min-height: 16rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.office-markdown-field {
+  grid-template-columns: minmax(0, 1fr);
+}
+.office-markdown-field .mdxeditor {
+  /* Match the containing block MDXEditor uses for its fixed popover anchor. */
+  contain: layout;
+  min-width: 0;
+  max-width: 100%;
+}
+.office-markdown-field .mdxeditor-toolbar {
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.office-markdown-field .mdxeditor-toolbar :is(button, [role='combobox']) {
+  min-height: 2.75rem;
+}
+.office-markdown-field .mdxeditor-toolbar button:not([role='combobox']) {
+  min-width: 2.75rem;
+}
+.office-markdown-field :is(.cm-editor, .cm-mergeView) {
+  max-width: 100%;
+  min-width: 0;
+}
+.office-markdown-field .cm-scroller {
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+}
+.office-markdown-field [contenteditable]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.office-markdown-field [aria-invalid='true'] {
+  border: 1px solid var(--danger);
+}
+.office-legal-document {
+  min-width: 0;
+  margin-inline: calc(-1 * var(--office-content-gutter));
+}
+.office-document-preview {
+  width: 100%;
+  min-width: 0;
+}
+.office-compare pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.office-compare > div {
+  padding: 0.75rem;
+  background: var(--surface-muted);
+  border-radius: var(--radius-control);
+}
+.office-compare > [data-change='removed']:has(pre) {
+  background: var(--danger-bg);
+}
+.office-compare > [data-change='added']:has(pre) {
+  background: var(--success-bg);
+}

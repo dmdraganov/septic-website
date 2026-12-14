@@ -1,0 +1,31 @@
+.skeleton {
+  position: relative;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 22%,
+      color-mix(in srgb, var(--surface) 65%, transparent) 50%,
+      transparent 78%
+    );
+    content: '';
+    pointer-events: none;
+    animation: shimmer 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+
+  80%,
+  to {
+    transform: translateX(100%);
+  }
+}

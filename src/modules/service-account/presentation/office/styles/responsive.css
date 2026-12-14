@@ -1,0 +1,269 @@
+@container office-content (width < 56rem) {
+  .office-request-sections {
+    display: flex;
+  }
+  .office-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-request-overview:has(.action-row) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .office-request-overview > .action-row {
+    justify-content: flex-start;
+  }
+}
+@container office-content (width < 42rem) {
+  .office-note fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-request-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .office-history li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-request-sections small {
+    flex-basis: 100%;
+  }
+}
+@container office-content (width < 29rem) {
+  .office-request-overview,
+  .office-request-overview:has(.action-row) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-request-overview-item:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.75rem;
+  }
+  .office-request-overview-item:first-child small {
+    width: 100%;
+  }
+}
+
+@media (48rem <= width <= 64rem) {
+  .office {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  .office-sidebar {
+    width: var(--office-sidebar-width);
+    z-index: 4;
+  }
+  .office-sidebar[data-collapsed='false'] {
+    box-shadow: var(--shadow-dialog);
+  }
+  .office-sidebar-resize {
+    display: none;
+  }
+}
+
+.office-main :where([id], :focus, [role='alert']) {
+  scroll-margin-block: 4.5rem 7rem;
+}
+.office-content:has(> #office-results) {
+  --office-content-gap: 0.875rem;
+  padding-block-start: 1.25rem;
+}
+
+@media (width < 48rem) {
+  .office {
+    display: block;
+  }
+  .office-sidebar {
+    position: sticky;
+    z-index: 4;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .office-sidebar-frame {
+    height: auto;
+    padding: 0.25rem 1rem;
+  }
+  .office-sidebar[data-hidden='true']:not(:focus-within) {
+    transform: translateY(-100%);
+  }
+  .office :is(input, select, textarea) {
+    font-size: 1rem;
+  }
+  .office-sidebar-toggle,
+  .office-sidebar-resize {
+    display: none;
+  }
+  .office-menu {
+    display: grid;
+  }
+  .office-sidebar .office-sidebar-content {
+    display: none;
+  }
+  .office-content {
+    --office-content-gutter: 1rem;
+    --office-content-gap: 1rem;
+    padding: 1.5rem var(--office-content-gutter) 3rem;
+  }
+  .office-content:has(> #office-results) {
+    --office-content-gap: 0.625rem;
+    padding-block-start: 0.75rem;
+  }
+  .office-heading h1 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+  }
+  .office-heading-row {
+    gap: 0.5rem;
+  }
+  .office-view-nav {
+    --tabs-column-gap: 0.25rem;
+    --tab-inline-padding: 0.375rem;
+    --tab-font-size: 0.875rem;
+  }
+  .office-panel {
+    --office-panel-padding: 1rem;
+  }
+  .office-panel-heading {
+    flex-wrap: wrap;
+  }
+}
+
+@container office-content (width < 46rem) {
+  .office-grid-three,
+  .office-grid-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-table {
+    display: block;
+  }
+  .office-table colgroup {
+    display: none;
+  }
+  .office-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .office-table a.office-table-sort {
+    display: none;
+  }
+  .office-table-sort-label {
+    display: inline;
+  }
+  .office-table-placeholder {
+    flex: 1 1 4rem;
+    min-height: 1.25rem;
+  }
+  .office-table td:first-child .office-table-placeholder {
+    min-height: 3rem;
+  }
+  .office-table tbody,
+  .office-table tr,
+  .office-table td {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .office-table td[data-numeric] {
+    text-align: left;
+  }
+  .office-table tr {
+    border-bottom: 1px solid var(--border);
+    padding: 0.625rem 0;
+  }
+  .office-table tr:last-child {
+    border: 0;
+  }
+  .office-table td {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    align-items: baseline;
+    border: 0;
+    padding: 0.25rem 0;
+  }
+  .office-table td:first-child,
+  .office-table th[scope='row'] {
+    display: block;
+  }
+  .office-table td:where(:has(> .office-table-label + .office-table-value)),
+  .office-table-details dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+  }
+  .office-table[data-secondary-columns] tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.375rem 0.75rem;
+  }
+  .office-table[data-secondary-columns] td {
+    display: block;
+    padding-block: 0;
+  }
+  .office-table[data-secondary-columns]
+    td:is(:first-child, .office-table-details, :has(+ td[data-secondary])) {
+    grid-column: 1 / -1;
+  }
+  .office-table[data-secondary-columns] .office-table-label {
+    display: block;
+  }
+  .office-table td[data-secondary] {
+    display: none;
+  }
+  .office-table .office-table-details {
+    display: block;
+  }
+  .office-table-details summary {
+    min-height: 2.75rem;
+    align-content: center;
+    color: var(--primary);
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .office-table-details dl {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0 0 0.375rem;
+  }
+  .office-table-details dl > div {
+    gap: 0.5rem;
+  }
+  .office-table th[scope='row'] {
+    padding: 0.25rem 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+  }
+  .office-table-label {
+    display: inline;
+  }
+}
+
+@container office-content (width < 18rem) {
+  .office-table td:where(:has(> .office-table-label + .office-table-value)),
+  .office-table-details dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .office-table a[href^='tel:'] {
+    white-space: normal;
+  }
+  .office-panel {
+    --office-panel-padding: 0.5rem;
+  }
+}
+
+@media (max-width: 27.9375rem) {
+  .office-filters:not(.office-filter-bar *) .action-field {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+  .office-content {
+    --office-content-gutter: 0.875rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .office * {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+  }
+}

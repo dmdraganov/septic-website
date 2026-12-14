@@ -1,0 +1,37 @@
+.overview {
+  display: grid;
+  gap: 24px;
+}
+
+.help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+}
+
+.help h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.help h2 svg {
+  color: var(--primary);
+}
+
+.helpLinks {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+
+@media (max-width: 767px) {
+  .help {
+    align-items: start;
+    flex-direction: column;
+  }
+}

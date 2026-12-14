@@ -1,0 +1,110 @@
+import type { DbClient } from '@/shared/infra/db/db';
+import {
+  CreateRequestDto,
+  UpdateRequestDto,
+  updateRequestSchema,
+} from '../models/request';
+import {
+  requestStatusHistoryTable,
+  requestsTable,
+} from '@/shared/infra/db/schema';
+import { eq } from 'drizzle-orm';
+import { DbQueryOptions } from '@/shared/infra/db/model/query-options';
+import type { RequestStatus } from '../../domain/request-status';
+import {
+  PublicSubmissionConflict,
+  type PublicSubmission,
+} from '../../domain/public-submission';
+
+type FindRequestOptions = DbQueryOptions<
+  {
+    status: RequestStatus;
+  },
+  'createdAt' | 'updatedAt'
+>;
+
+export class RequestRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async findPublicSubmission({ id, hash }: PublicSubmission) {
+    const [request] = await this.db
+      .select({
+        id: requestsTable.id,
+        hash: requestsTable.publicSubmissionHash,
+      })
+      .from(requestsTable)
+      .where(eq(requestsTable.publicSubmissionId, id));
+    if (!request) return;
+    if (request.hash !== hash) throw new PublicSubmissionConflict();
+    return { id: request.id };
+  }
+
+  async insertWithHistory(
+    input: CreateRequestDto,
+    options: { publicSubmission: PublicSubmission } | { changedBy: number }
+  ) {
+    const publicSubmission =
+      'publicSubmission' in options ? options.publicSubmission : undefined;
+    const changedBy = 'changedBy' in options ? options.changedBy : undefined;
+    const insert = this.db.insert(requestsTable).values(
+      publicSubmission
+        ? {
+            ...input,
+            publicSubmissionId: publicSubmission.id,
+            publicSubmissionHash: publicSubmission.hash,
+          }
+        : input
+    );
+    const [request] = await (
+      publicSubmission
+        ? insert.onConflictDoNothing({
+            target: requestsTable.publicSubmissionId,
+          })
+        : insert
+    ).returning({
+      id: requestsTable.id,
+      status: requestsTable.status,
+      createdAt: requestsTable.createdAt,
+    });
+    if (!request) return undefined;
+
+    await this.db.insert(requestStatusHistoryTable).values({
+      requestId: request.id,
+      status: request.status,
+      changedAt: request.createdAt,
+      changedBy,
+    });
+    return { id: request.id };
+  }
+
+  async update(id: number, input: UpdateRequestDto) {
+    return this.db
+      .update(requestsTable)
+      .set(updateRequestSchema.parse(input))
+      .where(eq(requestsTable.id, id))
+      .returning();
+  }
+
+  async findAll({ filters, pagination, sort }: FindRequestOptions) {
+    const resolvedSort = sort
+      ? {
+          [sort.field]: sort.direction,
+        }
+      : {
+          createdAt: 'desc' as const,
+        };
+    return this.db.query.requests.findMany({
+      with: {
+        topic: true,
+      },
+      where: {
+        status: filters?.status,
+      },
+      orderBy: {
+        ...resolvedSort,
+        id: 'desc',
+      },
+      ...pagination,
+    });
+  }
+}

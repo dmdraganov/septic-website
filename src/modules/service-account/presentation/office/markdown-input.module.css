@@ -1,0 +1,70 @@
+.field {
+  container-type: inline-size;
+}
+.field .text {
+  box-sizing: border-box;
+  max-width: min(100%, 74ch + 2rem);
+  margin-inline: auto;
+  padding: 1rem;
+  font:
+    400 1rem/1.6 Manrope,
+    system-ui,
+    sans-serif;
+}
+.field .text p {
+  margin-block: 0 12px;
+}
+.field .text :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 24px 8px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.field .text h2 {
+  font-size: 1.5rem;
+}
+.field .text h3 {
+  font-size: 1.25rem;
+}
+.field .text :is(ul, ol) {
+  margin-block: 0 12px;
+  padding-inline-start: 24px;
+}
+.field .text ul {
+  list-style: disc;
+}
+.field .text ol {
+  list-style: decimal;
+}
+.field .text li + li {
+  margin-block-start: 8px;
+}
+.field .text a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tools,
+.extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.tools .more {
+  display: none;
+}
+@container (width < 44rem) {
+  .tools .more {
+    display: inline-flex;
+    align-items: center;
+    padding-inline: 0.5rem;
+    font-weight: 700;
+  }
+  .extra[data-expanded='false'] {
+    display: none;
+  }
+  .extra {
+    flex-basis: 100%;
+  }
+}

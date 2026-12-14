@@ -1,0 +1,47 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+form.row {
+  --office-filter-control-height: 3rem;
+  align-items: end;
+}
+.row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.row .search {
+  flex: 1 1 18rem;
+}
+.contacts {
+  display: grid;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+td a.open {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+.open span {
+  display: none;
+}
+@container office-content (width < 46rem) {
+  td:has(.open) > :global(.office-table-label) {
+    display: none;
+  }
+  td:has(.open) > :global(.office-table-value) {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  td a.open {
+    justify-content: start;
+    width: 100%;
+    gap: 0.5rem;
+  }
+  .open span {
+    display: inline;
+  }
+}

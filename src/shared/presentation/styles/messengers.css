@@ -1,0 +1,18 @@
+.messengers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 24px;
+}
+.messengers > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  transition: color 150ms ease-out;
+}
+.messengers-compact {
+  margin-top: 16px;
+}

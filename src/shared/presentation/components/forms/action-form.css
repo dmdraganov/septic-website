@@ -1,0 +1,216 @@
+.action-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-control);
+  background: var(--primary);
+  color: var(--inverse);
+  font-weight: 750;
+  font-size: 0.875rem;
+  text-align: center;
+  text-decoration: none;
+  line-height: 1.35;
+  transition:
+    color 150ms ease-out,
+    background 150ms ease-out;
+}
+.action-button:hover {
+  background: var(--primary-hover);
+  color: var(--inverse);
+}
+.action-button.action-secondary {
+  background: var(--surface);
+  color: var(--primary);
+}
+.action-button.action-secondary:hover {
+  background: var(--primary-subtle);
+  color: var(--primary-hover);
+}
+.action-button.action-danger-outline {
+  border-color: var(--danger);
+  background: var(--surface);
+  color: var(--danger);
+}
+.action-button.action-danger-outline:enabled:hover {
+  background: var(--danger-bg);
+}
+.action-button.action-danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--inverse);
+}
+.action-button.action-danger:enabled:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.action-button:disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  border-color: var(--disabled-bg);
+  cursor: not-allowed;
+}
+.action-button[data-pending] {
+  cursor: wait;
+}
+.action-submit-label {
+  display: grid;
+  min-width: 0;
+}
+.action-submit-label > span {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.action-submit-label > [hidden] {
+  display: block;
+  visibility: hidden;
+}
+.action-submit-label > .action-submit-pending {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.action-submit-pending svg {
+  flex-shrink: 0;
+}
+
+.action-form fieldset {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.action-form fieldset > button {
+  justify-self: start;
+}
+.action-form-inline {
+  min-width: 0;
+}
+.action-form-inline fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.action-field {
+  display: grid;
+  gap: 0.375rem;
+  align-content: start;
+  min-width: 0;
+  color: var(--text);
+}
+.action-field > :is(label, span) {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+:is(
+  .action-field input,
+  .action-field select,
+  .action-field textarea,
+  .action-copy input
+) {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0.5rem 0.75rem;
+  font-size: 1rem;
+}
+.action-field textarea {
+  resize: vertical;
+  min-height: 7.5rem;
+}
+.action-field input[readonly] {
+  background: var(--surface-muted);
+}
+.action-field [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.action-check {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+}
+.action-check input {
+  flex: 0 0 auto;
+  accent-color: var(--primary);
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.action-alert,
+.action-message {
+  margin-top: 0.5rem !important;
+  border-radius: var(--radius-control);
+  padding: 0.5rem 0.75rem;
+  overflow-wrap: anywhere;
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+.action-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  color: var(--success);
+  background: var(--success-bg);
+}
+.action-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.action-copy input {
+  flex: 1 1 12rem;
+}
+.modal.action-confirm > h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+.action-confirm > h2:first-child {
+  padding-inline-end: 0;
+}
+body:has(.action-form > .action-confirm[open]) {
+  overflow: hidden;
+}
+.modal.action-confirm > p {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+}
+.action-confirm > .action-row {
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.action-confirm .action-button {
+  min-height: 3rem;
+}
+@media (max-width: 767px) {
+  .action-confirm > .action-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.action-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+
+.action-form-panel {
+  display: grid;
+  gap: 1rem;
+  max-width: 36rem;
+  margin-bottom: 1.5rem;
+}

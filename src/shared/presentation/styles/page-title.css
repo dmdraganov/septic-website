@@ -1,0 +1,17 @@
+.page-title {
+  padding-top: 48px;
+  padding-bottom: 32px;
+}
+.page-title .intro {
+  max-width: 730px;
+  margin: 24px 0 0;
+}
+@media (max-width: 767px) {
+  .page-title {
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+  .page-title .intro {
+    margin-top: 16px;
+  }
+}

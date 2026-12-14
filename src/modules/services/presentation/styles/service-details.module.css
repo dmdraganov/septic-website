@@ -1,0 +1,88 @@
+.detailGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
+  align-items: start;
+}
+.detailGrid > * {
+  min-width: 0;
+}
+.serviceJump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+.serviceJump > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 1rem;
+  font-weight: 500;
+}
+.serviceDetailPhoto img {
+  aspect-ratio: 4/3;
+  width: 100%;
+  object-fit: cover;
+  object-position: 75% center;
+  border-radius: var(--radius-panel);
+}
+.serviceDetail .smallHeading {
+  font-size: 1.125rem;
+  margin-top: 24px;
+}
+.checkList {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 24px;
+}
+.checkList li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  line-height: 1.625;
+}
+.checkList svg {
+  color: var(--primary);
+  margin-top: 3px;
+}
+.serviceInputs {
+  font-size: 0.875rem;
+}
+.costNote {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-top: 24px;
+}
+@media (max-width: 1199px) {
+  .detailGrid {
+    gap: 48px;
+  }
+}
+@media (max-width: 1023px) {
+  .detailGrid {
+    gap: 32px;
+  }
+}
+@media (max-width: 767px) {
+  .detailGrid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .serviceDetailPhoto {
+    order: 1;
+  }
+  .serviceDetailPhoto img {
+    aspect-ratio: 4/3;
+  }
+  .checkList li {
+    font-size: 0.875rem;
+  }
+  .serviceDetail :global(.button) {
+    width: 100%;
+  }
+  .serviceDetail :global(.section-intro) {
+    margin-top: 16px;
+  }
+}

@@ -1,0 +1,154 @@
+.shell {
+  padding-block: 32px 64px;
+}
+
+.content {
+  container: account-content / inline-size;
+  min-width: 0;
+  --account-panel-padding: 24px;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-block-end: 24px;
+}
+
+.sectionHeader .newRequest {
+  min-height: 44px;
+  padding: 8px 16px;
+}
+
+.newRequest svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mobileNavigation {
+  --tab-font-weight: 500;
+  --tab-active-font-weight: 600;
+  margin-block-end: 24px;
+}
+
+.sidebarNavigation {
+  display: none;
+}
+
+.sidebarNavigation ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  list-style: none;
+}
+
+.sidebarProfile {
+  margin-block-start: 12px;
+}
+
+.navigationLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.navigationLink:hover {
+  background: var(--surface-muted);
+  color: var(--primary-hover);
+}
+
+.navigationLink[aria-current] {
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.officeLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-block-start: 24px;
+  width: fit-content;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.officeLink:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+@media (min-width: 1024px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 208px minmax(0, 1fr);
+    grid-template-areas:
+      'navigation content'
+      'office content';
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 16px 32px;
+    padding-block: 48px 96px;
+  }
+
+  .sidebarNavigation {
+    display: block;
+    grid-area: navigation;
+  }
+
+  nav.mobileNavigation {
+    display: none;
+  }
+
+  .content {
+    grid-area: content;
+  }
+
+  .officeLink {
+    grid-area: office;
+    margin: 0;
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  .shell {
+    padding-block: 16px 48px;
+  }
+
+  .content {
+    --account-panel-padding: 16px;
+  }
+
+  .mobileNavigation,
+  .sectionHeader {
+    margin-block-end: 16px;
+  }
+
+  .sectionHeader {
+    column-gap: 12px;
+  }
+
+  .mobileNavigation {
+    --tabs-column-gap: 4px;
+    --tab-inline-padding: 4px;
+  }
+}
+
+@container account-content (width <= 28rem) {
+  .sectionHeader {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

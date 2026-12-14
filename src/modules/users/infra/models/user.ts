@@ -1,0 +1,46 @@
+import { usersTable } from '@/shared/infra/db/schema';
+import { createInsertSchema } from 'drizzle-orm/zod';
+import z from 'zod';
+import { cyrillicNameSchema } from '@/shared/domain/person-name';
+import { phoneSchema } from '@/shared/domain/phone';
+
+export const userColumns = {
+  id: true,
+  name: true,
+  surname: true,
+  patronymic: true,
+  email: true,
+  phone: true,
+  avatarPath: true,
+  emailVerifiedAt: true,
+  authVersion: true,
+  roleId: true,
+  consentDocumentId: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+export const createUserSchema = createInsertSchema(usersTable, {
+  name: (schema) => schema.pipe(cyrillicNameSchema('имя').min(1)),
+  surname: (schema) => schema.pipe(cyrillicNameSchema('фамилию').min(1)),
+  patronymic: (schema) => schema.pipe(cyrillicNameSchema('отчество').min(1)),
+  email: (schema) => schema.trim().pipe(z.email()),
+  phone: () => phoneSchema,
+  passwordHash: (schema) => schema.min(1),
+  roleId: (schema) => schema.positive(),
+})
+  .omit({ createdAt: true, updatedAt: true, authVersion: true })
+  .strict();
+
+export const updateUserSchema = createUserSchema
+  .omit({ consentDocumentId: true, emailVerifiedAt: true })
+  .partial()
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    {
+      message: 'At least one user field is required.',
+    }
+  );
+
+export type CreateUserDto = z.infer<typeof createUserSchema>;
+export type UpdateUserDto = z.infer<typeof updateUserSchema>;

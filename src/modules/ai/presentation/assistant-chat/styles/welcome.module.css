@@ -1,0 +1,49 @@
+.assistantChatWelcome h3 {
+  font-size: 1rem;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.assistantChatStarters {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+.assistantChatStarters button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  min-height: 48px;
+  border: 0;
+  background: var(--surface);
+  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.57;
+}
+.assistantChatStarters button + button {
+  border-top: 1px solid var(--border);
+}
+.assistantChatStarters button > svg {
+  flex: none;
+}
+.assistantChatStarters button > svg:first-child {
+  color: var(--primary);
+}
+.assistantChatStarters button > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.assistantChatStarters button:hover {
+  background: var(--primary-subtle);
+}
+.assistantChatStarters button:focus-visible {
+  outline-offset: -4px;
+}
+.assistantChatWelcomeNote {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}

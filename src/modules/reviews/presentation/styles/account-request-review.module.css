@@ -1,0 +1,49 @@
+.requestReview {
+  max-width: 720px;
+}
+
+.backLink {
+  margin-block-end: 8px;
+}
+
+.requestReview h1 + :global(.muted) {
+  margin-block: 8px 16px;
+}
+
+.formPanel {
+  min-width: 0;
+  padding: var(--account-panel-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.formPanel :global(.form-result) {
+  margin: 0;
+}
+
+.unavailableTitle {
+  margin-block-end: 8px;
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+.reviewRequest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-block-end: 24px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--border);
+}
+
+.reviewRequest p {
+  margin: 0;
+}
+
+.unavailableTitle + p {
+  margin: 0;
+}

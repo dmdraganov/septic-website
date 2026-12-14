@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Септима
 
-## Getting Started
+Сайт производителя септиков с каталогом, формой заявки и ИИ-помощником. Клиенты отслеживают заявки в личном кабинете, сотрудники обрабатывают их в админ-панели.
 
-First, run the development server:
+## Локальный запуск
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Понадобятся Node.js 24, npm и Docker с Compose. Выполняйте команды из корня проекта.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Установите зависимости и создайте `.env` из шаблона.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+   ```sh
+   npm ci
+   test -e .env || cp .env.example .env
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+2. Заполните `DB_USER`, `DB_NAME`, `DB_PASSWORD` и `REDIS_PASSWORD` в `.env`. Шаблон собирает `DB_URL` для локального PostgreSQL из этих параметров. Если меняете порты, используйте те же значения для приложения и Compose.
+3. Запустите PostgreSQL и Redis, примените миграции и загрузите начальные данные.
 
-## Learn More
+   ```sh
+   docker compose -f compose.yml -f compose.dev.yml up --wait postgres redis
+   npm run db:migrate
+   npm run db:seed
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+4. Запустите приложение.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   ```sh
+   npm run dev
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Откройте [сайт на localhost:3000](http://localhost:3000). Для проверки кабинета и админ-панели используйте [демоаккаунты](docs/ADMIN_PANEL.md#демоданные-для-ручной-проверки). Настройка ИИ и почты описана в [руководстве по разработке](docs/DEVELOPMENT.md#дополнительные-сервисы).
 
-## Deploy on Vercel
+## Документация
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Задача | Где читать |
+| --- | --- |
+| Разобраться в коде, загрузить данные, запустить проверки | [Разработка](docs/DEVELOPMENT.md) |
+| Развернуть сайт, обновить приложение, настроить почту и TLS | [Развёртывание и эксплуатация](docs/DEPLOYMENT.md) |
+| Создать первого администратора, найти раздел панели, подготовить демоданные | [Админ-панель](docs/ADMIN_PANEL.md) |
+| Найти требования к страницам, формам и рабочим процессам сотрудников | [Требования к сайту](docs/SPEC.md) · [Требования к админ-панели](docs/ADMIN_SPEC.md) |
+| Найти правила оформления и результаты проверок интерфейса | [Дизайн-система](docs/DESIGN.md) · [Отчёт о проверке](docs/design/qa-report.md) · [Оценка визуальной иерархии](docs/design/evaluation-visual-hierarchy.md) |
+| Уточнить лимиты заявок, входа и ИИ | [Лимиты публичных запросов](docs/LIMITS.md) |
+| Подготовить сайт к публикации | [Проверка перед публикацией](docs/DEPLOYMENT.md#проверка-перед-публикацией) · [Юридический аудит перед запуском](docs/audit-152fz.md) |

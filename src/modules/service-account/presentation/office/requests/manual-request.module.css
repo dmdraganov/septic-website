@@ -1,0 +1,42 @@
+.section {
+  border-top: 1px solid var(--border);
+  margin-top: 0.5rem;
+  padding-top: 1.25rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.check {
+  grid-column: 1 / -1;
+  margin-top: -0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.check:has(ul, button) {
+  padding: 0.75rem 1rem;
+  background: var(--surface-muted);
+  border-left: 3px solid var(--primary);
+}
+
+.check p + * {
+  margin-top: 0.5rem;
+}
+
+.matches {
+  list-style: none;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.matches li {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.5rem;
+}

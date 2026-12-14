@@ -1,0 +1,204 @@
+.office-tabs,
+.office-view-nav {
+  --tabs-column-gap: 0.875rem;
+}
+.office .office-view-nav > a:not([aria-current], :hover) {
+  color: var(--muted);
+}
+.office .office-view-nav > a[aria-current] {
+  font-weight: 800;
+}
+.office #office-results > .office-panel-heading:not(:has(a, button)) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.office-view-nav {
+  --tab-inline-padding: 0.625rem;
+  --tab-font-size: 0.9375rem;
+}
+.office-view-nav:has(+ .office-filter-bar) {
+  margin-block-end: min(0px, calc(0.75rem - var(--office-content-gap)));
+}
+.office-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.office-table th,
+.office-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 0.625rem;
+  text-align: left;
+  vertical-align: middle;
+}
+.office-table td {
+  overflow-wrap: anywhere;
+}
+.office-table th {
+  color: var(--muted);
+  background: var(--background);
+  font-weight: 700;
+}
+.office-table .office-table-sort {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  color: inherit;
+  overflow-wrap: normal;
+  text-decoration: none;
+}
+.office-table-sort svg {
+  flex: none;
+}
+.office-table-sort > span {
+  min-width: 0;
+}
+.office-table-placeholder {
+  display: grid;
+  align-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+}
+.office-table [data-numeric] .office-table-placeholder {
+  justify-items: end;
+}
+.office-table-sort:hover,
+.office-table th[aria-sort] .office-table-sort {
+  color: var(--primary);
+}
+.office-table-sort-label {
+  display: none;
+}
+.office-table :is([data-numeric], time) {
+  font-variant-numeric: tabular-nums;
+}
+.office-table time {
+  overflow-wrap: normal;
+}
+.office-table .office-status {
+  overflow-wrap: normal;
+}
+.office-table a[href^='tel:'] {
+  white-space: nowrap;
+}
+.office-table [data-numeric] {
+  text-align: right;
+}
+.office-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.office-table tbody tr:focus-within {
+  background: var(--primary-subtle);
+}
+.office-table small,
+.office-detail-list small {
+  display: block;
+}
+.office-table td a,
+.office-detail-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.office-table-label,
+.office-table-details {
+  display: none;
+}
+.office-table-value {
+  min-width: 0;
+}
+.office-record-link {
+  font-weight: 800;
+}
+
+@container office-content (46rem <= width < 66rem) {
+  .office-table[data-secondary-columns],
+  .office-table[data-secondary-columns] tbody {
+    display: block;
+  }
+  .office-table[data-secondary-columns] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .office-table[data-secondary-columns] a.office-table-sort {
+    display: none;
+  }
+  .office-table[data-secondary-columns] .office-table-sort-label {
+    display: inline;
+  }
+  .office-table[data-secondary-columns] tbody tr {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 0.625rem 1rem;
+    padding-block: 0.875rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .office-table[data-secondary-columns] tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .office-table[data-secondary-columns] td:not(.office-table-details) {
+    display: grid;
+    align-content: start;
+    grid-column: span 4;
+    border: 0;
+    padding: 0;
+  }
+  .office-table[data-secondary-columns] td[data-secondary] {
+    grid-column: span 3;
+    border-top: 1px solid var(--border);
+    padding-top: 0.5rem;
+  }
+  .office-table[data-secondary-columns] .office-table-label {
+    display: block;
+  }
+}
+
+@container office-content (56rem <= width < 66rem) {
+  .office-table[data-secondary-columns]
+    td:not([data-secondary], .office-table-details) {
+    grid-column: span 2;
+  }
+}
+
+.office-table-label,
+.office-table-details dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  overflow-wrap: normal;
+}
+
+.office-definition {
+  container: office-definition / inline-size;
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+.office-definition > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 0.75fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.office-definition dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.office-definition dd {
+  margin: 0;
+}
+
+@container office-definition (width < 21rem) {
+  .office-definition > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}
