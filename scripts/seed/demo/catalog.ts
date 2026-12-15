@@ -8,9 +8,21 @@ import {
   productsTable,
 } from '@/shared/infra/db/schema';
 import { PRODUCTS, PRODUCT_SLUGS } from '../data/products';
-import type { WriteSeedImage } from '../seed-images';
+import {
+  isOriginalProductSeedImage,
+  type WriteSeedImage,
+} from '../seed-images';
 
 const capacities = [4, 6, 7, 9, 10, 12, 14, 16, 18, 20, 24];
+const photoAlt = 'Корпус септика ТАНОС';
+
+function demoCover(usersMax: number) {
+  if (usersMax <= 6) return 'demo-compact.webp';
+  if (usersMax <= 10) return 'demo-standard.webp';
+  if (usersMax <= 16) return 'demo-wide.webp';
+  return 'demo-extended.webp';
+}
+
 const variants = [
   {
     dischargeType: PRODUCT_DISCHARGE_TYPES.gravity,
@@ -69,21 +81,51 @@ export async function seedPublicCatalog(
       models.map((model) => ({ ...model, publishedAt, recommended: false }))
     )
     .onConflictDoNothing({ target: productsTable.slug })
-    .returning({ id: productsTable.id });
-  if (!inserted.length) return false;
+    .returning({ id: productsTable.id, usersMax: productsTable.usersMax });
 
-  const [photo] = template.images;
   const images = [];
-  for (const { id } of inserted) {
+  for (const { id, usersMax } of inserted) {
     images.push({
       productId: id,
-      path: await writeImage('products', photo.file),
-      alt: 'Корпус септика ТАНОС',
+      path: await writeImage('products', demoCover(usersMax)),
+      alt: photoAlt,
       sortOrder: 0,
     });
   }
-  await tx.insert(productImagesTable).values(images);
-  return true;
+
+  const previousCovers = await tx
+    .select({
+      id: productImagesTable.id,
+      path: productImagesTable.path,
+      usersMax: productsTable.usersMax,
+    })
+    .from(productImagesTable)
+    .innerJoin(
+      productsTable,
+      eq(productImagesTable.productId, productsTable.id)
+    )
+    .where(
+      and(
+        inArray(
+          productsTable.slug,
+          models.map(({ slug }) => slug)
+        ),
+        isNull(productsTable.deletedAt),
+        eq(productImagesTable.sortOrder, 0),
+        eq(productImagesTable.alt, photoAlt)
+      )
+    )
+    .for('update');
+  for (const { id, path, usersMax } of previousCovers) {
+    if (!(await isOriginalProductSeedImage(path))) continue;
+    await tx
+      .update(productImagesTable)
+      .set({ path: await writeImage('products', demoCover(usersMax)) })
+      .where(eq(productImagesTable.id, id));
+  }
+
+  if (images.length) await tx.insert(productImagesTable).values(images);
+  return inserted.length > 0;
 }
 
 export async function seedCatalogDrafts(tx: DbClient) {

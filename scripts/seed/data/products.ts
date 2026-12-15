@@ -11,6 +11,9 @@ export const PRODUCT_SLUGS = {
   tanos8: 'tanos-8',
 } as const;
 
+export const ORIGINAL_PRODUCT_IMAGE =
+  'bff37832-ee78-47bf-a612-720ebf1ab931.webp';
+
 export const PRODUCTS: CreateProductWithImages[] = [
   {
     slug: PRODUCT_SLUGS.tanos3,
@@ -32,7 +35,7 @@ export const PRODUCTS: CreateProductWithImages[] = [
     depthInflowCm: 60,
     images: [
       {
-        file: 'bff37832-ee78-47bf-a612-720ebf1ab931.webp',
+        file: ORIGINAL_PRODUCT_IMAGE,
         alt: 'Септик ТАНОС 3',
       },
       {
@@ -65,7 +68,7 @@ export const PRODUCTS: CreateProductWithImages[] = [
     depthInflowCm: 60,
     images: [
       {
-        file: 'bff37832-ee78-47bf-a612-720ebf1ab931.webp',
+        file: 'tanos-5.webp',
         alt: 'Септик ТАНОС 5',
       },
     ],
@@ -90,7 +93,7 @@ export const PRODUCTS: CreateProductWithImages[] = [
     depthInflowCm: 60,
     images: [
       {
-        file: 'bff37832-ee78-47bf-a612-720ebf1ab931.webp',
+        file: 'tanos-8.webp',
         alt: 'Септик ТАНОС 8',
       },
     ],

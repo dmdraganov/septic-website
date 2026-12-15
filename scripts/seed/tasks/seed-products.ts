@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DbClient } from '@/shared/infra/db/db';
 import {
   productDraftsTable,
@@ -6,8 +6,15 @@ import {
   productsTable,
   requestsTable,
 } from '@/shared/infra/db/schema';
-import { PRODUCTS, PRODUCT_SLUGS } from '../data/products';
-import type { WriteSeedImage } from '../seed-images';
+import {
+  ORIGINAL_PRODUCT_IMAGE,
+  PRODUCTS,
+  PRODUCT_SLUGS,
+} from '../data/products';
+import {
+  isOriginalProductSeedImage,
+  type WriteSeedImage,
+} from '../seed-images';
 
 export async function seedProducts(db: DbClient, writeImage: WriteSeedImage) {
   await db.execute(
@@ -143,15 +150,11 @@ async function migrateSeedImages(
   const filesByOldPath = new Map(
     images.map(({ file }) => [`/images/${file}`, file])
   );
+  const cover = images[0].file;
   const published = await db
     .select({ id: productImagesTable.id, path: productImagesTable.path })
     .from(productImagesTable)
-    .where(
-      and(
-        eq(productImagesTable.productId, productId),
-        inArray(productImagesTable.path, [...filesByOldPath.keys()])
-      )
-    );
+    .where(eq(productImagesTable.productId, productId));
   const [draft] = await db
     .select()
     .from(productDraftsTable)
@@ -159,16 +162,24 @@ async function migrateSeedImages(
 
   const replacements = new Map<string, string>();
   for (const { path } of [...published, ...(draft?.images ?? [])]) {
-    const file = filesByOldPath.get(path);
-    if (file && !replacements.has(path))
-      replacements.set(path, await writeImage('products', file));
+    if (replacements.has(path)) continue;
+    let file = filesByOldPath.get(path);
+    if (
+      !file &&
+      cover !== ORIGINAL_PRODUCT_IMAGE &&
+      (await isOriginalProductSeedImage(path))
+    )
+      file = cover;
+    if (file) replacements.set(path, await writeImage('products', file));
   }
   if (replacements.size === 0) return;
 
   for (const { id, path } of published) {
+    const replacement = replacements.get(path);
+    if (!replacement) continue;
     await db
       .update(productImagesTable)
-      .set({ path: replacements.get(path) })
+      .set({ path: replacement })
       .where(eq(productImagesTable.id, id));
   }
   if (draft?.images.some(({ path }) => replacements.has(path))) {
