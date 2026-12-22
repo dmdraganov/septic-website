@@ -1,7 +1,12 @@
 import { eq, inArray } from 'drizzle-orm';
 import { hashPassword } from '@/modules/auth/infra/password';
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
+import { LegalDocumentRepository } from '@/modules/legal-documents/infra/repositories/legal-document.repo';
 import { REQUEST_TOPICS as topic } from '@/modules/requests/domain/request-topic';
+import {
+  reviewConsentVersion,
+  standardReviewPublication,
+} from '@/modules/reviews/domain/review-consent';
 import { addDays } from '@/modules/service-account/domain/office-date';
 import { moscowDate } from '@/modules/service-account/domain/service-account';
 import type { DbClient } from '@/shared/infra/db/db';
@@ -21,6 +26,7 @@ import { seedCatalogDrafts, seedPublicCatalog } from './catalog';
 const examples = [
   {
     name: 'Ольга Крылова',
+    fullName: 'Крылова Ольга Николаевна',
     locality: 'Истра',
     street: 'Полевая улица',
     productSlug: PRODUCT_SLUGS.tanos3,
@@ -35,6 +41,7 @@ const examples = [
   },
   {
     name: 'Александр Беляев',
+    fullName: 'Беляев Александр Викторович',
     locality: 'Клин',
     street: 'Лесная улица',
     productSlug: PRODUCT_SLUGS.tanos5,
@@ -49,6 +56,7 @@ const examples = [
   },
   {
     name: 'Марина Волкова',
+    fullName: 'Волкова Марина Александровна',
     locality: 'Руза',
     street: 'Садовая улица',
     productSlug: PRODUCT_SLUGS.tanos8,
@@ -63,6 +71,7 @@ const examples = [
   },
   {
     name: 'Дмитрий Орлов',
+    fullName: 'Орлов Дмитрий Павлович',
     locality: 'Дедовск',
     street: 'Берёзовая улица',
     productSlug: PRODUCT_SLUGS.tanos5,
@@ -83,7 +92,7 @@ const demoCases = Array.from({ length: 36 }, (_, index) => {
   return {
     ...example,
     index,
-    email: `client-${number}@septima.test`,
+    email: `client-${number}@novy-gorizont.test`,
     phone: `+7 (000) 000-1${number[0]}-${number.slice(1)}`,
     address: `${example.street}, ${8 + 3 * Math.floor(index / examples.length)}`,
     submissionId: `ffc7af2b-a8b5-48ed-81df-9d9cfed04${number}`,
@@ -114,6 +123,12 @@ export async function seedDemoPagination(
   if (!pending.length) return productsAdded || draftsAdded;
 
   const consent = await new ConsentDocumentRepository(tx).findCurrent();
+  const publicationDocument = await new LegalDocumentRepository(
+    tx,
+    'review-publication'
+  ).findCurrent();
+  if (!publicationDocument)
+    throw new Error('Не найдено опубликованное согласие на отзыв.');
   const [manager] = await tx
     .select({ id: usersTable.id })
     .from(usersTable)
@@ -214,6 +229,16 @@ export async function seedDemoPagination(
       text: example.review,
       isExample: true,
       createdAt: at(-99 - index),
+      publicationConsentAt: at(-99 - index),
+      publicationConsentVersion: reviewConsentVersion,
+      publicationConsentDocumentId: publicationDocument.id,
+      publicationConsent: {
+        author: {
+          ...standardReviewPublication,
+          fullName: example.fullName,
+          email,
+        },
+      },
     });
   }
   return true;

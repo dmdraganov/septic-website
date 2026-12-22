@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { expect, test } from 'vitest';
 import { officeDocumentBack } from './document-navigation';
 
 test('document previews preserve the originating list, filters and comparison but reject unrelated paths', () => {
@@ -8,7 +7,7 @@ test('document previews preserve the originating list, filters and comparison bu
     '/admin/documents/privacy?from=2&to=1&page=3#office-results',
     '/admin/audit?page=2',
   ]) {
-    assert.equal(officeDocumentBack('privacy', path), path);
+    expect(officeDocumentBack('privacy', path)).toBe(path);
   }
   for (const path of [
     '/admin/documents/consent',
@@ -17,6 +16,6 @@ test('document previews preserve the originating list, filters and comparison bu
     'https://example.com',
     '//example.com',
   ]) {
-    assert.equal(officeDocumentBack('privacy', path), undefined);
+    expect(officeDocumentBack('privacy', path)).toBe(undefined);
   }
 });

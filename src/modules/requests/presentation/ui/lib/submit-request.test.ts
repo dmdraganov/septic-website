@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { expect, test } from 'vitest';
 import { emptyDraft } from '../model/request';
 import { ConsentVersionConflict, submitRequest } from './submit-request';
 
@@ -20,49 +19,71 @@ test('submission posts validated form data and waits for a saved request ID', as
     input,
     controller.signal,
     async (url, init) => {
-      assert.equal(url, '/api/requests');
-      assert.equal(init?.method, 'POST');
-      assert.equal(init?.signal?.aborted, false);
+      expect(url).toBe('/api/requests');
+      expect(init?.method).toBe('POST');
+      expect(init?.signal?.aborted).toBe(false);
       controller.abort();
-      assert.equal(init?.signal?.aborted, true);
-      assert.deepEqual(JSON.parse(String(init?.body)), input);
+      expect(init?.signal?.aborted).toBe(true);
+      expect(JSON.parse(String(init?.body))).toStrictEqual(input);
       return Response.json({ id: 42 }, { status: 201 });
     }
   );
-  assert.deepEqual(receipt, { id: 42, inAccount: false });
+  expect(receipt).toStrictEqual({ id: 42, inAccount: false });
 });
 
-test('server failures, invalid confirmations and network errors never report success', async () => {
-  for (const fetcher of [
-    async () =>
+test.each([
+  {
+    name: 'validation failure',
+    fetcher: async () =>
       Response.json({ error: 'Выбранная модель недоступна' }, { status: 400 }),
-    async () => Response.json({}),
-    async () => Response.json({ id: 0 }),
-    async () => new Response('Invalid JSON'),
-    async () => {
+    message: 'Выбранная модель недоступна',
+  },
+  {
+    name: 'missing request ID',
+    fetcher: async () => Response.json({}),
+    message: 'Не удалось подтвердить сохранение заявки.',
+  },
+  {
+    name: 'invalid request ID',
+    fetcher: async () => Response.json({ id: 0 }),
+    message: 'Не удалось подтвердить сохранение заявки.',
+  },
+  {
+    name: 'malformed confirmation',
+    fetcher: async () => new Response('Invalid JSON'),
+    message: 'Проверьте соединение',
+  },
+  {
+    name: 'network failure',
+    fetcher: async () => {
       throw new TypeError('Failed to fetch');
     },
-  ]) {
-    await assert.rejects(
+    message: 'Проверьте соединение',
+  },
+  {
+    name: 'server unavailable',
+    fetcher: async () =>
+      Response.json({ error: 'Сервер недоступен' }, { status: 503 }),
+    message: 'Сервер недоступен',
+  },
+])(
+  'submission reports $name without confirming a save',
+  async ({ fetcher, message }) => {
+    await expect(
       submitRequest(input, new AbortController().signal, fetcher)
-    );
+    ).rejects.toThrow(message);
   }
-  await assert.rejects(
-    submitRequest(input, new AbortController().signal, async () =>
-      Response.json({ error: 'Сервер недоступен' }, { status: 503 })
-    ),
-    /Сервер недоступен/
-  );
-});
+);
 
 test('a version conflict exposes the current ID to the form', async () => {
-  await assert.rejects(
+  await expect(
     submitRequest(input, new AbortController().signal, async () =>
       Response.json(
         { error: 'Согласие обновилось.', currentConsentVersionId: 24 },
         { status: 409 }
       )
-    ),
+    )
+  ).rejects.toSatisfy(
     (error) =>
       error instanceof ConsentVersionConflict &&
       error.currentConsentVersionId === 24

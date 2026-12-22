@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { expect, test } from 'vitest';
 import { accessConfirmation, compareContact } from './request-account';
 
 const request = { name: 'Вера', phone: '8 (999) 123-45-67' };
@@ -11,27 +10,22 @@ const anna = {
 };
 
 test('phone suggestions compare names independently and do not verify identity', () => {
-  assert.equal(
-    compareContact(request, anna),
+  expect(compareContact(request, anna)).toBe(
     'Телефон совпадает, имена различаются. Сверьте данные с клиентом.'
   );
-  assert.equal(
+  expect(
     compareContact(
       { ...request, name: ' Вера   Петрова ' },
       { ...anna, name: 'вера ПЕТРОВА' }
-    ),
-    'Телефон совпадает. Сверьте данные с клиентом.'
-  );
-  assert.match(
-    compareContact(request, { ...anna, name: null }),
+    )
+  ).toBe('Телефон совпадает. Сверьте данные с клиентом.');
+  expect(compareContact(request, { ...anna, name: null })).toMatch(
     /Имя в кабинете не указано/
   );
-  assert.match(
-    compareContact(request, { ...anna, phone: null }),
+  expect(compareContact(request, { ...anna, phone: null })).toMatch(
     /Телефон в кабинете не указан/
   );
-  assert.match(
-    compareContact(request, { ...anna, phone: '+79991234568' }),
+  expect(compareContact(request, { ...anna, phone: '+79991234568' })).toMatch(
     /Телефон отличается/
   );
 });
@@ -47,11 +41,11 @@ test('confirmation reflects a new choice and identifies both sides of a transfer
     anna.email,
     'имена различаются',
   ])
-    assert.ok(initial.includes(value));
+    expect(initial).toContain(value);
   const changed = accessConfirmation(9, request, vera);
-  assert.match(changed, /№43.*vera@example.test/);
-  assert.doesNotMatch(changed, /Анна|№42|имена различаются|anna@example.test/);
+  expect(changed).toMatch(/№43.*vera@example.test/);
+  expect(changed).not.toMatch(/Анна|№42|имена различаются|anna@example.test/);
   const transfer = accessConfirmation(9, request, vera, anna);
-  assert.match(transfer, /№42.*anna@example.test.*№43.*vera@example.test/);
-  assert.match(transfer, /приглашения на отзыв будут отозваны/);
+  expect(transfer).toMatch(/№42.*anna@example.test.*№43.*vera@example.test/);
+  expect(transfer).toMatch(/приглашения на отзыв будут отозваны/);
 });

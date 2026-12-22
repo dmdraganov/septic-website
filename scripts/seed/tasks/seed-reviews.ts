@@ -1,6 +1,10 @@
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { ConsentDocumentRepository } from '@/modules/legal-documents/infra/repositories/consent-document.repo';
-import { reviewConsentVersion } from '@/modules/reviews/domain/review-consent';
+import { LegalDocumentRepository } from '@/modules/legal-documents/infra/repositories/legal-document.repo';
+import {
+  reviewConsentVersion,
+  standardReviewPublication,
+} from '@/modules/reviews/domain/review-consent';
 import { addDays } from '@/modules/service-account/domain/office-date';
 import { moscowDate } from '@/modules/service-account/domain/service-account';
 import type { DbClient } from '@/shared/infra/db/db';
@@ -10,7 +14,6 @@ import {
   requestTopicsTable,
   reviewsTable,
 } from '@/shared/infra/db/schema';
-import { formatPhoneInput } from '@/shared/presentation/lib/phone-input';
 import { REVIEWS } from '../data/reviews';
 import type { WriteSeedImage } from '../seed-images';
 import { createSeedRequestWriter } from '../seed-request';
@@ -19,36 +22,26 @@ export async function seedReviews(tx: DbClient, writeImage: WriteSeedImage) {
   const production = process.env.NODE_ENV === 'production';
 
   const existing = await tx
-    .select({
-      submissionId: requestsTable.publicSubmissionId,
-      reviewId: reviewsTable.id,
-      reviewText: reviewsTable.text,
-      isExample: reviewsTable.isExample,
-    })
+    .select({ submissionId: requestsTable.publicSubmissionId })
     .from(requestsTable)
-    .leftJoin(reviewsTable, eq(reviewsTable.requestId, requestsTable.id))
     .where(
       inArray(
         requestsTable.publicSubmissionId,
         REVIEWS.map(({ submissionId }) => submissionId)
       )
     );
-  const seeded = new Map(existing.map((row) => [row.submissionId, row]));
-  for (const example of REVIEWS) {
-    const previous = seeded.get(example.submissionId);
-    if (previous?.reviewId && !previous.isExample)
-      await markExistingExample(
-        tx,
-        previous.reviewId,
-        previous.reviewText,
-        example
-      );
-  }
+  const seeded = new Set(existing.map(({ submissionId }) => submissionId));
   if (seeded.size === REVIEWS.length) return;
 
   const consent = await new ConsentDocumentRepository(tx).findCurrent();
   if (!consent)
     throw new Error('Не найдено действующее согласие для сида отзывов.');
+
+  const publicationDocument = production
+    ? null
+    : await new LegalDocumentRepository(tx, 'review-publication').findCurrent();
+  if (!production && !publicationDocument)
+    throw new Error('Не найдено опубликованное согласие на отзыв.');
 
   const topics = await tx
     .select({ code: requestTopicsTable.code, id: requestTopicsTable.id })
@@ -71,13 +64,6 @@ export async function seedReviews(tx: DbClient, writeImage: WriteSeedImage) {
 
   for (const [index, example] of REVIEWS.entries()) {
     if (seeded.has(example.submissionId)) continue;
-    const legacy = await findLegacyReview(tx, example.legacyRequest);
-    if (legacy) {
-      if (!legacy.isExample)
-        await markExistingExample(tx, legacy.id, legacy.text, example);
-      continue;
-    }
-
     const productId = productIds.get(example.productSlug);
     if (!productId)
       throw new Error(`В каталоге отсутствует модель ${example.productSlug}.`);
@@ -98,7 +84,21 @@ export async function seedReviews(tx: DbClient, writeImage: WriteSeedImage) {
         productId,
       }
     );
-    const hasExampleConsent = !production && example.status !== 'rejected';
+    const exampleConsent =
+      publicationDocument && example.status !== 'rejected'
+        ? {
+            publicationConsentAt: now,
+            publicationConsentVersion: reviewConsentVersion,
+            publicationConsentDocumentId: publicationDocument.id,
+            publicationConsent: {
+              author: {
+                ...standardReviewPublication,
+                fullName: example.fullName,
+                email: 'review-demo@example.test',
+              },
+            },
+          }
+        : {};
     await tx.insert(reviewsTable).values({
       requestId: request.id,
       consentDocumentId: consent.id,
@@ -108,75 +108,8 @@ export async function seedReviews(tx: DbClient, writeImage: WriteSeedImage) {
       status: example.status,
       isExample: true,
       createdAt: closedAt,
-      publicationConsentAt: hasExampleConsent ? now : null,
-      publicationConsentVersion: hasExampleConsent
-        ? reviewConsentVersion
-        : null,
+      ...exampleConsent,
       publishedAt: example.status === 'accepted' ? now : null,
     });
   }
-}
-
-async function markExistingExample(
-  tx: DbClient,
-  id: string,
-  text: string | null,
-  example: (typeof REVIEWS)[number]
-) {
-  const legacy = text === 'Демо · ' + example.text;
-  if (!legacy && text !== example.text) return;
-
-  const wasUnpublishedByProductionSeed = and(
-    ne(reviewsTable.status, 'rejected'),
-    isNull(reviewsTable.publishedAt),
-    isNull(reviewsTable.publicationConsentAt),
-    isNull(reviewsTable.publicationRevokedAt)
-  );
-  await tx
-    .update(reviewsTable)
-    .set({
-      isExample: true,
-      ...(!legacy &&
-        example.status === 'accepted' && {
-          status: sql`case when ${wasUnpublishedByProductionSeed} then 'accepted' else ${reviewsTable.status} end`,
-          publishedAt: sql`case when ${wasUnpublishedByProductionSeed} then clock_timestamp() else ${reviewsTable.publishedAt} end`,
-        }),
-    })
-    .where(
-      and(
-        eq(reviewsTable.id, id),
-        eq(reviewsTable.isExample, false),
-        eq(reviewsTable.text, text),
-        legacy ? undefined : isNull(reviewsTable.userId),
-        isNull(reviewsTable.inviteId),
-        isNull(reviewsTable.submissionId),
-        isNull(reviewsTable.publicationConsent)
-      )
-    );
-}
-
-async function findLegacyReview(
-  tx: DbClient,
-  request: (typeof REVIEWS)[number]['legacyRequest']
-) {
-  if (!request) return undefined;
-  const [review] = await tx
-    .select({
-      id: reviewsTable.id,
-      isExample: reviewsTable.isExample,
-      text: reviewsTable.text,
-    })
-    .from(reviewsTable)
-    .innerJoin(requestsTable, eq(reviewsTable.requestId, requestsTable.id))
-    .where(
-      and(
-        eq(requestsTable.text, request.text),
-        inArray(requestsTable.phone, [
-          request.phone,
-          formatPhoneInput(request.phone),
-        ])
-      )
-    )
-    .limit(1);
-  return review;
 }

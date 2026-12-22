@@ -1,46 +1,19 @@
-import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { before, test } from 'node:test';
+// @vitest-environment jsdom
+
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { productSchema } from '@/modules/products/infra/models/product';
 import { CatalogProvider } from './providers/CatalogProvider';
 import { ModelSelect } from './components/ModelSelect';
-import type { ProductCard as ProductCardComponent } from './components/ProductCard';
-import type { ProductCharacteristics as ProductCharacteristicsComponent } from './widgets/ProductCharacteristics';
-import type { ProductDescription as ProductDescriptionComponent } from './widgets/ProductDescription';
-import type { ProductGallery as ProductGalleryComponent } from './widgets/ProductGallery';
-
-let ProductCard: typeof ProductCardComponent;
-let ProductCharacteristics: typeof ProductCharacteristicsComponent;
-let ProductDescription: typeof ProductDescriptionComponent;
-let ProductGallery: typeof ProductGalleryComponent;
-
-before(() => {
-  // Node renders these components without the Next.js CSS pipeline.
-  const load = createRequire(import.meta.url);
-  const previous = load.extensions['.css'];
-  load.extensions['.css'] = (module) => {
-    module.exports = new Proxy(
-      {},
-      {
-        get: (_, name) =>
-          typeof name === 'string' && name !== '__esModule' ? name : undefined,
-      }
-    );
-  };
-
-  try {
-    ({ ProductCard } = load('./components/ProductCard'));
-    ({ ProductCharacteristics } = load('./widgets/ProductCharacteristics'));
-    ({ ProductDescription } = load('./widgets/ProductDescription'));
-    ({ ProductGallery } = load('./widgets/ProductGallery'));
-  } finally {
-    if (previous) load.extensions['.css'] = previous;
-    else delete load.extensions['.css'];
-  }
-});
+import { ProductCard } from './components/ProductCard';
+import { ProductCharacteristics } from './widgets/ProductCharacteristics';
+import { ProductDescription } from './widgets/ProductDescription';
+import { ProductGallery } from './widgets/ProductGallery';
 
 const imagePath = '/media/products/930fc816-8784-46be-911c-e535e1f68a7e.webp';
+
+afterEach(cleanup);
 
 const product = productSchema.parse({
   id: 42,
@@ -75,52 +48,67 @@ const product = productSchema.parse({
 });
 
 test('nested model selectors use the supplied catalog and preserve select props', () => {
-  const html = renderToStaticMarkup(
+  render(
     <CatalogProvider products={[product]}>
       <div>
-        <ModelSelect name="model" defaultValue={product.name} />
+        <ModelSelect
+          aria-label="Модель"
+          name="model"
+          defaultValue={product.name}
+        />
       </div>
     </CatalogProvider>
   );
-  assert.match(html, /name="model"/);
-  assert.match(html, /<option value="Модель из каталога" selected="">/);
-  assert.equal((html.match(/<option/g) ?? []).length, 2);
+  expect(screen.getByRole('combobox', { name: 'Модель' })).toMatchObject({
+    name: 'model',
+    value: product.name,
+  });
+  expect(screen.getAllByRole('option')).toHaveLength(2);
 });
 
 test('an empty catalog leaves only the empty model option', () => {
-  const html = renderToStaticMarkup(
+  render(
     <CatalogProvider products={[]}>
       <ModelSelect emptyLabel="Выберите модель" />
     </CatalogProvider>
   );
-  assert.match(html, /Выберите модель/);
-  assert.equal((html.match(/<option/g) ?? []).length, 1);
+  expect(screen.getAllByRole('option')).toHaveLength(1);
+  expect(screen.getByRole('option', { name: 'Выберите модель' })).toMatchObject(
+    {
+      value: '',
+      selected: true,
+    }
+  );
 });
 
 test('request model selectors submit database IDs while displaying product names', () => {
-  const html = renderToStaticMarkup(
-    <CatalogProvider products={[product]}>
-      <ModelSelect name="productId" valueKey="id" defaultValue={product.id} />
-    </CatalogProvider>
+  render(
+    <form aria-label="Заявка">
+      <CatalogProvider products={[product]}>
+        <ModelSelect name="productId" valueKey="id" defaultValue={product.id} />
+      </CatalogProvider>
+    </form>
   );
-  assert.match(html, /name="productId"/);
-  assert.match(
-    html,
-    /<option value="42" selected="">Модель из каталога<\/option>/
-  );
+  expect(screen.getByRole('option', { name: product.name })).toMatchObject({
+    selected: true,
+  });
+  const form = screen.getByRole('form', { name: 'Заявка' });
+  if (!(form instanceof HTMLFormElement))
+    throw new Error('Expected request form');
+  expect(new FormData(form).get('productId')).toBe('42');
 });
 
 test('cards render database prices, images and specifications', () => {
   const html = renderToStaticMarkup(<ProductCard product={product} />);
-  assert.match(html, /href="\/products\/catalog-model-42"/);
-  assert.match(html, /123\s456,5\s₽/);
-  assert.match(html, /3–5\sчеловек/);
-  assert.match(html, /1,2\sм³\/сутки/);
-  assert.match(html, /Принудительный/);
-  assert.ok(html.includes(`src="${imagePath}?w=640"`));
-  assert.ok(html.includes(`${imagePath}?w=384 384w`));
-  assert.match(html, /<img[^>]*loading="lazy"[^>]*sizes="auto, /);
-  assert.match(html, /Краткое описание модели/);
+  expect(html).toMatch(/href="\/products\/catalog-model-42"/);
+  expect(html).toMatch(/123\s456,5\s₽/);
+  expect(html).toMatch(/3–5\sчеловек/);
+  expect(html).toMatch(/1,2\sм³\/сутки/);
+  expect(html).toMatch(/Принудительный/);
+  expect(html).toContain(`src="${imagePath}?w=640"`);
+  expect(html).toContain(`${imagePath}?w=384 384w`);
+  expect(html).toMatch(/<img[^>]*loading="lazy"[^>]*sizes="auto, /);
+  expect(html).toMatch(/Краткое описание модели/);
 });
 
 test('characteristics use database units and handle a fixed user count', () => {
@@ -129,13 +117,13 @@ test('characteristics use database units and handle a fixed user count', () => {
       product={{ ...product, usersMin: 5, dischargeType: 'gravity' }}
     />
   );
-  assert.match(html, /5\sчеловек/);
-  assert.doesNotMatch(html, /5–5/);
-  assert.match(html, /60\sсм/);
-  assert.match(html, /2\s100\sмм/);
-  assert.match(html, /250\sл/);
-  assert.match(html, /Самотёчный/);
-  assert.match(html, /вода движется за счёт уклона трубы/);
+  expect(html).toMatch(/5\sчеловек/);
+  expect(html).not.toMatch(/5–5/);
+  expect(html).toMatch(/60\sсм/);
+  expect(html).toMatch(/2\s100\sмм/);
+  expect(html).toMatch(/250\sл/);
+  expect(html).toMatch(/Самотёчный/);
+  expect(html).toMatch(/вода движется за счёт уклона трубы/);
 });
 
 test('missing database images and descriptions do not render mock content', () => {
@@ -146,9 +134,9 @@ test('missing database images and descriptions do not render mock content', () =
       <ProductDescription description={null} />
     </>
   );
-  assert.equal((html.match(/Фото готовится/g) ?? []).length, 2);
-  assert.doesNotMatch(html, /<img/);
-  assert.doesNotMatch(html, /id="description-title"/);
+  expect((html.match(/Фото готовится/g) ?? []).length).toBe(2);
+  expect(html).not.toMatch(/<img/);
+  expect(html).not.toMatch(/id="description-title"/);
 });
 
 test('cards and galleries ignore legacy public photos', () => {
@@ -161,7 +149,7 @@ test('cards and galleries ignore legacy public photos', () => {
       <ProductGallery name={product.name} images={images} />
     </>
   );
-  assert.doesNotMatch(html, /<img/);
+  expect(html).not.toMatch(/<img/);
 });
 
 test('the gallery serves responsive photos and lightweight thumbnail candidates', () => {
@@ -173,14 +161,14 @@ test('the gallery serves responsive photos and lightweight thumbnail candidates'
       images={[...product.images, { path: secondPath, alt: 'Вид сбоку' }]}
     />
   );
-  assert.ok(html.includes(`src="${imagePath}?w=640"`));
-  assert.ok(html.includes(`src="${secondPath}?w=80"`));
-  assert.ok(html.includes(`${secondPath}?w=240 240w`));
-  assert.ok(!html.includes(`src="${secondPath}"`));
-  assert.ok(!html.includes(`${secondPath}?w=640`));
-  assert.equal((html.match(/<img[^>]*fetchPriority="high"/g) ?? []).length, 1);
-  assert.match(html, /Модель из каталога: Фото модели из каталога/);
-  assert.doesNotMatch(html, /installation-hero|production-team|septic-product/);
+  expect(html).toContain(`src="${imagePath}?w=640"`);
+  expect(html).toContain(`src="${secondPath}?w=80"`);
+  expect(html).toContain(`${secondPath}?w=240 240w`);
+  expect(html).not.toContain(`src="${secondPath}"`);
+  expect(html).not.toContain(`${secondPath}?w=640`);
+  expect((html.match(/<img[^>]*fetchPriority="high"/g) ?? []).length).toBe(1);
+  expect(html).toMatch(/Модель из каталога: Фото модели из каталога/);
+  expect(html).not.toMatch(/installation-hero|production-team|septic-product/);
 });
 
 test('the gallery uses the authenticated media URL for office previews', () => {
@@ -191,6 +179,6 @@ test('the gallery uses the authenticated media URL for office previews', () => {
       images={[{ path, alt: 'Фото черновика' }]}
     />
   );
-  assert.ok(html.includes(`src="${path}"`));
-  assert.ok(!html.includes(`${path}?w=`));
+  expect(html).toContain(`src="${path}"`);
+  expect(html).not.toContain(`${path}?w=`);
 });

@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { expect, test } from 'vitest';
 import {
   catalogHref,
   catalogHrefForOverview,
@@ -13,15 +12,15 @@ test('enables the separate catalog only when a public model is outside the homep
     { total: 10, recommended: 6 },
     { total: 1, recommended: 0 },
   ]) {
-    assert.equal(catalogHrefForOverview(overview), '/products');
+    expect(catalogHrefForOverview(overview)).toBe('/products');
   }
   for (const overview of [
     { total: 10, recommended: 10 },
     { total: 0, recommended: 0 },
   ]) {
-    assert.equal(catalogHrefForOverview(overview), '/#products');
+    expect(catalogHrefForOverview(overview)).toBe('/#products');
   }
-  assert.equal(catalogHrefForOverview(null), '/#products');
+  expect(catalogHrefForOverview(null)).toBe('/#products');
 });
 
 test('normalizes recognized values and removes duplicates and reversed price bounds', () => {
@@ -35,18 +34,15 @@ test('normalizes recognized values and removes duplicates and reversed price bou
     page: '0002',
     other: 'ignored',
   });
-  assert.equal(parsed.corrected, true);
+  expect(parsed.corrected).toBe(true);
   const href = catalogHref(parsed.query);
-  assert.equal(
-    href,
+  expect(href).toBe(
     '/products?q=%D0%A2%D0%90%D0%9D%D0%9E%D0%A1+%25_&sort=price-asc&page=2'
   );
-  assert.equal(catalogReturnHref(href), href);
-  assert.equal(
-    parseCatalogQuery({ q: 'ТАНОС %_', sort: 'price-asc', page: '2' })
-      .corrected,
-    false
-  );
+  expect(catalogReturnHref(href)).toBe(href);
+  expect(
+    parseCatalogQuery({ q: 'ТАНОС %_', sort: 'price-asc', page: '2' }).corrected
+  ).toBe(false);
 });
 
 test('accepts inclusive bounds and omits the first page', () => {
@@ -56,8 +52,7 @@ test('accepts inclusive bounds and omits the first page', () => {
     maxPrice: '100000000',
     page: '1',
   });
-  assert.equal(
-    catalogHref(query),
+  expect(catalogHref(query)).toBe(
     '/products?users=2147483647&minPrice=0&maxPrice=100000000'
   );
   const invalid = parseCatalogQuery({
@@ -66,7 +61,7 @@ test('accepts inclusive bounds and omits the first page', () => {
     maxPrice: '100000001',
     page: '10001',
   });
-  assert.equal(catalogHref(invalid.query), '/products');
+  expect(catalogHref(invalid.query)).toBe('/products');
 });
 
 test('rejects return addresses that cannot be produced by the catalog', () => {
@@ -81,20 +76,20 @@ test('rejects return addresses that cannot be produced by the catalog', () => {
     '/products?minPrice=20&maxPrice=10',
     '/products?page=2#catalog-results',
   ]) {
-    assert.equal(catalogReturnHref(from), undefined, from);
+    expect(catalogReturnHref(from), from).toBe(undefined);
   }
 });
 
 test('preserves a custom page size in catalog and product return URLs', () => {
   const { query, corrected } = parseCatalogQuery({ page: '2', pageSize: '20' });
   const href = '/products?page=2&pageSize=20';
-  assert.equal(corrected, false);
-  assert.equal(catalogHref(query), href);
-  assert.equal(catalogReturnHref(href), href);
+  expect(corrected).toBe(false);
+  expect(catalogHref(query)).toBe(href);
+  expect(catalogReturnHref(href)).toBe(href);
 
   for (const pageSize of ['10', '100', ['20', '50']]) {
     const parsed = parseCatalogQuery({ pageSize });
-    assert.equal(parsed.corrected, true);
-    assert.equal(catalogHref(parsed.query), '/products');
+    expect(parsed.corrected).toBe(true);
+    expect(catalogHref(parsed.query)).toBe('/products');
   }
 });

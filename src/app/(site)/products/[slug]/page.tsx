@@ -60,7 +60,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     {
       description:
         product.description?.trim() ||
-        `Характеристики и описание модели «${product.name}» от Септимы.`,
+        `Характеристики и описание модели «${product.name}» от компании «Новый горизонт».`,
       image: photo && {
         path: photo.path.replace(/\.webp$/, '.jpg'),
         alt: photo.alt?.trim() || `Септик «${product.name}»`,

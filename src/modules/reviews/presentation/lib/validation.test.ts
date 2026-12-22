@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { assert, expect, test } from 'vitest';
 import z from 'zod';
 import { createFormControl } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,24 +26,22 @@ test('the submission requires publication consent, author details and current ve
     publicationConsentVersion: reviewConsentVersion,
     publication,
   };
-  assert.equal(reviewSubmissionSchema.safeParse(submission).success, false);
+  expect(reviewSubmissionSchema.safeParse(submission).success).toBe(false);
 
   const consented = { ...submission, publicationConsent: true };
-  assert.equal(reviewSubmissionSchema.safeParse(consented).success, true);
-  assert.equal(
+  expect(reviewSubmissionSchema.safeParse(consented).success).toBe(true);
+  expect(
     reviewSubmissionSchema.safeParse({
       ...consented,
       publication: undefined,
-    }).success,
-    false
-  );
-  assert.equal(
+    }).success
+  ).toBe(false);
+  expect(
     reviewSubmissionSchema.safeParse({
       ...consented,
       publicationConsentVersion: 'old',
-    }).success,
-    false
-  );
+    }).success
+  ).toBe(false);
 });
 
 function photo(type = 'image/png', size = 16) {
@@ -63,10 +60,10 @@ test('a valid review keeps its photo and normalizes text without modifying the d
   const original = { ...draft };
   const parsed = reviewFormSchema.parse(draft);
 
-  assert.equal(parsed.name, 'Александр');
-  assert.equal(parsed.text, 'Спасибо за установку!');
-  assert.strictEqual(parsed.avatar, draft.avatar);
-  assert.deepEqual(draft, original);
+  expect(parsed.name).toBe('Александр');
+  expect(parsed.text).toBe('Спасибо за установку!');
+  expect(parsed.avatar).toBe(draft.avatar);
+  expect(draft).toStrictEqual(original);
 });
 
 test('a review requires a nonblank name and text, a photo and both consents', () => {
@@ -78,7 +75,7 @@ test('a review requires a nonblank name and text, a photo and both consents', ()
     publicationConsent: false,
   });
   if (result.success) assert.fail('Expected required-field errors');
-  assert.deepEqual(z.flattenError(result.error).fieldErrors, {
+  expect(z.flattenError(result.error).fieldErrors).toStrictEqual({
     name: ['Введите имя'],
     avatar: ['Добавьте фото автора отзыва'],
     text: ['Напишите текст отзыва'],
@@ -100,17 +97,16 @@ test('a profile avatar allows the form to submit without a separate file', () =>
     publicationConsent: true,
     publication,
   });
-  assert.equal(result.success, true);
+  expect(result.success).toBe(true);
 });
 
 test('review photos accept JPG, PNG and WebP up to and including 2 MB', () => {
   for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
     for (const size of [1, 2 * 1024 * 1024]) {
-      assert.equal(
+      expect(
         reviewPhotoSchema.safeParse(photo(type, size)).success,
-        true,
         `${type}, ${size}`
-      );
+      ).toBe(true);
     }
   }
 });
@@ -119,8 +115,7 @@ test('an empty photo reports the empty-file error even if its type is unsupporte
   for (const type of ['image/jpeg', '', 'text/plain']) {
     const result = reviewPhotoSchema.safeParse(photo(type, 0));
     if (result.success) assert.fail('Expected an empty-file error');
-    assert.equal(
-      result.error.issues[0].message,
+    expect(result.error.issues[0].message).toBe(
       'Файл пустой. Выберите другую фотографию'
     );
   }
@@ -135,8 +130,7 @@ test('review photos reject unsupported types and files larger than 2 MB', () => 
   ]) {
     const result = reviewPhotoSchema.safeParse(file);
     if (result.success) assert.fail('Expected a photo validation error');
-    assert.equal(
-      result.error.issues[0].message,
+    expect(result.error.issues[0].message).toBe(
       'Выберите JPG, PNG или WebP размером до 2 МБ'
     );
   }
@@ -157,8 +151,7 @@ test('react-hook-form rejects invalid photos on submit and accepts a corrected f
   await form.handleSubmit(
     () => assert.fail('An invalid photo must block submission'),
     (errors) =>
-      assert.equal(
-        errors.avatar?.message,
+      expect(errors.avatar?.message).toBe(
         'Выберите JPG, PNG или WebP размером до 2 МБ'
       )
   )();
@@ -168,9 +161,9 @@ test('react-hook-form rejects invalid photos on submit and accepts a corrected f
   let submitted = false;
   await form.handleSubmit((data) => {
     submitted = true;
-    assert.strictEqual(data.avatar, validPhoto);
+    expect(data.avatar).toBe(validPhoto);
   })();
-  assert.equal(submitted, true);
+  expect(submitted).toBe(true);
 });
 
 test('react-hook-form requires a checked publication consent and its author details', async () => {
@@ -187,8 +180,7 @@ test('react-hook-form requires a checked publication consent and its author deta
   await form.handleSubmit(
     () => assert.fail('Unchecked publication consent must block submission'),
     (errors) =>
-      assert.equal(
-        errors.publicationConsent?.message,
+      expect(errors.publicationConsent?.message).toBe(
         'Дайте согласие на публикацию отзыва'
       )
   )();
@@ -207,5 +199,5 @@ test('react-hook-form requires a checked publication consent and its author deta
   await form.handleSubmit(() => {
     submitted = true;
   })();
-  assert.equal(submitted, true);
+  expect(submitted).toBe(true);
 });

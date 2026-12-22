@@ -12,7 +12,7 @@ import { ArrowDown } from 'lucide-react';
 import contactsStyles from './contacts.module.css';
 
 const path = '/contacts';
-const title = 'Контакты компании «Септима»';
+const title = 'Контакты компании «Новый горизонт»';
 
 export const dynamic = 'force-dynamic';
 

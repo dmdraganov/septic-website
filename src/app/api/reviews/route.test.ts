@@ -1,13 +1,16 @@
-import assert from 'node:assert/strict';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test, type TestContext } from 'node:test';
+import { assert, expect, onTestFinished, test, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import sharp from 'sharp';
 import { reviewConsentVersion } from '@/modules/reviews/domain/review-consent';
 import { getMediaConfig } from '@/shared/config/env-config';
 import { localMedia } from '@/shared/infra/media/local-media';
+import {
+  consentDocument,
+  signedInUser,
+} from '@/shared/infra/testing/database-fixtures';
 
 const invite = 'a'.repeat(43);
 const sessionToken = 'b'.repeat(43);
@@ -17,18 +20,12 @@ const png = Buffer.from(
   'base64'
 );
 
-async function setup(t: TestContext) {
-  process.env.DB_URL ??= 'postgres://unused';
-  process.env.REDIS_HOST ??= 'localhost';
-  process.env.REDIS_PORT ??= '6379';
-  process.env.REDIS_PASSWORD ??= 'test-password';
-  process.env.AI_API_KEY ??= 'test-key';
-  process.env.AI_API_URL ??= 'https://provider.invalid/v1';
+async function setup() {
   const directory = await mkdtemp(join(tmpdir(), 'review-photos-'));
   const env = getMediaConfig();
   const previousDirectory = env.MEDIA_STORAGE_DIR;
   env.MEDIA_STORAGE_DIR = directory;
-  t.after(() => {
+  onTestFinished(() => {
     env.MEDIA_STORAGE_DIR = previousDirectory;
     return rm(directory, { recursive: true, force: true });
   });
@@ -39,52 +36,46 @@ async function setup(t: TestContext) {
     await import('@/modules/auth/infra/repositories/session.repo');
   const { reviewRepository } =
     await import('@/modules/reviews/infra/repositories/review.repo');
-  t.mock.method(db.query.consentDocuments, 'findFirst', async () => ({
-    id: 23,
-  }));
+  vi.spyOn(db.query.consentDocuments, 'findFirst').mockResolvedValue(
+    consentDocument(23)
+  );
   const { reviewPublicationDocumentRepository } =
     await import('@/modules/legal-documents/infra/repositories/review-publication-document.repo');
-  const currentPublication = t.mock.method(
-    reviewPublicationDocumentRepository,
-    'findCurrent',
-    async () => ({
+  const currentPublication = vi
+    .spyOn(reviewPublicationDocumentRepository, 'findCurrent')
+    .mockImplementation(async () => ({
       id: publicationDocumentId,
       text: 'Условия публикации',
       createdAt: new Date(),
       updatedAt: null,
       publishedAt: new Date(),
       publisherId: null,
-    })
-  );
-  const user = { id: 7, authVersion: 1, avatarPath: null as string | null };
-  t.mock.method(db.query.users, 'findFirst', async () => user);
-  t.mock.method(db.query.reviews, 'findFirst', async () => undefined);
-  t.mock.method(sessionRepository, 'findIdentity', async () => ({
+    }));
+  const user = signedInUser(7);
+  vi.spyOn(db.query.users, 'findFirst').mockResolvedValue(user);
+  vi.spyOn(db.query.reviews, 'findFirst').mockResolvedValue(undefined);
+  vi.spyOn(sessionRepository, 'findIdentity').mockImplementation(async () => ({
     userId: user.id,
     authVersion: user.authVersion,
   }));
-  const findInvite = t.mock.method(
-    reviewRepository,
-    'findInvite',
-    async () => ({
+  const findInvite = vi
+    .spyOn(reviewRepository, 'findInvite')
+    .mockImplementation(async () => ({
       consumedAt: null,
       revokedAt: null,
       expiresAt: new Date(Date.now() + 60_000),
       status: 'completed' as const,
       reviewId: null,
-    })
-  );
-  const canReview = t.mock.method(
-    reviewRepository,
-    'canReview',
-    async () => true
-  );
-  const create = t.mock.method(reviewRepository, 'create', async () => true);
-  const createFromAccount = t.mock.method(
-    reviewRepository,
-    'createFromAccount',
-    async () => true
-  );
+    }));
+  const canReview = vi
+    .spyOn(reviewRepository, 'canReview')
+    .mockImplementation(async () => true);
+  const create = vi
+    .spyOn(reviewRepository, 'create')
+    .mockImplementation(async () => true);
+  const createFromAccount = vi
+    .spyOn(reviewRepository, 'createFromAccount')
+    .mockImplementation(async () => true);
   return {
     POST,
     create,
@@ -131,27 +122,27 @@ function request(
   return request;
 }
 
-test('reviews use the signed-in account and ignore client-supplied ownership', async (t) => {
-  const { POST, create } = await setup(t);
-  assert.equal((await POST(request({}, true))).status, 201);
-  assert.equal((await POST(request())).status, 201);
+test('reviews use the signed-in account and ignore client-supplied ownership', async () => {
+  const { POST, create } = await setup();
+  expect((await POST(request({}, true))).status).toBe(201);
+  expect((await POST(request())).status).toBe(201);
 
-  const [token, review] = create.mock.calls[0].arguments;
-  const [, guestReview] = create.mock.calls[1].arguments;
+  const [token, review] = create.mock.calls[0];
+  const [, guestReview] = create.mock.calls[1];
   assert.ok(review);
   assert.ok(guestReview);
-  assert.equal(token, invite);
-  assert.equal(review.name, 'Анна');
-  assert.equal(review.userId, 7);
-  assert.equal(review.consentDocumentId, 23);
+  expect(token).toBe(invite);
+  expect(review.name).toBe('Анна');
+  expect(review.userId).toBe(7);
+  expect(review.consentDocumentId).toBe(23);
   const bytes = await localMedia.read('reviews', review.avatarPath);
   assert.ok(bytes);
-  assert.equal((await sharp(bytes).metadata()).format, 'webp');
-  assert.equal(guestReview.userId, null);
+  expect((await sharp(bytes).metadata()).format).toBe('webp');
+  expect(guestReview.userId).toBe(null);
 });
 
-test('both review sources require publication consent before saving the review', async (t) => {
-  const { POST, create, createFromAccount, directory } = await setup(t);
+test('both review sources require publication consent before saving the review', async () => {
+  const { POST, create, createFromAccount, directory } = await setup();
   for (const [source, signedIn] of [
     [{}, false],
     [{ token: undefined, requestId: '12' }, true],
@@ -160,34 +151,32 @@ test('both review sources require publication consent before saving the review',
       const response = await POST(
         request({ ...source, publicationConsent }, signedIn)
       );
-      assert.equal(response.status, 400);
-      assert.equal(
-        (await response.json()).error,
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toBe(
         'Дайте согласие на публикацию отзыва'
       );
     }
   }
-  assert.equal(create.mock.callCount(), 0);
-  assert.equal(createFromAccount.mock.callCount(), 0);
-  assert.deepEqual(await readdir(directory), []);
+  expect(create).not.toHaveBeenCalled();
+  expect(createFromAccount).not.toHaveBeenCalled();
+  expect(await readdir(directory)).toStrictEqual([]);
 });
 
-test('publication consent is bound to the current document revision', async (t) => {
-  const { POST, create } = await setup(t);
+test('publication consent is bound to the current document revision', async () => {
+  const { POST, create } = await setup();
   const stale = await POST(request({ publicationConsentDocumentId: '26' }));
-  assert.equal(stale.status, 409);
-  assert.equal(
-    (await stale.json()).currentPublicationConsentDocumentId,
+  expect(stale.status).toBe(409);
+  expect((await stale.json()).currentPublicationConsentDocumentId).toBe(
     publicationDocumentId
   );
-  assert.equal(create.mock.callCount(), 0);
+  expect(create).not.toHaveBeenCalled();
 
-  assert.equal((await POST(request())).status, 201);
-  const [, review] = create.mock.calls[0].arguments;
+  expect((await POST(request())).status).toBe(201);
+  const [, review] = create.mock.calls[0];
   assert.ok(review?.publicationConsentAt instanceof Date);
-  assert.equal(review.publicationConsentVersion, reviewConsentVersion);
-  assert.equal(review.publicationConsentDocumentId, publicationDocumentId);
-  assert.deepEqual(review.publicationConsent, {
+  expect(review.publicationConsentVersion).toBe(reviewConsentVersion);
+  expect(review.publicationConsentDocumentId).toBe(publicationDocumentId);
+  expect(review.publicationConsent).toStrictEqual({
     author: {
       fullName: 'Анна Иванова',
       email: 'anna@example.test',
@@ -198,90 +187,90 @@ test('publication consent is bound to the current document revision', async (t) 
   });
 });
 
-test('a missing publication document blocks submission without writing a photo', async (t) => {
-  const { POST, create, directory, currentPublication } = await setup(t);
-  currentPublication.mock.mockImplementation(async () => undefined);
+test('a missing publication document blocks submission without writing a photo', async () => {
+  const { POST, create, directory, currentPublication } = await setup();
+  currentPublication.mockImplementation(async () => undefined);
   const response = await POST(request());
-  assert.equal(response.status, 503);
-  assert.equal(
-    (await response.json()).currentPublicationConsentDocumentId,
+  expect(response.status).toBe(503);
+  expect((await response.json()).currentPublicationConsentDocumentId).toBe(
     null
   );
-  assert.equal(create.mock.callCount(), 0);
-  assert.deepEqual(await readdir(directory), []);
+  expect(create).not.toHaveBeenCalled();
+  expect(await readdir(directory)).toStrictEqual([]);
 });
 
-test('obsolete publication choices cannot be converted into standard consent', async (t) => {
-  const { POST, create } = await setup(t);
+test('obsolete publication choices cannot be converted into standard consent', async () => {
+  const { POST, create } = await setup();
   const response = await POST(
     request({ publicationShowPhoto: 'false', publicationRestrictReuse: 'true' })
   );
-  assert.equal(response.status, 409);
-  assert.equal(create.mock.callCount(), 0);
+  expect(response.status).toBe(409);
+  expect(create).not.toHaveBeenCalled();
 });
 
-test('invalid invitations, oversized photos and stale consent cannot consume an invitation', async (t) => {
-  const { POST, create } = await setup(t);
-  assert.equal((await POST(request({ token: 'demo' }))).status, 400);
+test('invalid invitations, oversized photos and stale consent cannot consume an invitation', async () => {
+  const { POST, create } = await setup();
+  expect((await POST(request({ token: 'demo' }))).status).toBe(400);
   const avatar = new File([new Uint8Array(3 * 1024 * 1024)], 'photo.png', {
     type: 'image/png',
   });
-  assert.equal((await POST(request({ avatar }))).status, 413);
+  expect((await POST(request({ avatar }))).status).toBe(413);
   const stale = await POST(request({ consentVersionId: '22' }));
-  assert.equal(stale.status, 409);
-  assert.equal((await stale.json()).currentConsentVersionId, 23);
-  assert.equal(create.mock.callCount(), 0);
+  expect(stale.status).toBe(409);
+  expect((await stale.json()).currentConsentVersionId).toBe(23);
+  expect(create).not.toHaveBeenCalled();
 });
 
-test('unavailable reviews are rejected before an image is processed', async (t) => {
+test('unavailable reviews are rejected before an image is processed', async () => {
   const { POST, findInvite, canReview, create, createFromAccount, directory } =
-    await setup(t);
-  findInvite.mock.mockImplementation(async () => ({
+    await setup();
+  findInvite.mockImplementation(async () => ({
     consumedAt: new Date(),
     revokedAt: null,
     expiresAt: new Date(Date.now() + 60_000),
     status: 'completed' as const,
     reviewId: null,
   }));
-  canReview.mock.mockImplementation(async () => false);
+  canReview.mockImplementation(async () => false);
   const avatar = new File(['invalid image'], 'photo.png', {
     type: 'image/png',
   });
-  assert.equal((await POST(request({ avatar }))).status, 409);
-  assert.equal(
+  expect((await POST(request({ avatar }))).status).toBe(409);
+  expect(
     (await POST(request({ token: undefined, requestId: '12', avatar }, true)))
-      .status,
-    409
-  );
-  assert.equal(create.mock.callCount(), 0);
-  assert.equal(createFromAccount.mock.callCount(), 0);
-  assert.deepEqual(await readdir(directory), []);
+      .status
+  ).toBe(409);
+  expect(create).not.toHaveBeenCalled();
+  expect(createFromAccount).not.toHaveBeenCalled();
+  expect(await readdir(directory)).toStrictEqual([]);
 });
 
-test('reviews copy the session avatar and reject a stale or foreign preview path', async (t) => {
-  const { POST, create, createFromAccount, user } = await setup(t);
+test('reviews copy the session avatar and reject a stale or foreign preview path', async () => {
+  const { POST, create, createFromAccount, user } = await setup();
   const bytes = await sharp(png).webp().toBuffer();
   const previousPath = await localMedia.write('avatars', bytes);
   user.avatarPath = await localMedia.write('avatars', bytes);
   const stale = await POST(
     request({ avatar: undefined, expectedAvatarPath: previousPath }, true)
   );
-  assert.equal(stale.status, 409);
-  assert.equal((await stale.json()).currentAvatarPath, user.avatarPath);
+  expect(stale.status).toBe(409);
+  expect((await stale.json()).currentAvatarPath).toBe(user.avatarPath);
   const guest = await POST(
     request({ avatar: undefined, expectedAvatarPath: user.avatarPath })
   );
-  assert.equal(guest.status, 409);
-  assert.equal((await guest.json()).currentAvatarPath, null);
-  assert.equal(create.mock.callCount(), 0);
+  expect(guest.status).toBe(409);
+  expect((await guest.json()).currentAvatarPath).toBe(null);
+  expect(create).not.toHaveBeenCalled();
 
   const reviewBody = { avatar: undefined, expectedAvatarPath: user.avatarPath };
-  assert.equal((await POST(request(reviewBody, true))).status, 201);
-  const saved = create.mock.calls[0].arguments[1];
+  expect((await POST(request(reviewBody, true))).status).toBe(201);
+  const saved = create.mock.calls[0][1];
   assert.ok(saved);
-  assert.notEqual(saved.avatarPath, user.avatarPath);
+  expect(saved.avatarPath).not.toBe(user.avatarPath);
   await localMedia.remove('avatars', user.avatarPath);
-  assert.deepEqual(await localMedia.read('reviews', saved.avatarPath), bytes);
+  expect(await localMedia.read('reviews', saved.avatarPath)).toStrictEqual(
+    bytes
+  );
 
   user.avatarPath = await localMedia.write('avatars', bytes);
   const account = request(
@@ -293,37 +282,35 @@ test('reviews copy the session avatar and reject a stale or foreign preview path
     },
     true
   );
-  assert.equal((await POST(account)).status, 201);
-  assert.equal(createFromAccount.mock.callCount(), 1);
+  expect((await POST(account)).status).toBe(201);
+  expect(createFromAccount).toHaveBeenCalledTimes(1);
 });
 
-test('a rejected review submission removes the unbound image', async (t) => {
-  const { POST, create, directory } = await setup(t);
-  create.mock.mockImplementation(async () => false);
-  assert.equal((await POST(request())).status, 409);
-  assert.deepEqual(await readdir(join(directory, 'reviews')), []);
+test('a rejected review submission removes the unbound image', async () => {
+  const { POST, create, directory } = await setup();
+  create.mockImplementation(async () => false);
+  expect((await POST(request())).status).toBe(409);
+  expect(await readdir(join(directory, 'reviews'))).toStrictEqual([]);
 });
 
-test('account reviews require a session and a single submission source', async (t) => {
-  const { POST, createFromAccount, create } = await setup(t);
+test('account reviews require a session and a single submission source', async () => {
+  const { POST, createFromAccount, create } = await setup();
   const accountReview = { token: undefined, requestId: '12' };
-  assert.equal((await POST(request({ requestId: '12' }, true))).status, 400);
-  assert.equal((await POST(request(accountReview))).status, 401);
-  assert.equal((await POST(request(accountReview, true))).status, 201);
-  const [requestId, review] = createFromAccount.mock.calls[0].arguments;
-  assert.equal(requestId, 12);
-  assert.equal(review?.userId, 7);
-  assert.equal(review?.publicationConsentDocumentId, publicationDocumentId);
-  assert.equal(createFromAccount.mock.callCount(), 1);
-  assert.equal(create.mock.callCount(), 0);
+  expect((await POST(request({ requestId: '12' }, true))).status).toBe(400);
+  expect((await POST(request(accountReview))).status).toBe(401);
+  expect((await POST(request(accountReview, true))).status).toBe(201);
+  const [requestId, review] = createFromAccount.mock.calls[0];
+  expect(requestId).toBe(12);
+  expect(review?.userId).toBe(7);
+  expect(review?.publicationConsentDocumentId).toBe(publicationDocumentId);
+  expect(createFromAccount).toHaveBeenCalledTimes(1);
+  expect(create).not.toHaveBeenCalled();
 });
 
-test('an invitation retry confirms the saved review even if consent or photo has changed', async (t) => {
-  const { POST, create, reviewRepository } = await setup(t);
+test('an invitation retry confirms the saved review even if consent or photo has changed', async () => {
+  const { POST, create, reviewRepository } = await setup();
   const submissionId = '746b39df-2405-4bd7-97a1-87f768f06d65';
-  t.mock.method(
-    reviewRepository,
-    'hasSubmission',
+  vi.spyOn(reviewRepository, 'hasSubmission').mockImplementation(
     async (
       id: string,
       source: Parameters<typeof reviewRepository.hasSubmission>[1]
@@ -331,17 +318,16 @@ test('an invitation retry confirms the saved review even if consent or photo has
       id === submissionId &&
       'token' in source &&
       source.token === invite &&
-      create.mock.callCount() > 0
+      create.mock.calls.length > 0
   );
-  assert.equal((await POST(request({ submissionId }))).status, 201);
-  assert.equal(create.mock.calls[0].arguments[1]?.submissionId, submissionId);
-  assert.equal(
+  expect((await POST(request({ submissionId }))).status).toBe(201);
+  expect(create.mock.calls[0][1]?.submissionId).toBe(submissionId);
+  expect(
     (
       await POST(
         request({ submissionId, avatar: undefined, consentVersionId: '22' })
       )
-    ).status,
-    201
-  );
-  assert.equal(create.mock.callCount(), 1);
+    ).status
+  ).toBe(201);
+  expect(create).toHaveBeenCalledTimes(1);
 });

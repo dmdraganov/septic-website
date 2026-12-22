@@ -1,37 +1,15 @@
-import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Client } from 'pg';
+import { assert, expect, test } from 'vitest';
+import { prepareTestDatabase } from '@/shared/infra/testing/test-database';
 import { parseOfficeSearch } from '../../presentation/office/search-params';
 
-const testDb = process.env.SERVICE_TEST_DB_URL;
+const testDb = process.env.SERVICE_TEST_DB_URL || process.env.TEST_DB_URL;
 
 test(
   'today: Moscow deadlines, queue totals and first attempts',
-  { skip: !testDb },
-  async (t) => {
+  { skip: !testDb, timeout: 60_000 },
+  async () => {
     assert.ok(testDb);
-    const schema = `dashboard_${randomUUID().replaceAll('-', '')}`;
-    const admin = new Client({ connectionString: testDb });
-    await admin.connect();
-    await admin.query(`create schema "${schema}"`);
-    const url = new URL(testDb);
-    url.searchParams.set('options', `-csearch_path=${schema},public`);
-    process.env.DB_URL = url.href;
-    const { db } = await import('@/shared/infra/db/db');
-    t.after(async () => {
-      await db.$client.end();
-      await admin.query(`drop schema "${schema}" cascade`);
-      await admin.end();
-    });
-    await migrate(db, {
-      migrationsFolder: fileURLToPath(
-        new URL('../../../../../drizzle/', import.meta.url)
-      ),
-      migrationsSchema: schema,
-    });
+    const db = await prepareTestDatabase(testDb);
     const { seedRoles } =
       await import('../../../../../scripts/seed/tasks/seed-roles');
     await seedRoles(db);
@@ -64,25 +42,23 @@ test(
       requestList(filters, 1, now),
       requestList({ ...filters, contactPeriod: 'today' }, 1, now),
     ]);
-    assert.equal(today.counts.overdue, 31);
-    assert.equal(today.counts.upcoming, 4);
-    assert.equal(today.counts.upcoming, queue.total);
-    assert.deepEqual(
-      queue.rows.map(({ request }) => request.id),
-      [32, 33, 34, 35]
-    );
-    assert.deepEqual(
-      today.counts.previews.upcoming?.map(({ id }) => id),
-      [32, 33]
-    );
-    assert.equal(all.total, 35);
-    assert.deepEqual(past.counts, today.counts);
-    assert.deepEqual(today.contacts, {
+    expect(today.counts.overdue).toBe(31);
+    expect(today.counts.upcoming).toBe(4);
+    expect(today.counts.upcoming).toBe(queue.total);
+    expect(queue.rows.map(({ request }) => request.id)).toStrictEqual([
+      32, 33, 34, 35,
+    ]);
+    expect(today.counts.previews.upcoming?.map(({ id }) => id)).toStrictEqual([
+      32, 33,
+    ]);
+    expect(all.total).toBe(35);
+    expect(past.counts).toStrictEqual(today.counts);
+    expect(today.contacts).toStrictEqual({
       median: 0,
       contacted: 1,
       uncontacted: 37,
     });
-    assert.deepEqual(past.contacts, {
+    expect(past.contacts).toStrictEqual({
       median: null,
       contacted: 0,
       uncontacted: 0,

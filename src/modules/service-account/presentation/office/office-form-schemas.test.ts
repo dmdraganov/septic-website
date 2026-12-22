@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { assert, expect, test } from 'vitest';
 import { officeCommandSchema } from '../../domain/office-command';
 import { officeProductFormSchema } from '@/modules/products/domain/office-product-form';
 import { officeImageFormSchema } from '@/modules/products/domain/office-image-form';
@@ -18,41 +17,37 @@ import { requestAccountSearchSchema } from './office-form-schemas';
 
 test('request account lookup accepts short names and exact account numbers', () => {
   for (const query of ['Ли', '№2', '#2']) {
-    assert.equal(
-      requestAccountSearchSchema.parse({ query: ` ${query} ` }).query,
-      query
-    );
+    expect(
+      requestAccountSearchSchema.parse({ query: ` ${query} ` }).query
+    ).toBe(query);
   }
-  assert.equal(
-    requestAccountSearchSchema.safeParse({ query: ' ' }).success,
+  expect(requestAccountSearchSchema.safeParse({ query: ' ' }).success).toBe(
     false
   );
-  assert.equal(
-    requestAccountSearchSchema.safeParse({ query: 'а'.repeat(101) }).success,
-    false
-  );
-  assert.equal(
+  expect(
+    requestAccountSearchSchema.safeParse({ query: 'а'.repeat(101) }).success
+  ).toBe(false);
+  expect(
     requestAccountSearchSchema.safeParse({ query: 'клиент@example.test' })
-      .success,
-    true
-  );
-  assert.deepEqual(parseOfficeSearch({ account: '№2' }), { account: '№2' });
+      .success
+  ).toBe(true);
+  expect(parseOfficeSearch({ account: '№2' })).toStrictEqual({ account: '№2' });
 });
 
 test('office return links retain the list context and stay on allowed routes', () => {
   const allowed = ['/admin/requests', officeClientPath];
   const queue = '/admin/requests?view=overdue#office-results';
-  assert.equal(officeReturnHref(queue, allowed), queue);
+  expect(officeReturnHref(queue, allowed)).toBe(queue);
   const client =
     '/admin/clients/5?back=%2Fadmin%2Fclients%3Fq%3D5#client-requests';
-  assert.equal(officeReturnHref(client, allowed), client);
+  expect(officeReturnHref(client, allowed)).toBe(client);
   for (const href of [
     '//example.test/admin/requests',
     '/admin/requests/../../account',
     '/admin/requests%2f..%2faccess',
     '/admin/audit#changes',
   ])
-    assert.equal(officeReturnHref(href, allowed), undefined);
+    expect(officeReturnHref(href, allowed)).toBe(undefined);
 });
 
 test('the product editor reports the price and capacity against their fields', () => {
@@ -74,20 +69,20 @@ test('the product editor reports the price and capacity against their fields', (
     energyConsumptionKwtPerDay: '0,2',
   };
   const invalid = officeProductFormSchema.safeParse(input);
-  assert.equal(invalid.success, false);
-  assert.deepEqual(
-    invalid.error?.issues.map(({ path }) => path[0]),
-    ['price', 'usersMax']
-  );
+  expect(invalid.success).toBe(false);
+  expect(invalid.error?.issues.map(({ path }) => path[0])).toStrictEqual([
+    'price',
+    'usersMax',
+  ]);
 
   const valid = officeProductFormSchema.parse({
     ...input,
     price: '89990,50',
     usersMax: '6',
   });
-  assert.equal(valid.operation, 'save');
-  assert.equal(valid.draft.price, '89990.50');
-  assert.equal(valid.draft.performanceM3PerDay, 0.8);
+  assert.ok(valid.operation === 'save');
+  expect(valid.draft.price).toBe('89990.50');
+  expect(valid.draft.performanceM3PerDay).toBe(0.8);
 });
 
 test('a manual request accepts only the +7 dialing format', () => {
@@ -109,8 +104,7 @@ test('a manual request accepts only the +7 dialing format', () => {
     '+79991234567',
     '8 999 123-45-67',
   ]) {
-    assert.equal(
-      officeCommandSchema.safeParse({ ...input, phone }).success,
+    expect(officeCommandSchema.safeParse({ ...input, phone }).success).toBe(
       true
     );
   }
@@ -118,7 +112,7 @@ test('a manual request accepts only the +7 dialing format', () => {
     ...input,
     phone: '+1 (202) 555-0100',
   });
-  assert.equal(invalid.error?.issues[0].path[0], 'phone');
+  expect(invalid.error?.issues[0].path[0]).toBe('phone');
 });
 
 test('office catalog search combines publication, draft and recommendation filters', () => {
@@ -129,12 +123,14 @@ test('office catalog search combines publication, draft and recommendation filte
     draft: 'yes',
     recommendation: 'yes',
   };
-  assert.deepEqual(parseOfficeSearch(params), params);
-  assert.deepEqual(officeFilterSchema('/admin/catalog').parse(params), params);
-  assert.deepEqual(parseOfficeSearch({ recommendation: 'no' }), {
+  expect(parseOfficeSearch(params)).toStrictEqual(params);
+  expect(officeFilterSchema('/admin/catalog').parse(params)).toStrictEqual(
+    params
+  );
+  expect(parseOfficeSearch({ recommendation: 'no' })).toStrictEqual({
     recommendation: 'no',
   });
-  assert.deepEqual(parseOfficeSearch({ recommendation: 'unknown' }), {});
+  expect(parseOfficeSearch({ recommendation: 'unknown' })).toStrictEqual({});
 });
 
 test('reverse table sorting survives both URL parsing and filter form validation', () => {
@@ -146,8 +142,8 @@ test('reverse table sorting survives both URL parsing and filter form validation
     ['/admin/clients', 'open-requests-asc'],
   ]) {
     const params = { sort, pageSize: '15' };
-    assert.deepEqual(parseOfficeSearch(params), params);
-    assert.deepEqual(officeFilterSchema(path).parse(params), params);
+    expect(parseOfficeSearch(params)).toStrictEqual(params);
+    expect(officeFilterSchema(path).parse(params)).toStrictEqual(params);
   }
 });
 
@@ -162,49 +158,47 @@ test('switching queues keeps ordering and search but drops incompatible time and
     sort: 'contact-asc',
   };
   const late = switchRequestQueue(search, 'overdue');
-  assert.equal(late.contactPeriod, undefined);
-  assert.equal(late.page, undefined);
-  assert.equal(late.sort, undefined);
+  expect(late.contactPeriod).toBe(undefined);
+  expect(late.page).toBe(undefined);
+  expect(late.sort).toBe(undefined);
   const all = switchRequestQueue(late, '');
-  assert.equal(all.sort, 'contact-asc');
-  assert.equal(all.pageSize, search.pageSize);
-  assert.equal(all.q, search.q);
-  assert.equal(all.topic, search.topic);
+  expect(all.sort).toBe('contact-asc');
+  expect(all.pageSize).toBe(search.pageSize);
+  expect(all.q).toBe(search.q);
+  expect(all.topic).toBe(search.topic);
 });
 
 test('contact filters and sorting apply only when the contact column is shown', () => {
   const filters = { contactPeriod: 'today', sort: 'contact-desc' };
-  assert.deepEqual(
-    parseOfficeSearch(filters, ['contactPeriod', 'sort']),
+  expect(parseOfficeSearch(filters, ['contactPeriod', 'sort'])).toStrictEqual(
     filters
   );
-  assert.deepEqual(
-    officeFilterSchema('/admin/requests').parse(filters),
+  expect(officeFilterSchema('/admin/requests').parse(filters)).toStrictEqual(
     filters
   );
-  assert.deepEqual(normalizeRequestQueueFilters(filters), filters);
+  expect(normalizeRequestQueueFilters(filters)).toStrictEqual(filters);
 
   const closed = normalizeRequestQueueFilters({ ...filters, status: 'closed' });
-  assert.equal(closed.contactPeriod, undefined);
-  assert.equal(closed.sort, undefined);
-  assert.equal(
-    normalizeRequestQueueFilters({ sort: 'closed-desc', view: 'mine' }).sort,
-    undefined
-  );
+  expect(closed.contactPeriod).toBe(undefined);
+  expect(closed.sort).toBe(undefined);
+  expect(
+    normalizeRequestQueueFilters({ sort: 'closed-desc', view: 'mine' }).sort
+  ).toBe(undefined);
 });
 
 test('the closed request filter survives navigation and clears in open queues', () => {
   const filters = { status: 'closed', reason: 'duplicate' };
-  assert.deepEqual(parseOfficeSearch(filters, ['status', 'reason']), filters);
-  assert.deepEqual(
-    officeFilterSchema('/admin/requests').parse(filters),
+  expect(parseOfficeSearch(filters, ['status', 'reason'])).toStrictEqual(
     filters
   );
-  assert.deepEqual(normalizeRequestQueueFilters(filters), filters);
+  expect(officeFilterSchema('/admin/requests').parse(filters)).toStrictEqual(
+    filters
+  );
+  expect(normalizeRequestQueueFilters(filters)).toStrictEqual(filters);
 
   const overdue = normalizeRequestQueueFilters({ ...filters, view: 'overdue' });
-  assert.equal(overdue.status, undefined);
-  assert.equal(overdue.reason, undefined);
+  expect(overdue.status).toBe(undefined);
+  expect(overdue.reason).toBe(undefined);
 });
 
 test('date-range filters report errors near the end and revisions use numeric IDs', () => {
@@ -212,30 +206,26 @@ test('date-range filters report errors near the end and revisions use numeric ID
     from: '2026-11-18',
     to: '2026-11-16',
   });
-  assert.equal(range.error?.issues[0].path[0], 'to');
-  assert.equal(
+  expect(range.error?.issues[0].path[0]).toBe('to');
+  expect(
     officeFilterSchema('/admin/documents/consent').safeParse({
       from: '1',
       to: '2',
-    }).success,
-    true
-  );
-  assert.deepEqual(
-    parseOfficeSearch({ page: '-1', from: '31.02.2026', q: ['two', 'values'] }),
-    { from: '31.02.2026' }
-  );
-  assert.deepEqual(
+    }).success
+  ).toBe(true);
+  expect(
+    parseOfficeSearch({ page: '-1', from: '31.02.2026', q: ['two', 'values'] })
+  ).toStrictEqual({ from: '31.02.2026' });
+  expect(
     parseOfficeDocumentSearch({
       from: '2026-11-18',
       to: '2',
       q: 'a',
-    }),
-    { to: '2' }
-  );
-  assert.deepEqual(
-    parseOfficeSearch({ page: '2', account: '№2' }, ['account']),
-    { account: '№2' }
-  );
+    })
+  ).toStrictEqual({ to: '2' });
+  expect(
+    parseOfficeSearch({ page: '2', account: '№2' }, ['account'])
+  ).toStrictEqual({ account: '№2' });
 });
 
 test('document list controls work without a revision comparison', () => {
@@ -246,10 +236,9 @@ test('document list controls work without a revision comparison', () => {
     pageSize: '15',
   };
   const schema = officeFilterSchema('/admin/documents/privacy');
-  assert.deepEqual(parseOfficeDocumentSearch(params), params);
-  assert.deepEqual(schema.parse(params), params);
-  assert.equal(
-    schema.safeParse({ ...params, from: '2', to: '2' }).success,
+  expect(parseOfficeDocumentSearch(params)).toStrictEqual(params);
+  expect(schema.parse(params)).toStrictEqual(params);
+  expect(schema.safeParse({ ...params, from: '2', to: '2' }).success).toBe(
     false
   );
 });
@@ -259,8 +248,8 @@ test('an empty product photo and overlong alt text have distinct field errors', 
     file: new File([], 'photo.png', { type: 'image/png' }),
     alt: 'а'.repeat(251),
   });
-  assert.deepEqual(
-    invalid.error?.issues.map(({ path }) => path[0]),
-    ['file', 'alt']
-  );
+  expect(invalid.error?.issues.map(({ path }) => path[0])).toStrictEqual([
+    'file',
+    'alt',
+  ]);
 });

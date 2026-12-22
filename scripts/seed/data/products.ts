@@ -11,9 +11,6 @@ export const PRODUCT_SLUGS = {
   tanos8: 'tanos-8',
 } as const;
 
-export const ORIGINAL_PRODUCT_IMAGE =
-  'bff37832-ee78-47bf-a612-720ebf1ab931.webp';
-
 export const PRODUCTS: CreateProductWithImages[] = [
   {
     slug: PRODUCT_SLUGS.tanos3,
@@ -35,7 +32,7 @@ export const PRODUCTS: CreateProductWithImages[] = [
     depthInflowCm: 60,
     images: [
       {
-        file: ORIGINAL_PRODUCT_IMAGE,
+        file: 'bff37832-ee78-47bf-a612-720ebf1ab931.webp',
         alt: 'Септик ТАНОС 3',
       },
       {

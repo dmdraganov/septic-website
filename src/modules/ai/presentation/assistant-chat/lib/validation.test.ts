@@ -1,12 +1,11 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { assert, expect, test } from 'vitest';
 import { createFormControl } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { chatFormSchema, chatInputSchema } from './validation';
 
 test('chat input rejects empty or whitespace-only messages', () => {
   for (const input of ['', ' ', '\n\t']) {
-    assert.equal(chatInputSchema.safeParse(input).success, false);
+    expect(chatInputSchema.safeParse(input).success).toBe(false);
   }
 });
 
@@ -24,16 +23,15 @@ test('react-hook-form blocks blank messages and resets the composer after a vali
   let submitted = false;
   await form.handleSubmit((data) => {
     submitted = true;
-    assert.equal(data.input, 'Как выбрать септик?');
+    expect(data.input).toBe('Как выбрать септик?');
     form.reset();
   })();
-  assert.equal(submitted, true);
-  assert.equal(form.getValues('input'), '');
+  expect(submitted).toBe(true);
+  expect(form.getValues('input')).toBe('');
 });
 
 test('chat input trims surrounding whitespace and preserves multiline questions', () => {
-  assert.equal(
-    chatInputSchema.parse('  Как выбрать септик?\nКакие условия монтажа?  '),
-    'Как выбрать септик?\nКакие условия монтажа?'
-  );
+  expect(
+    chatInputSchema.parse('  Как выбрать септик?\nКакие условия монтажа?  ')
+  ).toBe('Как выбрать септик?\nКакие условия монтажа?');
 });

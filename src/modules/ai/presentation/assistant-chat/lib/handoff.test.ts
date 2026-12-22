@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { expect, test } from 'vitest';
 import { type UIMessage } from 'ai';
 import { requestAssistantHandoff } from './handoff';
 import { handoffContext } from './messages';
@@ -19,10 +18,10 @@ const messages: UIMessage[] = [
 
 test('handoff sends only conversation text and returns an editable summary with separate transcript', async () => {
   const fetcher: typeof fetch = async (url, init) => {
-    assert.equal(url, '/api/chat/handoff');
-    assert.equal(init?.method, 'POST');
-    assert.equal(init?.signal, undefined);
-    assert.deepEqual(JSON.parse(String(init?.body)), {
+    expect(url).toBe('/api/chat/handoff');
+    expect(init?.method).toBe('POST');
+    expect(init?.signal).toBe(undefined);
+    expect(JSON.parse(String(init?.body))).toStrictEqual({
       messages: [
         { role: 'user', content: 'Нужен септик под Истрой.' },
         { role: 'assistant', content: 'Сколько человек будет проживать?' },
@@ -36,14 +35,13 @@ test('handoff sends only conversation text and returns an editable summary with 
     });
   };
   const result = await requestAssistantHandoff(messages, 19, fetcher);
-  assert.equal(result.source, 'summary');
-  assert.equal(result.draft.locality, 'под Истрой');
-  assert.equal(result.draft.topicId, 1);
-  assert.equal(
-    result.draft.text,
+  expect(result.source).toBe('summary');
+  expect(result.draft.locality).toBe('под Истрой');
+  expect(result.draft.topicId).toBe(1);
+  expect(result.draft.text).toBe(
     'Нужен подбор септика для участка под Истрой.'
   );
-  assert.equal(result.transcript, handoffContext(messages));
+  expect(result.transcript).toBe(handoffContext(messages));
 });
 
 test('provider errors, invalid responses and timeouts fall back to the full transcript', async () => {
@@ -57,8 +55,8 @@ test('provider errors, invalid responses and timeouts fall back to the full tran
   ];
   for (const fetcher of fetchers) {
     const result = await requestAssistantHandoff(messages, 19, fetcher);
-    assert.equal(result.source, 'transcript');
-    assert.deepEqual(result.draft, {
+    expect(result.source).toBe('transcript');
+    expect(result.draft).toStrictEqual({
       topicId: 19,
       locality: '',
       productId: null,
@@ -79,6 +77,6 @@ test('oversized conversations use the existing transcript without calling the pr
     throw new Error('Must not fetch');
   };
   const result = await requestAssistantHandoff(longMessages, 19, fetcher);
-  assert.equal(result.source, 'transcript');
-  assert.equal(result.draft.text, handoffContext(longMessages));
+  expect(result.source).toBe('transcript');
+  expect(result.draft.text).toBe(handoffContext(longMessages));
 });

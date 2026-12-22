@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { assert, expect, test } from 'vitest';
 import { officeFilterSchema, parseOfficeSearch } from '../search-params';
 import {
   accessFilters,
@@ -9,9 +8,8 @@ import {
 } from './client-profile';
 
 test('access defaults to staff and resets a role within its parent tab', () => {
-  assert.equal(accessFilters({}).role, 'staff');
-  assert.equal(
-    accessFilters(parseOfficeSearch({ accessRole: 'bad' })).role,
+  expect(accessFilters({}).role).toBe('staff');
+  expect(accessFilters(parseOfficeSearch({ accessRole: 'bad' })).role).toBe(
     'staff'
   );
   for (const [accessRole, scope] of [
@@ -22,14 +20,13 @@ test('access defaults to staff and resets a role within its parent tab', () => {
     ['all', 'all'],
   ]) {
     const search = parseOfficeSearch({ accessRole, page: '3', q: 'a+b' });
-    assert.equal(search.accessRole, accessRole);
+    expect(search.accessRole).toBe(accessRole);
     assert.ok(officeFilterSchema('/admin/access').safeParse(search).success);
     const filters = accessFilters(search);
-    assert.equal(filters.reset, `/admin/access?accessRole=${scope}&q=a%2Bb`);
-    assert.deepEqual(
-      filters.tabs.filter((tab) => tab.current).map((tab) => tab.href),
-      [filters.reset]
-    );
+    expect(filters.reset).toBe(`/admin/access?accessRole=${scope}&q=a%2Bb`);
+    expect(
+      filters.tabs.filter((tab) => tab.current).map((tab) => tab.href)
+    ).toStrictEqual([filters.reset]);
   }
 });
 
@@ -39,29 +36,25 @@ test('closed request summary never substitutes a private cancellation note', () 
     outcome: 'Внутренняя заметка',
     closeReason: 'duplicate',
   };
-  assert.equal(closureSummary(cancelled), 'Дубль');
-  assert.equal(
-    closureSummary({ ...cancelled, closeReason: null }),
+  expect(closureSummary(cancelled)).toBe('Дубль');
+  expect(closureSummary({ ...cancelled, closeReason: null })).toBe(
     'Причина не указана'
   );
-  assert.equal(
-    closureSummary({ ...cancelled, status: 'completed', outcome: 'Монтаж' }),
-    'Монтаж'
-  );
+  expect(
+    closureSummary({ ...cancelled, status: 'completed', outcome: 'Монтаж' })
+  ).toBe('Монтаж');
 });
 
 test('revocation distinguishes unknown preview from actual zero and carries the result to the account', () => {
-  assert.match(assignmentWarning(null), /недоступно/);
-  assert.doesNotMatch(assignmentWarning(null), /0/);
-  assert.match(assignmentWarning(2), /в общую очередь: 2/);
-  assert.match(roleChangeResult('user', false, 0).message ?? '', /заявок: 0/);
-  assert.equal(
-    roleChangeResult('user', true, 1).href,
+  expect(assignmentWarning(null)).toMatch(/недоступно/);
+  expect(assignmentWarning(null)).not.toMatch(/0/);
+  expect(assignmentWarning(2)).toMatch(/в общую очередь: 2/);
+  expect(roleChangeResult('user', false, 0).message ?? '').toMatch(/заявок: 0/);
+  expect(roleChangeResult('user', true, 1).href).toBe(
     '/account?roleChanged=1&affectedAssignments=1'
   );
-  assert.equal(roleChangeResult('manager', true).href, '/admin?roleChanged=1');
-  assert.doesNotMatch(
-    roleChangeResult('manager', false).message ?? '',
+  expect(roleChangeResult('manager', true).href).toBe('/admin?roleChanged=1');
+  expect(roleChangeResult('manager', false).message ?? '').not.toMatch(
     /очередь/
   );
 });

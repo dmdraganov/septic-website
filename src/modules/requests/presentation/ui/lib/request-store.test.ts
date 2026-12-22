@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { assert, expect, test } from 'vitest';
 import { emptyDraft } from '../model/request';
 import {
   createRequestStore,
@@ -30,22 +29,22 @@ test('reset aborts the in-flight submission and a late result cannot finish its 
   });
   const first = store.dispatch(submitRequest(input));
   await store.dispatch(submitRequest(input));
-  assert.equal(attempts.length, 1);
+  expect(attempts.length).toBe(1);
 
   store.dispatch(resetRequest());
-  assert.equal(attempts[0].signal.aborted, true);
-  assert.equal(store.getState().status, 'idle');
+  expect(attempts[0].signal.aborted).toBe(true);
+  expect(store.getState().status).toBe('idle');
 
   const second = store.dispatch(submitRequest(input));
   attempts[0].finish({ id: 40, inAccount: true });
   await first;
-  assert.equal(attempts[1].signal.aborted, false);
-  assert.equal(store.getState().status, 'submitting');
+  expect(attempts[1].signal.aborted).toBe(false);
+  expect(store.getState().status).toBe('submitting');
 
   attempts[1].finish({ id: 42, inAccount: true });
   await second;
-  assert.equal(store.getState().status, 'success');
-  assert.deepEqual(store.getState().receipt, { id: 42, inAccount: true });
+  expect(store.getState().status).toBe('success');
+  expect(store.getState().receipt).toStrictEqual({ id: 42, inAccount: true });
 });
 
 test('a retry keeps the submission ID until the payload changes', async () => {
@@ -58,6 +57,6 @@ test('a retry keeps the submission ID until the payload changes', async () => {
   await store.dispatch(submitRequest(input));
   await store.dispatch(submitRequest({ ...input, text: 'Новый комментарий' }));
   assert.ok(ids[0]);
-  assert.equal(ids[0], ids[1]);
-  assert.notEqual(ids[1], ids[2]);
+  expect(ids[0]).toBe(ids[1]);
+  expect(ids[1]).not.toBe(ids[2]);
 });

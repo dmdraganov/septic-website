@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
+import { assert, expect, test } from 'vitest';
 import { hashPassword, verifyPassword } from './password';
 
 const password = 'Example password! 🔑';
@@ -8,21 +7,23 @@ test('Argon2id password hashes use distinct salts and fit the database column', 
   const first = await hashPassword(password);
   const second = await hashPassword(password);
 
-  assert.match(first, /^\$argon2id\$/);
+  expect(first).toMatch(/^\$argon2id\$/);
   assert.ok(first.length <= 100);
-  assert.notEqual(first, second);
-  assert.equal(await verifyPassword(password, first), true);
-  assert.equal(await verifyPassword('wrong', first), false);
+  expect(first).not.toBe(second);
+  expect(await verifyPassword(password, first)).toBe(true);
+  expect(await verifyPassword('wrong', first)).toBe(false);
 });
 
 test('missing or invalid hashes cannot authenticate', async () => {
-  assert.equal(await verifyPassword(password), false);
-  assert.equal(await verifyPassword(password, '$argon2id$invalid'), false);
+  expect(await verifyPassword(password)).toBe(false);
+  expect(await verifyPassword(password, '$argon2id$invalid')).toBe(false);
 });
 
 test('password checks reject excess concurrency and release capacity', async () => {
   const checks = Array.from({ length: 4 }, () => verifyPassword('password'));
-  await assert.rejects(verifyPassword('password'), { code: 'rate_limited' });
-  assert.deepEqual(await Promise.all(checks), [false, false, false, false]);
-  assert.equal(await verifyPassword('password'), false);
+  await expect(verifyPassword('password')).rejects.toMatchObject({
+    code: 'rate_limited',
+  });
+  expect(await Promise.all(checks)).toStrictEqual([false, false, false, false]);
+  expect(await verifyPassword('password')).toBe(false);
 });

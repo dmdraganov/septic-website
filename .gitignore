@@ -45,5 +45,6 @@ next-env.d.ts
 # editor
 .idea
 .serena
+.obsidian
 
 /media

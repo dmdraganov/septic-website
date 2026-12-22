@@ -74,7 +74,7 @@ export function renderEmail({
       <!--[if mso]><table role="presentation" align="center" width="600" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
       <table role="presentation" width="100%" align="center" cellspacing="0" cellpadding="0" border="0" bgcolor="${colors.surface}" style="max-width:600px;border:1px solid ${colors.border};border-radius:16px;border-collapse:separate;">
         <tr><td class="email-brand" align="left" bgcolor="${colors.darkSurface}" style="padding:16px 32px;border-radius:15px 15px 0 0;color:${colors.surface};font-family:${font};font-size:18px;line-height:24px;font-weight:700;">
-          Септима
+          Новый горизонт
         </td></tr>
         <tr><td class="email-content" align="left" style="padding:32px;color:${colors.text};font-family:${font};font-size:16px;line-height:26px;">
           <h1 class="email-title" style="margin:0 0 ${intro ? 12 : 24}px;font-size:32px;line-height:40px;font-weight:700;letter-spacing:-0.02em;word-wrap:break-word;overflow-wrap:break-word;">${escapeHtml(title)}</h1>

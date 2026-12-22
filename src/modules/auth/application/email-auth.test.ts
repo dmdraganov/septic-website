@@ -1,42 +1,32 @@
-import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import nodemailer, { type SendMailOptions } from 'nodemailer';
-import { Client } from 'pg';
+import { createHash } from 'node:crypto';
+import { assert, expect, test, vi } from 'vitest';
+import type { SendMailOptions } from 'nodemailer';
+import { prepareTestDatabase } from '@/shared/infra/testing/test-database';
+import { workflowStep } from '@/shared/infra/testing/workflow-step';
+
+const createRedisClient = vi.hoisted(() => vi.fn());
+vi.mock('redis', () => ({ createClient: createRedisClient }));
+const createTransport = vi.hoisted(() => vi.fn());
+vi.mock('nodemailer', () => ({ default: { createTransport } }));
 
 // A separate database URL is required so the regular suite needs no services.
+const testDb = process.env.AUTH_TEST_DB_URL || process.env.TEST_DB_URL;
+
 test(
   'email registration and password recovery with PostgreSQL',
-  {
-    skip: !process.env.AUTH_TEST_DB_URL,
-  },
+  { skip: !testDb, timeout: 60_000 },
   async (t) => {
-    const schema = `auth_test_${randomUUID().replaceAll('-', '')}`;
-    const url = new URL(process.env.AUTH_TEST_DB_URL!);
-    const admin = new Client({ connectionString: url.toString() });
-    await admin.connect();
-    await admin.query(`CREATE SCHEMA "${schema}"`);
-    url.searchParams.set('options', `-csearch_path=${schema},public`);
-    process.env.DB_URL = url.toString();
-    process.env.REDIS_HOST = 'localhost';
-    process.env.REDIS_PORT = '6379';
-    process.env.REDIS_PASSWORD = 'test-password';
-    process.env.AI_API_KEY = 'test-key';
-    process.env.AI_API_URL = 'https://provider.invalid/v1';
-    process.env.AUTH_CODE_SECRET =
-      'test-only-secret-with-at-least-32-characters';
+    assert.ok(testDb);
+    vi.stubEnv(
+      'AUTH_CODE_SECRET',
+      'test-only-secret-with-at-least-32-characters'
+    );
 
-    process.env.SMTP_HOST = 'smtp.example.test';
-    process.env.SMTP_PORT = '587';
-    process.env.SMTP_FROM_EMAIL = 'test@example.test';
-    process.env.SMTP_USER = '';
-    process.env.SMTP_PASSWORD = '';
-    const redis = createRequire(import.meta.url)(
-      'redis'
-    ) as typeof import('redis');
+    vi.stubEnv('SMTP_HOST', 'smtp.example.test');
+    vi.stubEnv('SMTP_PORT', '587');
+    vi.stubEnv('SMTP_FROM_EMAIL', 'test@example.test');
+    vi.stubEnv('SMTP_USER', '');
+    vi.stubEnv('SMTP_PASSWORD', '');
     const counters = new Map<string, { value: number; expires: number }>();
     const cached = new Map<string, { value: string; expires: number }>();
     let clock = Date.now();
@@ -83,15 +73,11 @@ test(
       get: async (key: string) => cached.get(key)?.value ?? null,
       del: async (key: string) => cached.delete(key),
     };
-    t.mock.method(
-      redis,
-      'createClient',
-      () => fakeRedis as unknown as ReturnType<typeof redis.createClient>
-    );
+    createRedisClient.mockReturnValue(fakeRedis);
     const messages = new Map<string, string>();
     let mailUnavailable = false;
     let checkPersistedCode: ((id: string) => Promise<void>) | undefined;
-    const send = t.mock.fn(async ({ to, messageId, text }: SendMailOptions) => {
+    const send = vi.fn(async ({ to, messageId, text }: SendMailOptions) => {
       if (mailUnavailable)
         throw Object.assign(new Error('SMTP temporarily unavailable'), {
           code: 'ECONNECTION',
@@ -102,23 +88,11 @@ test(
       const code = /Ваш код: (\d{6})/.exec(String(text))?.[1];
       assert.ok(to && typeof to === 'object' && 'address' in to);
       if (code) messages.set(id, code);
-      else assert.match(String(text), /У вас уже есть аккаунт/);
+      else expect(String(text)).toMatch(/У вас уже есть аккаунт/);
       return { accepted: [to.address] };
     });
-    t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: send }));
-    t.beforeEach(() => counters.clear());
-    const { db } = await import('@/shared/infra/db/db');
-    t.after(async () => {
-      await db.$client.end();
-      await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-      await admin.end();
-    });
-    await migrate(db, {
-      migrationsFolder: fileURLToPath(
-        new URL('../../../../drizzle/', import.meta.url)
-      ),
-      migrationsSchema: schema,
-    });
+    createTransport.mockReturnValue({ sendMail: send });
+    const db = await prepareTestDatabase(testDb);
     const { seedRoles } =
       await import('../../../../scripts/seed/tasks/seed-roles');
     await seedRoles(db);
@@ -157,13 +131,23 @@ test(
     async function account(email: string) {
       const draft = await register(input(email));
       const result = await confirmRegistration(codeInput(draft.id));
-      assert.equal(result.status, 'registered');
+      expect(result.status).toBe('registered');
       if (result.status !== 'registered') throw new Error('Missing session');
       counters.clear();
       return result.session.token;
     }
 
-    await t.test(
+    async function step(name: string, run: () => Promise<void>) {
+      counters.clear();
+      try {
+        await workflowStep(t, name, run);
+      } finally {
+        checkPersistedCode = undefined;
+        mailUnavailable = false;
+      }
+    }
+
+    await step(
       'legacy session keys cannot authenticate after counters are restored',
       async () => {
         const token = await account('old-session@example.test');
@@ -178,62 +162,58 @@ test(
           }),
           expires: clock + 60_000,
         });
-        assert.equal(await getCurrentUser(legacyToken), null);
+        expect(await getCurrentUser(legacyToken)).toBe(null);
         assert.ok(await getCurrentUser(token));
       }
     );
 
-    await t.test(
+    await step(
       'registration requires a valid phone and creates no user before email confirmation',
       async () => {
-        await assert.rejects(
+        await expect(
           register({ ...input('phone@example.test'), phone: 'abc' })
-        );
+        ).rejects.toThrow();
         const challenge = await register(input(' Pending@EXAMPLE.test '));
-        assert.equal(challenge.email, 'pending@example.test');
-        assert.equal(
-          await userRepository.findByEmail(challenge.email),
+        expect(challenge.email).toBe('pending@example.test');
+        expect(await userRepository.findByEmail(challenge.email)).toBe(
           undefined
         );
         const stored = await db.$client.query(
           'SELECT payload, code_hash FROM auth_email_challenges WHERE id=$1',
           [challenge.id]
         );
-        assert.equal(stored.rows[0].payload.password, undefined);
-        assert.match(stored.rows[0].payload.passwordHash, /^\$argon2id\$/);
-        assert.equal(stored.rows[0].code_hash.length, 64);
-        assert.notEqual(stored.rows[0].code_hash, messages.get(challenge.id));
+        expect(stored.rows[0].payload.password).toBe(undefined);
+        expect(stored.rows[0].payload.passwordHash).toMatch(/^\$argon2id\$/);
+        expect(stored.rows[0].code_hash.length).toBe(64);
+        expect(stored.rows[0].code_hash).not.toBe(messages.get(challenge.id));
         const result = await confirmRegistration(codeInput(challenge.id));
-        assert.equal(result.status, 'registered');
+        expect(result.status).toBe('registered');
         const user = await userRepository.findByEmail(challenge.email);
-        assert.equal(user?.phone, '+7 (999) 123-45-67');
+        expect(user?.phone).toBe('+7 (999) 123-45-67');
         assert.ok(user?.emailVerifiedAt);
-        await assert.rejects(
-          confirmRegistration(codeInput(challenge.id)),
-          errorCode('invalid_code')
-        );
+        await expect(
+          confirmRegistration(codeInput(challenge.id))
+        ).rejects.toSatisfy(errorCode('invalid_code'));
         clock += 61_000;
         const existing = await register(input('PENDING@example.test'));
-        assert.deepEqual(Object.keys(existing), Object.keys(challenge));
-        assert.equal(existing.email, challenge.email);
-        assert.equal(messages.has(existing.id), false);
-        await assert.rejects(
-          confirmRegistration({ id: existing.id, code: '000000' }),
-          errorCode('code_incorrect')
-        );
+        expect(Object.keys(existing)).toStrictEqual(Object.keys(challenge));
+        expect(existing.email).toBe(challenge.email);
+        expect(messages.has(existing.id)).toBe(false);
+        await expect(
+          confirmRegistration({ id: existing.id, code: '000000' })
+        ).rejects.toSatisfy(errorCode('code_incorrect'));
         clock += 61_000;
         const resent = await resendRegistrationCode(existing.id);
-        assert.equal(resent.email, existing.email);
-        assert.equal(messages.has(resent.id), false);
+        expect(resent.email).toBe(existing.email);
+        expect(messages.has(resent.id)).toBe(false);
       }
     );
 
-    await t.test(
+    await step(
       'delivery enforces cooldown and hourly limits without replacing a valid code',
       async () => {
         let challenge = await register(input('limited@example.test'));
-        await assert.rejects(
-          resendRegistrationCode(challenge.id),
+        await expect(resendRegistrationCode(challenge.id)).rejects.toSatisfy(
           errorCode('rate_limited')
         );
         for (let attempt = 0; attempt < 4; attempt++) {
@@ -241,54 +221,48 @@ test(
           challenge = await resendRegistrationCode(challenge.id);
         }
         clock += 61_000;
-        await assert.rejects(
-          resendRegistrationCode(challenge.id),
+        await expect(resendRegistrationCode(challenge.id)).rejects.toSatisfy(
           errorCode('rate_limited')
         );
-        assert.equal(
-          (await confirmRegistration(codeInput(challenge.id))).status,
-          'registered'
-        );
+        expect(
+          (await confirmRegistration(codeInput(challenge.id))).status
+        ).toBe('registered');
       }
     );
 
-    await t.test(
+    await step(
       'password sign-in limits attempts before running further password checks',
       async () => {
         for (let attempt = 0; attempt < 15; attempt++) {
-          await assert.rejects(
-            login({ email: 'absent@example.test', password: 'incorrect' }),
-            errorCode('invalid_credentials')
-          );
+          await expect(
+            login({ email: 'absent@example.test', password: 'incorrect' })
+          ).rejects.toSatisfy(errorCode('invalid_credentials'));
         }
-        await assert.rejects(
-          login({ email: 'absent@example.test', password: 'incorrect' }),
-          errorCode('rate_limited')
-        );
+        await expect(
+          login({ email: 'absent@example.test', password: 'incorrect' })
+        ).rejects.toSatisfy(errorCode('rate_limited'));
       }
     );
 
-    await t.test('the sign-in throttle isolates trusted sources', async () => {
+    await step('the sign-in throttle isolates trusted sources', async () => {
       const account = input('pending@example.test');
       const invalid = { email: account.email, password: 'incorrect' };
       for (let attempt = 0; attempt < 15; attempt++) {
-        await assert.rejects(
-          login(invalid, 'source-a'),
+        await expect(login(invalid, 'source-a')).rejects.toSatisfy(
           errorCode('invalid_credentials')
         );
       }
-      await assert.rejects(
-        login(invalid, 'source-a'),
+      await expect(login(invalid, 'source-a')).rejects.toSatisfy(
         errorCode('rate_limited')
       );
       const signedIn = await login(
         { email: account.email, password: account.password },
         'source-b'
       );
-      assert.equal(signedIn.user.email, account.email);
+      expect(signedIn.user.email).toBe(account.email);
     });
 
-    await t.test(
+    await step(
       'wrong guesses persist, lock after five attempts, and resend invalidates the prior challenge',
       async () => {
         const challenge = await register(input('attempts@example.test'));
@@ -299,39 +273,38 @@ test(
             confirmRegistration({ id: challenge.id, code: wrongCode })
           )
         );
-        assert.deepEqual(
+        expect(
           guesses
             .map((guess) => {
-              assert.equal(guess.status, 'rejected');
+              assert.ok(guess.status === 'rejected');
               assert.ok(guess.reason instanceof AuthError);
               return guess.reason.code;
             })
-            .sort(),
-          ['code_attempts_exhausted', ...Array(4).fill('code_incorrect')]
-        );
+            .sort()
+        ).toStrictEqual([
+          'code_attempts_exhausted',
+          ...Array(4).fill('code_incorrect'),
+        ]);
         const stored = await db.$client.query(
           'SELECT attempts FROM auth_email_challenges WHERE id=$1',
           [challenge.id]
         );
-        assert.equal(stored.rows[0].attempts, 5);
-        await assert.rejects(
-          confirmRegistration(codeInput(challenge.id)),
-          errorCode('code_attempts_exhausted')
-        );
+        expect(stored.rows[0].attempts).toBe(5);
+        await expect(
+          confirmRegistration(codeInput(challenge.id))
+        ).rejects.toSatisfy(errorCode('code_attempts_exhausted'));
         clock += 61_000;
         const fresh = await resendRegistrationCode(challenge.id);
-        await assert.rejects(
-          confirmRegistration(codeInput(challenge.id)),
-          errorCode('invalid_code')
-        );
-        assert.equal(
-          (await confirmRegistration(codeInput(fresh.id))).status,
+        await expect(
+          confirmRegistration(codeInput(challenge.id))
+        ).rejects.toSatisfy(errorCode('invalid_code'));
+        expect((await confirmRegistration(codeInput(fresh.id))).status).toBe(
           'registered'
         );
       }
     );
 
-    await t.test(
+    await step(
       'concurrent confirmation creates exactly one account',
       async () => {
         const challenge = await register(input('concurrent@example.test'));
@@ -339,22 +312,20 @@ test(
           confirmRegistration(codeInput(challenge.id)),
           confirmRegistration(codeInput(challenge.id)),
         ]);
-        assert.equal(
-          results.filter((result) => result.status === 'fulfilled').length,
-          1
-        );
-        assert.equal(
+        expect(
+          results.filter((result) => result.status === 'fulfilled').length
+        ).toBe(1);
+        expect(
           (
             await db.$client.query('SELECT id FROM users WHERE email=$1', [
               challenge.email,
             ])
-          ).rowCount,
-          1
-        );
+          ).rowCount
+        ).toBe(1);
       }
     );
 
-    await t.test(
+    await step(
       'expired codes and changed consent cannot create an account',
       async () => {
         const challenge = await register(input('expired@example.test'));
@@ -362,110 +333,92 @@ test(
           "UPDATE auth_email_challenges SET expires_at=now()-interval '1 minute' WHERE id=$1",
           [challenge.id]
         );
-        await assert.rejects(
-          confirmRegistration(codeInput(challenge.id)),
-          errorCode('code_expired')
-        );
+        await expect(
+          confirmRegistration(codeInput(challenge.id))
+        ).rejects.toSatisfy(errorCode('code_expired'));
         const stale = await register(input('consent@example.test'));
         const published = await db.$client.query(
           "INSERT INTO consent_documents(text,published_at) VALUES ('Consent v2',now()+interval '1 second') RETURNING id"
         );
         consentVersionId = published.rows[0].id;
-        await assert.rejects(
-          confirmRegistration(codeInput(stale.id)),
-          errorCode('consent_changed')
+        await expect(
+          confirmRegistration(codeInput(stale.id))
+        ).rejects.toSatisfy(errorCode('consent_changed'));
+        expect(await userRepository.findByEmail(stale.email)).toBe(undefined);
+      }
+    );
+
+    await step('a code is committed before the SMTP send starts', async () => {
+      let checked = false;
+      checkPersistedCode = async (id) => {
+        const { rows } = await db.$client.query(
+          'SELECT code_hash FROM auth_email_challenges WHERE id = $1 AND replaced_by IS NULL',
+          [id]
         );
-        assert.equal(await userRepository.findByEmail(stale.email), undefined);
-      }
-    );
+        expect(rows[0]?.code_hash ?? '').toMatch(/^[a-f0-9]{64}$/);
+        checked = true;
+      };
+      await register(input('persisted-before-email@example.test'));
+      expect(checked).toBe(true);
+    });
 
-    await t.test(
-      'a code is committed before the SMTP send starts',
-      async (child) => {
-        let checked = false;
-        checkPersistedCode = async (id) => {
-          const { rows } = await db.$client.query(
-            'SELECT code_hash FROM auth_email_challenges WHERE id = $1 AND replaced_by IS NULL',
-            [id]
-          );
-          assert.match(rows[0]?.code_hash ?? '', /^[a-f0-9]{64}$/);
-          checked = true;
-        };
-        child.after(() => {
-          checkPersistedCode = undefined;
-        });
-        await register(input('persisted-before-email@example.test'));
-        assert.equal(checked, true);
-      }
-    );
-
-    await t.test(
+    await step(
       'delivery failure leaves no account and can be retried',
-      async (child) => {
+      async () => {
         mailUnavailable = true;
-        child.after(() => {
-          mailUnavailable = false;
-        });
-        await assert.rejects(
-          register(input('delivery@example.test')),
-          errorCode('email_unavailable')
-        );
-        assert.equal(
-          await userRepository.findByEmail('delivery@example.test'),
+        await expect(
+          register(input('delivery@example.test'))
+        ).rejects.toSatisfy(errorCode('email_unavailable'));
+        expect(await userRepository.findByEmail('delivery@example.test')).toBe(
           undefined
         );
       }
     );
-    await t.test(
+    await step(
       'failed resend keeps the previously delivered registration code usable',
-      async (child) => {
+      async () => {
         const challenge = await register(input('resend-failure@example.test'));
         clock += 61_000;
         mailUnavailable = true;
-        child.after(() => {
-          mailUnavailable = false;
-        });
-        await assert.rejects(
-          resendRegistrationCode(challenge.id),
+        await expect(resendRegistrationCode(challenge.id)).rejects.toSatisfy(
           errorCode('email_unavailable')
         );
-        assert.equal(
-          (await confirmRegistration(codeInput(challenge.id))).status,
-          'registered'
-        );
+        expect(
+          (await confirmRegistration(codeInput(challenge.id))).status
+        ).toBe('registered');
       }
     );
 
-    await t.test(
+    await step(
       'a registration can be completed after delivery recovers',
       async () => {
         const challenge = await register(input('delivery@example.test'));
-        assert.equal(
-          (await confirmRegistration(codeInput(challenge.id))).status,
-          'registered'
-        );
+        expect(
+          (await confirmRegistration(codeInput(challenge.id))).status
+        ).toBe('registered');
       }
     );
 
-    await t.test(
+    await step(
       'unknown recovery email has the same code errors without sending mail',
       async () => {
-        const count = send.mock.callCount();
+        const count = send.mock.calls.length;
         const result = await requestPasswordReset({
           email: 'missing@example.test',
         });
-        assert.equal(result.email, 'missing@example.test');
-        assert.equal(typeof result.id, 'string');
-        assert.equal(send.mock.callCount(), count);
+        expect(result.email).toBe('missing@example.test');
+        expect(typeof result.id).toBe('string');
+        expect(send).toHaveBeenCalledTimes(count);
         assert.ok(counters.size > 0);
-        assert.equal(counters.has('auth:email-limit:global-hour'), false);
+        expect(counters.has('auth:email-limit:global-hour')).toBe(false);
         for (let i = 1; i <= 5; i++) {
-          await assert.rejects(
+          await expect(
             resetPassword({
               id: result.id,
               code: '000000',
               password: 'replacement-password',
-            }),
+            })
+          ).rejects.toSatisfy(
             errorCode(i === 5 ? 'code_attempts_exhausted' : 'code_incorrect')
           );
         }
@@ -473,18 +426,17 @@ test(
           "UPDATE auth_email_challenges SET expires_at=now()-interval '1 minute' WHERE id=$1",
           [result.id]
         );
-        await assert.rejects(
+        await expect(
           resetPassword({
             id: result.id,
             code: '000000',
             password: 'replacement-password',
-          }),
-          errorCode('code_expired')
-        );
+          })
+        ).rejects.toSatisfy(errorCode('code_expired'));
       }
     );
 
-    await t.test(
+    await step(
       'password recovery is single-use and revokes previous sessions',
       async () => {
         const old = await login({
@@ -495,10 +447,9 @@ test(
         const challenge = await requestPasswordReset({
           email: 'pending@example.test',
         });
-        await assert.rejects(
-          confirmRegistration(codeInput(challenge.id)),
-          errorCode('invalid_code')
-        );
+        await expect(
+          confirmRegistration(codeInput(challenge.id))
+        ).rejects.toSatisfy(errorCode('invalid_code'));
         const reset = {
           ...codeInput(challenge.id),
           password: 'replacement-password',
@@ -507,25 +458,25 @@ test(
           resetPassword(reset),
           resetPassword(reset),
         ]);
-        assert.equal(
-          results.filter((result) => result.status === 'fulfilled').length,
-          1
-        );
-        assert.equal(await getCurrentUser(old.session.token), null);
-        await assert.rejects(
-          login({ email: challenge.email, password: 'initial-password' }),
-          errorCode('invalid_credentials')
-        );
+        expect(
+          results.filter((result) => result.status === 'fulfilled').length
+        ).toBe(1);
+        expect(await getCurrentUser(old.session.token)).toBe(null);
+        await expect(
+          login({ email: challenge.email, password: 'initial-password' })
+        ).rejects.toSatisfy(errorCode('invalid_credentials'));
         const current = await login({
           email: challenge.email,
           password: reset.password,
         });
         assert.ok(await getCurrentUser(current.session.token));
-        await assert.rejects(resetPassword(reset), errorCode('invalid_code'));
+        await expect(resetPassword(reset)).rejects.toSatisfy(
+          errorCode('invalid_code')
+        );
       }
     );
 
-    await t.test(
+    await step(
       'changing the account email invalidates recovery codes issued to the old address',
       async () => {
         const email = 'recovery-email-change@example.test';
@@ -535,57 +486,59 @@ test(
         await userRepository.update(user!.id, {
           email: 'new-address@example.test',
         });
-        await assert.rejects(
+        await expect(
           resetPassword({
             ...codeInput(challenge.id),
             password: 'stale-reset-password',
-          }),
-          errorCode('invalid_code')
-        );
+          })
+        ).rejects.toSatisfy(errorCode('invalid_code'));
       }
     );
 
-    await t.test(
+    await step(
       'a session store failure after confirmation still reports the created account',
-      async (child) => {
+      async () => {
         const challenge = await register(input('no-session@example.test'));
-        child.mock.method(fakeRedis, 'set', async () => {
-          throw new Error('Redis offline');
-        });
-        assert.equal(
-          (await confirmRegistration(codeInput(challenge.id))).status,
-          'registered_without_session'
-        );
+        using cacheWrite = vi
+          .spyOn(fakeRedis, 'set')
+          .mockImplementation(async () => {
+            throw new Error('Redis offline');
+          });
+        expect(
+          (await confirmRegistration(codeInput(challenge.id))).status
+        ).toBe('registered_without_session');
+        expect(cacheWrite).toHaveBeenCalled();
         assert.ok(await userRepository.findByEmail(challenge.email));
       }
     );
 
-    await t.test(
+    await step(
       'profile updates only personal names and rejects unauthenticated or privileged input',
       async () => {
         const token = await account('profile@example.test');
         const data = { name: ' Анна ', surname: ' Иванова ', patronymic: '' };
-        await assert.rejects(
-          updateProfile(undefined, data),
+        await expect(updateProfile(undefined, data)).rejects.toSatisfy(
           errorCode('unauthenticated')
         );
-        await assert.rejects(updateProfile(token, { ...data, roleId: 2 }));
-        await assert.rejects(
+        await expect(
+          updateProfile(token, { ...data, roleId: 2 })
+        ).rejects.toThrow();
+        await expect(
           updateProfile(token, { ...data, email: 'bypass@example.test' })
-        );
-        await assert.rejects(
+        ).rejects.toThrow();
+        await expect(
           updateProfile(token, { ...data, name: 'x'.repeat(26) })
-        );
+        ).rejects.toThrow();
         await updateProfile(token, data);
         const user = await getCurrentUser(token);
-        assert.equal(user?.name, 'Анна');
-        assert.equal(user?.surname, 'Иванова');
-        assert.equal(user?.patronymic, null);
-        assert.equal(user?.email, 'profile@example.test');
+        expect(user?.name).toBe('Анна');
+        expect(user?.surname).toBe('Иванова');
+        expect(user?.patronymic).toBe(null);
+        expect(user?.email).toBe('profile@example.test');
       }
     );
 
-    await t.test(
+    await step(
       'phone changes wait for email confirmation, renew the current session and revoke previous sessions',
       async () => {
         const token = await account('phone-change@example.test');
@@ -593,20 +546,18 @@ test(
           field: 'phone',
           value: '+7 (999) 222-33-44',
         });
-        assert.equal(change.email, 'phone-change@example.test');
-        assert.equal((await getCurrentUser(token))?.phone, input('').phone);
+        expect(change.email).toBe('phone-change@example.test');
+        expect((await getCurrentUser(token))?.phone).toBe(input('').phone);
         const result = await confirmAccountChange(token, codeInput(change.id));
-        assert.equal(result.status, 'updated');
+        expect(result.status).toBe('updated');
         if (result.status !== 'updated') throw new Error('Missing session');
-        assert.equal(await getCurrentUser(token), null);
-        assert.equal(
-          (await getCurrentUser(result.session.token))?.phone,
+        expect(await getCurrentUser(token)).toBe(null);
+        expect((await getCurrentUser(result.session.token))?.phone).toBe(
           '+7 (999) 222-33-44'
         );
-        await assert.rejects(
-          confirmAccountChange(result.session.token, codeInput(change.id)),
-          errorCode('invalid_code')
-        );
+        await expect(
+          confirmAccountChange(result.session.token, codeInput(change.id))
+        ).rejects.toSatisfy(errorCode('invalid_code'));
         counters.clear();
         const restore = await requestAccountChange(result.session.token, {
           field: 'phone',
@@ -616,18 +567,17 @@ test(
           result.session.token,
           codeInput(restore.id)
         );
-        assert.equal(restored.status, 'updated');
+        expect(restored.status).toBe('updated');
         if (restored.status !== 'updated') throw new Error('Missing session');
-        assert.equal(
-          (await getCurrentUser(restored.session.token))?.phone,
+        expect((await getCurrentUser(restored.session.token))?.phone).toBe(
           input('').phone
         );
-        assert.equal(await getCurrentUser(result.session.token), null);
-        assert.equal(await getCurrentUser(token), null);
+        expect(await getCurrentUser(result.session.token)).toBe(null);
+        expect(await getCurrentUser(token)).toBe(null);
       }
     );
 
-    await t.test(
+    await step(
       'account challenges are bound to their owner and cannot confirm password recovery',
       async () => {
         const token = await account('owner@example.test');
@@ -636,29 +586,25 @@ test(
           field: 'phone',
           value: '+79993334455',
         });
-        await assert.rejects(
-          confirmAccountChange(other, codeInput(change.id)),
+        await expect(
+          confirmAccountChange(other, codeInput(change.id))
+        ).rejects.toSatisfy(errorCode('invalid_code'));
+        await expect(resendAccountChange(other, change.id)).rejects.toSatisfy(
           errorCode('invalid_code')
         );
-        await assert.rejects(
-          resendAccountChange(other, change.id),
-          errorCode('invalid_code')
-        );
-        await assert.rejects(
+        await expect(
           resetPassword({
             ...codeInput(change.id),
             password: 'unauthorized-password',
-          }),
-          errorCode('invalid_code')
-        );
-        assert.equal(
-          (await confirmAccountChange(token, codeInput(change.id))).status,
-          'updated'
-        );
+          })
+        ).rejects.toSatisfy(errorCode('invalid_code'));
+        expect(
+          (await confirmAccountChange(token, codeInput(change.id))).status
+        ).toBe('updated');
       }
     );
 
-    await t.test(
+    await step(
       'password changes store only a hash before confirmation and invalidate old passwords and recovery codes',
       async () => {
         const token = await account('change-password@example.test');
@@ -674,30 +620,27 @@ test(
           'SELECT payload FROM auth_email_challenges WHERE id=$1',
           [change.id]
         );
-        assert.equal(stored.rows[0].payload.change.value, undefined);
-        assert.match(
-          stored.rows[0].payload.change.passwordHash,
+        expect(stored.rows[0].payload.change.value).toBe(undefined);
+        expect(stored.rows[0].payload.change.passwordHash).toMatch(
           /^\$argon2id\$/
         );
         await login({ email: change.email, password: 'initial-password' });
         const result = await confirmAccountChange(token, codeInput(change.id));
-        assert.equal(result.status, 'updated');
-        await assert.rejects(
-          login({ email: change.email, password: 'initial-password' }),
-          errorCode('invalid_credentials')
-        );
+        expect(result.status).toBe('updated');
+        await expect(
+          login({ email: change.email, password: 'initial-password' })
+        ).rejects.toSatisfy(errorCode('invalid_credentials'));
         await login({
           email: change.email,
           password: 'new-confirmed-password',
         });
-        await assert.rejects(
-          resetPassword({ ...codeInput(reset.id), password: 'stale-password' }),
-          errorCode('invalid_code')
-        );
+        await expect(
+          resetPassword({ ...codeInput(reset.id), password: 'stale-password' })
+        ).rejects.toSatisfy(errorCode('invalid_code'));
       }
     );
 
-    await t.test(
+    await step(
       'email changes require the old and new addresses, keep the account unchanged between steps and remain single-use',
       async () => {
         const token = await account('old-email@example.test');
@@ -705,49 +648,45 @@ test(
           field: 'email',
           value: ' NEW-EMAIL@EXAMPLE.test ',
         });
-        assert.equal(change.email, 'old-email@example.test');
+        expect(change.email).toBe('old-email@example.test');
         const next = await confirmAccountChange(token, codeInput(change.id));
-        assert.equal(next.status, 'new_email');
+        expect(next.status).toBe('new_email');
         if (next.status !== 'new_email')
           throw new Error('Missing new email challenge');
-        assert.equal(next.email, 'new-email@example.test');
-        assert.equal(
-          (await getCurrentUser(token))?.email,
+        expect(next.email).toBe('new-email@example.test');
+        expect((await getCurrentUser(token))?.email).toBe(
           'old-email@example.test'
         );
-        await assert.rejects(
-          confirmAccountChange(token, codeInput(change.id)),
-          errorCode('invalid_code')
-        );
+        await expect(
+          confirmAccountChange(token, codeInput(change.id))
+        ).rejects.toSatisfy(errorCode('invalid_code'));
         clock += 61_000;
         const resent = await resendAccountChange(token, next.id);
-        assert.equal(resent.email, next.email);
-        await assert.rejects(
-          confirmAccountChange(token, codeInput(next.id)),
-          errorCode('invalid_code')
-        );
+        expect(resent.email).toBe(next.email);
+        await expect(
+          confirmAccountChange(token, codeInput(next.id))
+        ).rejects.toSatisfy(errorCode('invalid_code'));
         const result = await confirmAccountChange(token, codeInput(resent.id));
-        assert.equal(result.status, 'updated');
+        expect(result.status).toBe('updated');
         if (result.status !== 'updated') throw new Error('Missing session');
-        assert.equal(await getCurrentUser(token), null);
+        expect(await getCurrentUser(token)).toBe(null);
         const current = await getCurrentUser(result.session.token);
-        assert.equal(current?.email, 'new-email@example.test');
+        expect(current?.email).toBe('new-email@example.test');
         assert.ok(current?.emailVerifiedAt);
         await login({ email: next.email, password: 'initial-password' });
       }
     );
 
-    await t.test(
+    await step(
       'concurrent changes cannot overwrite an already confirmed change or claim an occupied email',
       async () => {
         const token = await account('concurrent-change@example.test');
-        await assert.rejects(
+        await expect(
           requestAccountChange(token, {
             field: 'email',
             value: 'profile@example.test',
-          }),
-          errorCode('email_taken')
-        );
+          })
+        ).rejects.toSatisfy(errorCode('email_taken'));
         const change = await requestAccountChange(token, {
           field: 'email',
           value: 'claim@example.test',
@@ -759,11 +698,10 @@ test(
           (await userRepository.findByEmail('profile@example.test'))!.id,
           { email: next.email }
         );
-        await assert.rejects(
-          confirmAccountChange(token, codeInput(next.id)),
-          errorCode('email_taken')
-        );
-        assert.equal((await getCurrentUser(token))?.email, change.email);
+        await expect(
+          confirmAccountChange(token, codeInput(next.id))
+        ).rejects.toSatisfy(errorCode('email_taken'));
+        expect((await getCurrentUser(token))?.email).toBe(change.email);
         clock += 61_000;
         const phone = await requestAccountChange(token, {
           field: 'phone',
@@ -773,11 +711,11 @@ test(
           confirmAccountChange(token, codeInput(phone.id)),
           confirmAccountChange(token, codeInput(phone.id)),
         ]);
-        assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+        expect(results.filter((r) => r.status === 'fulfilled').length).toBe(1);
       }
     );
 
-    await t.test(
+    await step(
       'wrong, expired and replaced account codes cannot apply changes',
       async () => {
         const token = await account('invalid-change@example.test');
@@ -788,81 +726,76 @@ test(
         const wrong =
           messages.get(change.id) === '000000' ? '111111' : '000000';
         for (let i = 0; i < 5; i++)
-          await assert.rejects(
-            confirmAccountChange(token, { id: change.id, code: wrong }),
+          await expect(
+            confirmAccountChange(token, { id: change.id, code: wrong })
+          ).rejects.toSatisfy(
             errorCode(i === 4 ? 'code_attempts_exhausted' : 'code_incorrect')
           );
-        await assert.rejects(
-          confirmAccountChange(token, codeInput(change.id)),
-          errorCode('code_attempts_exhausted')
-        );
+        await expect(
+          confirmAccountChange(token, codeInput(change.id))
+        ).rejects.toSatisfy(errorCode('code_attempts_exhausted'));
         clock += 61_000;
         const resent = await resendAccountChange(token, change.id);
-        await assert.rejects(
-          confirmAccountChange(token, codeInput(change.id)),
-          errorCode('invalid_code')
-        );
+        await expect(
+          confirmAccountChange(token, codeInput(change.id))
+        ).rejects.toSatisfy(errorCode('invalid_code'));
         await db.$client.query(
           "UPDATE auth_email_challenges SET expires_at=now()-interval '1 minute' WHERE id=$1",
           [resent.id]
         );
-        await assert.rejects(
-          confirmAccountChange(token, codeInput(resent.id)),
-          errorCode('code_expired')
-        );
-        assert.equal((await getCurrentUser(token))?.phone, input('').phone);
+        await expect(
+          confirmAccountChange(token, codeInput(resent.id))
+        ).rejects.toSatisfy(errorCode('code_expired'));
+        expect((await getCurrentUser(token))?.phone).toBe(input('').phone);
       }
     );
 
-    await t.test(
+    await step(
       'failed delivery to a new email preserves the first confirmation step for retry',
-      async (child) => {
+      async () => {
         const token = await account('email-retry@example.test');
         const change = await requestAccountChange(token, {
           field: 'email',
           value: 'retry-target@example.test',
         });
         mailUnavailable = true;
-        child.after(() => {
-          mailUnavailable = false;
-        });
-        await assert.rejects(
-          confirmAccountChange(token, codeInput(change.id)),
-          errorCode('email_unavailable')
-        );
-        assert.equal((await getCurrentUser(token))?.email, change.email);
+        await expect(
+          confirmAccountChange(token, codeInput(change.id))
+        ).rejects.toSatisfy(errorCode('email_unavailable'));
+        expect((await getCurrentUser(token))?.email).toBe(change.email);
         const rows = await db.$client.query(
           'SELECT id FROM auth_email_challenges WHERE id=$1',
           [change.id]
         );
-        assert.equal(rows.rowCount, 1);
+        expect(rows.rowCount).toBe(1);
         clock += 61_000;
         mailUnavailable = false;
         const next = await confirmAccountChange(token, codeInput(change.id));
-        assert.equal(next.status, 'new_email');
+        expect(next.status).toBe('new_email');
       }
     );
 
-    await t.test(
+    await step(
       'committed account changes report success requiring sign-in when Redis session renewal fails',
-      async (child) => {
+      async () => {
         const token = await account('account-redis@example.test');
         const change = await requestAccountChange(token, {
           field: 'phone',
           value: '+79994445566',
         });
-        child.mock.method(fakeRedis, 'set', async () => {
-          throw new Error('Redis offline');
-        });
-        assert.equal(
-          (await confirmAccountChange(token, codeInput(change.id))).status,
-          'reauthenticate'
-        );
-        assert.equal(
-          (await userRepository.findByEmail(change.email))?.phone,
+        using cacheWrite = vi
+          .spyOn(fakeRedis, 'set')
+          .mockImplementation(async () => {
+            throw new Error('Redis offline');
+          });
+        expect(
+          (await confirmAccountChange(token, codeInput(change.id))).status
+        ).toBe('reauthenticate');
+        expect(cacheWrite).toHaveBeenCalled();
+        expect((await userRepository.findByEmail(change.email))?.phone).toBe(
           '+79994445566'
         );
-        assert.equal(await getCurrentUser(token), null);
+        expect(await getCurrentUser(token)).toBe(null);
       }
     );
   }

@@ -1,6 +1,5 @@
-import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { test } from 'node:test';
+import { assert, expect, test } from 'vitest';
 import sharp from 'sharp';
 import { avatarMaxBytes, ImageUploadError } from '@/shared/domain/media/image';
 import { readImageForm } from '@/shared/presentation/media/upload-request';
@@ -27,10 +26,10 @@ test('resizes and rotates a photo, writes WebP and strips its metadata', async (
   const product = await encodeImage(file(jpeg, 'image/jpeg'), 'product');
   const small = await sharp(avatar).metadata();
   const large = await sharp(product).metadata();
-  assert.equal(small.format, 'webp');
-  assert.deepEqual([small.width, small.height], [256, 512]);
-  assert.deepEqual([large.width, large.height], [900, 1800]);
-  assert.equal(small.exif, undefined);
+  expect(small.format).toBe('webp');
+  expect([small.width, small.height]).toStrictEqual([256, 512]);
+  expect([large.width, large.height]).toStrictEqual([900, 1800]);
+  expect(small.exif).toBe(undefined);
 });
 
 test('small transparent images keep their dimensions and alpha', async () => {
@@ -42,8 +41,8 @@ test('small transparent images keep their dimensions and alpha', async () => {
   const webp = await encodeImage(file(png, 'image/png'), 'avatar');
   const fromWebp = await encodeImage(file(webp, 'image/webp'), 'avatar');
   const metadata = await sharp(fromWebp).metadata();
-  assert.deepEqual([metadata.width, metadata.height], [16, 8]);
-  assert.equal(metadata.hasAlpha, true);
+  expect([metadata.width, metadata.height]).toStrictEqual([16, 8]);
+  expect(metadata.hasAlpha).toBe(true);
 });
 
 test('large WebP outputs receive additional compression', async () => {
@@ -66,18 +65,15 @@ test('rejects disguised, corrupt, animated and oversized photos', async () => {
   })
     .png()
     .toBuffer();
-  await assert.rejects(
-    encodeImage(file(png, 'image/jpeg'), 'avatar'),
-    uploadStatus(415)
-  );
-  await assert.rejects(
-    encodeImage(file(png.subarray(0, 12), 'image/png'), 'avatar'),
-    uploadStatus(400)
-  );
-  await assert.rejects(
-    encodeImage(file(Buffer.alloc(avatarMaxBytes + 1), 'image/png'), 'avatar'),
-    uploadStatus(413)
-  );
+  await expect(
+    encodeImage(file(png, 'image/jpeg'), 'avatar')
+  ).rejects.toSatisfy(uploadStatus(415));
+  await expect(
+    encodeImage(file(png.subarray(0, 12), 'image/png'), 'avatar')
+  ).rejects.toSatisfy(uploadStatus(400));
+  await expect(
+    encodeImage(file(Buffer.alloc(avatarMaxBytes + 1), 'image/png'), 'avatar')
+  ).rejects.toSatisfy(uploadStatus(413));
 
   // Two distinct stacked frames are encoded as an animated WebP.
   const frames = Buffer.concat([Buffer.alloc(12, 255), Buffer.alloc(12, 0)]);
@@ -87,20 +83,18 @@ test('rejects disguised, corrupt, animated and oversized photos', async () => {
     .webp()
     .toBuffer();
   assert.ok((await sharp(animatedWebp).metadata()).pages! > 1);
-  await assert.rejects(
-    encodeImage(file(animatedWebp, 'image/webp'), 'avatar'),
-    uploadStatus(415)
-  );
+  await expect(
+    encodeImage(file(animatedWebp, 'image/webp'), 'avatar')
+  ).rejects.toSatisfy(uploadStatus(415));
 
   const large = await sharp({
     create: { width: 8000, height: 5100, channels: 3, background: '#000' },
   })
     .png()
     .toBuffer();
-  await assert.rejects(
-    encodeImage(file(large, 'image/png'), 'avatar'),
-    uploadStatus(413)
-  );
+  await expect(
+    encodeImage(file(large, 'image/png'), 'avatar')
+  ).rejects.toSatisfy(uploadStatus(413));
 });
 
 test('multipart uploads without Content-Length are bounded during the read', async () => {
@@ -110,9 +104,8 @@ test('multipart uploads without Content-Length are bounded during the read', asy
     method: 'PUT',
     body: form,
   });
-  assert.equal(request.headers.get('content-length'), null);
-  await assert.rejects(
-    readImageForm(request, avatarMaxBytes),
+  expect(request.headers.get('content-length')).toBe(null);
+  await expect(readImageForm(request, avatarMaxBytes)).rejects.toSatisfy(
     uploadStatus(413)
   );
 });

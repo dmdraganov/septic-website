@@ -1,17 +1,15 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { assert, expect, test } from 'vitest';
 import { consentSchema } from './consent-schema';
 
 test('forms require explicit consent and share the same validation message', () => {
-  assert.equal(consentSchema.safeParse(true).success, true);
+  expect(consentSchema.safeParse(true).success).toBe(true);
   const result = consentSchema.safeParse(false);
   if (result.success) assert.fail('Expected a consent error');
-  assert.equal(
-    result.error.issues[0].message,
+  expect(result.error.issues[0].message).toBe(
     'Дайте согласие на обработку персональных данных'
   );
 
   for (const value of [undefined, null, 'true', 1]) {
-    assert.equal(consentSchema.safeParse(value).success, false);
+    expect(consentSchema.safeParse(value).success).toBe(false);
   }
 });

@@ -1,63 +1,59 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import nodemailer, { type SendMailOptions } from 'nodemailer';
+import { beforeEach, expect, test, vi } from 'vitest';
+import type { SendMailOptions } from 'nodemailer';
 import { sendAuthEmail } from './auth-email';
 
-test('sends all authentication emails as HTML and plain text', async (t) => {
-  const smtp = {
-    SMTP_HOST: 'smtp.example.test',
-    SMTP_PORT: '587',
-    SMTP_FROM_EMAIL: 'test@example.test',
-    SMTP_USER: '',
-    SMTP_PASSWORD: '',
-  };
-  for (const [key, value] of Object.entries(smtp)) {
-    const previous = process.env[key];
-    process.env[key] = value;
-    t.after(() => {
-      if (previous === undefined) delete process.env[key];
-      else process.env[key] = previous;
-    });
-  }
-  const sendMail = t.mock.fn(async ({ to }: SendMailOptions) => {
-    assert.deepEqual(to, { name: '', address: 'customer@example.test' });
-    return { accepted: ['customer@example.test'] };
-  });
-  t.mock.method(nodemailer, 'createTransport', () => ({ sendMail }));
+const address = 'customer@example.test';
+const sendMail = vi.hoisted(() =>
+  vi.fn<(mail: SendMailOptions) => Promise<{ accepted: string[] }>>()
+);
+vi.mock('nodemailer', () => ({
+  default: { createTransport: () => ({ sendMail }) },
+}));
 
-  const cases = [
-    ['registration', 'Подтвердите почту'],
-    ['password_reset', 'Восстановление пароля'],
-    ['account_change', 'Подтвердите изменение данных аккаунта'],
-  ] as const;
+beforeEach(() => {
+  vi.stubEnv('SMTP_HOST', 'smtp.example.test');
+  vi.stubEnv('SMTP_PORT', '587');
+  vi.stubEnv('SMTP_FROM_EMAIL', 'test@example.test');
+  vi.stubEnv('SMTP_USER', '');
+  vi.stubEnv('SMTP_PASSWORD', '');
+  sendMail.mockReset().mockResolvedValue({ accepted: [address] });
+});
 
-  for (const [purpose, title] of cases) {
-    await sendAuthEmail('customer@example.test', '012345', purpose, purpose);
-    const [mail] = sendMail.mock.calls.at(-1)!.arguments;
-    assert.equal(mail.subject, `${title} — Септима`);
-    assert.equal(mail.messageId, `<auth-${purpose}@example.test>`);
-    assert.match(String(mail.text), /Ваш код: 012345/);
-    assert.match(String(mail.html), />012345<\/p>/);
-    assert.ok(String(mail.html).includes(`>${title}</h1>`));
+test.each([
+  ['registration', 'Подтвердите почту'],
+  ['password_reset', 'Восстановление пароля'],
+  ['account_change', 'Подтвердите изменение данных аккаунта'],
+] as const)(
+  'sends the %s code as HTML and plain text',
+  async (purpose, title) => {
+    await sendAuthEmail(address, '012345', purpose, purpose);
+    expect(sendMail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ to: { name: '', address } })
+    );
+    const [mail] = sendMail.mock.calls[0];
+    expect(mail.subject).toBe(`${title} — Новый горизонт`);
+    expect(mail.messageId).toBe(`<auth-${purpose}@example.test>`);
+    expect(String(mail.text)).toMatch(/Ваш код: 012345/);
+    expect(String(mail.html)).toMatch(/>012345<\/p>/);
+    expect(String(mail.html)).toContain(`>${title}</h1>`);
 
     for (const part of [mail.text, mail.html]) {
-      assert.match(String(part), /Код действует 10 минут/);
-      assert.match(String(part), /Если вы не запрашивали код/);
+      expect(String(part)).toMatch(/Код действует 10 минут/);
+      expect(String(part)).toMatch(/Если вы не запрашивали код/);
     }
-    assert.doesNotMatch(String(mail.html), /href=/);
+    expect(String(mail.html)).not.toMatch(/href=/);
   }
+);
 
-  assert.equal(sendMail.mock.callCount(), cases.length);
-  await sendAuthEmail(
-    'customer@example.test',
-    null,
-    'registration',
-    'existing'
+test('notifies an existing account without sending a code', async () => {
+  await sendAuthEmail(address, null, 'registration', 'existing');
+  expect(sendMail).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ to: { name: '', address } })
   );
-  const [notice] = sendMail.mock.calls.at(-1)!.arguments;
-  assert.equal(notice.subject, 'У вас уже есть аккаунт — Септима');
+  const [notice] = sendMail.mock.calls[0];
+  expect(notice.subject).toBe('У вас уже есть аккаунт — Новый горизонт');
   for (const part of [notice.text, notice.html]) {
-    assert.match(String(part), /восстановлением пароля/);
-    assert.doesNotMatch(String(part), /Ваш код/);
+    expect(String(part)).toMatch(/восстановлением пароля/);
+    expect(String(part)).not.toMatch(/Ваш код/);
   }
 });

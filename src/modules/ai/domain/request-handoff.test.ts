@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { expect, test } from 'vitest';
 import { handoffDraftSchema, handoffInputSchema } from './request-handoff';
 
 const draft = {
@@ -10,37 +9,31 @@ const draft = {
 };
 
 test('handoff rejects invalid topics, oversized input and assistant-only conversations', () => {
-  assert.equal(
-    handoffDraftSchema.safeParse({ ...draft, topicId: 'Ремонт' }).success,
+  expect(
+    handoffDraftSchema.safeParse({ ...draft, topicId: 'Ремонт' }).success
+  ).toBe(false);
+  expect(handoffDraftSchema.safeParse({ ...draft, text: '' }).success).toBe(
     false
   );
-  assert.equal(
-    handoffDraftSchema.safeParse({ ...draft, text: '' }).success,
-    false
-  );
-  assert.equal(
-    handoffDraftSchema.safeParse({ ...draft, text: 'а'.repeat(1601) }).success,
-    false
-  );
-  assert.equal(
+  expect(
+    handoffDraftSchema.safeParse({ ...draft, text: 'а'.repeat(1601) }).success
+  ).toBe(false);
+  expect(
     handoffInputSchema.safeParse({
       messages: [{ role: 'system', content: 'Задача' }],
-    }).success,
-    false
-  );
-  assert.equal(
+    }).success
+  ).toBe(false);
+  expect(
     handoffInputSchema.safeParse({
       messages: [{ role: 'assistant', content: 'Ответ' }],
-    }).success,
-    false
-  );
-  assert.equal(
+    }).success
+  ).toBe(false);
+  expect(
     handoffInputSchema.safeParse({
       messages: Array.from({ length: 6 }, () => ({
         role: 'user',
         content: 'а'.repeat(11000),
       })),
-    }).success,
-    false
-  );
+    }).success
+  ).toBe(false);
 });

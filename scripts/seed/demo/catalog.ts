@@ -1,4 +1,3 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { PRODUCT_DISCHARGE_TYPES } from '@/modules/products/domain/discharge-type';
 import { createProductSchema } from '@/modules/products/infra/models/product';
 import type { DbClient } from '@/shared/infra/db/db';
@@ -8,10 +7,7 @@ import {
   productsTable,
 } from '@/shared/infra/db/schema';
 import { PRODUCTS, PRODUCT_SLUGS } from '../data/products';
-import {
-  isOriginalProductSeedImage,
-  type WriteSeedImage,
-} from '../seed-images';
+import type { WriteSeedImage } from '../seed-images';
 
 const capacities = [4, 6, 7, 9, 10, 12, 14, 16, 18, 20, 24];
 const photoAlt = 'Корпус септика ТАНОС';
@@ -93,85 +89,11 @@ export async function seedPublicCatalog(
     });
   }
 
-  const previousCovers = await tx
-    .select({
-      id: productImagesTable.id,
-      path: productImagesTable.path,
-      usersMax: productsTable.usersMax,
-    })
-    .from(productImagesTable)
-    .innerJoin(
-      productsTable,
-      eq(productImagesTable.productId, productsTable.id)
-    )
-    .where(
-      and(
-        inArray(
-          productsTable.slug,
-          models.map(({ slug }) => slug)
-        ),
-        isNull(productsTable.deletedAt),
-        eq(productImagesTable.sortOrder, 0),
-        eq(productImagesTable.alt, photoAlt)
-      )
-    )
-    .for('update');
-  for (const { id, path, usersMax } of previousCovers) {
-    if (!(await isOriginalProductSeedImage(path))) continue;
-    await tx
-      .update(productImagesTable)
-      .set({ path: await writeImage('products', demoCover(usersMax)) })
-      .where(eq(productImagesTable.id, id));
-  }
-
   if (images.length) await tx.insert(productImagesTable).values(images);
   return inserted.length > 0;
 }
 
 export async function seedCatalogDrafts(tx: DbClient) {
-  const legacySummary = 'Демонстрационный черновик карточки';
-  const legacyProducts = await tx
-    .select({ id: productsTable.id })
-    .from(productsTable)
-    .where(
-      and(
-        sql`${productsTable.slug} ~ '^demo-catalog-(00[1-9]|0[12][0-9]|03[0-6])$'`,
-        eq(productsTable.summary, legacySummary),
-        eq(productsTable.officeRevision, 0),
-        isNull(productsTable.publishedAt),
-        isNull(productsTable.deletedAt)
-      )
-    )
-    .orderBy(productsTable.id)
-    .for('update');
-  const removedDrafts = legacyProducts.length
-    ? await tx
-        .delete(productDraftsTable)
-        .where(
-          and(
-            inArray(
-              productDraftsTable.productId,
-              legacyProducts.map(({ id }) => id)
-            ),
-            eq(productDraftsTable.version, 1),
-            sql`${productDraftsTable.data}->>'summary' = ${legacySummary}`,
-            sql`${productDraftsTable.images} = '[]'::jsonb`
-          )
-        )
-        .returning({ id: productDraftsTable.productId })
-    : [];
-  if (removedDrafts.length) {
-    await tx
-      .update(productsTable)
-      .set({ deletedAt: new Date(), officeRevision: 2 })
-      .where(
-        inArray(
-          productsTable.id,
-          removedDrafts.map(({ id }) => id)
-        )
-      );
-  }
-
   const drafts = [
     createProductSchema.parse({
       ...catalogTemplate(PRODUCT_SLUGS.tanos5),
@@ -218,5 +140,5 @@ export async function seedCatalogDrafts(tx: DbClient) {
       }))
     );
   }
-  return removedDrafts.length > 0 || products.length > 0;
+  return products.length > 0;
 }

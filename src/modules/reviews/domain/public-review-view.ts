@@ -16,7 +16,7 @@ export function publicReviewView(row: {
     id: row.id,
     author:
       (!row.publication || row.publication.author.showName ? row.name : null) ||
-      'Клиент «Септимы»',
+      'Клиент компании «Новый горизонт»',
     text: (row.isExample ? row.text?.replace(/^Демо · /u, '') : row.text) ?? '',
     avatar:
       !row.publication || row.publication.author.showPhoto ? row.avatar : '',

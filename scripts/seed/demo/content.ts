@@ -1,10 +1,8 @@
-import { eq } from 'drizzle-orm';
 import { LegalDocumentRepository } from '@/modules/legal-documents/infra/repositories/legal-document.repo';
 import { officeProduct } from '@/modules/products/application/management/office-catalog';
 import type { DbClient } from '@/shared/infra/db/db';
 import { officeAudit } from '@/shared/infra/db/office-operation';
-import { productDraftsTable, productsTable } from '@/shared/infra/db/schema';
-import { PRODUCT_SLUGS } from '../data/products';
+import { productDraftsTable } from '@/shared/infra/db/schema';
 
 const revisedTanos3Summary =
   'Компактная станция для дачи или небольшого дома на 1–3 человек';
@@ -34,30 +32,6 @@ export async function seedDemoProductDraft(
       to: data,
     });
   }
-}
-
-export async function refreshLegacyProductDraft(tx: DbClient) {
-  const [product] = await tx
-    .select({ id: productsTable.id })
-    .from(productsTable)
-    .where(eq(productsTable.slug, PRODUCT_SLUGS.tanos3))
-    .for('update');
-  if (!product) return;
-
-  const current = await officeProduct(product.id, tx);
-  if (
-    !current?.draft ||
-    current.product.deletedAt ||
-    current.version !== current.product.officeRevision + 1 ||
-    current.data.summary !== 'Демо · новая редакция карточки'
-  )
-    return;
-
-  const data = { ...current.data, summary: revisedTanos3Summary };
-  await tx
-    .update(productDraftsTable)
-    .set({ data, version: current.version + 1 })
-    .where(eq(productDraftsTable.productId, product.id));
 }
 
 export async function seedDemoDocuments(

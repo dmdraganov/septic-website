@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { expect, test } from 'vitest';
 import { compareMarkdown, readingChange } from './compare-markdown';
 
 test('reading mode separates the changed words from long common context without losing source text', () => {
@@ -9,14 +8,14 @@ test('reading mode separates the changed words from long common context without 
     prefix + 'год' + suffix,
     prefix + 'месяц' + suffix
   );
-  assert.deepEqual(readingChange(change.removed, change.added), {
+  expect(readingChange(change.removed, change.added)).toStrictEqual({
     prefix,
     suffix,
     removed: 'год',
     added: 'месяц',
   });
-  assert.equal(change.removed, prefix + 'год' + suffix);
-  assert.equal(change.added, prefix + 'месяц' + suffix);
+  expect(change.removed).toBe(prefix + 'год' + suffix);
+  expect(change.added).toBe(prefix + 'месяц' + suffix);
 });
 
 test('changed link targets and markdown formatting remain available for inspection', () => {
@@ -24,12 +23,12 @@ test('changed link targets and markdown formatting remain available for inspecti
   const replacement = '[Текст согласия](/consent?version=2)';
   const [change] = compareMarkdown(link, replacement);
   const reading = readingChange(change.removed, change.added);
-  assert.equal(reading.removed, link);
-  assert.equal(reading.added, replacement);
-  assert.equal(readingChange('## Срок', '## Период').added, '## Период');
-  assert.equal(readingChange(null, '**Важно**').removed, null);
-  assert.equal(readingChange('**Важно**', 'Важно').removed, '**Важно**');
-  assert.equal(readingChange('', ' ').removed, '');
+  expect(reading.removed).toBe(link);
+  expect(reading.added).toBe(replacement);
+  expect(readingChange('## Срок', '## Период').added).toBe('## Период');
+  expect(readingChange(null, '**Важно**').removed).toBe(null);
+  expect(readingChange('**Важно**', 'Важно').removed).toBe('**Важно**');
+  expect(readingChange('', ' ').removed).toBe('');
 });
 
 test('compares separate changes without listing the lines between them', () => {
@@ -46,7 +45,7 @@ test('compares separate changes without listing the lines between them', () => {
     'Новый итог',
   ];
 
-  assert.deepEqual(compareMarkdown(before.join('\n'), after.join('\r\n')), [
+  expect(compareMarkdown(before.join('\n'), after.join('\r\n'))).toStrictEqual([
     {
       beforeLine: 1,
       afterLine: 1,
@@ -65,15 +64,14 @@ test('compares separate changes without listing the lines between them', () => {
 });
 
 test('recognizes an inserted line and equivalent line endings', () => {
-  assert.deepEqual(
-    compareMarkdown('Вступление\r\nВывод', 'Вступление\nВывод'),
-    []
-  );
+  expect(
+    compareMarkdown('Вступление\r\nВывод', 'Вступление\nВывод')
+  ).toStrictEqual([]);
   const [change] = compareMarkdown(
     'Вступление\nВывод',
     'Вступление\nДобавлено\nВывод'
   );
-  assert.equal(change.removed, null);
-  assert.equal(change.added, 'Добавлено');
-  assert.equal(change.afterLine, 2);
+  expect(change.removed).toBe(null);
+  expect(change.added).toBe('Добавлено');
+  expect(change.afterLine).toBe(2);
 });

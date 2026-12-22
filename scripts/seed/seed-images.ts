@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import type { DbClient } from '@/shared/infra/db/db';
 import { removeUnreferencedMedia } from '@/shared/infra/media/media-bindings';
 import { localMedia } from '@/shared/infra/media/local-media';
-import { ORIGINAL_PRODUCT_IMAGE } from './data/products';
 
 type SeedImageKind = 'products' | 'reviews';
 
@@ -10,18 +9,6 @@ export type WriteSeedImage = (
   kind: SeedImageKind,
   file: string
 ) => Promise<string>;
-
-export async function isOriginalProductSeedImage(path: string) {
-  if (path === `/images/${ORIGINAL_PRODUCT_IMAGE}`) return true;
-
-  const stored = await localMedia.read('products', path);
-  if (!stored) return false;
-
-  const original = await readFile(
-    new URL(`./data/images/products/${ORIGINAL_PRODUCT_IMAGE}`, import.meta.url)
-  );
-  return stored.equals(original);
-}
 
 export async function seedWithImages<T>(
   db: DbClient,

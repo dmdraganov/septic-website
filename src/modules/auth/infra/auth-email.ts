@@ -35,7 +35,7 @@ export async function sendAuthEmail(
           intro: 'Войдите на сайт или воспользуйтесь восстановлением пароля.',
         }
       : copy[purpose];
-  const subject = `${title} — Септима`;
+  const subject = `${title} — Новый горизонт`;
   const note =
     code === null
       ? 'Если вы не запрашивали регистрацию, проигнорируйте письмо.'

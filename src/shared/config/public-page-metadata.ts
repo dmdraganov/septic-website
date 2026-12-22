@@ -3,8 +3,8 @@ import { socialImageSize } from '@/shared/domain/media/image';
 import { getSiteOrigin } from './site-origin';
 
 export const siteMetadata = {
-  name: 'Септима',
-  title: 'Септима — септики для загородного дома',
+  name: 'Новый горизонт',
+  title: 'Новый горизонт — септики для загородного дома',
   description:
     'Производство, монтаж и обслуживание септиков в Москве и Московской области. Подбор оборудования для вашего дома и участка.',
 };
@@ -12,8 +12,8 @@ export const siteMetadata = {
 type SocialImage = { path: string; alt: string };
 
 const defaultImage: SocialImage = {
-  path: '/images/og-septima-v1.jpg',
-  alt: 'Монтаж септика и название компании «Септима»',
+  path: '/images/og-novy-gorizont-v1.jpg',
+  alt: 'Монтаж септика и название компании «Новый горизонт»',
 };
 
 export function publicPageMetadata(

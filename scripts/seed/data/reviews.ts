@@ -11,9 +11,9 @@ type ReviewSeed = {
   topic: RequestTopicCode;
   status: NonNullable<(typeof reviewsTable.$inferInsert)['status']>;
   name: string;
+  fullName: string;
   file: string;
   text: string;
-  legacyRequest?: { text: string; phone: string };
 };
 
 export const REVIEWS: readonly ReviewSeed[] = [
@@ -23,6 +23,7 @@ export const REVIEWS: readonly ReviewSeed[] = [
     topic: REQUEST_TOPICS.selection,
     status: 'accepted',
     name: 'Александр',
+    fullName: 'Беляев Александр Викторович',
     file: 'alexander.webp',
     text: 'На консультации сравнили два варианта отвода воды и объяснили, какой подойдёт для нашего участка.',
   },
@@ -32,6 +33,7 @@ export const REVIEWS: readonly ReviewSeed[] = [
     topic: REQUEST_TOPICS.selection,
     status: 'accepted',
     name: 'Ольга',
+    fullName: 'Крылова Ольга Николаевна',
     file: 'olga.webp',
     text: 'Помогли подобрать модель для дачи, где мы живём летом. Заранее рассказали, как подготовить её к зиме.',
   },
@@ -41,6 +43,7 @@ export const REVIEWS: readonly ReviewSeed[] = [
     topic: REQUEST_TOPICS.selection,
     status: 'accepted',
     name: 'Андрей',
+    fullName: 'Соколов Андрей Олегович',
     file: 'andrey.webp',
     text: 'У нас узкий проезд к участку. Менеджер уточнил размеры и предложил место, куда сможет подъехать техника.',
   },
@@ -50,6 +53,7 @@ export const REVIEWS: readonly ReviewSeed[] = [
     topic: REQUEST_TOPICS.selection,
     status: 'accepted',
     name: 'Марина',
+    fullName: 'Волкова Марина Александровна',
     file: 'marina.webp',
     text: 'Получили смету с отдельными строками за оборудование, доставку и монтаж. Было понятно, какие работы входят в цену.',
   },
@@ -59,6 +63,7 @@ export const REVIEWS: readonly ReviewSeed[] = [
     topic: REQUEST_TOPICS.selection,
     status: 'accepted',
     name: 'Дмитрий',
+    fullName: 'Орлов Дмитрий Павлович',
     file: 'dmitry.webp',
     text: 'Подбирали септик для дома на троих. Уточнили расход воды и объяснили, почему нам хватит компактной модели.',
   },
@@ -68,12 +73,9 @@ export const REVIEWS: readonly ReviewSeed[] = [
     topic: REQUEST_TOPICS.purchase,
     status: 'accepted',
     name: 'Анна',
+    fullName: 'Смирнова Анна Сергеевна',
     file: 'elena.webp',
     text: 'Помогли выбрать модель и объяснили порядок монтажа.',
-    legacyRequest: {
-      text: 'Демо · Подтверждённая покупка',
-      phone: '+70000000003',
-    },
   },
   {
     submissionId: '6a5fcc54-60b0-4b6a-9b51-03f3234da133',
@@ -81,12 +83,9 @@ export const REVIEWS: readonly ReviewSeed[] = [
     topic: REQUEST_TOPICS.installation,
     status: 'new',
     name: 'Анна',
+    fullName: 'Смирнова Анна Сергеевна',
     file: 'marina.webp',
     text: 'Монтаж завершили вовремя. Показали, как пользоваться установкой.',
-    legacyRequest: {
-      text: 'Демо · Монтаж и пусконаладка',
-      phone: '+70000000003',
-    },
   },
   {
     submissionId: '4571a028-ea4e-4e1b-8b67-8f5952929c5b',
@@ -94,11 +93,8 @@ export const REVIEWS: readonly ReviewSeed[] = [
     topic: REQUEST_TOPICS.maintenance,
     status: 'rejected',
     name: 'Илья',
+    fullName: 'Морозов Илья Андреевич',
     file: 'dmitry.webp',
     text: 'Отзыв отправлен повторно после обслуживания.',
-    legacyRequest: {
-      text: 'Демо · Плановое обслуживание выполнено',
-      phone: '+70000000004',
-    },
   },
 ];

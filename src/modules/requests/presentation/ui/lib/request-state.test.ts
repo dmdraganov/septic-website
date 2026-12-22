@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { expect, test } from 'vitest';
 import { emptyDraft, type AssistantHandoff } from '../model/request';
 import { REQUEST_TOPICS } from '../../../domain/request-topic';
 import {
@@ -39,27 +38,27 @@ test('loading request options applies the requested topic and preserves typed fi
       { id: 19, code: REQUEST_TOPICS.installation, name: 'Монтаж' },
     ])
   );
-  assert.equal(loaded.draft.topicId, 19);
-  assert.equal(loaded.draft.name, 'Анна');
-  assert.equal(loaded.draft.productId, 31);
-  assert.equal(loaded.defaultTopicId, 17);
+  expect(loaded.draft.topicId).toBe(19);
+  expect(loaded.draft.name).toBe('Анна');
+  expect(loaded.draft.productId).toBe(31);
+  expect(loaded.defaultTopicId).toBe(17);
 });
 
 test('resetting a request restores the database ID of the default topic', () => {
   const initial = createInitialRequestState(17);
-  assert.equal(initial.draft.topicId, 17);
+  expect(initial.draft.topicId).toBe(17);
   const opened = requestReducer(
     initial,
     requestActions.opened({ topicId: 19, productId: 31 })
   );
   const completed = requestReducer(opened, requestActions.completed());
-  assert.deepEqual(completed.draft, { ...emptyDraft, topicId: 17 });
+  expect(completed.draft).toStrictEqual({ ...emptyDraft, topicId: 17 });
   const submitted = requestReducer(opened, requestActions.submissionStarted());
   const success = requestReducer(
     submitted,
     requestActions.submissionSucceeded(receipt)
   );
-  assert.deepEqual(success.draft, completed.draft);
+  expect(success.draft).toStrictEqual(completed.draft);
 });
 
 test('opening a request prefills its topicId and productId without marking it edited', () => {
@@ -68,14 +67,14 @@ test('opening a request prefills its topicId and productId without marking it ed
     requestActions.opened({ topicId: 19, productId: 31 })
   );
 
-  assert.equal(state.isOpen, true);
-  assert.equal(state.hasChanges, false);
-  assert.deepEqual(state.draft, {
+  expect(state.isOpen).toBe(true);
+  expect(state.hasChanges).toBe(false);
+  expect(state.draft).toStrictEqual({
     ...emptyDraft,
     topicId: 19,
     productId: 31,
   });
-  assert.deepEqual(initialRequestState.draft, emptyDraft);
+  expect(initialRequestState.draft).toStrictEqual(emptyDraft);
 });
 
 test('closing and reopening preserve contact details and unsaved changes', () => {
@@ -89,9 +88,9 @@ test('closing and reopening preserve contact details and unsaved changes', () =>
     requestActions.opened({ topicId: 20, productId: null })
   );
 
-  assert.equal(closed.isOpen, false);
-  assert.equal(reopened.hasChanges, true);
-  assert.deepEqual(reopened.draft, {
+  expect(closed.isOpen).toBe(false);
+  expect(reopened.hasChanges).toBe(true);
+  expect(reopened.draft).toStrictEqual({
     ...filledDraft,
     topicId: 20,
   });
@@ -104,11 +103,10 @@ test('submission keeps the draft until success and ignores repeated starts', () 
   );
   const submitting = requestReducer(edited, requestActions.submissionStarted());
 
-  assert.equal(submitting.status, 'submitting');
-  assert.deepEqual(submitting.draft, filledDraft);
-  assert.equal(submitting.hasChanges, true);
-  assert.strictEqual(
-    requestReducer(submitting, requestActions.submissionStarted()),
+  expect(submitting.status).toBe('submitting');
+  expect(submitting.draft).toStrictEqual(filledDraft);
+  expect(submitting.hasChanges).toBe(true);
+  expect(requestReducer(submitting, requestActions.submissionStarted())).toBe(
     submitting
   );
 });
@@ -123,14 +121,14 @@ test('a failed submission preserves the draft and allows a retry', () => {
     submitting,
     requestActions.submissionFailed('Сервер недоступен')
   );
-  assert.deepEqual(failed.draft, filledDraft);
-  assert.equal(failed.hasChanges, true);
-  assert.equal(failed.status, 'idle');
-  assert.equal(failed.submissionError, 'Сервер недоступен');
-  assert.equal(failed.resetVersion, edited.resetVersion);
+  expect(failed.draft).toStrictEqual(filledDraft);
+  expect(failed.hasChanges).toBe(true);
+  expect(failed.status).toBe('idle');
+  expect(failed.submissionError).toBe('Сервер недоступен');
+  expect(failed.resetVersion).toBe(edited.resetVersion);
   const retry = requestReducer(failed, requestActions.submissionStarted());
-  assert.equal(retry.status, 'submitting');
-  assert.equal(retry.submissionError, null);
+  expect(retry.status).toBe('submitting');
+  expect(retry.submissionError).toBe(null);
 });
 
 test('opening another request during submission preserves the submitted topicId and productId', () => {
@@ -150,9 +148,9 @@ test('opening another request during submission preserves the submitted topicId 
     requestActions.opened({ topicId: 20, productId: 32 })
   );
 
-  assert.equal(reopened.isOpen, true);
-  assert.equal(reopened.status, 'submitting');
-  assert.deepEqual(reopened.draft, submitting.draft);
+  expect(reopened.isOpen).toBe(true);
+  expect(reopened.status).toBe('submitting');
+  expect(reopened.draft).toStrictEqual(submitting.draft);
 });
 
 test('success resets the draft and form state while keeping the dialog open', () => {
@@ -170,19 +168,18 @@ test('success resets the draft and form state while keeping the dialog open', ()
     requestActions.submissionSucceeded(receipt)
   );
 
-  assert.deepEqual(success.draft, emptyDraft);
-  assert.equal(success.hasChanges, false);
-  assert.equal(success.status, 'success');
-  assert.deepEqual(success.receipt, receipt);
-  assert.equal(success.isOpen, true);
-  assert.equal(success.resetVersion, submitting.resetVersion + 1);
-  assert.strictEqual(
-    requestReducer(success, requestActions.submissionSucceeded(receipt)),
-    success
-  );
+  expect(success.draft).toStrictEqual(emptyDraft);
+  expect(success.hasChanges).toBe(false);
+  expect(success.status).toBe('success');
+  expect(success.receipt).toStrictEqual(receipt);
+  expect(success.isOpen).toBe(true);
+  expect(success.resetVersion).toBe(submitting.resetVersion + 1);
+  expect(
+    requestReducer(success, requestActions.submissionSucceeded(receipt))
+  ).toBe(success);
   const closed = requestReducer(success, requestActions.closed());
-  assert.equal(closed.status, 'idle');
-  assert.equal(closed.receipt, null);
+  expect(closed.status).toBe('idle');
+  expect(closed.receipt).toBe(null);
 });
 
 test('discarding a pending request prevents a late success from restoring its result', () => {
@@ -193,15 +190,14 @@ test('discarding a pending request prevents a late success from restoring its re
   const submitting = requestReducer(edited, requestActions.submissionStarted());
   const discarded = requestReducer(submitting, requestActions.completed());
 
-  assert.deepEqual(discarded.draft, emptyDraft);
-  assert.equal(discarded.isOpen, false);
-  assert.equal(discarded.hasChanges, false);
-  assert.equal(discarded.status, 'idle');
-  assert.equal(discarded.resetVersion, submitting.resetVersion + 1);
-  assert.strictEqual(
-    requestReducer(discarded, requestActions.submissionSucceeded(receipt)),
-    discarded
-  );
+  expect(discarded.draft).toStrictEqual(emptyDraft);
+  expect(discarded.isOpen).toBe(false);
+  expect(discarded.hasChanges).toBe(false);
+  expect(discarded.status).toBe('idle');
+  expect(discarded.resetVersion).toBe(submitting.resetVersion + 1);
+  expect(
+    requestReducer(discarded, requestActions.submissionSucceeded(receipt))
+  ).toBe(discarded);
 });
 
 const handoff: AssistantHandoff = {
@@ -233,11 +229,11 @@ test('assistant prefill updates automatic fields without duplicating previous su
     first,
     requestActions.assistantApplied(revised)
   );
-  assert.equal(second.isOpen, true);
-  assert.equal(second.hasChanges, true);
-  assert.deepEqual(second.draft, { ...emptyDraft, ...revised.draft });
-  assert.deepEqual(second.editedFields, {});
-  assert.equal(second.assistantHandoff?.transcript, revised.transcript);
+  expect(second.isOpen).toBe(true);
+  expect(second.hasChanges).toBe(true);
+  expect(second.draft).toStrictEqual({ ...emptyDraft, ...revised.draft });
+  expect(second.editedFields).toStrictEqual({});
+  expect(second.assistantHandoff?.transcript).toBe(revised.transcript);
 });
 
 test('assistant preserves manual contact details, topicId, location, productId and text', () => {
@@ -254,8 +250,8 @@ test('assistant preserves manual contact details, topicId, location, productId a
     edited,
     requestActions.assistantApplied(handoff)
   );
-  assert.deepEqual(result.draft, manualDraft);
-  assert.equal(result.assistantHandoff?.source, 'summary');
+  expect(result.draft).toStrictEqual(manualDraft);
+  expect(result.assistantHandoff?.source).toBe('summary');
 });
 
 test('clearing an automatic field or selecting the default topicId counts as a manual edit', () => {
@@ -271,18 +267,17 @@ test('clearing an automatic field or selecting the default topicId counts as a m
     cleared,
     requestActions.assistantApplied(handoff)
   );
-  assert.equal(result.draft.productId, null);
-  assert.equal(result.draft.text, '');
+  expect(result.draft.productId).toBe(null);
+  expect(result.draft.text).toBe('');
 
   const selected = requestReducer(
     initialRequestState,
     requestActions.draftChanged({ topicId: emptyDraft.topicId })
   );
-  assert.equal(
+  expect(
     requestReducer(selected, requestActions.assistantApplied(handoff)).draft
-      .topicId,
-    emptyDraft.topicId
-  );
+      .topicId
+  ).toBe(emptyDraft.topicId);
 });
 
 test('fallback preserves the manual text while keeping the transcript separately', () => {
@@ -298,8 +293,8 @@ test('fallback preserves the manual text while keeping the transcript separately
       draft: { ...handoff.draft, text: handoff.transcript },
     })
   );
-  assert.equal(result.draft.text, filledDraft.text);
-  assert.equal(result.assistantHandoff?.transcript, handoff.transcript);
+  expect(result.draft.text).toBe(filledDraft.text);
+  expect(result.assistantHandoff?.transcript).toBe(handoff.transcript);
 });
 
 test('assistant prefill cannot change a request during submission and metadata resets on completion', () => {
@@ -315,14 +310,14 @@ test('assistant prefill cannot change a request during submission and metadata r
       draft: { ...handoff.draft, topicId: 20 },
     })
   );
-  assert.deepEqual(result.draft, submitting.draft);
+  expect(result.draft).toStrictEqual(submitting.draft);
   const success = requestReducer(
     result,
     requestActions.submissionSucceeded(receipt)
   );
-  assert.equal(success.assistantHandoff, null);
-  assert.deepEqual(success.editedFields, {});
+  expect(success.assistantHandoff).toBe(null);
+  expect(success.editedFields).toStrictEqual({});
   const completed = requestReducer(first, requestActions.completed());
-  assert.equal(completed.assistantHandoff, null);
-  assert.deepEqual(completed.editedFields, {});
+  expect(completed.assistantHandoff).toBe(null);
+  expect(completed.editedFields).toStrictEqual({});
 });

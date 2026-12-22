@@ -35,7 +35,7 @@ export function Footer({ catalogHref }: { catalogHref: string }) {
           </div>
         </div>
         <div className={footerStyles.footerBottom}>
-          <span>© 2026 Септима</span>
+          <span>© 2026 Новый горизонт</span>
           <LegalDocumentLinks />
         </div>
       </div>

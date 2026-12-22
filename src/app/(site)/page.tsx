@@ -14,7 +14,9 @@ import { readPublicCatalogHref } from '@/modules/products/presentation/public-ca
 export const dynamic = 'force-dynamic';
 
 export const metadata = publicPageMetadata('/', {
-  title: { absolute: 'Септики для дома и дачи в Москве и области — Септима' },
+  title: {
+    absolute: 'Септики для дома и дачи в Москве и области — Новый горизонт',
+  },
   description:
     'Подберите септик для частного дома или дачи в Москве и Московской области. Сравните модели по числу пользователей, способу отвода воды и цене.',
 });

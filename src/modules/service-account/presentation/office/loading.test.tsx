@@ -1,32 +1,7 @@
-import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { PassThrough } from 'node:stream';
-import { after, before, test } from 'node:test';
+import { assert, expect, test, vi } from 'vitest';
 import { isValidElement, type ReactNode, type ReactElement } from 'react';
 import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
-import { loadEnvConfig } from '@next/env';
-
-loadEnvConfig(process.cwd());
-
-const load = createRequire(import.meta.url);
-const previousCssLoader = load.extensions['.css'];
-before(() => {
-  // Node renders these components without the Next.js CSS pipeline.
-  load.extensions['.css'] = (module) => {
-    module.exports = new Proxy(
-      {},
-      {
-        get: (_, name) =>
-          typeof name === 'string' && name !== '__esModule' ? name : undefined,
-      }
-    );
-  };
-});
-
-after(() => {
-  if (previousCssLoader) load.extensions['.css'] = previousCssLoader;
-  else delete load.extensions['.css'];
-});
 
 type NodeProps = {
   action?: ReactNode;
@@ -81,20 +56,18 @@ test('table fallback renders the loaded column widths and sortable headers', asy
   );
   const heading = /<colgroup>.*?<\/thead>/;
   assert.ok(heading.test(ready));
-  assert.equal(pending.match(heading)?.[0], ready.match(heading)?.[0]);
-  assert.match(pending, /aria-busy="true"/);
-  assert.match(pending, /<tbody role="rowgroup" aria-hidden="true">/);
+  expect(pending.match(heading)?.[0]).toBe(ready.match(heading)?.[0]);
+  expect(pending).toMatch(/aria-busy="true"/);
+  expect(pending).toMatch(/<tbody role="rowgroup" aria-hidden="true">/);
 });
 
 test('changing the sort keeps the same results boundary while a new filter resets it', async () => {
   const { officeResultsKey } = await import('./OfficeResults');
   const previous = { view: 'overdue', page: '2', pageSize: '15' };
-  assert.equal(
-    officeResultsKey(previous),
+  expect(officeResultsKey(previous)).toBe(
     officeResultsKey({ ...previous, sort: 'contact-desc', page: undefined })
   );
-  assert.notEqual(
-    officeResultsKey(previous),
+  expect(officeResultsKey(previous)).not.toBe(
     officeResultsKey({ ...previous, view: undefined })
   );
 });
@@ -130,12 +103,12 @@ test('dashboard exposes real headings and queue labels before any data resolves'
     'Поступление заявок',
     'Причины закрытия',
   ]) {
-    assert.ok(titles.includes(title), title);
+    expect(titles, title).toContain(title);
   }
   const labels = elements
     .filter((node) => node.type === 'span')
     .map((node) => node.props.children);
-  assert.deepEqual(labels, [
+  expect(labels).toStrictEqual([
     'Просрочен контакт',
     'Мои предстоящие звонки сегодня',
     'Без ответственного',
@@ -144,10 +117,8 @@ test('dashboard exposes real headings and queue labels before any data resolves'
   const actions = elements.flatMap((node) => descendants(node.props.action));
   const hrefs = [...actions, ...elements].map((node) => node.props.href);
   for (const period of ['today', 'upcoming-today']) {
-    assert.ok(
-      hrefs.includes(
-        `/admin/requests?view=mine&contactPeriod=${period}&sort=contact-asc`
-      )
+    expect(hrefs).toContain(
+      `/admin/requests?view=mine&contactPeriod=${period}&sort=contact-asc`
     );
   }
   const create = hrefs.find((href) => href?.startsWith('/admin/requests/new?'));
@@ -156,7 +127,7 @@ test('dashboard exposes real headings and queue labels before any data resolves'
   const { back } = manualRequestContext(
     Object.fromEntries(new URL(create, 'https://office.test').searchParams)
   );
-  assert.equal(back, '/admin?source=phone&from=2026-10-21&to=2026-11-19');
+  expect(back).toBe('/admin?source=phone&from=2026-10-21&to=2026-11-19');
   assert.ok(elements.some((node) => node.type === 'h3'));
 });
 
@@ -197,12 +168,11 @@ test('dashboard call shows a Moscow deadline, lateness and anchored return', asy
       }}
     />
   );
-  assert.match(html, /09:59 МСК · Просрочка: 1 мин/);
-  assert.match(html, /Ответственный — Мария/);
-  assert.match(html, /Истра, Луговая, 1/);
-  assert.match(html, /href="tel:\+79991234567">Позвонить/);
-  assert.match(
-    html,
+  expect(html).toMatch(/09:59 МСК · Просрочка: 1 мин/);
+  expect(html).toMatch(/Ответственный — Мария/);
+  expect(html).toMatch(/Истра, Луговая, 1/);
+  expect(html).toMatch(/href="tel:\+79991234567">Позвонить/);
+  expect(html).toMatch(
     /%23today-task-overdue-8&amp;focus=contact#request-contact/
   );
 });
@@ -246,17 +216,19 @@ test('the arrival chart resolves while the reasons chart is still pending', asyn
   });
   arrivals.resolve([]);
   const value = await chartRegion.props.value;
-  assert.deepEqual(value, { arrivals: [] });
-  assert.equal(reasonsResolved, false);
+  expect(value).toStrictEqual({ arrivals: [] });
+  expect(reasonsResolved).toBe(false);
 });
 
 test(
   'detail pages stream their structure before the first database query resolves',
   { timeout: 5000 },
-  async (t) => {
+  async () => {
     const { db } = await import('@/shared/infra/db/db');
     const pending = new Promise<never>(() => {});
-    const query = t.mock.method(db.$client, 'query', () => pending);
+    const query = vi
+      .spyOn(db.$client, 'query')
+      .mockImplementation(() => pending);
     const { OfficeRequestDetail } =
       await import('./requests/OfficeRequestDetail');
     const { OfficeClient } = await import('./clients/OfficeClients');
@@ -303,10 +275,10 @@ test(
       '<h2>Заявки</h2>',
       '<h2>Основные данные</h2>',
     ]) {
-      assert.ok(html.includes(label), `${label} (HTML length: ${html.length})`);
+      expect(html, `${label} (HTML length: ${html.length})`).toContain(label);
     }
-    assert.match(html, /class="office-detail-list" aria-hidden="true"/);
-    assert.doesNotMatch(html, /<h2>Приглашение оставить отзыв<\/h2>/);
-    assert.equal(query.mock.callCount(), 3);
+    expect(html).toMatch(/class="office-detail-list" aria-hidden="true"/);
+    expect(html).not.toMatch(/<h2>Приглашение оставить отзыв<\/h2>/);
+    expect(query).toHaveBeenCalledTimes(3);
   }
 );
