@@ -20,8 +20,8 @@
 }
 .headerMain {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: clamp(24px, 3vw, 48px);
+  grid-template-columns: auto minmax(max-content, 1fr) auto;
+  gap: 24px;
 }
 .headerMain > [data-site-brand] {
   justify-self: start;
@@ -38,7 +38,7 @@
 }
 .desktopNav {
   display: flex;
-  gap: clamp(16px, 2vw, 24px);
+  gap: 24px;
 }
 .desktopNav a {
   display: flex;
@@ -48,6 +48,7 @@
   font-weight: 500;
   text-decoration: none;
   font-size: 1rem;
+  line-height: 1.5;
   white-space: nowrap;
 }
 .desktopNav a:hover,
@@ -57,11 +58,12 @@
 .desktopNav a[aria-current='page'] {
   text-decoration: underline;
   text-decoration-thickness: 2px;
-  text-underline-offset: 10px;
+  text-underline-offset: 8px;
 }
 .headerCta {
   font-size: 1rem;
   padding-inline: 16px;
+  white-space: nowrap;
 }
 .headerAccount {
   position: relative;
@@ -73,7 +75,7 @@
 .accountLoginLabel {
   display: none;
 }
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   :root:has(.siteHeader) {
     scroll-padding-top: calc(var(--site-header-min-height) + 1px);
   }
@@ -107,6 +109,27 @@
   .accountLoginLabel {
     display: inline;
     font-weight: 500;
+    line-height: 1.5;
+  }
+}
+@media (64em <= width < 80em) {
+  .headerMain > [data-site-brand] {
+    font-size: 1.5rem;
+  }
+  .desktopNav {
+    gap: 12px;
+  }
+  .headerActions {
+    padding-inline-start: 8px;
+  }
+  .headerCta {
+    margin-inline-start: 0;
+  }
+  .accountRetry .accountLoginIcon {
+    display: block;
+  }
+  .accountRetry .accountLoginLabel {
+    display: none;
   }
 }
 .accountAvatar {
@@ -175,7 +198,7 @@
 .mobileOverlay {
   display: none;
 }
-@media (width < 1024px) {
+@media (width < 64em) {
   .siteHeader {
     position: relative;
   }
@@ -198,12 +221,19 @@
   }
   .headerMain {
     display: flex;
+    flex-wrap: nowrap;
+  }
+  .headerMain > [data-site-brand] {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .headerMain,
   .headerActions {
     gap: 8px;
   }
   .headerActions {
+    flex-shrink: 0;
     margin-inline-start: auto;
   }
   .mobileOverlay {
@@ -230,8 +260,9 @@
     min-height: clamp(56px, 8vw, 64px);
     padding-block: 12px;
     color: var(--text);
-    font-size: clamp(1.125rem, 2.5vw, 1.25rem);
-    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.5;
+    font-weight: 500;
     text-decoration: none;
   }
   .mobileLinks a + a {
@@ -251,7 +282,7 @@
   }
   .mobileContact {
     background: var(--primary-subtle);
-    padding-block: 20px max(20px, env(safe-area-inset-bottom));
+    padding-block: 24px max(24px, env(safe-area-inset-bottom));
   }
   .mobileActions {
     display: flex;
@@ -264,9 +295,10 @@
     display: grid;
     grid-template-columns: auto 1fr;
     align-items: center;
-    column-gap: 14px;
-    font-size: 1.125rem;
-    font-weight: 700;
+    column-gap: 12px;
+    font-size: 1rem;
+    line-height: 1.5;
+    font-weight: 600;
     text-decoration: none;
   }
   .mobilePhone svg {

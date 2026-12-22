@@ -19,6 +19,8 @@ import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { NavigationLinks } from '@/shared/presentation/components/navigation/NavigationLinks';
 import headerStyles from './header.module.css';
 
+const desktopHeaderQuery = '(min-width: 64em)';
+
 type HeaderProps = {
   onRequest: () => void;
   signedIn: boolean;
@@ -115,7 +117,7 @@ export function Header({
 
   useEffect(() => {
     if (!navigationOpen) return;
-    const desktop = window.matchMedia('(min-width: 1024px)');
+    const desktop = window.matchMedia(desktopHeaderQuery);
     const close = () => setOpenMenu(null);
     desktop.addEventListener('change', close);
     return () => desktop.removeEventListener('change', close);
@@ -164,7 +166,7 @@ export function Header({
               if (
                 sessionReady &&
                 event.pointerType === 'mouse' &&
-                (signedIn || window.matchMedia('(min-width: 1024px)').matches)
+                (signedIn || window.matchMedia(desktopHeaderQuery).matches)
               ) {
                 setOpenMenu('account');
               }
@@ -202,7 +204,7 @@ export function Header({
             ) : sessionStatus === 'unavailable' ? (
               <button
                 type="button"
-                className={`icon-button ${headerStyles.accountLogin}`}
+                className={`icon-button ${headerStyles.accountLogin} ${headerStyles.accountRetry}`}
                 aria-label="Личный кабинет временно недоступен. Повторить загрузку"
                 onClick={retrySession}
               >
