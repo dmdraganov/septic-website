@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
-import { accessConfirmation, compareContact } from './request-account';
+import {
+  accessConfirmation,
+  compareContact,
+  needsVerification,
+} from './request-account';
 
 const request = { name: 'Вера', phone: '8 (999) 123-45-67' };
 const anna = {
@@ -8,6 +12,17 @@ const anna = {
   phone: '+79991234567',
   email: 'anna@example.test',
 };
+
+test('only matching normalized names and phones skip the extra check', () => {
+  const vera = { ...anna, name: ' вера ' };
+  expect(needsVerification(request, vera)).toBe(false);
+  expect(needsVerification(request, anna)).toBe(true);
+  expect(needsVerification(request, { ...vera, name: null })).toBe(true);
+  expect(needsVerification(request, { ...vera, phone: null })).toBe(true);
+  expect(needsVerification(request, { ...vera, phone: '+79991234568' })).toBe(
+    true
+  );
+});
 
 test('phone suggestions compare names independently and do not verify identity', () => {
   expect(compareContact(request, anna)).toBe(

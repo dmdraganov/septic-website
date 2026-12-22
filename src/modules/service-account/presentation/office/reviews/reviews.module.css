@@ -9,6 +9,7 @@
 }
 
 .card {
+  container: office-review-card / inline-size;
   scroll-margin-top: 5rem;
   overflow-wrap: anywhere;
 }
@@ -41,8 +42,8 @@
 }
 
 .statuses,
-.consent,
-.meta {
+.meta,
+.requestMeta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -117,10 +118,20 @@
 
 .meta {
   column-gap: 0.75rem;
-  row-gap: 0;
+  row-gap: 0.25rem;
+}
+
+.meta,
+.conditions,
+.actionNote {
   color: var(--muted);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
+}
+
+.confirmedConsent {
+  color: var(--success);
+  font-weight: 600;
 }
 
 .meta a,
@@ -130,12 +141,21 @@
   min-height: 2.75rem;
 }
 
+.footer,
 .group,
 .conditions {
   display: grid;
-  justify-items: start;
   gap: 0.5rem;
   min-width: 0;
+}
+
+.conditions,
+.footer > .group + .group {
+  margin-block-start: 0.5rem;
+}
+
+.conditions {
+  justify-items: start;
 }
 
 .card h3 {
@@ -144,7 +164,7 @@
   color: var(--text);
 }
 
-.group button {
+.reviewAction button {
   max-width: 100%;
   white-space: normal;
   height: auto;
@@ -155,34 +175,49 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
+  align-items: start;
+  gap: 0.5rem 0.75rem;
 }
 
-.actions .group:has(> :only-child:empty) {
-  display: none;
+.reviewAction {
+  min-width: 0;
 }
 
-.consent,
-.conditions {
-  color: var(--muted);
-  font-size: 0.875rem;
+.reviewAction[data-review-action='unpublish'] fieldset > button:enabled {
+  border-color: var(--control-border);
+  color: var(--text);
 }
 
-.conditions,
-.actions + .group {
-  border-block-start: 1px solid var(--border);
-  padding-block-start: 1rem;
+.reviewAction[data-review-action='unpublish'] fieldset > button:enabled:hover {
+  background: var(--surface-muted);
+}
+
+.reviewAction[data-review-action='reject'] fieldset > button {
+  border-color: transparent;
+}
+
+.reviewAction[data-review-action='reject'] fieldset > button:enabled {
+  background: transparent;
+}
+
+.reviewAction[data-review-action='reject'] fieldset > button:enabled:hover {
+  background: var(--danger-bg);
+}
+
+@container office-review-card (width < 30rem) {
+  .meta,
+  .actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions .reviewAction fieldset > button {
+    width: 100%;
+  }
 }
 
 @media (width <= 36rem) {
   .content {
     gap: 0.75rem;
-  }
-
-  .meta {
-    display: grid;
-    justify-items: start;
   }
 }

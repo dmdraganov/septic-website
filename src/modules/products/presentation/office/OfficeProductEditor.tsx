@@ -209,7 +209,14 @@ function ProductPreview({
     <OfficePreviewLayout
       backHref={officeHref(path, { back })}
       title={
-        current ? `Предпросмотр · ${current.data.name}` : 'Предпросмотр модели'
+        current ? (
+          <span className="inline-meta">
+            <span>Предпросмотр</span>
+            <span>{current.data.name}</span>
+          </span>
+        ) : (
+          'Предпросмотр модели'
+        )
       }
       status={current ? `${status} №${current.version}` : status}
       action={

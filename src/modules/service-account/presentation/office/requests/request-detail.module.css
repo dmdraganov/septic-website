@@ -1,85 +1,280 @@
-.overview:global(.office-request-overview) {
-  gap: 0.75rem 1rem;
-  align-items: start;
+.title {
+  font-size: 2.5rem;
+  line-height: 3rem;
 }
-.overview > a,
-.overview button {
-  max-width: 100%;
-  white-space: normal;
-  text-align: center;
+.title :global(.office-muted) {
+  line-height: inherit;
+}
+.title :global(.office-status)::before {
+  content: '';
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-right: 0.25rem;
+  background: currentColor;
+  border-radius: 50%;
+}
+.detail {
+  --card-title: 1.5rem;
+  --card-line: 2rem;
   overflow-wrap: anywhere;
 }
-.overview a[href^='tel:'] {
-  max-width: 100%;
-  font-variant-numeric: tabular-nums;
+.detail :global(.office-panel-heading) > h2,
+.message h3 {
+  font-size: var(--card-title);
+  line-height: var(--card-line);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
-.detail > div {
+.main,
+.side,
+.more,
+.outcome {
   align-content: start;
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
-.detail [id]:target {
-  outline: 2px solid var(--primary);
-  outline-offset: 3px;
-  border-radius: var(--radius-card);
+.detail :global(.office-note) fieldset {
+  grid-template-columns: minmax(0, 1fr);
 }
-.detail :global(#request-estimate),
-.detail :global(#review-invitation) {
-  scroll-margin-block-start: 4.75rem;
+.detail :global(.office-history) li[data-kind='contact']::before {
+  background: var(--primary);
 }
-.lastContact {
+.detail :global(.office-history) li[data-kind='note']::before {
+  background: var(--info);
+}
+.detail :global(.office-history) li {
+  grid-template-columns: minmax(0, 1fr);
+}
+.actions,
+.phone,
+.filters,
+.details > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.actions button,
+.detail button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.client,
+.address {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+.client strong {
+  font-size: 1.25rem;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-size: 1.5rem;
+  font-weight: 600;
+  border-radius: 50%;
+}
+.phone {
+  font-variant-numeric: tabular-nums;
+  gap: 0 0.25rem;
+}
+.address {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.address > svg,
+.item > svg {
+  color: var(--primary);
+}
+.message {
+  display: grid;
+  gap: 0.75rem;
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+.details {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+.details > div {
+  gap: 0 0.5rem;
+}
+.details a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.item {
+  position: relative;
   display: grid;
   gap: 0.25rem;
-  padding: 0.875rem 1rem;
-  border-inline-start: 0.25rem solid var(--primary);
-  background: var(--surface-muted);
-  min-width: 0;
+  padding-inline-start: 2rem;
+  justify-items: start;
 }
-.lastContact small {
+.item > svg {
+  position: absolute;
+  top: 0.125rem;
+  left: 0;
+}
+.item small {
   color: var(--muted);
 }
-.main :global(#request-outcome):has(.recorded) {
-  order: -1;
+.item + .item {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
 }
-.detail:has(:global(#request-message):target) nav a[href='#request-message'],
-.detail:has(:global(#request-outcome):target) nav a[href='#request-outcome'],
-.detail:has(:global(#request-history):target) nav a[href='#request-history'],
-.detail:has(:global(#request-estimate):target) nav a[href='#request-estimate'],
-.detail:has(:global(#request-account):target) nav a[href='#request-account'],
-.detail:has(:global(#review-invitation):target)
-  nav
-  a[href='#review-invitation'] {
+.item + .item > svg {
+  top: 1.125rem;
+}
+.item :global(.action-secondary) {
+  background: transparent;
+  padding-inline: 0;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+.filters {
+  gap: 0.25rem;
+}
+.filters button {
+  border: 0;
+  background: transparent;
+  font: inherit;
+}
+.filters button,
+.sections a {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--muted);
+  font-weight: 500;
+  border-radius: var(--radius-control);
+  text-decoration: none;
+  cursor: pointer;
+}
+.filters button:hover,
+.sections a:hover {
+  background: var(--surface-muted);
+}
+.filters button[aria-pressed='true'] {
   color: var(--primary);
-  font-weight: 700;
-  text-decoration-thickness: 0.16em;
+  background: var(--primary-subtle);
+  font-weight: 600;
+}
+.sections {
+  display: none;
 }
 @container office-content (width >= 56rem) {
-  .overview:global(.office-request-overview) {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 13rem);
-  }
-  .main > :global(#request-message) {
-    order: -2;
-  }
-  .main > :global(#request-outcome):has(.recorded) {
-    order: -3;
-  }
-  .main :global(.office-note) fieldset {
-    grid-template-columns: minmax(0, 1fr);
+  .detail:global(.office-detail-grid) {
+    grid-template-columns: minmax(0, 1.75fr) minmax(22rem, 1fr);
   }
 }
 @container office-content (width < 56rem) {
-  .main > nav {
-    order: -2;
+  .title {
+    font-size: 2rem;
+    line-height: 2.5rem;
   }
-  .lastContact {
-    order: -3;
+  .detail {
+    --office-content-gap: 1rem;
+    --card-title: 1.375rem;
+    --card-line: 1.875rem;
   }
-  .overview:global(.office-request-overview) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .main,
+  .side {
+    display: contents;
+  }
+  .sections {
+    display: flex;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+  }
+  .sections a {
+    flex: auto;
+    text-align: center;
+    padding-inline: 0.25rem;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+  }
+  /* Fragment links keep deep links and browser history working without JS. */
+  .main > :global(#request-history),
+  .side > :global(#request-estimate),
+  .side > .more {
+    display: none;
+  }
+  .detail:has(
+      :global(#request-history):target,
+      :global(#request-estimate):target,
+      .more:target,
+      .more :target,
+      :global(#request-history) :target
+    )
+    :is(.work, :global(#request-message)) {
+    display: none;
+  }
+  .main > :global(#request-history):is(:target, :has(:target)),
+  .side > :global(#request-estimate):target,
+  .side > .more:is(:target, :has(:target)) {
+    display: grid;
+  }
+  .detail:not(
+      :has(
+        :global(#request-history):target,
+        :global(#request-estimate):target,
+        .more:target,
+        .more :target,
+        :global(#request-history) :target
+      )
+    )
+    a[href='#request-message'],
+  .detail:has(
+      :global(#request-history):target,
+      :global(#request-history) :target
+    )
+    a[href='#request-history'],
+  .detail:has(:global(#request-estimate):target) a[href='#request-estimate'],
+  .detail:has(.more:target, .more :target) a[href='#request-more'] {
+    border-color: var(--primary);
+    color: var(--primary);
+    font-weight: 700;
+  }
+  .detail [id]:target {
+    scroll-margin-block-start: 8rem;
   }
 }
-@container office-content (width < 29rem) {
-  .overview:global(.office-request-overview) {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 0.875rem;
+@media (width < 48rem) and (height >= 32rem) {
+  .actions {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    max-height: 35dvh;
+    overflow: auto;
+  }
+  .actions > a span {
+    display: none;
+  }
+  .actions > a {
+    order: 1;
+  }
+  .actions > :is(form, button) {
+    flex: 1;
+    min-width: 0;
+  }
+  .actions form button {
+    width: 100%;
+  }
+  .detail {
+    padding-bottom: calc(3rem + env(safe-area-inset-bottom));
+  }
+  .detail :focus {
+    scroll-margin-bottom: 6rem;
   }
 }

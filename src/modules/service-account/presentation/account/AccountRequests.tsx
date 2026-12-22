@@ -170,7 +170,6 @@ function RequestRow({
   const closed = isClosedRequest(item.status);
   const resultDate = item.performedOn ?? item.closedAt;
   const resultLabel = item.status === 'completed' ? 'Итог' : 'Причина закрытия';
-  const context = [item.locality, item.model].filter(Boolean).join(' · ');
   const Heading = grouped ? 'h3' : 'h2';
   const HistoryHeading = grouped ? 'h4' : 'h3';
 
@@ -195,7 +194,14 @@ function RequestRow({
               {accountDate.format(item.createdAt)}
             </time>
           </p>
-          {context && <p className={styles.recordMeta}>{context}</p>}
+          {(item.locality || item.model) && (
+            <p className={styles.recordMeta}>
+              <span className="inline-meta">
+                {item.locality && <span>{item.locality}</span>}
+                {item.model && <span>{item.model}</span>}
+              </span>
+            </p>
+          )}
         </div>
         <span className={styles.badge} data-status={item.status}>
           {requestStatusLabels[item.status]}

@@ -21,7 +21,7 @@
 .headerMain {
   display: grid;
   grid-template-columns: auto minmax(max-content, 1fr) auto;
-  gap: 24px;
+  gap: 32px;
 }
 .headerMain > [data-site-brand] {
   justify-self: start;

@@ -27,6 +27,9 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+.headingMeta {
+  justify-content: center;
+}
 .action {
   max-width: 22rem;
   justify-self: end;
@@ -55,6 +58,9 @@
   .heading {
     grid-area: 2 / 1 / 3 / -1;
     text-align: left;
+  }
+  .headingMeta {
+    justify-content: start;
   }
   .action {
     max-width: 46vw;

@@ -5,7 +5,8 @@ import { Skeleton } from '@/shared/presentation/components/Skeleton';
 import { randomUUID } from 'node:crypto';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { Phone } from 'lucide-react';
+import { CalendarClock, Phone, PhoneCall, UserRound } from 'lucide-react';
+import { HistoryFeed } from './HistoryFeed';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import { moscowDate } from '../../../domain/service-account';
 import { clientAccountsByPhone } from '../../../infra/office/clients.queries';
@@ -61,14 +62,21 @@ import {
 } from './OfficeRequestRelations';
 
 const eventNames: Record<string, string> = {
-  contact: 'Результат попытки связи · Только для сотрудников',
-  note: 'Внутренняя заметка · Только для сотрудников',
+  contact: 'Результат попытки связи',
+  note: 'Внутренняя заметка',
   finished: 'Итог для клиента',
-  closed: 'Внутренний итог · Виден только сотрудникам',
-  correction: 'Причина исправления · Только для сотрудников',
+  closed: 'Внутренний итог',
+  correction: 'Причина исправления',
   consent: 'Согласие при ручном приёме',
   assign: 'Ответственный',
 };
+
+const staffOnlyEventKinds = new Set([
+  'contact',
+  'note',
+  'closed',
+  'correction',
+]);
 
 function eventTime(value: unknown) {
   if (typeof value !== 'string') return null;
@@ -164,162 +172,55 @@ export function OfficeRequestDetail({
     )
   );
 
-  return (
-    <>
-      <Heading
-        title={
-          <AsyncRegion
-            value={view}
-            fallback={'Заявка №' + id}
-            label={null}
-            errorFallback={'Заявка №' + id}
-          >
-            {({ topic, request }) => (
-              <span className="office-record-title">
-                {topic} №{id} <RequestBadge status={request.status} />
+  const heading = (
+    <Heading
+      title={
+        <AsyncRegion
+          value={view}
+          fallback={'Заявка №' + id}
+          label={null}
+          errorFallback={'Заявка №' + id}
+        >
+          {({ topic, request }) => (
+            <span className={`office-record-title ${styles.title}`}>
+              <span>
+                {topic} <span className="office-muted">№{id}</span>
               </span>
-            )}
-          </AsyncRegion>
-        }
-        description={
-          <AsyncRegion
-            value={view}
-            fallback={null}
-            label={null}
-            errorFallback={null}
-          >
-            {({ request }) => (
-              <span className="office-meta">
-                <span>{sourceLabel(request.source)}</span>
-                <time dateTime={request.createdAt.toISOString()}>
-                  {when.format(request.createdAt)}
-                </time>
-              </span>
-            )}
-          </AsyncRegion>
-        }
-        back={{
-          href: back,
-          label:
-            backPath === '/admin/requests/new'
-              ? 'К новой заявке'
-              : backSection
-                ? backLabels[backSection]
-                : 'К сводке за сегодня',
-        }}
-      />
-      <section
-        className={`office-request-overview ${styles.overview}`}
-        aria-label="Состояние заявки"
-      >
-        <div className="office-request-overview-item">
-          <small>Клиент</small>
-          <AsyncRegion
-            value={view}
-            fallback={
-              <>
-                <Skeleton className="h-6 w-28" />
-                <span className="flex min-h-11 items-center" aria-hidden="true">
-                  <Skeleton className="h-4 w-28" />
-                </span>
-              </>
-            }
-          >
-            {({ request }) => (
-              <>
-                <strong>
-                  {request.userId ? (
-                    <Link href={clientHref(request.userId)}>
-                      {request.name}
-                    </Link>
-                  ) : (
-                    request.name
-                  )}
-                </strong>
-                <a className="office-text-link" href={'tel:' + request.phone}>
-                  <Phone size={16} aria-hidden />
-                  {request.phone}
-                </a>
-                <span>
-                  {[request.locality, request.address]
-                    .filter(Boolean)
-                    .join(', ') || 'Объект не указан'}
-                </span>
-              </>
-            )}
-          </AsyncRegion>
-        </div>
-        <div className="office-request-overview-item">
-          <small>Ответственный</small>
-          <AsyncRegion
-            value={Promise.all([view, staff])}
-            fallback={<Skeleton className="h-4 w-28" />}
-            label={null}
-            errorFallback="Недоступно"
-          >
-            {([{ request, snapshot, active }, staff]) => {
-              const assignee = staff.find(
-                ({ id }) => id === request.assigneeId
-              );
-              return (
-                <>
-                  <strong>
-                    {assignee?.name ?? assignee?.email ?? 'Не назначен'}
-                  </strong>
-                  {active && (
-                    <RequestAssignment
-                      request={request}
-                      snapshot={snapshot}
-                      staff={staff}
-                      actorId={actorId}
-                      initiallyOpen={search.focus === 'assignment'}
-                    />
-                  )}
-                </>
-              );
-            }}
-          </AsyncRegion>
-        </div>
-        <div className="office-request-overview-item">
-          <AsyncRegion
-            value={view}
-            fallback={
-              <>
-                <small>Следующий контакт, МСК</small>
-                <Skeleton className="h-4 w-28" />
-              </>
-            }
-          >
-            {({ request, active }) =>
-              active ? (
-                <>
-                  <small>Следующий контакт, МСК</small>
-                  <ContactDeadline
-                    date={request.nextContactAt}
-                    now={now}
-                    active={active}
-                  />
-                </>
-              ) : request.status === 'completed' && request.performedOn ? (
-                <>
-                  <small>Выполнено</small>
-                  <OfficeDate day={request.performedOn} />
-                </>
-              ) : (
-                <>
-                  <small>Закрыто, МСК</small>
-                  {request.closedAt
-                    ? when.format(request.closedAt)
-                    : 'Дата не указана'}
-                </>
-              )
-            }
-          </AsyncRegion>
-        </div>
+              <RequestBadge status={request.status} />
+            </span>
+          )}
+        </AsyncRegion>
+      }
+      description={
+        <AsyncRegion
+          value={view}
+          fallback={null}
+          label={null}
+          errorFallback={null}
+        >
+          {({ request }) => (
+            <span className="office-meta">
+              <span>{sourceLabel(request.source)}</span>
+              <time dateTime={request.createdAt.toISOString()}>
+                {when.format(request.createdAt)}
+              </time>
+            </span>
+          )}
+        </AsyncRegion>
+      }
+      action={
         <AsyncRegion value={view} fallback={null} label={null}>
-          {({ request, snapshot, active, overdue, unassigned }) =>
+          {({ request, active, snapshot, overdue, unassigned }) =>
             active ? (
-              <div className="action-row">
+              <div className={styles.actions}>
+                <a
+                  className={`action-button ${overdue && !unassigned ? '' : 'action-secondary'}`}
+                  href={'tel:' + request.phone}
+                  aria-label={`Позвонить: ${request.phone}`}
+                >
+                  <Phone size={18} aria-hidden />
+                  <span>Позвонить</span>
+                </a>
                 {unassigned ? (
                   <OfficeForm action={assignRequest} submit="Взять себе" inline>
                     <Hidden
@@ -331,20 +232,17 @@ export function OfficeRequestDetail({
                       }}
                     />
                   </OfficeForm>
-                ) : overdue && request.assigneeId !== null ? (
-                  <a className="action-button" href={'tel:' + request.phone}>
-                    <Phone size={16} aria-hidden /> Позвонить
-                  </a>
-                ) : null}
-                <RequestContactAction
-                  request={request}
-                  snapshot={snapshot}
-                  active={active}
-                  overdue={overdue}
-                  initiallyOpen={search.focus === 'contact'}
-                  primary={request.assigneeId !== null && !overdue}
-                  back={back}
-                />
+                ) : (
+                  <RequestContactAction
+                    request={request}
+                    snapshot={snapshot}
+                    active
+                    overdue={overdue}
+                    initiallyOpen={search.focus === 'contact'}
+                    primary={request.assigneeId !== null && !overdue}
+                    back={back}
+                  />
+                )}
               </div>
             ) : request.status === 'completed' ? (
               <AsyncRegion value={review} fallback={null} label={null}>
@@ -368,94 +266,196 @@ export function OfficeRequestDetail({
             ) : null
           }
         </AsyncRegion>
-      </section>
-      <div className={`office-grid office-detail-grid ${styles.detail}`}>
-        <div className={`office-stack ${styles.main}`}>
-          <div className={styles.lastContact}>
-            <AsyncRegion value={events} fallback={<OfficeRegionLoading />}>
-              {(events) => <LastContact events={events} />}
-            </AsyncRegion>
-          </div>
-          <nav className="office-request-sections" aria-label="Разделы заявки">
-            <a href="#request-message">Обращение</a>
-            <a href="#request-estimate">Смета</a>
-            <a href="#request-outcome">Результат</a>
-            <a href="#request-account">Доступ</a>
-            <AsyncRegion
-              value={review}
-              fallback={null}
-              label={null}
-              errorFallback={null}
-            >
-              {(data) => data && <a href="#review-invitation">Отзыв</a>}
-            </AsyncRegion>
-            <a href="#request-history">История</a>
-          </nav>
-          <RequestContactPanelFrame>
-            <AsyncRegion value={view} fallback={<OfficeRegionLoading />}>
-              {({ request, snapshot }) => (
-                <RequestContactPanelBody
-                  request={request}
-                  requestId={id}
-                  snapshot={snapshot}
-                  back={back}
-                  contactDetails={
-                    <AsyncRegion value={events} fallback={null} label={null}>
-                      {(events) => <MessengerContact events={events} />}
-                    </AsyncRegion>
-                  }
+      }
+      back={{
+        href: back,
+        label:
+          backPath === '/admin/requests/new'
+            ? 'К новой заявке'
+            : backSection
+              ? backLabels[backSection]
+              : 'К сводке за сегодня',
+      }}
+    />
+  );
+  const work = (
+    <Panel title="Работа с заявкой" className={styles.work}>
+      <div className={styles.item}>
+        <UserRound size={20} aria-hidden />
+        <small>Ответственный</small>
+        <AsyncRegion
+          value={Promise.all([view, staff])}
+          fallback={<Skeleton className="h-4 w-28" />}
+          label={null}
+          errorFallback="Недоступно"
+        >
+          {([{ request, snapshot, active }, staff]) => {
+            const assignee = staff.find(({ id }) => id === request.assigneeId);
+            return (
+              <>
+                <strong>
+                  {assignee?.name ?? assignee?.email ?? 'Не назначен'}
+                </strong>
+                {active && (
+                  <RequestAssignment
+                    request={request}
+                    snapshot={snapshot}
+                    staff={staff}
+                    actorId={actorId}
+                    initiallyOpen={search.focus === 'assignment'}
+                  />
+                )}
+              </>
+            );
+          }}
+        </AsyncRegion>
+      </div>
+      <div className={styles.item}>
+        <CalendarClock size={20} aria-hidden />
+        <AsyncRegion
+          value={view}
+          fallback={
+            <>
+              <small>Следующий контакт, МСК</small>
+              <Skeleton className="h-4 w-28" />
+            </>
+          }
+        >
+          {({ request, active }) =>
+            active ? (
+              <>
+                <small>Следующий контакт, МСК</small>
+                <ContactDeadline
+                  date={request.nextContactAt}
+                  now={now}
+                  active={active}
                 />
+              </>
+            ) : request.status === 'completed' && request.performedOn ? (
+              <>
+                <small>Выполнено</small>
+                <OfficeDate day={request.performedOn} />
+              </>
+            ) : (
+              <>
+                <small>Закрыто, МСК</small>
+                {request.closedAt
+                  ? when.format(request.closedAt)
+                  : 'Дата не указана'}
+              </>
+            )
+          }
+        </AsyncRegion>
+      </div>
+      <div className={styles.item}>
+        <PhoneCall size={20} aria-hidden />
+        <AsyncRegion value={events} fallback={<OfficeRegionLoading />}>
+          {(events) => <LastContact events={events} />}
+        </AsyncRegion>
+      </div>
+      <AsyncRegion value={view} fallback={null} label={null}>
+        {({ request, snapshot, active, overdue, unassigned }) =>
+          unassigned && (
+            <RequestContactAction
+              request={request}
+              snapshot={snapshot}
+              active={active}
+              overdue={overdue}
+              initiallyOpen={search.focus === 'contact'}
+              primary={false}
+              back={back}
+            />
+          )
+        }
+      </AsyncRegion>
+    </Panel>
+  );
+  const message = (
+    <RequestContactPanelFrame>
+      <AsyncRegion value={view} fallback={<OfficeRegionLoading />}>
+        {({ request, snapshot }) => (
+          <RequestContactPanelBody
+            request={request}
+            clientHref={request.userId ? clientHref(request.userId) : undefined}
+            requestId={id}
+            snapshot={snapshot}
+            back={back}
+            contactDetails={
+              <AsyncRegion value={events} fallback={null} label={null}>
+                {(events) => <MessengerContact events={events} />}
+              </AsyncRegion>
+            }
+          />
+        )}
+      </AsyncRegion>
+    </RequestContactPanelFrame>
+  );
+  const outcome = (
+    <div className={`office-stack ${styles.outcome}`}>
+      <RequestOutcomePanelFrame>
+        <AsyncRegion value={view} fallback={<OfficeRegionLoading />}>
+          {({ request, snapshot, active, purchase, productName }) => (
+            <>
+              {!active && (
+                <div className={styles.recorded}>
+                  <RecordedOutcome
+                    request={request}
+                    productName={productName}
+                  />
+                </div>
               )}
-            </AsyncRegion>
-          </RequestContactPanelFrame>
-          <RequestOutcomePanelFrame>
-            <AsyncRegion value={view} fallback={<OfficeRegionLoading />}>
-              {({ request, snapshot, active, purchase, productName }) => (
-                <>
-                  {!active && (
-                    <div className={styles.recorded}>
-                      <RecordedOutcome
-                        request={request}
-                        productName={productName}
-                      />
-                    </div>
-                  )}
-                  <AsyncRegion
-                    value={Promise.resolve(
-                      (active && purchase) ||
-                        (admin && request.status === 'completed')
-                        ? productOptions()
-                        : []
-                    )}
-                    fallback={<OfficeRegionLoading />}
-                  >
-                    {(products) => (
-                      <RequestOutcomePanelBody
-                        request={request}
-                        snapshot={snapshot}
-                        active={active}
-                        purchase={purchase}
-                        productName={productName}
-                        today={moscowDate(now)}
-                        products={products}
-                        admin={admin}
-                        finishOpen={search.focus === 'outcome' || undefined}
-                      />
-                    )}
-                  </AsyncRegion>
-                </>
-              )}
-            </AsyncRegion>
-          </RequestOutcomePanelFrame>
-          <AsyncRegion value={view} fallback={null} label={null}>
-            {({ request, snapshot }) => (
-              <ReopenRequestPanel
-                admin={admin}
-                request={request}
-                snapshot={snapshot}
-              />
-            )}
-          </AsyncRegion>
+              <AsyncRegion
+                value={Promise.resolve(
+                  (active && purchase) ||
+                    (admin && request.status === 'completed')
+                    ? productOptions()
+                    : []
+                )}
+                fallback={<OfficeRegionLoading />}
+              >
+                {(products) => (
+                  <RequestOutcomePanelBody
+                    request={request}
+                    snapshot={snapshot}
+                    active={active}
+                    purchase={purchase}
+                    productName={productName}
+                    today={moscowDate(now)}
+                    products={products}
+                    admin={admin}
+                    finishOpen={search.focus === 'outcome' || undefined}
+                  />
+                )}
+              </AsyncRegion>
+            </>
+          )}
+        </AsyncRegion>
+      </RequestOutcomePanelFrame>
+      <AsyncRegion value={view} fallback={null} label={null}>
+        {({ request, snapshot }) => (
+          <ReopenRequestPanel
+            admin={admin}
+            request={request}
+            snapshot={snapshot}
+          />
+        )}
+      </AsyncRegion>
+    </div>
+  );
+  return (
+    <>
+      {heading}
+      <div
+        className={`office-grid office-detail-grid office-request-detail ${styles.detail}`}
+      >
+        <nav className={styles.sections} aria-label="Разделы заявки">
+          <a href="#request-message">Обзор</a>
+          <a href="#request-history">История</a>
+          <a href="#request-estimate">Смета</a>
+          <a href="#request-more">Ещё</a>
+        </nav>
+        <div className={`office-stack ${styles.main}`}>
+          {message}
           <Panel
             id="request-history"
             title="История"
@@ -472,7 +472,7 @@ export function OfficeRequestDetail({
                       }) + '#request-history',
                   })}
                 >
-                  Изменения заявки в журнале
+                  Журнал изменений
                 </Link>
               )
             }
@@ -492,36 +492,38 @@ export function OfficeRequestDetail({
                 )
               }
             </AsyncRegion>
-            <div className="office-note">
-              <AsyncRegion value={view} fallback={null} label={null}>
-                {({ snapshot }) => (
-                  <OfficeForm
-                    action={addRequestNote}
-                    submit="Добавить заметку"
-                    pendingLabel="Добавляем заметку…"
-                    successLabel="Заметка добавлена."
-                    secondary
-                    resetOnSuccess
-                  >
-                    <Hidden
-                      fields={{
-                        ...snapshot,
-                        operation: 'note',
-                        key: randomUUID(),
-                      }}
-                    />
-                    <Field
-                      name="summary"
-                      label="Внутренняя заметка"
-                      hint="Только для сотрудников"
-                      type="textarea"
-                      required
-                      maxLength={2000}
-                    />
-                  </OfficeForm>
-                )}
-              </AsyncRegion>
-            </div>
+            <Disclosure title="Добавить внутреннюю заметку">
+              <div className="office-note">
+                <AsyncRegion value={view} fallback={null} label={null}>
+                  {({ snapshot }) => (
+                    <OfficeForm
+                      action={addRequestNote}
+                      submit="Добавить заметку"
+                      pendingLabel="Добавляем заметку…"
+                      successLabel="Заметка добавлена."
+                      secondary
+                      resetOnSuccess
+                    >
+                      <Hidden
+                        fields={{
+                          ...snapshot,
+                          operation: 'note',
+                          key: randomUUID(),
+                        }}
+                      />
+                      <Field
+                        name="summary"
+                        label="Внутренняя заметка"
+                        hint="Только для сотрудников"
+                        type="textarea"
+                        required
+                        maxLength={2000}
+                      />
+                    </OfficeForm>
+                  )}
+                </AsyncRegion>
+              </div>
+            </Disclosure>
             <AsyncRegion
               value={Promise.all([
                 events,
@@ -535,7 +537,8 @@ export function OfficeRequestDetail({
             </AsyncRegion>
           </Panel>
         </div>
-        <div className="office-stack">
+        <div className={`office-stack ${styles.side}`}>
+          {work}
           <div id="request-estimate">
             <AsyncRegion value={view} fallback={<OfficeRegionLoading />}>
               {({ request, snapshot }) => (
@@ -550,48 +553,51 @@ export function OfficeRequestDetail({
               )}
             </AsyncRegion>
           </div>
-          <div id="request-account">
+          <div id="request-more" className={`office-stack ${styles.more}`}>
+            {outcome}
+            <div id="request-account">
+              <AsyncRegion
+                value={Promise.all([view, accountMatches])}
+                fallback={
+                  <Panel title="Доступ клиента к заявке">
+                    <OfficeRegionLoading />
+                  </Panel>
+                }
+              >
+                {([{ request, account, snapshot }, matches]) => (
+                  <RequestAccountPanel
+                    key={request.id}
+                    request={request}
+                    account={account}
+                    clientHref={clientHref}
+                    admin={admin}
+                    snapshot={snapshot}
+                    accountQuery={(search.account ?? request.phone).trim()}
+                    matches={matches}
+                  />
+                )}
+              </AsyncRegion>
+            </div>
             <AsyncRegion
-              value={Promise.all([view, accountMatches])}
-              fallback={
-                <Panel title="Доступ клиента к заявке">
-                  <OfficeRegionLoading />
-                </Panel>
-              }
+              value={Promise.all([view, review])}
+              fallback={null}
+              label={null}
             >
-              {([{ request, account, snapshot }, matches]) => (
-                <RequestAccountPanel
-                  key={request.id}
-                  request={request}
-                  account={account}
-                  clientHref={clientHref}
-                  admin={admin}
-                  snapshot={snapshot}
-                  accountQuery={(search.account ?? request.phone).trim()}
-                  matches={matches}
-                />
-              )}
+              {([{ request }, data]) =>
+                data && (
+                  <ReviewInvitationPanel
+                    request={request}
+                    data={data}
+                    back={
+                      (backSection === 'reviews'
+                        ? '/admin/requests/' + id
+                        : returnHref) + '#review-invitation'
+                    }
+                  />
+                )
+              }
             </AsyncRegion>
           </div>
-          <AsyncRegion
-            value={Promise.all([view, review])}
-            fallback={null}
-            label={null}
-          >
-            {([{ request }, data]) =>
-              data && (
-                <ReviewInvitationPanel
-                  request={request}
-                  data={data}
-                  back={
-                    (backSection === 'reviews'
-                      ? '/admin/requests/' + id
-                      : returnHref) + '#review-invitation'
-                  }
-                />
-              )
-            }
-          </AsyncRegion>
         </div>
       </div>
     </>
@@ -625,12 +631,16 @@ function LastContact({ events }: { events: Events }) {
     .sort((a, b) => b.at.getTime() - a.at.getTime())[0];
   return (
     <>
-      <strong>Последний контакт</strong>
+      <small>Последний контакт</small>
       {lastContact ? (
         <>
           <small>
-            {' '}
-            {when.format(lastContact.at)}, МСК · Только для сотрудников
+            <span className="inline-meta">
+              <time dateTime={lastContact.at.toISOString()}>
+                {when.format(lastContact.at)} МСК
+              </time>
+              <span>Только для сотрудников</span>
+            </span>
           </small>
           <p className="office-pre-wrap">{lastContact.entry.text}</p>
         </>
@@ -640,8 +650,6 @@ function LastContact({ events }: { events: Events }) {
     </>
   );
 }
-
-const historyPreviewSize = 5;
 
 function RequestHistory({
   events,
@@ -659,51 +667,56 @@ function RequestHistory({
     const status = history.find(
       ({ entry: change }) => change.changedAt <= entry.createdAt
     )?.entry.status;
-    if (status === 'completed') return 'Исправление · Итог для клиента';
-    if (status === 'cancelled') return 'Исправление · Внутренний итог';
+    if (status === 'completed') return 'Исправление итога для клиента';
+    if (status === 'cancelled') return 'Исправление внутреннего итога';
     return 'Исправление результата';
   }
   const entries = [
     ...history.map(({ entry, actor }) => ({
       id: 'status-' + entry.id,
+      kind: 'status',
       at: entry.changedAt,
       actor,
       title: 'Статус заявки',
+      staffOnly: false,
       text: [<RequestBadge key={entry.id} status={entry.status} />],
     })),
     ...events.map(({ entry, actor }) => ({
       id: 'event-' + entry.id,
+      kind: entry.kind,
       at: entry.createdAt,
       actor,
       title: eventTitle(entry),
+      staffOnly:
+        staffOnlyEventKinds.has(entry.kind) &&
+        (entry.kind !== 'correction' ||
+          entry.details?.previousOutcome === undefined),
       text: formatRequestEvent(entry.text, entry.details),
     })),
   ].sort((left, right) => right.at.getTime() - left.at.getTime());
-  const renderEntries = (items: typeof entries, start = 1) => (
-    <ol className="office-history" start={start}>
-      {items.map(({ id, at, actor, title, text }) => (
-        <li key={id}>
-          <strong>{title}</strong>
-          <small className="office-meta">
-            <time dateTime={at.toISOString()}>{when.format(at)}</time>
-            {actor && <span>{actor}</span>}
-          </small>
-          {text.map((line, index) => (
-            <p key={index}>{line}</p>
-          ))}
-        </li>
-      ))}
-    </ol>
-  );
-  const earlier = entries.slice(historyPreviewSize);
   return (
-    <>
-      {renderEntries(entries.slice(0, historyPreviewSize))}
-      {earlier.length > 0 && (
-        <Disclosure title={`Предыдущие события (${earlier.length})`}>
-          {renderEntries(earlier, historyPreviewSize + 1)}
-        </Disclosure>
+    <HistoryFeed
+      entries={entries.map(
+        ({ id, kind, at, actor, title, staffOnly, text }) => ({
+          id,
+          kind,
+          content: (
+            <>
+              <span className="inline-meta">
+                <strong>{title}</strong>
+                {staffOnly && <small>Только для сотрудников</small>}
+              </span>
+              <small className="office-meta">
+                <time dateTime={at.toISOString()}>{when.format(at)}</time>
+                {actor && <span>{actor}</span>}
+              </small>
+              {text.map((line, index) => (
+                <p key={index}>{line}</p>
+              ))}
+            </>
+          ),
+        })
       )}
-    </>
+    />
   );
 }

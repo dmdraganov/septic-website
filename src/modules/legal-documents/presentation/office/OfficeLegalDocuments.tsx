@@ -43,6 +43,7 @@ import { OfficePublicationBar } from '@/modules/service-account/presentation/off
 import { deleteDocumentDraft, saveDocumentEdit } from './document-actions';
 import { documentListPath, officeDocumentBack } from './document-navigation';
 import { OfficeSummary } from '@/modules/service-account/presentation/office/OfficeSummary';
+import { OfficeRecordCard } from '@/modules/service-account/presentation/office/components/OfficeRecordCard';
 import {
   DataTable,
   Empty,
@@ -64,6 +65,7 @@ const revisionColumns = [
   'Последнее изменение',
 ];
 const revisionTable = {
+  cardLayout: 'standard' as const,
   columns: revisionColumns,
   columnWidths: [21, 15, 21, 21, 22],
 };
@@ -586,49 +588,75 @@ function DocumentRevisions({
                         : publishedAt
                           ? 'archived'
                           : 'draft';
+                    const title = (
+                      <Link
+                        className="office-record-link"
+                        href={officeHref(path + '/' + id, {
+                          back: `${listHref}#revision-${id}`,
+                        })}
+                      >
+                        Редакция №{id}
+                      </Link>
+                    );
+                    const badge = (
+                      <Status
+                        tone={
+                          status === 'current'
+                            ? 'good'
+                            : status === 'draft'
+                              ? 'attention'
+                              : 'neutral'
+                        }
+                      >
+                        {revisionStatusLabels[status]}
+                      </Status>
+                    );
+                    const publicationAuthor = publishedAt
+                      ? (publisher ?? 'Не указан')
+                      : '—';
+                    const publicationTime = publishedAt ? (
+                      <time dateTime={publishedAt.toISOString()}>
+                        {when.format(publishedAt)}
+                      </time>
+                    ) : (
+                      '—'
+                    );
+                    const changeTime = (
+                      <time dateTime={lastChange.toISOString()}>
+                        {when.format(lastChange)}
+                      </time>
+                    );
                     return {
                       key: id,
                       id: `revision-${id}`,
                       cells: [
-                        <Link
-                          key="name"
-                          className="office-record-link"
-                          href={officeHref(path + '/' + id, {
-                            back: `${listHref}#revision-${id}`,
-                          })}
-                        >
-                          Редакция №{id}
-                        </Link>,
-                        <Status
-                          key="status"
-                          tone={
-                            status === 'current'
-                              ? 'good'
-                              : status === 'draft'
-                                ? 'attention'
-                                : 'neutral'
-                          }
-                        >
-                          {revisionStatusLabels[status]}
-                        </Status>,
-                        publishedAt ? (publisher ?? 'Не указан') : '—',
-                        publishedAt ? (
-                          <time
-                            key="published"
-                            dateTime={publishedAt.toISOString()}
-                          >
-                            {when.format(publishedAt)}
-                          </time>
-                        ) : (
-                          '—'
-                        ),
-                        <time
-                          key="last-change"
-                          dateTime={lastChange.toISOString()}
-                        >
-                          {when.format(lastChange)}
-                        </time>,
+                        title,
+                        badge,
+                        publicationAuthor,
+                        publicationTime,
+                        changeTime,
                       ],
+                      card: (
+                        <OfficeRecordCard
+                          title={title}
+                          status={badge}
+                          facts={[
+                            { label: 'Последнее изменение', value: changeTime },
+                            ...(publishedAt
+                              ? [
+                                  {
+                                    label: 'Дата публикации',
+                                    value: publicationTime,
+                                  },
+                                  {
+                                    label: 'Автор публикации',
+                                    value: publicationAuthor,
+                                  },
+                                ]
+                              : []),
+                          ]}
+                        />
+                      ),
                     };
                   })}
                 />
@@ -678,13 +706,9 @@ function DocumentComparison({
   const to = published.find(({ id }) => id === requestedTo)?.id;
   const options = published.map(({ id, publishedAt }, index) => ({
     value: id,
-    label: [
-      'Редакция №' + id,
-      publishedAt && when.format(publishedAt),
-      index === 0 && 'действует',
-    ]
-      .filter(Boolean)
-      .join(' · '),
+    label: `${index === 0 ? 'Действующая редакция' : 'Редакция'} №${id}${
+      publishedAt ? ` от ${when.format(publishedAt)}` : ''
+    }`,
   }));
 
   return (

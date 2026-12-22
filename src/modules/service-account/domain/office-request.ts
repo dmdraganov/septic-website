@@ -32,8 +32,12 @@ export function showsRequestClosure(search: Search) {
     search.status === 'closed' ||
     isClosedRequest(search.status) ||
     search.view === 'confirmed-purchase' ||
-    Boolean(search.closedFrom || search.closedTo || search.reason)
+    Boolean(search.closedFrom || search.closedTo)
   );
+}
+
+export function showsRequestCloseReason(status: Search['status']) {
+  return status === 'cancelled';
 }
 
 export function normalizeRequestQueueFilters(search: Search): Search {
@@ -52,8 +56,10 @@ export function normalizeRequestQueueFilters(search: Search): Search {
           : search.status,
       closedFrom: undefined,
       closedTo: undefined,
-      reason: undefined,
     };
+  }
+  if (search.reason && !showsRequestCloseReason(search.status)) {
+    search = { ...search, reason: undefined };
   }
   const { sort } = search;
   if (showsRequestClosure(search)) {

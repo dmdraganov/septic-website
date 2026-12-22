@@ -8,6 +8,7 @@ import {
 import {
   accessConfirmation,
   compareContact,
+  needsVerification,
   recipient,
   revokeInvites,
 } from './request-account';
@@ -86,12 +87,17 @@ export function RequestAccountForm({
 }) {
   const suggestedAccount = matches.length === 1 ? matches[0] : undefined;
   const [selected, setSelected] = useState(suggestedAccount);
+  const [verified, setVerified] = useState(false);
+  const verify = selected && needsVerification(requestContact, selected);
 
   return (
     <OfficeForm
       action={replacement ? relinkRequestAccount : linkRequestAccount}
       submit={replacement ? 'Перенести доступ' : 'Открыть доступ к заявке'}
-      submitDisabled={!selected || selected.id === replacement?.id}
+      submitDisabled={
+        !selected || selected.id === replacement?.id || (verify && !verified)
+      }
+      secondary
       protectChanges={Boolean(replacement)}
       confirmation={
         selected
@@ -122,14 +128,32 @@ export function RequestAccountForm({
           <strong>Предложен по телефону</strong>
         )}
         <AccountComparison account={selected} contact={requestContact} />
-        {selected && <p>{compareContact(requestContact, selected)}</p>}
+        {selected && (
+          <p className={verify ? styles.warning : undefined}>
+            {compareContact(requestContact, selected)}
+          </p>
+        )}
       </div>
+      {verify && (
+        <label key={selected.id} className={styles.verify}>
+          <input
+            type="checkbox"
+            required
+            checked={verified}
+            onChange={(event) => setVerified(event.currentTarget.checked)}
+          />
+          Я сверил данные с клиентом и подтвердил получателя
+        </label>
+      )}
       <OfficeAccountChoice
         initialQuery={initialQuery}
         selected={selected}
         matches={matches}
         excludedId={replacement?.id}
-        onSelect={setSelected}
+        onSelect={(account) => {
+          setVerified(false);
+          setSelected(account);
+        }}
         contact={requestContact}
       />
       {replacement && (

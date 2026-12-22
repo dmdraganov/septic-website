@@ -102,12 +102,21 @@ export function ManualRequestFields({
               <ul className={styles.matches}>
                 {matches.map((match) => (
                   <li key={match.id}>
-                    <strong>
-                      №{match.id} · {match.topic}
-                    </strong>{' '}
-                    ·{' '}
-                    {[match.locality, match.address].filter(Boolean).join(', ')}{' '}
-                    · {matchDeadline(match.nextContactAt, current.now)}
+                    <div className="inline-meta">
+                      <strong>
+                        {match.topic} №{match.id}
+                      </strong>
+                      {(match.locality || match.address) && (
+                        <span>
+                          {[match.locality, match.address]
+                            .filter(Boolean)
+                            .join(', ')}
+                        </span>
+                      )}
+                      <span>
+                        {matchDeadline(match.nextContactAt, current.now)}
+                      </span>
+                    </div>
                     <div className={styles.links}>
                       <Link
                         className="office-text-link"

@@ -15,6 +15,7 @@ import {
   requestEventsTable,
   requestsTable,
   requestTopicsTable,
+  reviewsTable,
 } from '@/shared/infra/db/schema';
 import { REQUEST_TOPICS } from '@/modules/requests/domain/request-topic';
 import {
@@ -70,6 +71,7 @@ export function requestFilters(input: Search, actorId: number, now: Date) {
     upcoming || search.contactPeriod === 'today' ? moscowDate(now) : undefined;
   const reason = search.reason;
   const contactRecorded = sql`exists (select 1 from ${requestEventsTable} where ${requestEventsTable.requestId} = ${requestsTable.id} and ${requestEventsTable.kind} = 'contact')`;
+  const reviewExists = sql`exists (select 1 from ${reviewsTable} where ${reviewsTable.requestId} = ${requestsTable.id})`;
   const filters: (SQL | undefined)[] = [
     search.exactPhone ? exactRequestPhone(search.exactPhone) : undefined,
     tab === 'confirmed-purchase'
@@ -107,6 +109,11 @@ export function requestFilters(input: Search, actorId: number, now: Date) {
       ? lt(requestsTable.closedAt, dayStart(addDays(closedTo, 1)))
       : undefined,
     reason ? eq(requestsTable.closeReason, reason) : undefined,
+    search.reviewPresence === 'yes'
+      ? reviewExists
+      : search.reviewPresence === 'no'
+        ? sql`not ${reviewExists}`
+        : undefined,
     contactDay
       ? and(
           open,

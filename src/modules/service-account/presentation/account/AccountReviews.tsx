@@ -77,9 +77,12 @@ function AccountReviewsData({
                         className="text-button"
                         href={accountRequestHref(review.requestId)}
                       >
-                        {review.requestTopic
-                          ? `${review.requestTopic} · Заявка № ${review.requestId}`
-                          : `Заявка № ${review.requestId}`}
+                        <span className="inline-meta">
+                          {review.requestTopic && (
+                            <span>{review.requestTopic}</span>
+                          )}
+                          <span>Заявка № {review.requestId}</span>
+                        </span>
                       </Link>
                     )}
                     <time

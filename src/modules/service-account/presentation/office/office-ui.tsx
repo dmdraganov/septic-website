@@ -219,27 +219,30 @@ export function DataTable({
   columns,
   rows,
   columnWidths,
-  secondaryColumns = [],
+  cardLayout,
   numericColumns = [],
   sortColumns,
   loading = false,
 }: {
   columns: string[];
-  rows: { key: string | number; id?: string; cells: ReactNode[] }[];
+  rows: {
+    key: string | number;
+    id?: string;
+    cells: ReactNode[];
+    card?: ReactNode;
+  }[];
   columnWidths?: readonly number[];
-  secondaryColumns?: readonly string[];
+  cardLayout?: 'standard' | 'requests';
   numericColumns?: readonly number[];
   sortColumns?: TableSortColumns;
   loading?: boolean;
 }) {
-  const secondary = columns.map((column) => secondaryColumns.includes(column));
-  const hasSecondary = secondary.some(Boolean);
   return (
     <table
       className="office-table"
       role="table"
       aria-busy={loading || undefined}
-      data-secondary-columns={hasSecondary || undefined}
+      data-card-layout={cardLayout}
     >
       {columnWidths && (
         <colgroup>
@@ -268,7 +271,6 @@ export function DataTable({
               >
                 {sort?.href ? (
                   <>
-                    <span className="office-table-sort-label">{column}</span>
                     <Link
                       className="office-table-sort"
                       href={sort.href}
@@ -297,42 +299,25 @@ export function DataTable({
         </tr>
       </thead>
       <tbody role="rowgroup" aria-hidden={loading || undefined}>
-        {rows.map(({ key, id, cells }) => (
+        {rows.map(({ key, id, cells, card }) => (
           <tr key={key} id={id} role="row">
             {cells.map((cell, index) => (
               <td
                 key={columns[index]}
                 role="cell"
+                className="office-table-cell"
                 data-numeric={numericColumns.includes(index) || undefined}
-                data-secondary={secondary[index] || undefined}
               >
-                {index > 0 && (
-                  <span className="office-table-label" aria-hidden>
-                    {columns[index]}
-                  </span>
-                )}
-                <div className="office-table-value">{cell}</div>
+                {cell}
               </td>
             ))}
-            {hasSecondary && !loading && (
+            {cardLayout && (
               <td
-                className="office-table-details"
+                className="office-table-card"
                 colSpan={columns.length}
                 role="cell"
               >
-                <details>
-                  <OfficeSummary>Подробнее</OfficeSummary>
-                  <dl>
-                    {columns.map((column, index) =>
-                      secondary[index] ? (
-                        <div key={column}>
-                          <dt>{column}</dt>
-                          <dd>{cells[index]}</dd>
-                        </div>
-                      ) : null
-                    )}
-                  </dl>
-                </details>
+                {card}
               </td>
             )}
           </tr>
@@ -348,11 +333,7 @@ export function TableSkeleton({
   ...layout
 }: Pick<
   Parameters<typeof DataTable>[0],
-  | 'columns'
-  | 'columnWidths'
-  | 'secondaryColumns'
-  | 'numericColumns'
-  | 'sortColumns'
+  'columns' | 'columnWidths' | 'cardLayout' | 'numericColumns' | 'sortColumns'
 > & { leadingDetails?: number }) {
   return (
     <DataTable
@@ -361,6 +342,13 @@ export function TableSkeleton({
       loading
       rows={[0, 1, 2].map((key) => ({
         key,
+        card: (
+          <div className="office-table-card-placeholder">
+            <Skeleton className="h-5 w-2/5" />
+            <Skeleton className="h-4 w-3/5" />
+            <Skeleton className="h-3 w-1/3" />
+          </div>
+        ),
         cells: columns.map((column, index) => (
           <div className="office-table-placeholder" key={column}>
             <Skeleton className={index === 0 ? 'h-4 w-4/5' : 'h-4 w-2/3'} />

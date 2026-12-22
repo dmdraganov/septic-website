@@ -15,7 +15,7 @@ export function OfficePreviewLayout({
   children,
 }: {
   backHref: string;
-  title: string;
+  title: ReactNode;
   status?: string;
   navigation?: ReactNode;
   action?: ReactNode;
@@ -50,8 +50,10 @@ export function OfficePreviewLayout({
             <ArrowLeft size={18} aria-hidden />К редактору
           </Link>
           <p className={`caption ${styles.heading}`}>
-            <strong>{title}</strong>
-            {status && ` · ${status}`}
+            <span className={`inline-meta ${styles.headingMeta}`}>
+              <strong>{title}</strong>
+              {status && <span>{status}</span>}
+            </span>
           </p>
           {action && (
             <div className={styles.action} ref={command}>

@@ -12,9 +12,6 @@ form.row {
   min-width: 0;
   max-width: 100%;
 }
-.row .search {
-  flex: 1 1 18rem;
-}
 .contacts {
   display: grid;
   justify-items: start;
@@ -25,23 +22,11 @@ td a.open {
   min-height: 44px;
   justify-content: center;
 }
-.open span {
-  display: none;
+:global(.office-table-card) small.accountNumber {
+  display: inline-block;
+  white-space: nowrap;
+  font-weight: 600;
 }
-@container office-content (width < 46rem) {
-  td:has(.open) > :global(.office-table-label) {
-    display: none;
-  }
-  td:has(.open) > :global(.office-table-value) {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-  td a.open {
-    justify-content: start;
-    width: 100%;
-    gap: 0.5rem;
-  }
-  .open span {
-    display: inline;
-  }
+:global(.office-table-card) a.open {
+  justify-content: start;
 }

@@ -91,30 +91,31 @@ export function RequestEstimatePanel({
   snapshot: RequestSnapshot;
 }) {
   const estimate = calculateEstimate(values);
+  const empty = estimate.missing.length === estimate.rows.length;
   return (
     <Panel title="Смета">
-      <dl className={styles.rows}>
-        {estimate.rows.map(({ name, label, kopecks }) => (
-          <div key={name}>
-            <dt>{label}</dt>
-            <dd>
-              {kopecks === null
-                ? estimate.invalid.includes(label)
-                  ? 'Ошибка'
-                  : 'Не согласовано'
-                : amount(kopecks)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <Total estimate={estimate} />
-      <OfficeActionDialog
-        title={
-          estimate.missing.length === estimate.rows.length
-            ? 'Добавить суммы'
-            : 'Изменить смету'
-        }
-      >
+      {empty ? (
+        <p className="office-muted">Суммы ещё не указаны</p>
+      ) : (
+        <>
+          <dl className={styles.rows}>
+            {estimate.rows.map(({ name, label, kopecks }) => (
+              <div key={name}>
+                <dt>{label}</dt>
+                <dd>
+                  {kopecks === null
+                    ? estimate.invalid.includes(label)
+                      ? 'Ошибка'
+                      : 'Не согласовано'
+                    : amount(kopecks)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Total estimate={estimate} />
+        </>
+      )}
+      <OfficeActionDialog title={empty ? 'Заполнить смету' : 'Изменить смету'}>
         <EstimateEditor
           key={snapshot.revision}
           initial={values}

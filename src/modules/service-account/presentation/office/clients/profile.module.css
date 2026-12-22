@@ -66,21 +66,20 @@
 .requests li {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(
-      8rem,
-      auto
+  grid-template-columns: minmax(0, 1.3fr) minmax(8rem, auto) repeat(
+      2,
+      minmax(0, 1fr)
     );
   gap: 0.5rem 1rem;
   padding-block: 1rem;
+  overflow-wrap: anywhere;
 }
 .requests li + li {
   border-top: 1px solid var(--border);
 }
 .requests li > span {
-  grid-column: -2;
-  grid-row: 1;
   align-self: center;
-  justify-self: end;
+  justify-self: start;
 }
 .requests small {
   display: block;
@@ -97,10 +96,6 @@
   }
   .requests li {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .requests li > span {
-    grid-area: auto;
-    justify-self: start;
   }
   .profile :global(.office-view-nav) {
     --tab-inline-padding: 0.25rem;

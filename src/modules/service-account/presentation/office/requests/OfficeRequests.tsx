@@ -1,4 +1,5 @@
 import { isClosedRequest } from '@/modules/requests/domain/request-status';
+import { OfficeRecordCard } from '../components/OfficeRecordCard';
 import styles from './queue.module.css';
 import {
   OfficeResults,
@@ -49,6 +50,7 @@ import {
 import { OfficeForm } from '../OfficeForm';
 import { createManualRequest } from './request-actions';
 import { ManualRequestFields } from './ManualRequestFields';
+import { RequestStatusFilters } from './RequestStatusFilters';
 import manualStyles from './manual-request.module.css';
 import {
   DataTable,
@@ -76,6 +78,11 @@ const statusLabels = {
   closed: 'Закрытые',
   ...requestLabels,
 };
+const reviewPresenceOptions = [
+  { value: '', label: 'Все заявки' },
+  { value: 'yes', label: 'Есть отзыв' },
+  { value: 'no', label: 'Нет отзыва' },
+];
 const contactToday = 'Контакт сегодня';
 const upcomingToday = 'Предстоящие сегодня';
 
@@ -164,6 +171,7 @@ export function OfficeRequestList({
     ...(overdueQueue ? arrivalSorting : deadlineSorting),
   ]);
   const table = {
+    cardLayout: 'requests' as const,
     columns: [
       'Заявка',
       'Клиент и объект',
@@ -186,7 +194,8 @@ export function OfficeRequestList({
     search.to ||
     search.closedFrom ||
     search.closedTo ||
-    search.reason
+    search.reason ||
+    search.reviewPresence
   );
   const dateError = officeDateRangeError(
     search.from,
@@ -253,8 +262,16 @@ export function OfficeRequestList({
           { name: 'q', label: 'Поиск' },
           {
             name: 'status',
+            related: ['reason'],
             label: 'Статус',
             value: statusLabels[search.status as keyof typeof statusLabels],
+          },
+          {
+            name: 'reviewPresence',
+            label: 'Наличие отзыва',
+            value: reviewPresenceOptions.find(
+              ({ value }) => value === search.reviewPresence
+            )?.label,
           },
           {
             name: 'assignee',
@@ -306,11 +323,10 @@ export function OfficeRequestList({
         advanced={
           <>
             <OfficeFilterGroup title="Заявка">
-              <Field
-                name="status"
-                label="Статус"
-                initial={search.status}
-                options={[
+              <RequestStatusFilters
+                initialStatus={search.status}
+                initialReason={search.reason}
+                statusOptions={[
                   {
                     value: '',
                     label: openQueue ? 'Все открытые статусы' : 'Все статусы',
@@ -325,6 +341,12 @@ export function OfficeRequestList({
                     .filter(([key]) => !openQueue || !isClosedRequest(key))
                     .map(([value, label]) => ({ value, label })),
                 ]}
+              />
+              <Field
+                name="reviewPresence"
+                label="Наличие отзыва"
+                initial={search.reviewPresence}
+                options={reviewPresenceOptions}
               />
               {view !== 'mine' && view !== 'unassigned' && (
                 <AsyncRegion
@@ -445,18 +467,6 @@ export function OfficeRequestList({
                       : undefined
                   }
                 />
-                <Field
-                  name="reason"
-                  label="Причина закрытия"
-                  initial={search.reason}
-                  options={[
-                    { value: '', label: 'Любая причина' },
-                    ...Object.entries(closeReasons).map(([value, label]) => ({
-                      value,
-                      label,
-                    })),
-                  ]}
-                />
               </OfficeFilterGroup>
             )}
           </>
@@ -482,27 +492,29 @@ export function OfficeRequestList({
                 <DataTable
                   {...table}
                   rows={list.rows.map(
-                    ({ request, topic, assignee, assigneeEmail }) => ({
-                      key: request.id,
-                      id: `request-${request.id}`,
-                      cells: [
-                        <div className={styles.record} key="record">
-                          <Link
-                            className="office-record-link"
-                            href={officeHref('/admin/requests/' + request.id, {
-                              back: `${href}#request-${request.id}`,
-                            })}
-                          >
-                            №{request.id} {topic}
-                          </Link>
-                          <small className={styles.source}>
-                            {sourceLabel(request.source)} ·{' '}
+                    ({ request, topic, assignee, assigneeEmail }) => {
+                      const title = (
+                        <Link
+                          className="office-record-link"
+                          href={officeHref('/admin/requests/' + request.id, {
+                            back: `${href}#request-${request.id}`,
+                          })}
+                        >
+                          {topic} №{request.id}
+                        </Link>
+                      );
+                      const source = (
+                        <small className={styles.source}>
+                          <span className="inline-meta">
+                            <span>{sourceLabel(request.source)}</span>
                             <time dateTime={request.createdAt.toISOString()}>
                               {when.format(request.createdAt)}
                             </time>
-                          </small>
-                        </div>,
-                        <div key="client" className={styles.client}>
+                          </span>
+                        </small>
+                      );
+                      const client = (
+                        <div className={styles.client}>
                           <strong className={styles.name}>
                             {request.name.trim() || 'Имя не указано'}
                           </strong>
@@ -523,42 +535,87 @@ export function OfficeRequestList({
                           ) : (
                             <span>Телефон не указан</span>
                           )}
-                        </div>,
-                        isClosedRequest(request.status) ? (
-                          <div key="closure">
-                            {!showClosure && <small>Закрыта</small>}
-                            {request.closedAt ? (
-                              <time
-                                key="closed"
-                                dateTime={request.closedAt.toISOString()}
-                              >
-                                {when.format(request.closedAt)}
-                              </time>
-                            ) : (
-                              'Дата не указана'
-                            )}
-                            {showClosure && request.closeReason && (
-                              <small>
-                                {
-                                  closeReasons[
-                                    request.closeReason as keyof typeof closeReasons
-                                  ]
-                                }
-                              </small>
-                            )}
-                          </div>
+                        </div>
+                      );
+                      const closed = isClosedRequest(request.status);
+                      const closingReason =
+                        closed && request.closeReason
+                          ? closeReasons[
+                              request.closeReason as keyof typeof closeReasons
+                            ]
+                          : undefined;
+                      const deadline = closed ? (
+                        request.closedAt ? (
+                          <time
+                            key="closed"
+                            dateTime={request.closedAt.toISOString()}
+                          >
+                            {when.format(request.closedAt)}
+                          </time>
                         ) : (
-                          <ContactDeadline
-                            key="contact"
-                            date={request.nextContactAt}
-                            now={list.now}
-                            active
-                          />
+                          'Дата не указана'
+                        )
+                      ) : (
+                        <ContactDeadline
+                          date={request.nextContactAt}
+                          now={list.now}
+                          active
+                        />
+                      );
+                      const responsible =
+                        assignee ?? assigneeEmail ?? 'Не назначен';
+                      const status = <RequestBadge status={request.status} />;
+                      return {
+                        key: request.id,
+                        id: `request-${request.id}`,
+                        cells: [
+                          <div key="record">
+                            {title}
+                            {source}
+                          </div>,
+                          client,
+                          closed ? (
+                            <div key="closure">
+                              {!showClosure && <small>Закрыта</small>}
+                              {deadline}
+                              {showClosure && closingReason && (
+                                <small>{closingReason}</small>
+                              )}
+                            </div>
+                          ) : (
+                            deadline
+                          ),
+                          responsible,
+                          status,
+                        ],
+                        card: (
+                          <OfficeRecordCard
+                            title={title}
+                            status={status}
+                            facts={[
+                              {
+                                label: closed
+                                  ? 'Дата закрытия'
+                                  : 'Следующий контакт',
+                                value: deadline,
+                              },
+                              ...(closingReason
+                                ? [
+                                    {
+                                      label: 'Причина закрытия',
+                                      value: closingReason,
+                                    },
+                                  ]
+                                : []),
+                              { label: 'Ответственный', value: responsible },
+                            ]}
+                            meta={source}
+                          >
+                            {client}
+                          </OfficeRecordCard>
                         ),
-                        assignee ?? assigneeEmail ?? 'Не назначен',
-                        <RequestBadge key="status" status={request.status} />,
-                      ],
-                    })
+                      };
+                    }
                   )}
                 />
               ) : (

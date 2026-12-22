@@ -39,7 +39,12 @@ export async function OfficeLegalDocumentPreview({
   return (
     <OfficePreviewLayout
       backHref={officeHref(path, { back })}
-      title={`Предпросмотр · ${legalDocuments[kind].title}`}
+      title={
+        <span className="inline-meta">
+          <span>Предпросмотр</span>
+          <span>{legalDocuments[kind].title}</span>
+        </span>
+      }
       status={`Сохранённый черновик №${id}`}
       action={
         <OfficeForm

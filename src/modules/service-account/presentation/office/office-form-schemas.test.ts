@@ -186,8 +186,8 @@ test('contact filters and sorting apply only when the contact column is shown', 
   ).toBe(undefined);
 });
 
-test('the closed request filter survives navigation and clears in open queues', () => {
-  const filters = { status: 'closed', reason: 'duplicate' };
+test('the closure reason only applies to requests closed without a result', () => {
+  const filters = { status: 'cancelled', reason: 'duplicate' };
   expect(parseOfficeSearch(filters, ['status', 'reason'])).toStrictEqual(
     filters
   );
@@ -196,9 +196,31 @@ test('the closed request filter survives navigation and clears in open queues', 
   );
   expect(normalizeRequestQueueFilters(filters)).toStrictEqual(filters);
 
+  for (const status of [undefined, 'closed', 'completed', 'in_progress']) {
+    expect(normalizeRequestQueueFilters({ ...filters, status }).reason).toBe(
+      undefined
+    );
+  }
+
   const overdue = normalizeRequestQueueFilters({ ...filters, view: 'overdue' });
   expect(overdue.status).toBe(undefined);
   expect(overdue.reason).toBe(undefined);
+});
+
+test('review presence is preserved across queues and validated at the URL boundary', () => {
+  for (const reviewPresence of ['yes', 'no']) {
+    const filters = { reviewPresence };
+    expect(parseOfficeSearch(filters, ['reviewPresence'])).toStrictEqual(
+      filters
+    );
+    expect(officeFilterSchema('/admin/requests').parse(filters)).toStrictEqual(
+      filters
+    );
+    expect(switchRequestQueue(filters, 'overdue').reviewPresence).toBe(
+      reviewPresence
+    );
+  }
+  expect(parseOfficeSearch({ reviewPresence: 'published' })).toStrictEqual({});
 });
 
 test('date-range filters report errors near the end and revisions use numeric IDs', () => {

@@ -32,7 +32,16 @@ export function OfficeProductAddress({
         initial={address}
         maxLength={50}
         placeholder="tanos-5"
-        hint={`/products/${address.trim().toLowerCase()} · ${slug ? 'Адрес задан при создании модели.' : 'После создания изменить адрес здесь нельзя.'}`}
+        hint={
+          <span className="inline-meta">
+            <span>/products/{address.trim().toLowerCase()}</span>
+            <span>
+              {slug
+                ? 'Адрес задан при создании модели.'
+                : 'После создания изменить адрес здесь нельзя.'}
+            </span>
+          </span>
+        }
         spellCheck={false}
         required
         readOnly={Boolean(slug)}

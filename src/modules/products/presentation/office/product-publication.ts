@@ -21,7 +21,7 @@ export function productPublication(
     action,
     submit: archived ? 'Сохранить в архиве' : 'Опубликовать',
     pendingLabel: archived ? 'Сохраняем…' : 'Публикуем…',
-    confirmation: `«${name}» · черновик №${version}. ${result} ${
+    confirmation: `Черновик №${version} модели «${name}». ${result} ${
       card && !archived
         ? 'Публикуется вся модель, включая страницу и фотографии.'
         : 'Изменения затронут карточку, страницу и фотографии.'

@@ -1,9 +1,9 @@
-.office-content:has(.office-request-overview, #client-requests) {
+.office-content:has(.office-request-detail, #client-requests) {
   --office-content-gutter: 2rem;
   max-width: calc(75rem + 2 * var(--office-content-gutter));
   line-height: 1.625;
 }
-.office-content:has(.office-request-overview, #client-requests)
+.office-content:has(#client-requests)
   .office-panel-heading
   > h2 {
   font-size: 1.25rem;
@@ -12,12 +12,12 @@
   letter-spacing: -0.02em;
 }
 @media (width < 64rem) {
-  .office-content:has(.office-request-overview, #client-requests) {
+  .office-content:has(.office-request-detail, #client-requests) {
     --office-content-gutter: 1.5rem;
   }
 }
 @media (width < 48rem) {
-  .office-content:has(.office-request-overview, #client-requests) {
+  .office-content:has(.office-request-detail, #client-requests) {
     --office-content-gutter: 1rem;
   }
 }
@@ -38,37 +38,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.office-request-overview {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-  gap: 1rem 1.5rem;
-  padding: var(--office-content-gap);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-.office-request-overview:has(.action-row) {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 13rem);
-}
-.office-request-overview > .action-row {
-  align-self: center;
-  justify-content: flex-end;
-}
-.office-request-sections {
-  display: none;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 1rem;
-}
-.office-request-sections a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
 .office-detail-grid,
 .office-detail-grid .office-stack {
   gap: var(--office-content-gap);
@@ -77,16 +46,10 @@
 #request-history .office-panel-heading {
   flex-wrap: wrap;
 }
-.office-request-overview-item a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-}
 .office
   :is(#request-contact, #request-outcome, #request-history, #request-message) {
   scroll-margin-block-start: 4.75rem;
 }
-.office-request-overview-item,
 .office-deadline {
   display: grid;
   justify-items: start;
@@ -224,12 +187,6 @@
 }
 .office-disclosure {
   border-top: 1px solid var(--border);
-}
-.office-object-value {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
 }
 .office-note .action-field textarea {
   min-height: 3rem;

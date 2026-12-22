@@ -168,7 +168,8 @@ test('dashboard call shows a Moscow deadline, lateness and anchored return', asy
       }}
     />
   );
-  expect(html).toMatch(/09:59 МСК · Просрочка: 1 мин/);
+  expect(html).toContain('Срок 31.12.2026, 09:59 МСК');
+  expect(html).toContain('Просрочка: 1 мин');
   expect(html).toMatch(/Ответственный — Мария/);
   expect(html).toMatch(/Истра, Луговая, 1/);
   expect(html).toMatch(/href="tel:\+79991234567">Позвонить/);

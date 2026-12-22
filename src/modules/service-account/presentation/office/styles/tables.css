@@ -71,9 +71,6 @@
 .office-table th[aria-sort] .office-table-sort {
   color: var(--primary);
 }
-.office-table-sort-label {
-  display: none;
-}
 .office-table :is([data-numeric], time) {
   font-variant-numeric: tabular-nums;
 }
@@ -105,75 +102,52 @@
   align-items: center;
   min-height: 2.75rem;
 }
-.office-table-label,
-.office-table-details {
-  display: none;
-}
-.office-table-value {
-  min-width: 0;
-}
 .office-record-link {
   font-weight: 800;
 }
 
-@container office-content (46rem <= width < 66rem) {
-  .office-table[data-secondary-columns],
-  .office-table[data-secondary-columns] tbody {
-    display: block;
-  }
-  .office-table[data-secondary-columns] thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .office-table[data-secondary-columns] a.office-table-sort {
-    display: none;
-  }
-  .office-table[data-secondary-columns] .office-table-sort-label {
-    display: inline;
-  }
-  .office-table[data-secondary-columns] tbody tr {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 0.625rem 1rem;
-    padding-block: 0.875rem;
-    border-bottom: 1px solid var(--border);
-  }
-  .office-table[data-secondary-columns] tbody tr:last-child {
-    border-bottom: 0;
-  }
-  .office-table[data-secondary-columns] td:not(.office-table-details) {
-    display: grid;
-    align-content: start;
-    grid-column: span 4;
-    border: 0;
-    padding: 0;
-  }
-  .office-table[data-secondary-columns] td[data-secondary] {
-    grid-column: span 3;
-    border-top: 1px solid var(--border);
-    padding-top: 0.5rem;
-  }
-  .office-table[data-secondary-columns] .office-table-label {
-    display: block;
+.office-table[data-card-layout] :is(colgroup, thead, .office-table-cell) {
+  display: var(--office-table-columns-display, revert);
+}
+
+.office-table .office-table-card {
+  display: var(--office-table-card-display, none);
+  padding: 0.75rem 0;
+}
+
+.office-table .office-table-card a[href^='tel:'] {
+  white-space: normal;
+}
+
+.office-table-card-placeholder {
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+  min-height: 6rem;
+}
+
+.office-table tr[id] {
+  scroll-margin-top: 5rem;
+}
+
+.office-table tr[id]:target {
+  box-shadow: inset 3px 0 var(--focus);
+}
+
+@container office-content (width < 46rem) {
+  .office-table[data-card-layout='standard'] {
+    --office-table-columns-display: none;
+    --office-table-card-display: table-cell;
+    table-layout: fixed;
   }
 }
 
-@container office-content (56rem <= width < 66rem) {
-  .office-table[data-secondary-columns]
-    td:not([data-secondary], .office-table-details) {
-    grid-column: span 2;
+@container office-content (width < 60rem) {
+  .office-table[data-card-layout='requests'] {
+    --office-table-columns-display: none;
+    --office-table-card-display: table-cell;
+    table-layout: fixed;
   }
-}
-
-.office-table-label,
-.office-table-details dt {
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  overflow-wrap: normal;
 }
 
 .office-definition {

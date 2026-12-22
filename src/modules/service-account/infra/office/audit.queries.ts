@@ -58,7 +58,7 @@ async function auditReferences(rows: { entry: AuditEntry }[]) {
       entity === 'review' &&
       /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(targetId)
     )
-      reviews.add(targetId);
+      reviews.add(targetId.toLowerCase());
     if (entity === 'document' && isLegalDocumentKind(change.kind))
       kinds.add(change.kind);
     for (const value of [change.from, change.to]) {
@@ -93,7 +93,7 @@ async function auditReferences(rows: { entry: AuditEntry }[]) {
       : [],
     reviews.size
       ? db
-          .select({ id: reviewsTable.id })
+          .select({ id: reviewsTable.id, requestId: reviewsTable.requestId })
           .from(reviewsTable)
           .where(inArray(reviewsTable.id, [...reviews]))
       : [],
@@ -108,6 +108,9 @@ async function auditReferences(rows: { entry: AuditEntry }[]) {
     ),
   ]);
   const names = new Map(accounts.map(({ id, name }) => [id, name]));
+  const reviewRequestIds = new Map(
+    feedback.map(({ id, requestId }) => [id, requestId])
+  );
   const revisions = new Map(documents);
   const available = new Set<number>();
   const comparable = new Set<number>();
@@ -132,11 +135,32 @@ async function auditReferences(rows: { entry: AuditEntry }[]) {
       (entity === 'account' && target && names.has(target)) ||
       (entity === 'request' && tickets.some((item) => item.id === target)) ||
       (entity === 'product' && models.some((item) => item.id === target)) ||
-      (entity === 'review' && feedback.some((item) => item.id === targetId))
+      (entity === 'review' && reviewRequestIds.has(targetId.toLowerCase()))
     )
       available.add(id);
   }
-  return { names, available, comparable };
+  return { names, available, comparable, reviewRequestIds };
+}
+
+const reviewOperations = Object.entries(auditOperations)
+  .filter(([, item]) => item.entity === 'review')
+  .map(([operation]) => operation);
+
+function auditTargetMatches(value: string) {
+  const target = eq(serviceAuditTable.targetId, value);
+  const requestId = integer(value);
+  if (!requestId) return target;
+  return or(
+    target,
+    and(
+      inArray(serviceAuditTable.operation, reviewOperations),
+      sql`exists (
+        select 1 from ${reviewsTable}
+        where ${reviewsTable.requestId} = ${requestId}
+          and ${reviewsTable.id}::text = lower(${serviceAuditTable.targetId})
+      )`
+    )
+  );
 }
 
 export async function auditRows(search: Search) {
@@ -152,7 +176,7 @@ export async function auditRows(search: Search) {
     search.auditEntity
       ? inArray(serviceAuditTable.operation, entityOperations)
       : undefined,
-    objectId ? eq(serviceAuditTable.targetId, objectId) : undefined
+    objectId ? auditTargetMatches(objectId) : undefined
   );
   const from = parseOfficeDate(search.from);
   const to = parseOfficeDate(search.to);
@@ -195,7 +219,7 @@ export async function auditRows(search: Search) {
             : undefined,
           query
             ? or(
-                eq(serviceAuditTable.targetId, query.replace(/^[№#]\s*/, '')),
+                auditTargetMatches(query.replace(/^[№#]\s*/, '')),
                 ilike(usersTable.name, `%${escapeSearch(query)}%`),
                 ilike(usersTable.email, `%${escapeSearch(query)}%`)
               )

@@ -490,7 +490,7 @@ export function ActionField({
   initial?: string | number | null;
   required?: boolean;
   options?: { value: string | number; label: string }[];
-  hint?: string;
+  hint?: ReactNode;
   maxLength?: number;
   placeholder?: string;
   min?: string;

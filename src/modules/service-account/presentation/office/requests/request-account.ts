@@ -5,10 +5,24 @@ type Contact = { name: string; phone: string };
 const normalizedName = (name: string | null) =>
   name?.trim().replace(/\s+/g, ' ').toLowerCase();
 
-export function compareContact(contact: Contact, account: OfficeAccount) {
+function contactMatch(contact: Contact, account: OfficeAccount) {
   const phone = normalizePhone(contact.phone);
   const name = normalizedName(account.name);
   const samePhone = phone && phone === normalizePhone(account.phone ?? '');
+  return {
+    name,
+    samePhone,
+    sameName: name && name === normalizedName(contact.name),
+  };
+}
+
+export function needsVerification(contact: Contact, account: OfficeAccount) {
+  const { samePhone, sameName } = contactMatch(contact, account);
+  return !samePhone || !sameName;
+}
+
+export function compareContact(contact: Contact, account: OfficeAccount) {
+  const { name, samePhone, sameName } = contactMatch(contact, account);
   const comparison = !account.phone?.trim()
     ? 'Телефон в кабинете не указан.'
     : samePhone
@@ -16,7 +30,7 @@ export function compareContact(contact: Contact, account: OfficeAccount) {
       : 'Телефон отличается от телефона заявки.';
   if (!name)
     return `${comparison} Имя в кабинете не указано. Сверьте данные с клиентом.`;
-  if (name !== normalizedName(contact.name))
+  if (!sameName)
     return samePhone
       ? 'Телефон совпадает, имена различаются. Сверьте данные с клиентом.'
       : `${comparison} Имена различаются. Сверьте данные с клиентом.`;

@@ -19,7 +19,10 @@ export function AccountReviewPrompt({
       <span>
         <strong>Оставить отзыв о работе</strong>
         <span className="caption">
-          {topic} · Заявка № {id}
+          <span className="inline-meta">
+            <span>{topic}</span>
+            <span>Заявка № {id}</span>
+          </span>
         </span>
       </span>
       <ChevronRight size={18} aria-hidden="true" />

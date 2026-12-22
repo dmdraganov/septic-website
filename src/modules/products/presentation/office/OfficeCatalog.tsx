@@ -1,3 +1,4 @@
+import { OfficeRecordCard } from '@/modules/service-account/presentation/office/components/OfficeRecordCard';
 import {
   OfficeResults,
   officeResultsId,
@@ -65,6 +66,7 @@ export function OfficeCatalog({
     },
   ]);
   const table = {
+    cardLayout: 'standard' as const,
     columns: catalogColumns,
     columnWidths: [46, 26, 28],
     sortColumns: sorting.columns,
@@ -189,69 +191,90 @@ export function OfficeCatalog({
                       ({ product, draft, displayName, displayDischarge }) => {
                         const published =
                           product.publishedAt && !product.deletedAt;
+                        const title = (
+                          <Link
+                            className="office-record-link"
+                            href={officeHref(path + '/' + product.id, {
+                              back:
+                                officeHref(path, search) +
+                                `#product-${product.id}`,
+                            })}
+                          >
+                            {displayName}
+                          </Link>
+                        );
+                        const model = (
+                          <>
+                            <small>
+                              {formatProductDischarge({
+                                dischargeType: displayDischarge,
+                              })}{' '}
+                              отвод
+                            </small>
+                            {product.publishedAt &&
+                              displayName !== product.name && (
+                                <small>
+                                  {published ? 'На сайте' : 'В архиве'}:{' '}
+                                  {product.name}
+                                </small>
+                              )}
+                          </>
+                        );
+                        const tags =
+                          draft || (published && product.recommended) ? (
+                            <div className={styles.publicationTags}>
+                              {draft && <Status>Есть черновик</Status>}
+                              {published && product.recommended && (
+                                <Status>На главной</Status>
+                              )}
+                            </div>
+                          ) : null;
+                        const price = (
+                          <div className={styles.price}>
+                            {product.publishedAt ? (
+                              <>
+                                <small>
+                                  {published
+                                    ? 'Цена на сайте'
+                                    : 'Последняя цена'}
+                                </small>
+                                <span>
+                                  {money.format(Number(product.price))}
+                                </span>
+                              </>
+                            ) : (
+                              'Не публиковалась'
+                            )}
+                          </div>
+                        );
+                        const status = (
+                          <Status tone={published ? 'good' : 'neutral'}>
+                            {product.deletedAt
+                              ? 'Архив'
+                              : published
+                                ? 'Опубликована'
+                                : 'Не опубликована'}
+                          </Status>
+                        );
                         return {
                           key: product.id,
                           id: `product-${product.id}`,
                           cells: [
                             <div key="name">
-                              <Link
-                                className="office-record-link"
-                                href={officeHref(path + '/' + product.id, {
-                                  back:
-                                    officeHref(path, search) +
-                                    `#product-${product.id}`,
-                                })}
-                              >
-                                {displayName}
-                              </Link>
-                              <small>
-                                {formatProductDischarge({
-                                  dischargeType: displayDischarge,
-                                })}{' '}
-                                отвод
-                              </small>
-                              {product.publishedAt &&
-                                displayName !== product.name && (
-                                  <small>
-                                    {published ? 'На сайте' : 'В архиве'}:{' '}
-                                    {product.name}
-                                  </small>
-                                )}
-                              {(draft ||
-                                (published && product.recommended)) && (
-                                <div className={styles.publicationTags}>
-                                  {draft && <Status>Есть черновик</Status>}
-                                  {published && product.recommended && (
-                                    <Status>На главной</Status>
-                                  )}
-                                </div>
-                              )}
+                              {title}
+                              {model}
+                              {tags}
                             </div>,
-                            <div key="price" className={styles.price}>
-                              {product.publishedAt ? (
-                                <>
-                                  <small>
-                                    {published
-                                      ? 'Цена на сайте'
-                                      : 'Последняя цена'}
-                                  </small>
-                                  {money.format(Number(product.price))}
-                                </>
-                              ) : (
-                                'Не публиковалась'
-                              )}
-                            </div>,
-                            <Status
-                              key="status"
-                              tone={published ? 'good' : 'neutral'}
-                            >
-                              {product.deletedAt
-                                ? 'Архив'
-                                : published
-                                  ? 'Опубликована'
-                                  : 'Не опубликована'}
-                            </Status>,
+                            price,
+                            status,
                           ],
+                          card: (
+                            <OfficeRecordCard title={title} status={status}>
+                              <div>{model}</div>
+                              {price}
+                              {tags}
+                            </OfficeRecordCard>
+                          ),
                         };
                       }
                     )}

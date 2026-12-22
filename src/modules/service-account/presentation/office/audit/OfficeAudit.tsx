@@ -288,17 +288,31 @@ function AuditEntries({
             <summary>
               <span>
                 <strong>{title}</strong>
-                {!direct && (
-                  <Link
-                    className="office-text-link"
-                    href={officeHref(path, { eventId: String(id), back })}
-                  >
-                    Событие №{id}
-                  </Link>
+                <span className={styles.meta}>
+                  {!direct && (
+                    <Link
+                      className="office-text-link"
+                      href={officeHref(path, { eventId: String(id), back })}
+                    >
+                      Событие №{id}
+                    </Link>
+                  )}
+                  <time dateTime={createdAt.toISOString()}>
+                    {when.format(createdAt)} МСК
+                  </time>
+                </span>
+              </span>
+              <span>
+                <small className={styles.label}>Объект</small>
+                {auditTarget(
+                  entry,
+                  back,
+                  list.available.has(id),
+                  list.reviewRequestIds.get(entry.targetId.toLowerCase())
                 )}
               </span>
               <span>
-                <small>Автор</small>
+                <small className={styles.label}>Автор</small>
                 {actor ? (
                   <>
                     {actor.name ?? actor.email} (№{actor.id})
@@ -310,16 +324,6 @@ function AuditEntries({
                 ) : (
                   'Не указан'
                 )}
-              </span>
-              <span>
-                <small>Время, МСК</small>
-                <time dateTime={createdAt.toISOString()}>
-                  {when.format(createdAt)}
-                </time>
-              </span>
-              <span>
-                <small>Объект</small>
-                {auditTarget(entry, back, list.available.has(id))}
               </span>
               <span className={styles.toggle}>
                 <span>Подробности</span>
@@ -354,11 +358,13 @@ function AuditEntries({
 function auditTarget(
   entry: AuditList['rows'][number]['entry'],
   back: string,
-  available: boolean
+  available: boolean,
+  reviewRequestId: number | undefined
 ) {
   const { operation, targetId, change } = entry;
   const entity = auditOperations[operation]?.entity;
   let label = (entity ? auditEntities[entity] : 'Объект') + ' №' + targetId;
+  let revision: string | undefined;
   const numericId = integer(targetId);
   let href: string | undefined;
   if (entity === 'product' && numericId && change.removedProduct !== true) {
@@ -368,7 +374,8 @@ function auditTarget(
     numericId &&
     isLegalDocumentKind(change.kind)
   ) {
-    label = `${legalDocuments[change.kind].title} · редакция №${targetId}`;
+    label = legalDocuments[change.kind].title;
+    revision = `Редакция №${targetId}`;
     if (operation !== 'deleteDocumentDraft')
       href = officeHref('/admin/documents/' + change.kind + '/' + numericId, {
         back,
@@ -376,27 +383,42 @@ function auditTarget(
   } else if (entity === 'account' && numericId) {
     href = officeHref('/admin/access/' + numericId, { back }) + '#access-role';
   } else if (entity === 'review') {
+    if (reviewRequestId === undefined) return 'Отзыв недоступен';
+    label = `Отзыв по заявке №${reviewRequestId}`;
+    const reviewId = encodeURIComponent(targetId.toLowerCase());
     href =
-      officeHref('/admin/reviews/' + encodeURIComponent(targetId), { back }) +
+      officeHref('/admin/reviews/' + reviewId, { back }) +
       '#review-' +
-      encodeURIComponent(targetId);
+      reviewId;
   } else if (entity === 'request' && numericId) {
     href = officeHref('/admin/requests/' + numericId, { back });
     if (operation === 'issueReviewInvite') href += '#review-invitation';
   }
-  if (!href) return label;
+  const target = revision ? (
+    <span className="inline-meta">
+      <span>{label}</span>
+      <span>{revision}</span>
+    </span>
+  ) : (
+    label
+  );
+  if (!href) return target;
   if (!available)
     return (
       <>
-        {label}
+        {target}
         <small>Объект недоступен</small>
       </>
     );
   return (
-    <Link className="office-text-link" href={href}>
-      {operation === 'documentDraft'
-        ? `Открыть текущее состояние: ${label}`
-        : label}
+    <Link
+      className="office-text-link"
+      href={href}
+      title={
+        operation === 'documentDraft' ? 'Открыть текущее состояние' : undefined
+      }
+    >
+      {target}
     </Link>
   );
 }

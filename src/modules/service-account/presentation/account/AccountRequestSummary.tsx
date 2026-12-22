@@ -88,13 +88,19 @@ export function AccountRequestSummary({ userId }: { userId: number }) {
                                   {request.topic}
                                 </h3>
                                 <p className={dashboardStyles.recordMeta}>
-                                  № {request.id} от{' '}
-                                  <time
-                                    dateTime={request.createdAt.toISOString()}
-                                  >
-                                    {accountDate.format(request.createdAt)}
-                                  </time>
-                                  {request.locality && ` · ${request.locality}`}
+                                  <span className="inline-meta">
+                                    <span>
+                                      № {request.id} от{' '}
+                                      <time
+                                        dateTime={request.createdAt.toISOString()}
+                                      >
+                                        {accountDate.format(request.createdAt)}
+                                      </time>
+                                    </span>
+                                    {request.locality && (
+                                      <span>{request.locality}</span>
+                                    )}
+                                  </span>
                                 </p>
                               </div>
                               <span

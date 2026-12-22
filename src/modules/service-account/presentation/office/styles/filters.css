@@ -101,7 +101,7 @@
   color: var(--primary);
 }
 .office-filter-search-submit:hover {
-  background: var(--primary-subtle);
+  background: var(--primary-subtle) padding-box;
 }
 .office-filter-search-submit[aria-disabled='true'] {
   cursor: wait;

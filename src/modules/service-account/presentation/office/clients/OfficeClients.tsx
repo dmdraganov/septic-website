@@ -6,10 +6,10 @@ import {
 } from '../OfficeResults';
 import { Mail, Phone, Plus, ShieldCheck } from 'lucide-react';
 import { ContactDeadline, RequestBadge } from '../requests/office-request-ui';
+import { OfficeRecordCard } from '../components/OfficeRecordCard';
 import styles from './profile.module.css';
 import listStyles from './clients.module.css';
 import { accessFilters, closureSummary } from './client-profile';
-import { AccessSearch, GrantAccessLink } from './AccessSearch';
 import {
   OfficeFilterForm,
   OfficeFilterSort,
@@ -106,6 +106,7 @@ export function OfficeClients({
         ] as const)),
   ]);
   const table = {
+    cardLayout: 'standard' as const,
     columns: [
       'Имя и № аккаунта',
       'Контакты',
@@ -128,10 +129,7 @@ export function OfficeClients({
       />
       {access ? (
         <>
-          <div className={listStyles.row}>
-            <OfficeViewNav label="Область поиска" items={tabs} />
-            <GrantAccessLink />
-          </div>
+          <OfficeViewNav label="Область поиска" items={tabs} />
           <OfficeFilterForm
             key={officeHref(path, search)}
             action={path}
@@ -142,8 +140,16 @@ export function OfficeClients({
             {search.pageSize && (
               <input type="hidden" name="pageSize" value={search.pageSize} />
             )}
-            <div className={`action-field ${listStyles.search}`}>
-              <AccessSearch initial={search.q} placeholder={placeholder} />
+            <div className="office-filter-search">
+              <OfficeSearchField
+                name="q"
+                label="Поиск аккаунта"
+                initial={search.q}
+                placeholder={placeholder}
+              />
+              <OfficeFilterSubmit iconOnly search pendingLabel="Ищем…">
+                Найти
+              </OfficeFilterSubmit>
             </div>
             <Field
               name="accessRole"
@@ -160,7 +166,6 @@ export function OfficeClients({
                 ).map((value) => ({ value, label: roleLabels[value] })),
               ]}
             />
-            <OfficeFilterSubmit search>Найти</OfficeFilterSubmit>
             <OfficeFilterSort initial={search.sort} options={sorting.options} />
             {role !== scope && (
               <Link className="office-text-link" href={reset}>
@@ -252,45 +257,63 @@ export function OfficeClients({
                       const details = officeHref(path + '/' + client.id, {
                         back: officeHref(path, search) + '#' + rowId,
                       });
+                      const title = (
+                        <Link className="office-record-link" href={details}>
+                          <span>
+                            {name}{' '}
+                            <small className={listStyles.accountNumber}>
+                              №{client.id}
+                            </small>
+                          </span>
+                        </Link>
+                      );
+                      const contacts = (
+                        <div className={listStyles.contacts}>
+                          {client.phone ? (
+                            <a href={'tel:' + client.phone}>{client.phone}</a>
+                          ) : (
+                            'Телефон не указан'
+                          )}
+                          <a href={'mailto:' + client.email}>{client.email}</a>
+                        </div>
+                      );
+                      const role = roleLabels[client.role] ?? client.role;
+                      const requestCount =
+                        client.openRequests > 0 ? (
+                          <Link
+                            className={listStyles.open}
+                            href={details + '#client-requests'}
+                            aria-label={`${name}, аккаунт №${client.id}: открытых заявок — ${client.openRequests}`}
+                          >
+                            {client.openRequests}
+                          </Link>
+                        ) : (
+                          0
+                        );
                       return {
                         key: client.id,
                         id: rowId,
-                        cells: [
-                          <Link
-                            key="name"
-                            className="office-record-link"
-                            href={details}
+                        cells: [title, contacts, access ? role : requestCount],
+                        card: (
+                          <OfficeRecordCard
+                            title={title}
+                            status={
+                              access ? <Status>{role}</Status> : undefined
+                            }
+                            facts={
+                              access
+                                ? undefined
+                                : [
+                                    {
+                                      label: 'Открытые заявки',
+                                      value: requestCount,
+                                    },
+                                  ]
+                            }
                           >
-                            <span>
-                              {name} <small>№{client.id}</small>
-                            </span>
-                          </Link>,
-                          <div key="contacts" className={listStyles.contacts}>
-                            {client.phone ? (
-                              <a href={'tel:' + client.phone}>{client.phone}</a>
-                            ) : (
-                              'Телефон не указан'
-                            )}
-                            <a href={'mailto:' + client.email}>
-                              {client.email}
-                            </a>
-                          </div>,
-                          access ? (
-                            (roleLabels[client.role] ?? client.role)
-                          ) : client.openRequests > 0 ? (
-                            <Link
-                              key="requests"
-                              className={listStyles.open}
-                              href={details + '#client-requests'}
-                              aria-label={`${name}, аккаунт №${client.id}: открытых заявок — ${client.openRequests}`}
-                            >
-                              <span>Открытые заявки: </span>
-                              {client.openRequests}
-                            </Link>
-                          ) : (
-                            0
-                          ),
-                        ],
+                            {contacts}
+                          </OfficeRecordCard>
+                        ),
                       };
                     })}
                   />

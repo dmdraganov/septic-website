@@ -2,6 +2,9 @@ import type { ReactNode } from 'react';
 import { randomUUID } from 'node:crypto';
 import { OfficeDateField } from '../OfficeDateField';
 import Link from 'next/link';
+import { MapPin, Phone } from 'lucide-react';
+import { CopyPhone } from './CopyPhone';
+import styles from './request-detail.module.css';
 import {
   ActionField as Field,
   HiddenFields as Hidden,
@@ -24,7 +27,7 @@ export function RequestContactPanelFrame({
   children: ReactNode;
 }) {
   return (
-    <Panel id="request-message" title="Обращение клиента">
+    <Panel id="request-message" title="Клиент">
       {children}
     </Panel>
   );
@@ -32,50 +35,75 @@ export function RequestContactPanelFrame({
 export function RequestContactPanelBody({
   request,
   requestId,
+  clientHref,
   snapshot,
   contactDetails,
   back,
 }: {
   request: RequestDetailData['request'];
   requestId: number;
+  clientHref?: string;
   snapshot: RequestSnapshot;
   contactDetails: ReactNode;
   back: string;
 }) {
   return (
     <>
-      {request.text && <p className="office-request-message">{request.text}</p>}
-      <dl className="office-definition">
+      <div className={styles.client}>
+        <span className={styles.avatar} aria-hidden>
+          {request.name.trim().slice(0, 1).toUpperCase()}
+        </span>
         <div>
-          <dt>Объект</dt>
-          <dd className="office-object-value">
-            <span>
-              {[request.locality, request.address].filter(Boolean).join(', ') ||
-                'Не указан'}
-            </span>
-            <OfficeActionDialog title="Уточнить объект заявки" variant="edit">
-              <OfficeForm
-                action={changeRequestObject}
-                submit="Сохранить объект"
-              >
-                <Hidden fields={{ ...snapshot, operation: 'changeObject' }} />
-                <Field
-                  name="locality"
-                  label="Населённый пункт"
-                  initial={request.locality}
-                  required
-                  maxLength={50}
-                />
-                <Field
-                  name="address"
-                  label="Адрес объекта"
-                  initial={request.address}
-                  maxLength={255}
-                />
-              </OfficeForm>
-            </OfficeActionDialog>
-          </dd>
+          <strong>
+            {clientHref ? (
+              <Link href={clientHref}>{request.name}</Link>
+            ) : (
+              request.name
+            )}
+          </strong>
+          <div className={styles.phone}>
+            <a className="office-text-link" href={'tel:' + request.phone}>
+              <Phone size={16} aria-hidden />
+              {request.phone}
+            </a>
+            <CopyPhone phone={request.phone} />
+          </div>
         </div>
+      </div>
+      <div className={styles.address}>
+        <MapPin size={20} aria-hidden />
+        <span>
+          <span className="sr-only">Объект: </span>
+          {[request.locality, request.address].filter(Boolean).join(', ') ||
+            'Объект не указан'}
+        </span>
+        <OfficeActionDialog title="Уточнить объект заявки" variant="edit">
+          <OfficeForm action={changeRequestObject} submit="Сохранить объект">
+            <Hidden fields={{ ...snapshot, operation: 'changeObject' }} />
+            <Field
+              name="locality"
+              label="Населённый пункт"
+              initial={request.locality}
+              required
+              maxLength={50}
+            />
+            <Field
+              name="address"
+              label="Адрес объекта"
+              initial={request.address}
+              maxLength={255}
+            />
+          </OfficeForm>
+        </OfficeActionDialog>
+      </div>
+      {request.text && (
+        <div className={styles.message}>
+          <h3>Обращение клиента</h3>
+          <p className="office-request-message">{request.text}</p>
+        </div>
+      )}
+      <dl className={styles.details}>
+        {contactDetails}
         <div>
           <dt>Согласие на обработку данных</dt>
           <dd>
@@ -88,7 +116,6 @@ export function RequestContactPanelBody({
             </Link>
           </dd>
         </div>
-        {contactDetails}
       </dl>
     </>
   );
@@ -103,10 +130,11 @@ type RequestActionProps = {
 function RequestContext({ request }: Pick<RequestActionProps, 'request'>) {
   return (
     <p className="office-pre-wrap">
-      <strong>
-        Заявка №{request.id} · {request.name}
-      </strong>{' '}
-      · {request.phone}
+      <span className="inline-meta">
+        <strong>Заявка №{request.id}</strong>
+        <strong>{request.name}</strong>
+        <span>{request.phone}</span>
+      </span>
       <br />
       Текущий срок:{' '}
       {request.nextContactAt

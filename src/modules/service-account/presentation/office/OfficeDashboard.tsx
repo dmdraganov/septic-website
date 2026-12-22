@@ -81,7 +81,12 @@ function appliedOptions(
     { value: '', label: all },
     ...options,
     ...(selected && !options.some(({ value }) => value === Number(selected))
-      ? [{ value: selected, label: `${entity} №${selected} · недоступно` }]
+      ? [
+          {
+            value: selected,
+            label: `Нет доступа: ${entity.toLowerCase()} №${selected}`,
+          },
+        ]
       : []),
   ];
 }

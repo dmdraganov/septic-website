@@ -33,7 +33,12 @@ export function OfficeRequestConsent({
             fallback={null}
             errorFallback={null}
           >
-            {({ id: version }) => `Заявка №${id} · Редакция №${version}`}
+            {({ id: version }) => (
+              <span className="inline-meta">
+                <span>Заявка №{id}</span>
+                <span>Редакция №{version}</span>
+              </span>
+            )}
           </AsyncRegion>
         }
         back={{ href, label }}

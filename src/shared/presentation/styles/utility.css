@@ -1,3 +1,13 @@
+.inline-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .utility-page {
   padding-block: 96px 128px;
   min-height: 55dvh;

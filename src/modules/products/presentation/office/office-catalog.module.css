@@ -9,9 +9,10 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-td:has(.price) > :global(.office-table-label) {
-  display: none;
+:global(.office-table-card) .price {
+  text-align: left;
 }
-td:has(.price) > :global(.office-table-value) {
-  grid-column: 1 / -1;
+:global(.office-table-card) .price > span {
+  font-size: 1.125rem;
+  font-weight: 750;
 }

@@ -21,6 +21,7 @@ export default async function RequestsPage({ searchParams }: OfficePageProps) {
     'closedFrom',
     'closedTo',
     'reason',
+    'reviewPresence',
     'sort',
     'page',
     'pageSize',

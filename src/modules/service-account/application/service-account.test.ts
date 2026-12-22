@@ -595,6 +595,32 @@ test(
       })
     ).rejects.toThrow(/Роль уже изменили/);
     const { auditRows } = await import('../infra/office/audit.queries');
+    await step(
+      'office filters use review presence and request numbers',
+      async () => {
+        expect(
+          (await requestList({ q: '№1', reviewPresence: 'yes' }, 4)).total
+        ).toBe(1);
+        expect(
+          (await requestList({ q: '№1', reviewPresence: 'no' }, 4)).total
+        ).toBe(0);
+        const withoutReviews = await requestList({ reviewPresence: 'no' }, 4);
+        expect(withoutReviews.total).toBe((await requestList({}, 4)).total - 2);
+
+        const reviewEvent = { auditEntity: 'review', operation: 'accept' };
+        for (const filter of [
+          { q: '№1' },
+          { objectId: '1' },
+          { objectId: purchaseReview.id },
+        ]) {
+          const audit = await auditRows({ ...reviewEvent, ...filter });
+          expect(audit.rows.map(({ entry }) => entry.targetId)).toStrictEqual([
+            purchaseReview.id,
+          ]);
+          expect(audit.reviewRequestIds.get(purchaseReview.id)).toBe(1);
+        }
+      }
+    );
     const roleAudit = await auditRows({ auditEntity: 'account', q: '3' });
     expect(
       roleAudit.rows.map(({ entry, actor: author }) => [

@@ -119,7 +119,7 @@ export function RequestOutcomePanelBody({
             key={finishOpen ? 'focused' : 'finish'}
             title={finishLabel}
             initiallyOpen={finishOpen}
-            variant="primary"
+            variant="secondary"
           >
             <OfficeForm
               action={finishRequest}

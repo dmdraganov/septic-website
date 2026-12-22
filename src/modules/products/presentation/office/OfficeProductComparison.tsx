@@ -148,8 +148,15 @@ export function OfficeProductComparison({
     <div className={styles.comparison}>
       <strong>{heading}</strong>
       {rows.map(({ label, before, after, long }) => {
-        const title =
-          label + (!before ? ' · добавлено' : !after ? ' · удалено' : '');
+        const status = !before ? 'Добавлено' : !after ? 'Удалено' : undefined;
+        const title = status ? (
+          <span className="inline-meta">
+            <span>{label}</span>
+            <span className="caption">{status}</span>
+          </span>
+        ) : (
+          label
+        );
         const values = (
           <dl className={styles.values}>
             <div>

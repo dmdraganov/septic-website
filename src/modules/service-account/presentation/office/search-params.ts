@@ -77,6 +77,7 @@ const searchFields = z
       'confirmed-purchase',
     ]),
     review: reviewId,
+    reviewPresence: z.enum(['', 'yes', 'no']),
     draftDeleted: z.literal('1'),
     catalogPreview: z.literal('card'),
     catalogResult: z.enum(['published', 'archive-saved', 'draft-saved']),

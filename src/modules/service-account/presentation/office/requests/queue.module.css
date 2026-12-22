@@ -5,7 +5,7 @@
 .queue th {
   padding-block: 0.25rem;
 }
-.queue td {
+.queue td:global(.office-table-cell) {
   padding-block: 0.5rem;
 }
 .queue td:first-child a {
@@ -27,100 +27,11 @@
 .shortLabel {
   display: none;
 }
-@container office-content (width < 60rem) {
-  .queue table,
-  .queue tbody {
-    display: block;
-  }
-  .queue colgroup,
-  .queue thead a,
-  .queue td > span {
-    display: none;
-  }
-  .queue thead {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-  }
-  .queue thead th > span {
-    display: inline;
-  }
-  .queue tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: 0.25rem 1rem;
-    align-items: start;
-    border-block-start: 1px solid var(--border);
-    border-block-end: 0;
-    padding-block: 0.75rem;
-  }
-  .queue tbody tr td {
-    display: block;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-  }
-  .queue td:nth-child(2) {
-    grid-row: 2 / span 2;
-  }
-  .queue td:nth-child(n + 3) {
-    grid-column: 2;
-  }
-  .record {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0 0.75rem;
-  }
-}
 @container office-content (width < 37.5rem) {
   .fullLabel {
     display: none;
   }
   .shortLabel {
     display: inline;
-  }
-  .queue tbody tr {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-    align-items: baseline;
-  }
-  .queue tbody tr td:nth-child(-n + 2),
-  .queue td:nth-child(-n + 2) > div,
-  .record,
-  .client {
-    display: contents;
-  }
-  .name {
-    flex: 1 1 auto;
-    max-width: 100%;
-  }
-  .queue tbody td:nth-child(n + 3) {
-    width: auto;
-    max-width: 100%;
-  }
-  .queue tbody td:nth-child(3) {
-    flex: 0 0 auto;
-  }
-  .record a,
-  .address,
-  .client a,
-  .client > span,
-  .source {
-    flex-basis: 100%;
-    order: 1;
-  }
-  .queue td:nth-child(n + 4) {
-    order: 2;
-  }
-  .queue td:nth-child(5) {
-    margin-inline-start: auto;
-  }
-  .queue .source {
-    order: 3;
-    margin-top: 0.25rem;
   }
 }

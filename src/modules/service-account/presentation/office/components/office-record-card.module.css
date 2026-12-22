@@ -1,0 +1,40 @@
+.card {
+  display: grid;
+  gap: 0.625rem;
+  overflow-wrap: anywhere;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.875rem;
+}
+
+.title {
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.375;
+}
+
+.status {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.625rem 1rem;
+}
+
+.facts dt,
+.meta {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.facts dt {
+  font-weight: 650;
+}

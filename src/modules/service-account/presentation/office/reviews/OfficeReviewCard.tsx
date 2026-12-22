@@ -109,6 +109,8 @@ export function OfficeReviewCard({
   const accepted = review.status === 'accepted';
   const canReject =
     review.status !== 'rejected' && (admin || !review.publishedAt);
+  const canUnpublish = admin && Boolean(review.publishedAt);
+  const canPublishNow = admin && accepted && canPublish && !review.publishedAt;
   const publicationHold = review.publicationConsent?.publicationHold;
   const expectedState = reviewModerationSnapshot(review);
   const fields = { reviewId: review.id, expectedState, operation: 'review' };
@@ -125,26 +127,29 @@ export function OfficeReviewCard({
     const config: (typeof actions)[keyof typeof actions] = actions[action];
     const hidesAndRejects = action === 'reject' && Boolean(review.publishedAt);
     return (
-      <OfficeReviewAction
-        action={updateReview}
-        requestId={review.requestId}
-        submit={
-          hidesAndRejects ? 'Снять с публикации и отклонить' : config.label
-        }
-        pendingLabel={config.pending}
-        secondary={!('primary' in config && config.primary)}
-        protectChanges={false}
-        inline
-        confirmation={
-          hidesAndRejects
-            ? 'Текст и фото будут скрыты с сайта. Отзыв получит статус «Отклонён».'
-            : 'confirmation' in config
-              ? config.confirmation
-              : undefined
-        }
-      >
-        <HiddenFields fields={{ ...fields, action }} />
-      </OfficeReviewAction>
+      <div className={styles.reviewAction} data-review-action={action}>
+        <OfficeReviewAction
+          action={updateReview}
+          requestId={review.requestId}
+          submit={
+            hidesAndRejects ? 'Снять с публикации и отклонить' : config.label
+          }
+          pendingLabel={config.pending}
+          secondary={!('primary' in config && config.primary)}
+          destructive={action === 'reject'}
+          protectChanges={false}
+          inline
+          confirmation={
+            hidesAndRejects
+              ? 'Текст и фото будут скрыты с сайта. Отзыв получит статус «Отклонён».'
+              : 'confirmation' in config
+                ? config.confirmation
+                : undefined
+          }
+        >
+          <HiddenFields fields={{ ...fields, action }} />
+        </OfficeReviewAction>
+      </div>
     );
   }
 
@@ -216,112 +221,113 @@ export function OfficeReviewCard({
       }
     >
       <p className={styles.text}>{review.text}</p>
-      <div className={styles.meta}>
-        <Link
-          className="office-text-link"
-          href={
-            requestBack ??
-            officeHref('/admin/requests/' + review.requestId, {
-              back: returnHref,
-            }) + '#review-invitation'
-          }
-        >
-          Заявка №{review.requestId}
-        </Link>
-        {review.model && <span>{review.model}</span>}
-      </div>
-      {detail && (
-        <div className={styles.conditions}>
-          <h3>Согласие на публикацию</h3>
-          {review.consentAt && (
-            <p>
-              Дата согласия ·{' '}
-              <time dateTime={review.consentAt.toISOString()}>
-                {when.format(review.consentAt)} МСК
-              </time>
-            </p>
-          )}
-          {publication && (
-            <p>
-              ФИО и почта · {publication.fullName} · {publication.email}
-            </p>
-          )}
-          {review.revokedAt && (
-            <p>
-              Отзыв согласия зафиксирован ·{' '}
-              <time dateTime={review.revokedAt.toISOString()}>
-                {when.format(review.revokedAt)} МСК
-              </time>
-            </p>
-          )}
-          {review.publicationDocumentId && (
+      <div className={styles.footer}>
+        <div className={styles.meta}>
+          <div className={styles.requestMeta}>
             <Link
-              className={`office-text-link ${styles.documentLink}`}
-              href={reviewPublicationDocumentHref(review.publicationDocumentId)}
-              target="_blank"
-              rel="noreferrer"
+              className="office-text-link"
+              href={
+                requestBack ??
+                officeHref('/admin/requests/' + review.requestId, {
+                  back: returnHref,
+                }) + '#review-invitation'
+              }
             >
-              Редакция согласия №{review.publicationDocumentId}
+              Заявка №{review.requestId}
             </Link>
-          )}
-          {publication && (
-            <p>
-              Показ имени: {publication.showName ? 'разрешён' : 'запрещён'}.
-              Показ фото: {publication.showPhoto ? 'разрешён' : 'запрещён'}.
-            </p>
-          )}
-          {publication?.restrictReuse && (
-            <p>
-              {review.publicationConsent?.restriction ||
-                'Повторное использование ограничено.'}
-            </p>
-          )}
-          {publication && (
-            <p className={styles.text}>
-              Дополнительные условия: {publication.conditions || 'нет'}.
-            </p>
-          )}
+            {review.model && <span>{review.model}</span>}
+          </div>
+          <span className={hasConsent ? styles.confirmedConsent : undefined}>
+            {consentLabel}
+          </span>
         </div>
-      )}
-      <div className={styles.actions}>
-        <div className={styles.group}>
-          {detail && <h3>Модерация</h3>}
-          <div className="action-row">
-            {!accepted && actionForm('accept')}
-            {canReject && actionForm('reject')}
-            {!admin && review.publishedAt && (
+        {detail && (
+          <div className={styles.conditions}>
+            <h3>Согласие на публикацию</h3>
+            {review.consentAt && (
+              <p className="inline-meta">
+                <span>Дата согласия</span>
+                <time dateTime={review.consentAt.toISOString()}>
+                  {when.format(review.consentAt)} МСК
+                </time>
+              </p>
+            )}
+            {publication && (
+              <p className="inline-meta">
+                <span>ФИО и почта</span>
+                <span>{publication.fullName}</span>
+                <span>{publication.email}</span>
+              </p>
+            )}
+            {review.revokedAt && (
+              <p className="inline-meta">
+                <span>Отзыв согласия зафиксирован</span>
+                <time dateTime={review.revokedAt.toISOString()}>
+                  {when.format(review.revokedAt)} МСК
+                </time>
+              </p>
+            )}
+            {review.publicationDocumentId && (
+              <Link
+                className={`office-text-link ${styles.documentLink}`}
+                href={reviewPublicationDocumentHref(
+                  review.publicationDocumentId
+                )}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Редакция согласия №{review.publicationDocumentId}
+              </Link>
+            )}
+            {publication && (
               <p>
-                Перед отклонением администратор должен снять отзыв с публикации.
+                Показ имени: {publication.showName ? 'разрешён' : 'запрещён'}.
+                Показ фото: {publication.showPhoto ? 'разрешён' : 'запрещён'}.
+              </p>
+            )}
+            {publication?.restrictReuse && (
+              <p>
+                {review.publicationConsent?.restriction ||
+                  'Повторное использование ограничено.'}
+              </p>
+            )}
+            {publication && (
+              <p className={styles.text}>
+                Дополнительные условия: {publication.conditions || 'нет'}.
               </p>
             )}
           </div>
-        </div>
-        <div className={styles.group}>
-          {detail && <h3>Публикация · администратор</h3>}
-          <div className={styles.consent}>
-            <Status tone={hasConsent ? 'good' : 'neutral'}>
-              {consentLabel}
-            </Status>
-            {!review.publicPublishedAt && reason && <p>{reason}</p>}
-            {admin &&
-              accepted &&
-              canPublish &&
-              !review.publishedAt &&
-              actionForm('publish')}
-            {admin && review.publishedAt && actionForm('unpublish')}
-          </div>
-        </div>
-      </div>
-      {detail && hasConsentRecord && (
-        <div className={styles.group}>
-          <h3>Требование автора</h3>
-          <p>
-            Текст и фото исчезнут с сайта. Повторная публикация по этому
-            согласию станет невозможна.
+        )}
+        {!review.publicPublishedAt && reason && (
+          <p className={styles.actionNote}>{reason}</p>
+        )}
+        {!admin && review.publishedAt && (
+          <p className={styles.actionNote}>
+            Перед отклонением администратор должен снять отзыв с публикации.
           </p>
-          {actionForm('revokeConsent')}
-        </div>
-      )}
+        )}
+        {(!accepted || canReject || canPublishNow || canUnpublish) && (
+          <div className={styles.group}>
+            {detail && <h3>Действия с отзывом</h3>}
+            <div className={styles.actions}>
+              {canUnpublish && actionForm('unpublish')}
+              {canPublishNow && actionForm('publish')}
+              {!accepted && actionForm('accept')}
+              {canReject && actionForm('reject')}
+            </div>
+          </div>
+        )}
+        {detail && hasConsentRecord && (
+          <div className={styles.group}>
+            <h3>Требование автора</h3>
+            <p>
+              Текст и фото исчезнут с сайта. Повторная публикация по этому
+              согласию станет невозможна.
+            </p>
+            {actionForm('revokeConsent')}
+          </div>
+        )}
+      </div>
     </Panel>
   );
 }

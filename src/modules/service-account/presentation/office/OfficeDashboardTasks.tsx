@@ -39,7 +39,12 @@ export function OfficeDashboardTasks({
             <div>
               <strong>{review.name}</strong>
               <small>
-                Заявка №{review.requestId} · {when.format(review.createdAt)} МСК
+                <span className="inline-meta">
+                  <span>Заявка №{review.requestId}</span>
+                  <time dateTime={review.createdAt.toISOString()}>
+                    {when.format(review.createdAt)} МСК
+                  </time>
+                </span>
               </small>
             </div>
             <Link
@@ -65,9 +70,12 @@ export function OfficeDashboardTasks({
             <div>
               {call && row.nextContactAt && (
                 <small className={view === 'overdue' ? styles.late : undefined}>
-                  Срок {when.format(row.nextContactAt)} МСК
-                  {view === 'overdue' &&
-                    ` · Просрочка: ${lateness(now, row.nextContactAt)}`}
+                  <span className="inline-meta">
+                    <span>Срок {when.format(row.nextContactAt)} МСК</span>
+                    {view === 'overdue' && (
+                      <span>Просрочка: {lateness(now, row.nextContactAt)}</span>
+                    )}
+                  </span>
                 </small>
               )}
               <Link
