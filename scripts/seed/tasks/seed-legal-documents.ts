@@ -22,11 +22,20 @@ export async function seedLegalDocuments(db: DbClient) {
   const templates = initialLegalDocumentTemplates();
   for (const kind of Object.keys(legalDocuments) as LegalDocumentKind[]) {
     const documents = new LegalDocumentRepository(db, kind);
-    if (await documents.findCurrent()) continue;
+    if (!(await documents.listRevisionOptions(true)).length) {
+      await documents.createDraft(templates[kind]);
+    }
+  }
+}
 
-    const template = templates[kind];
-    const draft = await documents.findDraftByText(template);
+// Only local demo requests and reviews need published fixtures.
+export async function publishLocalFixtures(db: DbClient) {
+  if (process.env.NODE_ENV === 'production') return;
+  const templates = initialLegalDocumentTemplates();
+  for (const kind of Object.keys(legalDocuments) as LegalDocumentKind[]) {
+    const documents = new LegalDocumentRepository(db, kind);
+    if (await documents.findCurrent()) continue;
+    const draft = await documents.findDraftByText(templates[kind]);
     if (draft) await documents.publishDraft(draft.id, null);
-    else await documents.createPublished(template);
   }
 }

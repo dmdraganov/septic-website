@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+env_file=${DEPLOY_ENV_FILE:-.env.production}
+
+die() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+usage() {
+  cat <<'EOF'
+Использование: ./deploy [up|status|logs|doctor|admin|demo [reviews]|knowledge]
+  up         Первый запуск или обновление (команда по умолчанию)
+  status     Состояние контейнеров
+  logs       Последние сообщения приложения, миграций и Caddy
+  doctor     Состояние контейнеров, место на диске, готовность приложения, HTTPS и индекс ИИ
+  admin      Создать первого администратора
+  demo       Загрузить демоаккаунты и заявки после подтверждения
+  demo reviews  Загрузить тестовые отзывы после подтверждения
+  knowledge  Вручную запустить индексацию базы знаний
+
+DEPLOY_ENV_FILE задаёт файл окружения (по умолчанию .env.production).
+EOF
+}
+
+compose() {
+  docker compose --env-file "$env_file" -f compose.yml -f compose.prod.yml "$@"
+}
+
+valid_domain() {
+  local label='[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?'
+  local suffix='[a-zA-Z]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?'
+  [[ ${#1} -le 253 && $1 =~ ^($label\.)+$suffix$ ]]
+}
+
+create_environment() (
+  local domain db_password redis_password auth_secret temp line
+  [[ -t 0 ]] || die "Создайте $env_file из .env.production.example или запустите ./deploy в терминале."
+  read -r -p 'Домен (без https://): ' domain
+  valid_domain "$domain" || die 'Укажите публичное DNS-имя, например example.ru.'
+  command -v openssl >/dev/null || die 'Для создания секретов нужен OpenSSL.'
+  db_password=$(openssl rand -hex 32)
+  redis_password=$(openssl rand -hex 32)
+  auth_secret=$(openssl rand -hex 32)
+  temp=$(mktemp -- "${env_file}.XXXXXX")
+  trap 'rm -f -- "$temp"' EXIT
+  while IFS= read -r line; do
+    case "$line" in
+      SITE_DOMAIN=*) line=SITE_DOMAIN=$domain ;;
+      DB_PASSWORD=*) line=DB_PASSWORD=$db_password ;;
+      REDIS_PASSWORD=*) line=REDIS_PASSWORD=$redis_password ;;
+      AUTH_CODE_SECRET=*) line=AUTH_CODE_SECRET=$auth_secret ;;
+    esac
+    printf '%s\n' "$line"
+  done < .env.production.example > "$temp"
+  ln -T -- "$temp" "$env_file"
+  printf 'Создан %s. Настройки SMTP и ИИ можно добавить в этот файл.\n' "$env_file"
+)
+
+check_config() {
+  compose config --quiet
+  # Never print the interpolated environment, which includes credentials.
+  site_domain=$(compose config --environment | awk '
+    /^SITE_DOMAIN=/ { domain = substr($0, 13) }
+    /^APP_BASE_URL=/ { origin = substr($0, 14) }
+    /^AUTH_CODE_SECRET=/ { secretLength = length(substr($0, 18)) }
+    END {
+      if (secretLength < 32 || origin != "https://" domain) exit 1
+      print domain
+    }
+  ') || die 'APP_BASE_URL должен совпадать с https://SITE_DOMAIN, а AUTH_CODE_SECRET содержать не менее 32 символов.'
+  valid_domain "$site_domain" || die 'SITE_DOMAIN должен быть публичным DNS-именем без схемы и порта.'
+  url="https://$site_domain"
+}
+
+require_curl() {
+  command -v curl >/dev/null || die 'Для проверки HTTPS нужен curl.'
+}
+
+check_https() {
+  curl --noproxy '*' --fail --silent --show-error --max-time 10 --output /dev/null "$@" "$url/"
+}
+
+migration_succeeded() {
+  local state
+  state=$(compose ps --all --format '{{.State}} {{.ExitCode}}' migrate) &&
+    [[ $state == 'exited 0' ]]
+}
+
+ensure_admin() {
+  local state email phone name password confirmation
+  state=$(compose run --rm --no-deps -T seed npm run --silent db:bootstrap-admin -- --status)
+  case "$state" in
+    present) return ;;
+    missing) ;;
+    *) die 'Не удалось определить, создан ли администратор.' ;;
+  esac
+
+  if [[ ! -t 0 ]]; then
+    printf 'Первый администратор ещё не создан. Запустите ./deploy admin в терминале.\n'
+    return
+  fi
+  read -r -p 'Почта первого администратора (Enter — создать позже): ' email
+  [[ -n $email ]] || return 0
+  read -r -p 'Телефон: ' phone
+  read -r -p 'Имя: ' name
+  read -rs -p 'Пароль: ' password
+  printf '\n'
+  read -rs -p 'Повторите пароль: ' confirmation
+  printf '\n'
+  [[ $password == "$confirmation" ]] || die 'Пароли не совпадают. Администратор не создан.'
+  printf '%s\n' "$password" |
+    compose run --rm --no-deps -T seed npm run db:bootstrap-admin -- "$email" "$phone" "$name"
+}
+
+load_demo() {
+  local confirmation password
+  [[ -t 0 ]] || die 'Запустите ./deploy demo в терминале.'
+  if [[ ${1:-} == reviews ]]; then
+    printf 'На %s будут загружены тестовые отзывы, в том числе опубликованные.\n' "$url"
+  else
+    printf 'На %s появятся демоаккаунты, включая администратора, и тестовые данные.\n' "$url"
+  fi
+  read -r -p "Подтвердите загрузку: введите $site_domain: " confirmation
+  [[ $confirmation == "$site_domain" ]] || die 'Загрузка отменена.'
+  if [[ ${1:-} == reviews ]]; then
+    compose run --rm --no-deps -T seed npm run db:seed -- reviews
+    return
+  fi
+  read -rs -p 'Уникальный пароль демоаккаунтов: ' password
+  printf '\n'
+  printf '%s\n' "$password" |
+    compose run --rm --no-deps -T seed npm run db:seed:demo -- --allow-production
+}
+
+deploy_site() {
+  require_curl
+  compose build app migrate
+  compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile
+  compose up --wait --wait-timeout 90 postgres redis
+  compose up --no-deps --force-recreate --exit-code-from migrate migrate </dev/null
+  migration_succeeded || die 'Миграции и системные данные не были успешно применены.'
+  compose up --wait --wait-timeout 90 --no-deps app
+  compose up --wait --wait-timeout 90 --no-deps --remove-orphans caddy
+  compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+  printf 'Проверка HTTPS: %s\n' "$url"
+  check_https --retry 8 --retry-all-errors --retry-delay 5 ||
+    die 'Сайт не прошёл проверку HTTPS. Проверьте DNS и порты 80/443, затем ./deploy logs.'
+
+  ensure_admin
+  if ! compose run --rm --no-deps -T knowledge-sync npm run knowledge:sync -- --if-enabled; then
+    printf 'Сайт доступен, но индекс ИИ не обновлён. Повторите ./deploy knowledge.\n' >&2
+  fi
+  printf 'Сайт: %s\nАдмин-панель: %s/admin\n' "$url" "$url"
+}
+
+action=${1:-up}
+if [[ $# -gt 1 && ! ( $# -eq 2 && $action == demo && $2 == reviews ) ]]; then
+  usage >&2
+  exit 1
+fi
+case "$action" in
+  -h|--help|help) usage; exit 0 ;;
+  up|status|logs|doctor|admin|demo|knowledge) ;;
+  *) usage >&2; exit 1 ;;
+esac
+compose_version=$(docker compose version --short) ||
+  die 'Установите Docker Compose v2.28 или новее.'
+[[ $compose_version =~ ^v?([0-9]+)\.([0-9]+)\.[0-9]+([-+].+)?$ ]] ||
+  die "Не удалось определить версию Docker Compose: $compose_version"
+major=${BASH_REMATCH[1]}
+minor=${BASH_REMATCH[2]}
+(( major > 2 || (major == 2 && minor >= 28) )) ||
+  die "Установите Docker Compose v2.28 или новее. Текущая версия: $compose_version."
+case "$action" in
+  up|admin|demo|knowledge)
+    command -v flock >/dev/null || die 'Для блокировки операций нужен flock.'
+    exec 9> .deploy.lock
+    flock -n 9 || die 'Другая операция развёртывания уже выполняется.'
+    ;;
+esac
+if [[ ! -e $env_file && $action == up ]]; then
+  create_environment
+fi
+[[ -r $env_file ]] || die "Файл окружения недоступен: $env_file"
+check_config
+
+case "$action" in
+  up) deploy_site ;;
+  status) compose ps --all ;;
+  logs) compose logs --tail 50 app migrate caddy ;;
+  doctor)
+    require_curl
+    compose ps --all
+    df -h .
+    result=0
+    if migration_succeeded; then
+      printf 'Последний запуск миграций и системных данных завершился успешно.\n'
+    else
+      printf 'Нет успешно завершившегося контейнера migrate.\n' >&2
+      result=1
+    fi
+    if compose exec -T app node -e "fetch('http://127.0.0.1:3000/api/health/ready',{signal:AbortSignal.timeout(8000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+      printf 'Приложение, PostgreSQL и Redis готовы.\n'
+    else
+      printf 'Приложение не прошло проверку готовности.\n' >&2
+      result=1
+    fi
+    if check_https; then
+      printf 'HTTPS доступен: %s\n' "$url"
+    else
+      result=1
+    fi
+    if ! compose run --rm --no-deps -T knowledge-sync npm run --silent knowledge:sync -- --status; then
+      printf 'Проверка индекса ИИ не пройдена. Проверьте конфигурацию и выполните ./deploy knowledge.\n' >&2
+      result=1
+    fi
+    exit "$result"
+    ;;
+  admin) ensure_admin ;;
+  demo) load_demo "${2:-}" ;;
+  knowledge) compose run --rm --no-deps -T knowledge-sync ;;
+esac

@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/dev/dev.mjs start",
+    "dev:app": "next dev",
+    "dev:stop": "node scripts/dev/dev.mjs stop",
+    "dev:reset": "node scripts/dev/dev.mjs reset",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

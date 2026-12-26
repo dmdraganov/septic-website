@@ -84,6 +84,7 @@ export const getSmtpConfig = readConfig(
       SMTP_FROM_EMAIL: z.string().trim().pipe(z.email()),
       SMTP_USER: z.string().trim().optional(),
       SMTP_PASSWORD: z.string().optional(),
+      SMTP_ALLOW_INSECURE_LOOPBACK: z.string().optional(),
     })
     .refine(
       ({ SMTP_USER, SMTP_PASSWORD }) =>

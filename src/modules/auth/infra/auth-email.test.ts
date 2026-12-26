@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { SendMailOptions } from 'nodemailer';
 import { sendAuthEmail } from './auth-email';
 
@@ -6,8 +6,9 @@ const address = 'customer@example.test';
 const sendMail = vi.hoisted(() =>
   vi.fn<(mail: SendMailOptions) => Promise<{ accepted: string[] }>>()
 );
+const createTransport = vi.hoisted(() => vi.fn(() => ({ sendMail })));
 vi.mock('nodemailer', () => ({
-  default: { createTransport: () => ({ sendMail }) },
+  default: { createTransport },
 }));
 
 beforeEach(() => {
@@ -16,8 +17,12 @@ beforeEach(() => {
   vi.stubEnv('SMTP_FROM_EMAIL', 'test@example.test');
   vi.stubEnv('SMTP_USER', '');
   vi.stubEnv('SMTP_PASSWORD', '');
+  vi.stubEnv('SMTP_ALLOW_INSECURE_LOOPBACK', undefined);
+  createTransport.mockClear();
   sendMail.mockReset().mockResolvedValue({ accepted: [address] });
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 test.each([
   ['registration', 'Подтвердите почту'],
@@ -57,3 +62,28 @@ test('notifies an existing account without sending a code', async () => {
     expect(String(part)).not.toMatch(/Ваш код/);
   }
 });
+
+test.each([
+  ['development', '127.0.0.1', 'true', '', false],
+  ['production', '127.0.0.1', 'true', '', true],
+  ['development', 'smtp.example.test', 'true', '', true],
+  ['development', '127.0.0.1', undefined, '', true],
+  ['development', '127.0.0.1', 'true', 'user', true],
+] as const)(
+  'requires STARTTLS in %s on %s with plaintext opt-in %s and user %s: %s',
+  async (environment, host, optIn, user, requireTLS) => {
+    vi.resetModules();
+    vi.stubEnv('NODE_ENV', environment);
+    vi.stubEnv('SMTP_HOST', host);
+    vi.stubEnv('SMTP_ALLOW_INSECURE_LOOPBACK', optIn);
+    vi.stubEnv('SMTP_USER', user);
+    vi.stubEnv('SMTP_PASSWORD', user ? 'password' : '');
+
+    const { sendAuthEmail: sendEmail } = await import('./auth-email');
+    await sendEmail(address, '012345', 'registration', 'local-smtp');
+
+    expect(createTransport).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ requireTLS })
+    );
+  }
+);

@@ -13,7 +13,10 @@ import {
   usersTable,
 } from '@/shared/infra/db/schema';
 import { PRODUCT_SLUGS } from '../data/products';
-import { seedLegalDocuments } from '../tasks/seed-legal-documents';
+import {
+  publishLocalFixtures,
+  seedLegalDocuments,
+} from '../tasks/seed-legal-documents';
 import { seedProducts } from '../tasks/seed-products';
 import { seedRequestTopics } from '../tasks/seed-request-topics';
 import { seedRoles } from '../tasks/seed-roles';
@@ -68,6 +71,7 @@ export async function seedDemo(
     await seedRequestTopics(tx);
   }
   await seedLegalDocuments(tx);
+  await publishLocalFixtures(tx);
   await seedProducts(tx, writeImage);
   const invitation = seeded ? undefined : await seedInitialDemo(tx, password);
   const paginationAdded = await seedDemoPagination(

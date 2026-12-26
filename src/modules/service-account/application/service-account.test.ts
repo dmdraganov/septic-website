@@ -150,6 +150,17 @@ test(
     await db.transaction((tx) => seedLegalDocuments(tx));
     const { getCurrentReviewPublicationDocument } =
       await import('@/modules/legal-documents/application/read-legal-documents');
+    await step('legal seed leaves one unpublished draft', async () => {
+      await db.transaction((tx) => seedLegalDocuments(tx));
+      expect(await getCurrentReviewPublicationDocument()).toBeFalsy();
+      const { LegalDocumentRepository } =
+        await import('@/modules/legal-documents/infra/repositories/legal-document.repo');
+      const documents = new LegalDocumentRepository(db, 'review-publication');
+      expect(await documents.listRevisionOptions()).toEqual([
+        { id: 1, publishedAt: null },
+      ]);
+      await documents.publishDraft(1, 4);
+    });
     const initialPublicationDocument =
       await getCurrentReviewPublicationDocument();
     expect(initialPublicationDocument?.id).toBe(1);

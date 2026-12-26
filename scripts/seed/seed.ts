@@ -35,6 +35,7 @@ const seedGroups: {
 ];
 
 const reviewDependencies = ['request-topics', 'legal-documents', 'products'];
+const systemGroups = ['roles', 'request-topics'];
 
 async function main(args: string[]) {
   const groupNames = seedGroups.map(({ name }) => name);
@@ -42,7 +43,7 @@ async function main(args: string[]) {
     console.log(
       [
         'Usage:',
-        '  npm run db:seed                     Seed all groups',
+        '  npm run db:seed                     Seed roles and request topics',
         '  npm run db:seed -- <group> [...]    Seed the selected groups',
         '  npm run db:seed -- --help           Show this help',
         '',
@@ -62,11 +63,12 @@ async function main(args: string[]) {
     return;
   }
 
-  const groups = args.includes('reviews')
-    ? [...args, ...reviewDependencies]
-    : args;
-  const selectedGroups = seedGroups.filter(
-    ({ name }) => groups.length === 0 || groups.includes(name)
+  const groups = args.length > 0 ? args : systemGroups;
+  const selectedNames = groups.includes('reviews')
+    ? [...groups, ...reviewDependencies]
+    : groups;
+  const selectedGroups = seedGroups.filter(({ name }) =>
+    selectedNames.includes(name)
   );
   loadProjectEnv();
   const { db } = await import('@/shared/infra/db/db');

@@ -8,14 +8,26 @@ export async function sendEmail(input: {
   html: string;
   messageKey: string;
 }): Promise<void> {
-  const { SMTP_HOST, SMTP_PORT, SMTP_FROM_EMAIL, SMTP_USER, SMTP_PASSWORD } =
-    getSmtpConfig();
+  const {
+    SMTP_HOST,
+    SMTP_PORT,
+    SMTP_FROM_EMAIL,
+    SMTP_USER,
+    SMTP_PASSWORD,
+    SMTP_ALLOW_INSECURE_LOOPBACK,
+  } = getSmtpConfig();
   const secure = SMTP_PORT === 465;
+  const allowPlaintext =
+    process.env.NODE_ENV === 'development' &&
+    SMTP_ALLOW_INSECURE_LOOPBACK === 'true' &&
+    SMTP_HOST === '127.0.0.1' &&
+    !SMTP_USER &&
+    !SMTP_PASSWORD;
   const transport = nodemailer.createTransport({
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure,
-    requireTLS: !secure,
+    requireTLS: !secure && !allowPlaintext,
     auth:
       SMTP_USER && SMTP_PASSWORD
         ? { user: SMTP_USER, pass: SMTP_PASSWORD }

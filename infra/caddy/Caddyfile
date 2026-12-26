@@ -1,0 +1,94 @@
+{
+	log {
+		# Handler errors may embed the original URL in the unfilterable message.
+		# The access log still records the resulting HTTP status.
+		exclude http.log.error
+		format filter {
+			wrap json
+			request>uri delete
+			request>host delete
+			request>headers delete
+			request>tls delete
+			request>transfer_encoding delete
+			resp_headers delete
+			headers delete
+			user_id delete
+			error delete
+			write_error delete
+		}
+	}
+
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 15s
+			read_body_idle 30s
+			write_idle 60s
+		}
+	}
+}
+
+http://:8080 {
+	bind 127.0.0.1
+	respond /health 200
+}
+
+{$SITE_DOMAIN} {
+	log
+
+	# Only literal route names enter the log. Captures contain static segments only.
+	map {path} {access_route} {
+		/ /
+		~^/(about|contacts|services|products|privacy|consent|login|register|forgot-password)/?$ /${1}
+		~^/(robots\.txt|sitemap\.xml)$ /${1}
+		~^/products/[^/]+/?$ /products/[slug]
+		~^/reviews/consent/?$ /reviews/consent
+		~^/reviews/invite/[^/]+/?$ /reviews/invite/[token]
+		~^/(account(?:/(?:profile|requests|reviews))?)/?$ /${1}
+		~^/account/reviews/[^/]+/?$ /account/reviews/[requestId]
+		~^/(admin(?:/(?:access|audit|catalog(?:/new)?|clients|documents|requests(?:/new)?|reviews))?)/?$ /${1}
+		~^/admin/(access|catalog|clients|requests|reviews)/[^/]+/?$ /admin/${1}/[id]
+		~^/admin/catalog/[^/]+/preview/?$ /admin/catalog/[id]/preview
+		~^/admin/catalog/[^/]+/preview/card/?$ /admin/catalog/[id]/preview/card
+		~^/admin/requests/[^/]+/consent/?$ /admin/requests/[id]/consent
+		~^/admin/documents/[^/]+/?$ /admin/documents/[kind]
+		~^/admin/documents/[^/]+/[^/]+/?$ /admin/documents/[kind]/[version]
+		~^/admin/documents/[^/]+/[^/]+/preview/?$ /admin/documents/[kind]/[version]/preview
+		~^/api/(account/(?:avatar|session)|chat(?:/handoff)?|documents/consent/current|requests(?:/options)?|reviews)/?$ /api/${1}
+		~^/api/health(?:/.*)?$ /api/health
+		~^/api/admin/products/[^/]+/images/?$ /api/admin/products/[productId]/images
+		~^/api/admin/media/[^/]+/[^/]+/?$ /api/admin/media/[kind]/[filename]
+		~^/media/[^/]+/[^/]+/?$ /media/[kind]/[filename]
+		~^/(_next|fonts|images)/ /${1}/*
+		default unmatched
+	}
+	log_append <route {access_route}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	@internalHealth path /api/health /api/health/*
+	respond @internalHealth 404
+
+	request_body {
+		max_size 12MiB
+	}
+
+	# Caddy flushes SSE and responses without a Content-Length immediately.
+	reverse_proxy app:3000 {
+		header_up Host {$SITE_DOMAIN}
+		header_up X-Forwarded-Host {$SITE_DOMAIN}
+		header_up X-Forwarded-Port 443
+		header_up X-Real-IP {remote_host}
+		header_up -Forwarded
+
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 60s
+			read_timeout 60s
+		}
+	}
+}

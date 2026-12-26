@@ -1,16 +1,30 @@
+import { readFileSync } from 'node:fs';
 import { registrationSchema } from '@/modules/auth/domain/credentials';
 import { loadProjectEnv } from '@/shared/config/env-config';
 
 async function main() {
   loadProjectEnv(true);
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('Демоданные предназначены для базы разработки.');
+  const args = process.argv.slice(2);
+  const allowProduction = args.length === 1 && args[0] === '--allow-production';
+  if (args.length > 0 && !allowProduction) {
+    throw new Error('Неизвестный аргумент загрузки демоданных.');
+  }
+  if (process.env.NODE_ENV === 'production' && !allowProduction) {
+    throw new Error(
+      'Для загрузки демоданных в production используйте ./deploy demo.'
+    );
   }
   const password = registrationSchema.shape.password.safeParse(
-    process.env.DEMO_PASSWORD
+    allowProduction
+      ? readFileSync(0, 'utf8').replace(/\r?\n$/, '')
+      : process.env.DEMO_PASSWORD
   );
   if (!password.success) {
-    throw new Error('Задайте DEMO_PASSWORD длиной от 8 до 128 символов.');
+    throw new Error(
+      allowProduction
+        ? 'Передайте пароль длиной от 8 до 128 символов через stdin.'
+        : 'Задайте DEMO_PASSWORD длиной от 8 до 128 символов.'
+    );
   }
 
   const { db } = await import('@/shared/infra/db/db');

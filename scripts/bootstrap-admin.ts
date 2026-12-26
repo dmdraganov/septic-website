@@ -3,8 +3,26 @@ import { sql } from 'drizzle-orm';
 import { registrationSchema } from '@/modules/auth/domain/credentials';
 import { hashPassword } from '@/modules/auth/infra/password';
 import { loadProjectEnv } from '@/shared/config/env-config';
+import type { DbClient } from '@/shared/infra/db/db';
+import { RoleRepository } from '@/modules/users/infra/repositories/role.repo';
+
+async function findAdmin(db: DbClient, roleId: number) {
+  return db.query.users.findFirst({ columns: { id: true }, where: { roleId } });
+}
 
 async function main() {
+  if (process.argv.length === 3 && process.argv[2] === '--status') {
+    loadProjectEnv(true);
+    const { db } = await import('@/shared/infra/db/db');
+    try {
+      const role = await new RoleRepository(db).findByName('admin');
+      if (!role) throw new Error('Сначала загрузите начальные роли.');
+      console.log((await findAdmin(db, role.id)) ? 'present' : 'missing');
+    } finally {
+      await db.$client.end();
+    }
+    return;
+  }
   const [email, phone, name] = process.argv.slice(2);
   if (process.argv.length !== 5) {
     throw new Error(
@@ -24,20 +42,15 @@ async function main() {
   loadProjectEnv(true);
   const { db } = await import('@/shared/infra/db/db');
   try {
-    const [{ RoleRepository }, { UserRepository }] = await Promise.all([
-      import('@/modules/users/infra/repositories/role.repo'),
-      import('@/modules/users/infra/repositories/user.repo'),
-    ]);
+    const { UserRepository } =
+      await import('@/modules/users/infra/repositories/user.repo');
     const { password, ...user } = input.data;
     const passwordHash = await hashPassword(password);
     await db.transaction(async (tx) => {
       await tx.execute(sql`lock table users in share row exclusive mode`);
       const role = await new RoleRepository(tx).findByName('admin');
       if (!role) throw new Error('Сначала загрузите начальные роли.');
-      const existing = await tx.query.users.findFirst({
-        columns: { id: true },
-        where: { roleId: role.id },
-      });
+      const existing = await findAdmin(tx, role.id);
       if (existing) throw new Error('Администратор уже создан.');
 
       const users = new UserRepository(tx);

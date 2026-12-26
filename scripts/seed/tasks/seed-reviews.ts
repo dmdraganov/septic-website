@@ -17,9 +17,11 @@ import {
 import { REVIEWS } from '../data/reviews';
 import type { WriteSeedImage } from '../seed-images';
 import { createSeedRequestWriter } from '../seed-request';
+import { publishLocalFixtures } from './seed-legal-documents';
 
 export async function seedReviews(tx: DbClient, writeImage: WriteSeedImage) {
   const production = process.env.NODE_ENV === 'production';
+  if (!production) await publishLocalFixtures(tx);
 
   const existing = await tx
     .select({ submissionId: requestsTable.publicSubmissionId })

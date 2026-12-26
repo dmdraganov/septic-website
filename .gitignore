@@ -20,6 +20,7 @@
 # production
 /build
 /var/media/
+/.deploy.lock
 
 # misc
 .DS_Store

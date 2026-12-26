@@ -13,7 +13,12 @@ services:
     <<: *tools
     depends_on:
       postgres: { condition: service_healthy }
-    command: ['npm', 'run', 'db:migrate']
+    environment:
+      <<: *db-env
+      APP_BASE_URL: ${APP_BASE_URL}
+      MEDIA_STORAGE_DIR: /app/var/media
+    volumes: [media_data:/app/var/media]
+    command: ['sh', '-ec', 'npm run db:migrate && npm run db:seed -- roles request-topics legal-documents products']
 
   seed:
     <<: *tools
@@ -33,6 +38,7 @@ services:
       migrate: { condition: service_completed_successfully }
     environment:
       <<: *db-env
+      AI_API_KEY: ${AI_API_KEY:-}
       MODEL_CACHE_DIR: /app/var/models
     volumes: [model_cache:/app/var/models]
     command: ['npm', 'run', 'knowledge:sync']
@@ -82,31 +88,22 @@ services:
       start_period: 20s
       retries: 3
 
-  nginx:
-    image: nginx:1.30.8-alpine
+  caddy:
+    image: caddy:2.11.7-alpine
     restart: unless-stopped
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN}
-      NGINX_ENVSUBST_FILTER: '^SITE_DOMAIN$$'
     ports: ['80:80', '443:443']
     networks: [frontend]
     volumes:
-      - ./infra/nginx:/etc/nginx/templates:ro
-      - letsencrypt:/etc/letsencrypt:ro
-      - acme_webroot:/var/www/acme:ro
+      - ./infra/caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/health']
       interval: 15s
       timeout: 3s
       retries: 3
-
-  certbot:
-    image: certbot/certbot:v5.1.0
-    profiles: [maintenance]
-    networks: [frontend]
-    volumes:
-      - letsencrypt:/etc/letsencrypt
-      - acme_webroot:/var/www/acme
 
 networks:
   frontend:
@@ -115,5 +112,5 @@ networks:
 volumes:
   media_data:
   model_cache:
-  letsencrypt:
-  acme_webroot:
+  caddy_data:
+  caddy_config:
